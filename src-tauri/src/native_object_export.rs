@@ -328,6 +328,9 @@ impl NativeObjectHost {
     }
 }
 
+#[path = "native_object_lottie_export.rs"]
+mod lottie;
+
 #[cfg(test)]
 #[path = "native_object_svg_export_tests.rs"]
 mod svg_tests;

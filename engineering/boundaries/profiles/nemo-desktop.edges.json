@@ -450,6 +450,7 @@
           "export_job::ReconciliationStage",
           "export_job::StagedArtifactPort",
           "export_job::export_object_svg_frames",
+          "export_job::export_pinned_object_lottie",
           "history::InactiveProject",
           "history::NativeObjectHistory",
           "history::PreparedProjectReplacement",

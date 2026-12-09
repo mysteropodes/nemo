@@ -62,7 +62,7 @@ function exportSandbox(blocksLegacy) {
   return { context, releases };
 }
 
-test('Lottie refuses with a typed unavailable result instead of releasing native authority', () => {
+test('a format with no native exporter refuses with a typed unavailable result instead of releasing native authority', () => {
   const { context, releases } = exportSandbox(true);
   const result = context.exportNativeUnavailable('Lottie');
   assert.equal(result.ok, false);
@@ -83,7 +83,9 @@ test('export.js no longer calls releaseCurrent on behalf of an export', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src/js/export.js'), 'utf8');
   assert.equal(source.includes('releaseCurrent('), false);
   assert.equal(source.includes('exportReleaseNative'), false);
-  assert.equal(source.split("exportNativeUnavailable('Lottie')").length - 1, 2, 'both Lottie fronts refuse');
+  // #2357: both Lottie fronts ask the native workflow first; it answers null only without a native owner.
+  assert.equal(source.split('var native=await exportNativeLottie().').length - 1, 2, 'both Lottie fronts route natively');
+  assert.equal(source.includes("exportNativeUnavailable('Lottie')"), false);
 });
 
 // Boot level: the production surface script and app.js's own scaffold creation

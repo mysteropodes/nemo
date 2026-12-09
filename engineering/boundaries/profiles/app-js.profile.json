@@ -3168,6 +3168,18 @@
       ]
     },
     {
+      "id": "app.native.main.lottie.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-lottie-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-lottie-export.js"
+      ]
+    },
+    {
       "id": "app.native.opacity.preview.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

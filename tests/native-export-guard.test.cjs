@@ -1,8 +1,9 @@
 'use strict';
 // E-export-guard-rive-ae (#2357/#2375): on a native object project
 // state.layers and state.cameraKeys are projections, so the Rive and
-// After Effects camera exporters must refuse with the typed Lottie-style
-// result instead of writing an empty or stale artboard/script.
+// After Effects camera exporters must refuse with a typed unavailable
+// result instead of writing an empty or stale artboard/script. Lottie itself
+// is routed to the native job (tests/native-lottie-main-export.test.cjs).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -55,6 +56,18 @@ test('legacy projects still reach the exporters past the guard', async () => {
   const rive = sandbox(false, 'src/js/rive-export.js');
   await rive.exporters.exportRive({ start: 0, end: 1 }).catch(() => {});
   assert.ok(rive.effects.includes('range'), 'Rive export proceeds on a legacy project');
+});
+
+test('Lottie is routed to the native workflow ahead of the legacy builder on both fronts', () => {
+  const source = read('src/js/export.js');
+  for (const front of ['async function exportLottieToPath(outPath,opts){', '  exportLottie:async function(opts){']) {
+    const body = source.slice(source.indexOf(front));
+    const native = body.indexOf('await exportNativeLottie().'), legacy = body.indexOf('lottieBuild(');
+    assert.ok(native > 0 && native < legacy, front);
+  }
+  assert.match(source, /exportNativeLottie\(\)\{return window\.NemoNativeMainLottieExport\.create\(\{authority:exportNativeOpacity,/);
+  assert.equal(source.includes("exportNativeUnavailable('Lottie')"), false);
+  assert.ok(read('src/js/rive-export.js').includes("exportNativeUnavailable('Rive')"), 'Rive still refuses');
 });
 
 test('the export modal surfaces the refusal as the visible error line', () => {
