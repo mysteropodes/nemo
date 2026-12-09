@@ -400,12 +400,12 @@
     function refreshPaint(){return refresh(false,true);}
     function reveal(property,add){
       if(retired||!Object.values(shortcuts).includes(property))return Promise.resolve(false);
-      if(!add&&!collapsed&&propertySet&&propertySet.length===1&&propertySet[0]===property){propertySet=null;collapsed=true;return Promise.resolve(paint());}
+      if(!add&&!collapsed&&propertySet&&propertySet.length===1&&propertySet[0]===property){/* baseline handlePropShortcut: a second press clears the filter, and the sidebar then lists every row of the selection again */scope='inspector';propertySet=null;contentOnly=false;collapsed=false;return refreshPaint();}
       scope='reveal';collapsed=false;contentOnly=false;
       if(add){var all=new Set();if(accepted)accepted.groups.forEach(function(group){group.rows.forEach(function(row){if(Object.values(shortcuts).concat(['order']).includes(row.property))all.add(row.property);});});var base=Array.from(all);propertySet=propertySet?propertySet.slice():base.slice();var i=propertySet.indexOf(property);if(i<0)propertySet.push(property);else propertySet.splice(i,1);if(base.length===propertySet.length&&base.every(function(key){return propertySet.includes(key);}))propertySet=null;}else propertySet=[property];
       return refreshPaint();
     }
-    function revealContent(){if(retired)return Promise.resolve(false);var showing=contentOnly&&!propertySet&&!collapsed;scope='reveal';propertySet=null;contentOnly=!showing;collapsed=showing;return refreshPaint();}
+    function revealContent(){if(retired)return Promise.resolve(false);var showing=contentOnly&&!propertySet&&!collapsed;scope=showing?'inspector':'reveal';propertySet=null;contentOnly=!showing;collapsed=false;return refreshPaint();}
     function editable(node){while(node&&node!==container){if(['INPUT','SELECT','TEXTAREA'].includes(node.tagName)||node.isContentEditable)return true;node=node.parentNode;}return false;}
     function onKey(event){if(retired||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||editable(event.target))return;
       var k=String(event.key||'').toLowerCase();if(shortcuts[k]){event.preventDefault();return reveal(shortcuts[k],!!event.shiftKey);}if(k==='u'){event.preventDefault();return revealContent();}if(k==='e'||k==='m'){event.preventDefault();notify('This Motion reveal is unavailable.');}}

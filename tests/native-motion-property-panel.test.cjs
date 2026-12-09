@@ -625,3 +625,15 @@ test('paintMotionHeld does nothing at the scene root and outside Motion',async()
  h.root.state.appMode='anim2d';UI.paintMotionHeld(h.root,h.ports);await h.settle();
  assert.equal(h.calls.length,before,'Animation 2D has no Motion inspector');h.retire();
 });
+// Baseline motion.js handlePropShortcut/revealAnimated: a second press of the same key clears the filter, and the sidebar
+// Transform group lists every row of the selection again (the fold only concerns the timeline accordion).
+test('a second press of a property key or of U restores every row of the sidebar',async()=>{const h=host();h.paint();await h.settle();
+ const all=h.rows().map(r=>r.dataset.property);assert.ok(all.length>5);
+ for(const key of ['t','p']){await h.doc.body.fire('keydown',{key});await h.settle();assert.equal(h.rows().length,1,key+' isolates one row');
+  await h.doc.body.fire('keydown',{key});await h.settle();assert.deepEqual(h.rows().map(r=>r.dataset.property),all,'second '+key+' restores all rows');}
+ await h.doc.body.fire('keydown',{key:'u'});await h.settle();await h.doc.body.fire('keydown',{key:'u'});await h.settle();
+ assert.deepEqual(h.rows().map(r=>r.dataset.property),all,'second U restores all rows');
+ assert.equal(tree(h.nodes['motion-props-body']).filter(n=>n.className==='native-motion-unavailable-group').length,0);h.retire();});
+test('the static Motion placeholder is hidden once the native Motion editor has painted',async()=>{const h=host();h.paint();await h.settle();
+ const notes=tree(h.nodes['props-panel']).filter(n=>n.attrs&&n.attrs.role==='status'&&/Native Motion property values and edits are unavailable/.test(n.textContent)&&!n.children.length);
+ assert.equal(notes.length,1);assert.equal(notes[0].hidden,true);assert.ok(h.rows().length>5);h.retire();});
