@@ -1,6 +1,6 @@
 //! Filesystem behaviour of the one-file Lottie port. Run with `cargo test native_object_lottie`.
-use super::LottieFilePort;
-use native_engine::export_job::{StagedArtifactPort, OBJECT_LOTTIE_FILE_NAME};
+use super::{LottieFilePort, OBJECT_LOTTIE_FILE_NAME};
+use native_engine::export_job::StagedArtifactPort;
 use std::{fs, path::PathBuf};
 
 const HANDLE: &str = "object-output";

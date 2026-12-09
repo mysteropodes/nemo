@@ -1,16 +1,17 @@
 //! Real original-owner Lottie publication (#2357). Run with `cargo test native_object_lottie`.
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
-    export_job::{
-        ExportArtifact, ExternalEffectDisposition, JobStatus, StagedArtifactPort,
-        DEFAULT_LOTTIE_BACKGROUND, OBJECT_LOTTIE_FILE_NAME,
-    },
+    export_job::{ExportArtifact, ExternalEffectDisposition, JobStatus, StagedArtifactPort},
     object_codec::decode_storage_project,
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
     scheduler::OutputSpec,
 };
 use serde_json::{json, Value};
+
+/// Pinned literally: the engine's artifact name and its default background for a bare drawing.
+const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
+const DEFAULT_LOTTIE_BACKGROUND: &str = "#ffffff";
 
 /// Every port effect in order; the published bytes are kept.
 #[derive(Default)]

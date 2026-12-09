@@ -4,12 +4,15 @@
 //! Only `publish` touches the user-chosen destination, by rename (or by a sibling temporary
 //! and rename when the staging root is on another volume). Nothing is claimed on Drop:
 //! the job calls `cleanup` and retains the debt when it fails.
-use native_engine::export_job::{ExportArtifact, StagedArtifactPort, OBJECT_LOTTIE_FILE_NAME};
+use native_engine::export_job::{ExportArtifact, StagedArtifactPort};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
 };
+
+/// The engine job's only artifact name; any other name or manifest is refused here.
+const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
 
 struct Stage {
     job_id: String,
