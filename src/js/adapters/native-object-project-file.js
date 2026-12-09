@@ -25,6 +25,10 @@
     ['canvasBg','waIn','waOut'].forEach(function(k){
       if(has(info,k))s[k]=info[k];else if(!previous||has(previous,k))s[k]=defaults[k];
     });
+    // An absent native waOut means the last frame. When the length changes under it (F5, key duplicate, removal) the projected end
+    // follows as baseline insertFrame/removeFrame do: an end on the old last frame moves to the new one, an end past the timeline is pulled back.
+    if(previous&&!has(info,'waOut')&&!has(previous,'waOut')&&previous.totalFrames!==info.totalFrames&&
+      (s.waOut===previous.totalFrames-1||s.waOut>info.totalFrames-1))s.waOut=info.totalFrames-1;
     root._totalF=s.totalFrames;root._waIn=s.waIn;root._waOut=s.waOut;
   }
   // #2256: while a component is presented the rows on screen are ITS rows, so a revision is judged against the entered context
