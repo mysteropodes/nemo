@@ -69,7 +69,7 @@ test('no action name appears as a dispatch case more than once', () => {
 test('mutation guard: a case removed from the switch is caught, proving this test can fail', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src/js/timeline.js'), 'utf8');
   const fnSource = extractFunctionSource(source, 'runCommandShortcutAction');
-  const mutated = fnSource.replace("case'cmdTween':window.SM.generateTweens();return;", '');
+  const mutated = fnSource.replace(/case'cmdTween':[^;]*;return;/, '');
   const caseRe = /case'([^']+)':/g;
   const dispatched = [];
   let match;

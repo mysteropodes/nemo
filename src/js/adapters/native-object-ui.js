@@ -174,7 +174,9 @@
       var notice=createNativeObjectUiText(root,'div','Native drawing property inspectors are unavailable.');notice.setAttribute('role','status');section.appendChild(notice);
       var rail=root.document.getElementById('props-panel-rail'),trigger=root.document.getElementById('p-ref-menu');
       // Swatches stays shown (always visible at baseline): its native palette controller renders into it (#2378).
-      var palette=!!root.NemoNativePaletteController,kept=['props-panel-hdr-row','props-panel-rail'].concat(palette?['swatches-sec']:[]);
+      var palette=!!root.NemoNativePaletteController,kept=['props-panel-hdr-row','props-panel-rail'].concat(palette?['swatches-sec']:[],
+        // Animation 2D Tween + its global Easing curve: their Tween button / Reassign / Step / Resample controls send the native tween commands (native-object-tween-ui.js, #2358), so the baseline sections stay reachable.
+        root.NemoNativeTweenUI?['tween-sec','easing-sec']:[]);
       prior={panel:panel,children:Array.from(panel.children).filter(function(child){return !kept.includes(child.id);})
         .map(function(child){return {node:child,hidden:child.hidden,display:child.style.display};}),section:section,
         notice:notice,rail:rail,railChildren:rail?Array.from(rail.children):[],previousShow:root._lastPropsShow,show:{'native-object-inspector':true,'swatches-sec':palette}};

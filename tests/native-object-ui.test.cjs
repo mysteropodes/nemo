@@ -646,3 +646,9 @@ test('history publication fencing keeps its existing single failure notice',asyn
   assert.equal(h.session.isIndeterminate(),true);
   assert.deepEqual(h.log.filter(x=>x.startsWith('toast:')),['toast:Native project state is unconfirmed. Reopen Nemo before continuing.']);
 });
+test('the Tween and Easing sections stay shown beside the native inspector when the native tween UI is loaded',()=>{
+  for(const loaded of [true,false]){const root=view(),panel=element(),tween=element(),easing=element(),other=element();tween.id='tween-sec';easing.id='easing-sec';
+    panel.appendChild(tween);panel.appendChild(easing);panel.appendChild(other);if(loaded)root.NemoNativeTweenUI={};
+    root.document.nodes.set('props-panel',panel);UI.render(root,metadata(),false,fixturePorts(root));
+    assert.equal(tween.hidden===true,!loaded,'tween');assert.equal(easing.hidden===true,!loaded,'easing');assert.equal(other.hidden,true,'other sections stay hidden');}
+});

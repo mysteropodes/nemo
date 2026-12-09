@@ -5260,7 +5260,7 @@ document.getElementById('frame-grid').addEventListener('contextmenu',function(e)
     // reachable without opening that panel first (feedback #5qmww). Works
     // equally to CREATE a tween between two keys or to REGENERATE one that
     // already exists (e.g. after editing an endpoint's content).
-    {label:SM.t('ctxRegenerateTween'),shortcut:'T',action:function(){window.SM.generateTweens();}},
+    {label:SM.t('ctxRegenerateTween'),shortcut:'T',action:function(){(window.NemoNativeTweenUI?window.NemoNativeTweenUI.entry(window):window.SM.generateTweens());}},
     {sep:true},
     // Feedback #117 ("où est la propagation de la couleur aux autres
     // frames, il la faudrait au clic droit sur la frame") — the command
@@ -7548,7 +7548,7 @@ var shortcutRegistry=NemoShortcutRegistry.create({storage:window.localStorage,on
 var toolRailBadges=NemoToolRail.createBadges({doc:document,registry:shortcutRegistry});
 // COMMAND_SHORTCUTS is pure {action,key,cat,label} data (P30/#1032, review on
 // #1114); dispatch by action lives here, same pattern as runToolShortcut below.
-function runCommandShortcutAction(action,e){if(window.NemoNativeLayerRowUi&&window.NemoNativeLayerRowUi.shortcut(window,action,e))return;if(window.NemoNativeFrameEditDesktop&&window.NemoNativeFrameEditDesktop.install(window).shortcut(action,e))return;switch(action){case'cmdPrevKey':if(state.playing)stopPlay();goToFrame(prevKeyframeFrame(state.activeLayerIdx,state.currentFrame));return;case'cmdNextKey':if(state.playing)stopPlay();goToFrame(nextKeyframeFrame(state.activeLayerIdx,state.currentFrame));return;case'cmdPrevFrame':if(state.playing)stopPlay();goToFrame(state.currentFrame-1);return;case'cmdNextFrame':if(state.playing)stopPlay();goToFrame(state.currentFrame+1);return;case'cmdGoStart':if(state.playing)stopPlay();goToFrame(0);return;case'cmdGoEnd':if(state.playing)stopPlay();goToFrame(state.totalFrames-1);return;case'cmdInsertFrame':e.preventDefault();insertFrame();return;case'cmdInsertKey':e.preventDefault();insertKeyframe();return;case'cmdInsertBlankKey':e.preventDefault();insertBlankKeyframe();return;case'cmdDuplicateKey':window.SM.duplicateKeyframe();return;case'cmdExtendExposure':window.SM.extendExposure(1);return;case'cmdTween':window.SM.generateTweens();return;case'cmdFlipPreview':if(!e.shiftKey)window.SM.flipPreview();return;case'cmdResetView':e.preventDefault();window.SM.resetView();return;case'cmdRenameLayer':e.preventDefault();if(state.layers[state.activeLayerIdx])startLayerRename(state.activeLayerIdx);return;}}
+function runCommandShortcutAction(action,e){if(window.NemoNativeLayerRowUi&&window.NemoNativeLayerRowUi.shortcut(window,action,e))return;if(window.NemoNativeFrameEditDesktop&&window.NemoNativeFrameEditDesktop.install(window).shortcut(action,e))return;switch(action){case'cmdPrevKey':if(state.playing)stopPlay();goToFrame(prevKeyframeFrame(state.activeLayerIdx,state.currentFrame));return;case'cmdNextKey':if(state.playing)stopPlay();goToFrame(nextKeyframeFrame(state.activeLayerIdx,state.currentFrame));return;case'cmdPrevFrame':if(state.playing)stopPlay();goToFrame(state.currentFrame-1);return;case'cmdNextFrame':if(state.playing)stopPlay();goToFrame(state.currentFrame+1);return;case'cmdGoStart':if(state.playing)stopPlay();goToFrame(0);return;case'cmdGoEnd':if(state.playing)stopPlay();goToFrame(state.totalFrames-1);return;case'cmdInsertFrame':e.preventDefault();insertFrame();return;case'cmdInsertKey':e.preventDefault();insertKeyframe();return;case'cmdInsertBlankKey':e.preventDefault();insertBlankKeyframe();return;case'cmdDuplicateKey':window.SM.duplicateKeyframe();return;case'cmdExtendExposure':window.SM.extendExposure(1);return;case'cmdTween':(window.NemoNativeTweenUI?window.NemoNativeTweenUI.entry(window):window.SM.generateTweens());return;case'cmdFlipPreview':if(!e.shiftKey)window.SM.flipPreview();return;case'cmdResetView':e.preventDefault();window.SM.resetView();return;case'cmdRenameLayer':e.preventDefault();if(state.layers[state.activeLayerIdx])startLayerRename(state.activeLayerIdx);return;}}
 // U04 (#2370): on desktop every rebindable shortcut has a declared target; an unavailable one shows its reason (shortcut-targets.js).
 function shortcutAllowed(action){
   var Targets=window.NemoShortcutTargets;if(Targets)return Targets.allow(window,action);
@@ -10801,11 +10801,11 @@ document.getElementById('canvas-fit-btn').addEventListener('click',function(e){
     }},
   ]);
 });
-document.getElementById('p-resamp').addEventListener('input',function(){window.SM.setResamplePts(parseInt(this.value));});
-document.getElementById('p-step').addEventListener('change',function(){window.SM.setTweenStep(this.value);});
+document.getElementById('p-resamp').addEventListener('input',function(){var v=parseInt(this.value);if(window.NemoNativeTweenUI)window.NemoNativeTweenUI.setPanel(window,'resamplePts',v);else window.SM.setResamplePts(v);});
+document.getElementById('p-step').addEventListener('change',function(){if(window.NemoNativeTweenUI)window.NemoNativeTweenUI.setPanel(window,'tweenStep',this.value);else window.SM.setTweenStep(this.value);});
 document.getElementById('p-skipmanual').addEventListener('change',function(){state.tweenSkipManual=this.checked;});
 document.getElementById('p-harmonize-tween').addEventListener('change',function(){state.tweenHarmonizeEdits=this.checked;});
-document.getElementById('btn-tw').addEventListener('click',function(){window.SM.generateTweens();});
+document.getElementById('btn-tw').addEventListener('click',function(){(window.NemoNativeTweenUI?window.NemoNativeTweenUI.entry(window):window.SM.generateTweens());});
 document.getElementById('btn-os').addEventListener('click',function(){window.SM.toggleOnion();});
 document.getElementById('btn-ghost-all').addEventListener('click',function(){window.SM.toggleGhostAll();});
 document.getElementById('btn-bake-cache').addEventListener('click',function(){manualBakeCache();});

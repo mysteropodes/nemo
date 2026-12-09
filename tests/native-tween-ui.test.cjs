@@ -375,9 +375,9 @@ test('outside native mode the baseline path is unchanged: the legacy gate decide
 test('every Tween UI entry point calls the routed functions', () => {
   const timeline = read('timeline.js');
   assert.match(timeline, /generateTweens:generateTweens/);
-  assert.match(timeline, /getElementById\('btn-tw'\)\.addEventListener\('click',function\(\)\{window\.SM\.generateTweens\(\);\}\)/);
-  assert.match(timeline, /ctxRegenerateTween'\),shortcut:'T',action:function\(\)\{window\.SM\.generateTweens\(\);\}/);
-  assert.match(timeline, /case'cmdTween':window\.SM\.generateTweens\(\)/);
+  assert.match(timeline, /getElementById\('btn-tw'\)\.addEventListener\('click',function\(\)\{\(window\.NemoNativeTweenUI\?window\.NemoNativeTweenUI\.entry\(window\):window\.SM\.generateTweens\(\)\);\}\)/);
+  assert.match(timeline, /ctxRegenerateTween'\),shortcut:'T',action:function\(\)\{\(window\.NemoNativeTweenUI\?window\.NemoNativeTweenUI\.entry\(window\):window\.SM\.generateTweens\(\)\);\}/);
+  assert.match(timeline, /case'cmdTween':\(window\.NemoNativeTweenUI\?window\.NemoNativeTweenUI\.entry\(window\):window\.SM\.generateTweens\(\)\);return;/);
   assert.match(timeline, /function onTweenPairCurveChanged\(li,fA\)\{\n[^\n]*\n  var nativeCurve=window\.NemoNativeTweenUI&&window\.NemoNativeTweenUI\.pairCurve\(window,li,fA\);\n  if\(nativeCurve\)return nativeCurve;/);
   const tweens = read('tweens.js');
   assert.match(tweens, /function generateTweens\(explicitRestrictTo,skipUndo\)\{\n[^\n]*\n  var nativeTween=window\.NemoNativeTweenUI&&window\.NemoNativeTweenUI\.generate\(window,explicitRestrictTo,skipUndo\);\n  if\(nativeTween\)return nativeTween;\n  if\(!n20AllowLegacyWrite/);

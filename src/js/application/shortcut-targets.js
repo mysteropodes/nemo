@@ -20,8 +20,8 @@
     cmdPrevKey:UI,cmdNextKey:UI,cmdPrevFrame:UI,cmdNextFrame:UI,cmdGoStart:UI,cmdGoEnd:UI,
     // native-frame-edit-desktop.js shortcut() owns these frame edits.
     cmdInsertFrame:NATIVE,cmdInsertKey:NATIVE,cmdInsertBlankKey:NATIVE,cmdDuplicateKey:NATIVE,cmdExtendExposure:NATIVE,
-    // generateTweens is a legacy writer; tween generation has no native route yet.
-    cmdTween:off('Generating tweens is unavailable in native Nemo.'),
+    // generateTweens routes to the native tween command (native-object-tween-ui.js generate, #2358) and never reaches the legacy writer.
+    cmdTween:NATIVE,
     // flipPreview browses through the native frame navigator (native-flip-preview.js); resetView uses the native viewport navigation first.
     cmdFlipPreview:NATIVE,cmdResetView:UI,
     // native-layer-row-ui.js shortcut() opens the in-place name field of the active layer; its Enter commits layer.rename.
