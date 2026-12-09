@@ -8,8 +8,9 @@
 //! folded in with the SAME operation, and an empty accumulator ends the walk
 //! with an empty result. It also implements the `CombineFold` port of the
 //! combine plan (L02-B) so nested combined children stay ONE operand with all
-//! their pieces, and it builds the island rings (module `ring`), refits them
-//! (module `fit`), bakes element Motion (module `bake`) and plans the document
+//! their pieces, and it builds the island rings (module `ring`; the `simplify`
+//! refit of module `fit` runs only where the baseline's did, never on a
+//! provider result of the eraser, the boolean tools or Flatten), bakes element Motion (module `bake`) and plans the document
 //! edits (module `plan`).
 //!
 //! Deliberate, reported differences from the baseline: result order is a

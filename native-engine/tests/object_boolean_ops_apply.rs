@@ -192,6 +192,45 @@ fn a_unite_of_two_discs_keeps_the_exact_polygon_with_its_anchors_inside_the_unio
     }));
 }
 
+/// The baseline Path has no anchor cap; a native record stores 2..=256. Two r=400 220-gons unite into one
+/// ring of ~300 vertices: it is stored thinned (vertices dropped within a fraction of a document unit, none
+/// moved, no curve), not refused.
+#[test]
+fn a_unite_of_two_large_discs_is_stored_within_the_anchor_cap() {
+    let doc = document(
+        2,
+        vec![
+            legacy("L0", "a", 0, &ngon(500.0, 500.0, 400.0, 220), RED),
+            legacy("L0", "b", 0, &ngon(900.0, 500.0, 400.0, 220), BLUE),
+        ],
+        None,
+        None,
+    );
+    let mut owner = owner_of(&doc);
+    let unite = op_payload("unite", "L0", 0, &["a", "b"]);
+    assert_eq!(apply(&mut owner, "apply", &unite), Ok(true));
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["b"]);
+    let segments = records[0]["geometry"]["segments"].as_array().unwrap();
+    assert_eq!(segments.len(), 256);
+    assert!(segments
+        .iter()
+        .all(|s| s["handleIn"] == json!({"x":0.0,"y":0.0})
+            && s["handleOut"] == json!({"x":0.0,"y":0.0})));
+    // every kept anchor is a vertex of one disc (or their crossing on x = 700)
+    let ring = ring_points(&records[0]);
+    assert!(ring.iter().all(|p| {
+        let on = |cx: f64| ((p[0] - cx).hypot(p[1] - 500.0) - 400.0).abs() < 1e-3;
+        on(500.0) || on(900.0) || (p[0] - 700.0).abs() < 1e-3
+    }));
+    // the area is the union's to a tenth of a percent: two discs minus their lens (r = 400, centres 400 apart)
+    let disc: Vec<[f64; 2]> = ngon(500.0, 500.0, 400.0, 220).iter().map(|p| [p.0, p.1]).collect();
+    let lens = 2.0 * 160_000.0 * 0.5f64.acos() - 200.0 * 480_000.0f64.sqrt();
+    let exact = 2.0 * shoelace(&disc).abs() - lens;
+    let area = shoelace(&ring).abs();
+    assert!((area - exact).abs() < 1e-3 * exact, "area {area} vs {exact}");
+}
+
 /// A donut whose slit ring has 150 + 150 anchors plus the slit (302): stored at the cap, the slit intact.
 #[test]
 fn a_dense_donut_is_stored_within_the_anchor_cap_with_its_hole() {

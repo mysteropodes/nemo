@@ -60,8 +60,8 @@ fn actual_frame_bounds(o: &NativeObjectHistory, frame: u32) -> Vec<[f64; 4]> {
 
 #[cfg(feature = "compositor")]
 fn original_static_fold_bounds(first_offset: f64, second_offset: f64) -> Vec<[f64; 4]> {
-    // Literal equivalent through the ORIGINAL supplied-port path, including
-    // its separate Path#simplify(2.5) refit; do not invent sharp corners.
+    // Literal equivalent through the ORIGINAL supplied-port path: the same
+    // exact polygon (Flatten does not refit); do not invent coordinates.
     let mut source = document(json!({"property":"position","static":[0,0]}));
     source.as_object_mut().unwrap().remove("propertyHolders");
     for (record, offset) in source["objects"]
