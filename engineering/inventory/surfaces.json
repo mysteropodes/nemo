@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "36d77ef84fb3004d9aeacffd4da93629311e65d0",
-  "describe": "36d77ef84"
+  "head": "2e744198613879ede8112dc44ed6c0415a856f35",
+  "describe": "2e744198"
  },
- "inputsDigest": "e7501268b972348d0b50a58147649451262360080cdcf08e0d9477754a79995c",
+ "inputsDigest": "c08c75c8a35293e0309db746ee147aa58ad2518f08c6ef0943b05571634acdad",
  "states": [
   "inventoried",
   "characterized",
@@ -2466,7 +2466,7 @@
    "capability": "history",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:734 initStartScreen()"
+    "src/js/project.js:733 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3331,7 +3331,7 @@
    "capability": "new",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:731 initStartScreen()"
+    "src/js/project.js:730 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3408,7 +3408,7 @@
    "capability": "open",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:730 initStartScreen()"
+    "src/js/project.js:729 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4677,7 +4677,7 @@
    "capability": "save",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:728 initStartScreen()"
+    "src/js/project.js:727 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4717,7 +4717,7 @@
    "capability": "saveas",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:729 initStartScreen()"
+    "src/js/project.js:728 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4872,7 +4872,7 @@
     "via": "variable b",
     "references": [
      "src/js/adapters/native-component-layer-edit.js:164 shy()",
-     "src/js/adapters/native-object-ui.js:375 setShyMode()",
+     "src/js/adapters/native-object-ui.js:373 setShyMode()",
      "src/js/motion.js:13217 setAppMode()",
      "src/js/timeline.js:1069 toggleLayerShy()"
     ]
@@ -7878,7 +7878,7 @@
    "capability": "file input",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:735 initStartScreen()"
+    "src/js/project.js:734 initStartScreen()"
    ],
    "events": [
     "change"
@@ -10015,7 +10015,7 @@
     "functionsVisited": 27,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-ui.js:321 renderNativeObjectUiMetadata()"
+     "src/js/adapters/native-object-ui.js:319 renderNativeObjectUiMetadata()"
     ]
    },
    "fixtures": [
@@ -14782,7 +14782,7 @@
    "capability": "New project (new tab)",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:661"
+    "src/js/project.js:660"
    ],
    "events": [
     "click"
@@ -14813,7 +14813,7 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:140 render()",
-     "src/js/project.js:661",
+     "src/js/project.js:660",
      "src/js/timeline.js:9021 action()"
     ]
    },
@@ -16520,7 +16520,7 @@
     "functionsVisited": 5,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-ui.js:310 renderNativeObjectUiMetadata()",
+     "src/js/adapters/native-object-ui.js:308 renderNativeObjectUiMetadata()",
      "src/js/app.js:5100 syncInput()",
      "src/js/timeline.js:247 updatePlayhead()",
      "src/js/timeline.js:2691 updateUI()"
