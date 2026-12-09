@@ -35,6 +35,49 @@
           }
         }
       }
+    },
+    "ExportLottieBeginPayload": {
+      "order": 387,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "documentSnapshotId",
+          "contextId",
+          "outputHandle",
+          "range"
+        ],
+        "properties": {
+          "documentSnapshotId": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "contextId": {
+            "const": "scene-root"
+          },
+          "outputHandle": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "$ref": "#/$defs/ObjectFrame"
+              },
+              "end": {
+                "$ref": "#/$defs/ObjectFrame"
+              }
+            }
+          },
+          "includeShadowGuides": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "requests": [
@@ -71,6 +114,49 @@
                 "enum": [
                   "job.export.svg.status",
                   "job.export.svg.cancel"
+                ]
+              },
+              "payload": {
+                "$ref": "#/$defs/JobIdPayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 151,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "job.export.lottie.begin"
+              },
+              "payload": {
+                "$ref": "#/$defs/ExportLottieBeginPayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 152,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/ForbiddenRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "job.export.lottie.status",
+                  "job.export.lottie.cancel"
                 ]
               },
               "payload": {
