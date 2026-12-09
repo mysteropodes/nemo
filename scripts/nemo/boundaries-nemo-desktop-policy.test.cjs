@@ -256,9 +256,10 @@ test('temporal preview and export require the precise owner-controlled exposure 
     .concat('object_frame_packet::prepare_object_frame');
   const result = R.checkRustCrate(profile, denied, { root: ROOT });
   assert.equal(result.ok, false);
-  assert.equal(result.violations.length, 2, JSON.stringify(result.violations));
+  assert.equal(result.violations.length, 3, JSON.stringify(result.violations));
   assert.ok(result.violations.every((violation) => violation.rule === 'private-port-access'
     && violation.module === moduleId && violation.detail.path === item));
   assert.deepEqual(result.violations.map((violation) => violation.file).sort(),
-    ['src-tauri/src/native_object_export.rs', 'src-tauri/src/native_object_preview_prepare.rs']);
+    ['src-tauri/src/native_object_export.rs', 'src-tauri/src/native_object_lottie_export.rs',
+      'src-tauri/src/native_object_preview_prepare.rs']);
 });
