@@ -151,7 +151,7 @@ fn a_bite_through_the_middle_keeps_the_hole_as_a_slit_in_one_ring() {
 }
 
 #[test]
-fn a_unite_of_two_discs_is_refit_to_curves_keeping_its_anchors_inside_the_union() {
+fn a_unite_of_two_discs_keeps_the_exact_polygon_with_its_anchors_inside_the_union() {
     let doc = document(
         1,
         vec![
@@ -171,17 +171,18 @@ fn a_unite_of_two_discs_is_refit_to_curves_keeping_its_anchors_inside_the_union(
     let records = frame_records(&state(&owner), "L0", 0);
     assert_eq!(ids_of(&records), ["b"]);
     let segments = records[0]["geometry"]["segments"].as_array().unwrap();
+    // The pinned WASM provider returns closed rings with their first point repeated, so the baseline keeps
+    // that revisit and never refits (`_eraseDegenerateSelfLoops`): every source vertex on the outline stays.
     assert!(
-        segments.len() < 40 && segments.len() >= 3,
-        "refit reduces anchors: {}",
+        segments.len() > 24,
+        "no refit, the anchors stay: {}",
         segments.len()
     );
     assert!(segments
         .iter()
-        .any(|s| s["handleOut"] != json!({"x":0.0,"y":0.0})));
-    // The refit is sensitive to the ring start vertex, which comes from the provider, so no refit area is
-    // pinned. Start-independent invariant: every anchor is a vertex of the union, inside its exact bounds
-    // (10, 10)..(130, 90).
+        .all(|s| s["handleIn"] == json!({"x":0.0,"y":0.0})
+            && s["handleOut"] == json!({"x":0.0,"y":0.0})));
+    // Every anchor is a vertex of the union, inside its exact bounds (10, 10)..(130, 90).
     assert!(segments.iter().all(|s| {
         let (x, y) = (
             s["point"]["x"].as_f64().unwrap(),
@@ -213,7 +214,8 @@ fn intersect_of_overlapping_squares_leaves_the_overlap_with_the_style_id() {
     assert_eq!(ids_of(&records), ["b"]);
     assert_eq!(records[0]["fill"], paint(BLUE));
     let anchors = ring_points(&records[0]);
-    // refit anchors are source vertices: all inside the overlap square 50..100
+    // the exact overlap square 50..100
+    assert_eq!(anchors.len(), 4);
     assert!(anchors
         .iter()
         .all(|p| p[0] > 49.999 && p[0] < 100.001 && p[1] > 49.999 && p[1] < 100.001));
@@ -325,4 +327,51 @@ fn a_single_path_result_keeps_the_style_sources_stroke_style_and_split_islands_d
             (Value::Null, json!(1.0), json!("butt"), json!("miter"))
         );
     }
+}
+
+/// Parity: baseline `booleanOp` runs through the pinned WASM `boolean_op_multi`, whose rings come back
+/// closed with their first point repeated, so `_eraseDegenerateSelfLoops` keeps that whole-area revisit
+/// and never reaches `simplify(2.5)`. A corner notch cut from a rectangle stays the exact L polygon.
+#[test]
+fn a_corner_subtract_from_a_rectangle_keeps_the_exact_straight_polygon() {
+    let doc = document(
+        1,
+        vec![
+            legacy("L0", "a", 0, &rect(100.0, 100.0, 400.0, 300.0), RED),
+            legacy("L0", "b", 0, &rect(400.0, 50.0, 200.0, 200.0), BLUE),
+        ],
+        None,
+        None,
+    );
+    let mut owner = owner_of(&doc);
+    apply(
+        &mut owner,
+        "apply",
+        &op_payload("subtract", "L0", 0, &["a", "b"]),
+    )
+    .unwrap();
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["b"]);
+    let ring = ring_points(&records[0]);
+    assert_eq!(ring.len(), 6, "the L polygon, not a refit: {ring:?}");
+    for c in [
+        [100.0, 100.0],
+        [400.0, 100.0],
+        [400.0, 250.0],
+        [500.0, 250.0],
+        [500.0, 400.0],
+        [100.0, 400.0],
+    ] {
+        assert!(
+            ring.iter().any(|p| (p[0] - c[0]).hypot(p[1] - c[1]) <= 1e-6),
+            "corner {c:?} lost: {ring:?}"
+        );
+    }
+    assert!(near(shoelace(&ring).abs(), 400.0 * 300.0 - 100.0 * 150.0));
+    assert!(records[0]["geometry"]["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s["handleIn"] == json!({"x":0.0,"y":0.0})
+            && s["handleOut"] == json!({"x":0.0,"y":0.0})));
 }

@@ -383,7 +383,10 @@ fn plan_op(
         return Err(PlanError::EmptyResult);
     }
     admit_polygons(&folded).map_err(PlanError::Topology)?;
-    let islands = flatten_polygons(&folded, false).map_err(PlanError::Topology)?;
+    // Baseline `booleanOp` folds through the pinned WASM `boolean_op_multi`, whose rings come back closed with
+    // their first point repeated: `_eraseDegenerateSelfLoops` keeps that whole-area revisit and never reaches
+    // `simplify(2.5)` (same provider and reason as the eraser bite). The exact polygon is the result.
+    let islands = flatten_polygons(&folded, true).map_err(PlanError::Topology)?;
     let style_record = records[records.len() - 1];
     let mut style = result_style(style_record)?;
     // booleanOp (not Flatten) sets the style source's stroke width / cap / join on the result path itself

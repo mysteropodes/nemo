@@ -344,3 +344,37 @@ fn flattening_a_later_frame_leaves_the_earlier_one_alone() {
     // the group is stroke-level: frame 0 keeps both strokes, now outside any group
     assert_eq!(after["layers"][0]["groups"]["members"], json!([]));
 }
+
+/// Parity: `flattenGroup` folds through the same WASM provider as `booleanOp` (closed rings, first point
+/// repeated), so the baked single outline is the exact polygon, never a `simplify(2.5)` refit.
+#[test]
+fn a_flattened_union_of_overlapping_squares_keeps_the_exact_straight_polygon() {
+    let doc = document(
+        1,
+        vec![
+            legacy("L0", "s1", 0, &square(0.0, 0.0, 100.0), RED),
+            legacy("L0", "s2", 0, &square(50.0, 50.0, 100.0), BLUE),
+        ],
+        Some(table(
+            vec![entry("g", "unite", None, &["s1", "s2"])],
+            tags(&[("s1", "g"), ("s2", "g")]),
+        )),
+        None,
+    );
+    let mut owner = owner_of(&doc);
+    assert_eq!(
+        apply(&mut owner, "flatten", &flatten("L0", 0, "g")),
+        Ok(true)
+    );
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["s2"]);
+    let ring = ring_points(&records[0]);
+    assert_eq!(ring.len(), 8, "the exact union outline: {ring:?}");
+    assert!(near(shoelace(&ring).abs(), 17_500.0));
+    assert!(records[0]["geometry"]["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s["handleIn"] == json!({"x":0.0,"y":0.0})
+            && s["handleOut"] == json!({"x":0.0,"y":0.0})));
+}
