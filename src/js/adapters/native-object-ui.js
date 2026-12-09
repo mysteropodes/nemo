@@ -46,6 +46,7 @@
     if(!prior.motion){prior.motion={section:section,body:body,header:header,children:Array.from(body.childNodes||body.children),hidden:section.hidden,display:section.style.display};body.replaceChildren();}
     section.hidden=false;section.style.display='';
     if(surface.paint(ports,body,header)!==true){retireMotion(root);prior.notice.textContent='Native Motion property metadata is unavailable.';}
+    else prior.notice.hidden=true; // the Motion editor owns the section now; the placeholder would contradict an editable panel
   }
   function routeMotionShortcut(root,key,shift){
     if(!paintMotionInspector(root))return false;var surface=motionSurfaces.get(root);if(!surface)return false;
