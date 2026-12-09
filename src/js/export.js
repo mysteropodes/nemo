@@ -412,6 +412,7 @@ function exportTempDirPath(){
 }
 function pad4(n){var s=''+n;while(s.length<4)s='0'+s;return s;}
 async function exportMP4ToPath(outPath,opts){
+  var blockedMp4=exportNativeUnavailable('MP4 video');if(blockedMp4)return blockedMp4;
   var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var tmp=exportTempDirPath?await exportTempDirPath():null;
   var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
@@ -1217,6 +1218,7 @@ async function exportSVGSequenceToDir(dir,opts){
   return await exportMainSvgWorkflow().toDir(dir,opts);
 }
 async function exportGIFToPath(outPath,opts){
+  var bGifPath=exportNativeUnavailable('GIF');if(bGifPath)return bGifPath;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportGifBrowser.'};
   var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var tmp=exportTempDirPath?await exportTempDirPath():null;
@@ -1229,6 +1231,7 @@ async function exportGIFToPath(outPath,opts){
   return{ok:true,path:outPath};
 }
 async function exportProResToPath(outPath,opts){
+  var blockedProRes=exportNativeUnavailable('ProRes video');if(blockedProRes)return blockedProRes;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
   var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var alpha=!!(opts&&opts.alpha);
@@ -1305,6 +1308,7 @@ window.SMExport={
   },
 
   exportGIF:async function(opts){
+    var bGif=exportNativeUnavailable('GIF');if(bGif)return bGif;
     if(!exportTauriAvailable())return exportGifBrowser(opts);
     var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
     var outPath=await exportPickSaveFile('Exporter en GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
@@ -1320,6 +1324,7 @@ window.SMExport={
   },
 
   exportMP4:async function(opts){
+    var bMp4=exportNativeUnavailable('MP4 video');if(bMp4)return bMp4;
     if(!exportTauriAvailable())return exportVideoBrowser(opts);
     var outPath=await exportPickSaveFile('Exporter en MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
     if(!outPath)return{cancelled:true};
@@ -1342,6 +1347,7 @@ window.SMExport={
   },
 
   exportProRes:async function(opts){
+    var bPro=exportNativeUnavailable('ProRes video');if(bPro)return bPro;
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
     var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
     var alpha=!!(opts&&opts.alpha);
