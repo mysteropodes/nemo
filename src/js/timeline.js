@@ -11496,6 +11496,10 @@ window.updateCombinePanel=updateCombinePanel;
 
 setInterval(function(){
   if(state.playing)return;
+  // A native OBJECT project has its own Rust-side crash-recovery writer (adapters/native-object-recovery.js, #2360) and
+  // no JSON to persist here; this tick only warned every 30 s (Mac trial 7d8d0e32). Native opacity projects still autosave below.
+  try{var objectProject=window.NemoNativeObjectProject&&window.NemoNativeObjectProject.desktop(window);
+    if(objectProject&&typeof objectProject.isActive==='function'&&objectProject.isActive()===true)return {status:'native-recovery'};}catch(_){}
   var json;
   try{
     // Project Save and timed autosave share the same fail-closed desktop admission.
