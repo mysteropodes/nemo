@@ -369,7 +369,7 @@ test('the closed schema and the contract accept and refuse the same compositing 
   }
 });
 
-test('panel hooks: parameter edits send one stack edit, keyed parameters and keying report unavailable, and no native project answers false', async () => {
+test('panel hooks: a parameter edit sends one stack edit, a keyed parameter takes a key at the current frame, and no native project answers false', async () => {
   const p = panelHarness();
   const hooks = Compositing.panel(p.context);
   const keyed = (eff, key) => !!(eff.keys && eff.keys[key]);
@@ -380,17 +380,127 @@ test('panel hooks: parameter edits send one stack edit, keyed parameters and key
   assert.equal(p.sent[0].payload.effects[0].p1, 8);
   assert.equal(hooks.param(1, 'p1', 8, keyed), true, 'a keyed parameter is claimed by the native path');
   await settle();
-  assert.equal(p.sent.length, 1, 'but nothing is written');
-  assert.deepEqual(p.toasts, ['Keyed effect parameters are not available on native projects yet.']);
-  assert.equal(hooks.keyed(), true);
-  const none = Compositing.panel({ state: { activeLayerIdx: 0 }, NemoNativeObjectProject: { desktop: () => null } });
+  assert.equal(p.sent.length, 2, 'and written as ONE stack edit');
+  assert.equal(p.sent[1].payload.effects[1].p1, 0.5, 'the static value stays');
+  assert.deepEqual(plain(p.sent[1].payload.effects[1].keys.p1.keys), [{ frame: 0, v: [1] },
+    { frame: 2, v: [8], curvePoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }], hOut: [0, 0], hIn: [0, 0] }], 'a key at the current frame, in frame order, the stored key untouched');
+  assert.deepEqual(plain(p.sent[1].payload.effects[0]), BLUR, 'the other effect rides along');
+  assert.deepEqual(p.toasts, []);
+  const none = Compositing.panel({ state: { activeLayerIdx: 0, currentFrame: 0 }, NemoNativeObjectProject: { desktop: () => null } });
   assert.equal(none.on(), false);
   assert.equal(none.stack(), null);
   assert.equal(none.add('blur', [0, 0, 0, 0, 0, 0, 0, 0]), false);
   assert.equal(none.toggle(0), false);
   assert.equal(none.remove(0), false);
-  assert.equal(none.keyed(), false);
+  assert.equal(none.keying(0, 'p1', () => 0), false);
+  assert.equal(none.keyHere(0, 'p1', () => 0), false);
   assert.equal(none.param(0, 'p1', 1, keyed), false);
+});
+
+// #2372 keyed effect parameters: the REAL effects-panel.js controls (stopwatch, key navigator, value field) over the real adapter. The legacy
+// rows throw on any write and pushUndo / saveActiveLayerFrame / renderNow throw, so each gesture below is the native stack edit or nothing.
+const FX_KEYED = { type: 'blur', enabled: true, p1: 4, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0, p7: 0, p8: 0,
+  keys: { p1: { keys: [{ frame: 0, v: [2], curvePoints: [{ x: 0, y: 0 }, { x: 0.5, y: 0.9 }, { x: 1, y: 1 }], hOut: [0, 0], hIn: [0, 0] }, { frame: 10, v: [12], curvePoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }], hOut: [0, 0], hIn: [0, 0] }] } } };
+const DEFAULT_KEY = (frame, value) => ({ frame, v: [value], curvePoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }], hOut: [0, 0], hIn: [0, 0] });
+function keyedPanel(effects, options) {
+  const p = panelHarness(Object.assign({ layers: [{ layerUid: 'L-fx', name: 'Fx', visible: true, effects }] }, options));
+  // A linear evaluator stands in for SMMotion.evalTrack (a pure reader); the default curve is the app's.
+  p.context.SMMotion = { DEFAULT_CURVE: () => [{ x: 0, y: 0 }, { x: 1, y: 1 }], evalTrack(track, frame, fallback) {
+    const k = track.keys; if (!k.length) return fallback;
+    if (frame <= k[0].frame) return k[0].v[0];
+    for (let i = 1; i < k.length; i += 1) if (frame <= k[i].frame) return k[i - 1].v[0] + (k[i].v[0] - k[i - 1].v[0]) * (frame - k[i - 1].frame) / (k[i].frame - k[i - 1].frame);
+    return k[k.length - 1].v[0];
+  } };
+  p.context.updateEffectsPanel();
+  p.list().children[0].events.click({ stopPropagation() {}, target: p.list().children[0] });
+  // After the expand the list is [row, params]; the first parameter line is p1: [stopwatch, label, input, unit, (navigator)].
+  const line = () => p.list().children.find((c) => c.className === 'fx-row-params').children[0];
+  return Object.assign(p, { line, stopwatch: () => line().children[0], input: () => line().children[2], nav: () => line().children[4] });
+}
+const click = (el) => el.events.click({ stopPropagation() {} });
+
+test('keyed effect parameters on native: the stopwatch turns keying on with ONE key holding the static value at the current frame', async () => {
+  const p = keyedPanel([BLUR]);
+  assert.equal(p.stopwatch().className.includes(' on'), false);
+  assert.equal(p.nav(), undefined, 'no navigator before the parameter is keyed');
+  click(p.stopwatch());
+  await settle();
+  assert.equal(p.sent.length, 1, 'one native edit');
+  assert.equal(p.sent[0].operation, OP);
+  assert.deepEqual(plain(p.sent[0].payload), { command: 'object.layer.compositing.edit', layerUid: 'L-fx', edit: 'effects',
+    effects: [Object.assign({}, BLUR, { keys: { p1: { keys: [DEFAULT_KEY(2, 4)] } } })] });
+  assert.doesNotThrow(() => Contract.payload(OP, plain(p.sent[0].payload)));
+  assert.deepEqual(p.toasts, []);
+});
+
+test('keyed effect parameters on native: the panel shows the animated value, and the stopwatch off freezes it and removes the track', async () => {
+  const p = keyedPanel([FX_KEYED]);
+  assert.equal(p.stopwatch().className.includes(' on'), true);
+  assert.equal(Number(p.input().value), 4, 'the value at frame 2 between the keys 2@0 and 12@10');
+  assert.equal(p.nav().children[3].textContent, 2, 'the navigator counts the stored keys');
+  click(p.stopwatch());
+  await settle();
+  assert.equal(p.sent.length, 1);
+  const sent = plain(p.sent[0].payload.effects[0]);
+  assert.equal(sent.p1, 4, 'frozen at the value the animation shows at the current frame');
+  assert.deepEqual(sent.keys, {}, 'the track is gone (baseline: delete eff.keys[key])');
+});
+
+test('keyed effect parameters on native: the navigator adds a key at the playhead, removes the one under it and collapses the last key to its value', async () => {
+  const p = keyedPanel([FX_KEYED]);
+  click(p.nav().children[1]);
+  await settle();
+  assert.deepEqual(plain(p.sent[0].payload.effects[0].keys.p1.keys), [FX_KEYED.keys.p1.keys[0], DEFAULT_KEY(2, 4), FX_KEYED.keys.p1.keys[1]], 'no key at frame 2: one is added holding the shown value');
+  const on = keyedPanel([FX_KEYED]);
+  on.state.currentFrame = 10;
+  on.context.updateEffectsPanel();
+  click(on.nav().children[1]);
+  await settle();
+  assert.deepEqual(plain(on.sent[0].payload.effects[0].keys.p1.keys), [FX_KEYED.keys.p1.keys[0]], 'the key under the playhead is removed');
+  assert.equal(on.sent[0].payload.effects[0].p1, 4, 'the static value is untouched while keys remain');
+  const last = keyedPanel([Object.assign({}, BLUR, { keys: { p1: { keys: [DEFAULT_KEY(2, 9)] } } })]);
+  click(last.nav().children[1]);
+  await settle();
+  assert.equal(last.sent.length, 1);
+  assert.equal(last.sent[0].payload.effects[0].p1, 9, 'the last key collapses to a static value');
+  assert.deepEqual(plain(last.sent[0].payload.effects[0].keys), {});
+});
+
+test('keyed effect parameters on native: the value field writes a key at the current frame and keeps the ease of a key already there', async () => {
+  const p = keyedPanel([FX_KEYED]);
+  const input = p.input();
+  input.value = '7'; input.events.input.call(input);
+  await settle();
+  assert.equal(p.sent.length, 1);
+  assert.deepEqual(plain(p.sent[0].payload.effects[0].keys.p1.keys), [FX_KEYED.keys.p1.keys[0], DEFAULT_KEY(2, 7), FX_KEYED.keys.p1.keys[1]]);
+  assert.equal(p.sent[0].payload.effects[0].p1, 4, 'the static value is not the one edited');
+  const at0 = keyedPanel([FX_KEYED]);
+  at0.state.currentFrame = 0;
+  at0.context.updateEffectsPanel();
+  const field = at0.input();
+  field.value = '5'; field.events.input.call(field);
+  await settle();
+  assert.deepEqual(plain(at0.sent[0].payload.effects[0].keys.p1.keys[0]), Object.assign({}, FX_KEYED.keys.p1.keys[0], { v: [5] }), 'only the value changes: the stored ease stays');
+  assert.equal(at0.sent[0].payload.effects[0].keys.p1.keys.length, 2);
+});
+
+test('keyed effect parameters on native: a refusal, a full key track and a missing value say so, with no legacy write', async () => {
+  const refused = keyedPanel([BLUR], { refuse: 'stale_revision' });
+  click(refused.stopwatch());
+  await settle();
+  assert.deepEqual(refused.toasts, ['Native effect stack command was refused.']);
+  const many = Object.assign({}, BLUR, { keys: { p1: { keys: Array.from({ length: 22 }, (_, i) => DEFAULT_KEY(i + 3, i)) } } });
+  assert.ok(JSON.stringify(many.keys).length <= 2048);
+  const full = keyedPanel([many]);
+  click(full.nav().children[1]);
+  await settle();
+  assert.equal(full.sent.length, 0, 'nothing is sent past the contract bound of one effect\'s key tracks');
+  assert.deepEqual(full.toasts, ['No room for more keys on this effect.']);
+  const blank = keyedPanel([{ type: 'blur', enabled: true }]);
+  click(blank.stopwatch());
+  await settle();
+  assert.equal(blank.sent.length, 0);
+  assert.deepEqual(blank.toasts, ['This effect parameter has no value to key.']);
 });
 
 // #2257: the hold-only blend keys (the Blend stopwatch of the baseline Motion row) are three more edits of the same

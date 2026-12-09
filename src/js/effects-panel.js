@@ -530,7 +530,7 @@
   // freezes the value the animation had reached rather than snapping back to
   // whatever the static field last held.
   function toggleParamKeying(idx, key) {
-    if (nfx().keyed()) return;
+    if (nfx().keying(idx, key, paramValueAt)) return;
     var t = effectsTarget(); if (!t || !t.obj.effects || !t.obj.effects[idx]) return;
     var eff = t.obj.effects[idx];
     pushUndo();
@@ -569,7 +569,7 @@
     return best !== null;
   }
   function toggleKeyHere(idx, key) {
-    if (nfx().keyed()) return;
+    if (nfx().keyHere(idx, key, paramValueAt)) return;
     var t = effectsTarget(); if (!t || !t.obj.effects || !t.obj.effects[idx]) return;
     var eff = t.obj.effects[idx];
     if (!paramKeyed(eff, key)) return;

@@ -14,7 +14,7 @@
   else root.NemoNativeObjectLayerCompositing = api;
 }(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract) {
   'use strict';
-  const LIMIT = 4096, MAX_EFFECTS = 32;
+  const LIMIT = 4096, MAX_EFFECTS = 32, MAX_KEY_BYTES = 2048;
   // The read model lists a stack only up to the request bound (engine EFFECTS_ROW_BYTES = 4096); an edit may leave behind at most
   // LIMIT - 256 encoded bytes (the request envelope is <= ~215), so an accepted edit can never make its own stack unreadable.
   const MAX_STACK_BYTES = LIMIT - 256;
@@ -140,10 +140,19 @@
           return stack;
         });
       },
-      // A static parameter value (p1..p8) of one effect; keyed parameters have their own tracks and are not written here.
+      // A static parameter value (p1..p8) of one effect; a keyed parameter's field edit is a key (panel hook `param`).
       setEffectParam(index, at, key, value) {
         if (!/^p[1-8]$/.test(key) || typeof value !== 'number' || !Number.isFinite(value)) return Promise.reject(fault('invalid_request', 'Invalid effect parameter', { reason: 'local_validation' }));
         return stackEdit(index, (stack) => { if (!stack[at]) throw fault('not_found', 'No such effect', { reason: 'effect_missing' }); stack[at][key] = value; return stack; });
+      },
+      // #2372 keyed effect parameters (baseline effects-panel.js toggleParamKeying / toggleKeyHere / setParam @1065e9d8): a parameter's key track is
+      // a member of its effect (`keys.pN = {keys: [...]}`, the shape the engine stores and samples), so each gesture is ONE stack edit like any other,
+      // read from the pinned row when the request is built. `change(effect)` mutates the copy of the effect at `at`.
+      editEffect(index, at, change) {
+        return stackEdit(index, (stack) => { if (!stack[at]) throw fault('not_found', 'No such effect', { reason: 'effect_missing' }); change(stack[at]);
+          // The contract bounds one effect's key tracks (2048 bytes): refused here by name, never as an anonymous transport refusal.
+          if (stack[at].keys && JSON.stringify(stack[at].keys).length > MAX_KEY_BYTES) throw fault('invalid_request', 'The effect key tracks would be too large to store', { reason: 'effect_keys_bytes' });
+          return stack; });
       },
       setEffects(index, stack) { return stackEdit(index, () => copy(stack)); },
     });
@@ -157,7 +166,7 @@
   }
   // The effects panel's native hooks (src/js/effects-panel.js). Each action is ONE native compositing edit; the panel is
   // re-rendered from the confirmed project info afterwards. Every hook answers false when no native project is active, so
-  // the caller keeps its legacy path; per-element effects and keyed parameters have no native owner and report unavailable.
+  // the caller keeps its legacy path; per-element effects have no native owner and report unavailable. Keyed parameters are stack edits too.
   const panels = new WeakMap();
   function panel(host) {
     if (panels.has(host)) return panels.get(host);
@@ -167,7 +176,23 @@
     const redraw = () => { try { if (typeof host.updateEffectsPanel === 'function') host.updateEffectsPanel(); } catch (_) { /* presentation only */ } };
     function refused(error) {
       const why = error && error.reason;
-      toast(why === 'effects_oversize' ? 'This effect stack is too large to edit natively.' : why === 'effects_bound' || why === 'effects_bytes' ? 'No room for more effects: this layer\'s effect stack is full.' : error && error.code === 'not_found' && host.SM ? host.SM.t('hsSelectLayerFirst') : 'Native effect stack command was refused.');
+      toast(why === 'effect_value' ? 'This effect parameter has no value to key.' : why === 'effect_keys_bytes' ? 'No room for more keys on this effect.' : why === 'effects_oversize' ? 'This effect stack is too large to edit natively.' : why === 'effects_bound' || why === 'effects_bytes' ? 'No room for more effects: this layer\'s effect stack is full.' : error && error.code === 'not_found' && host.SM ? host.SM.t('hsSelectLayerFirst') : 'Native effect stack command was refused.');
+    }
+    // One key of a parameter track in the baseline's own shape (effects-panel.js setParamKey): a key already at the frame keeps its ease.
+    const keyOk = (key, frame) => /^p[1-8]$/.test(key) && Number.isInteger(frame) && frame >= 0;
+    const keysOf = (effect, key) => { const t = effect && effect.keys && effect.keys[key]; return t && Array.isArray(t.keys) ? t.keys : []; };
+    function number(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw fault('invalid_request', 'The effect parameter has no value to key', { reason: 'effect_value' });
+      return value;
+    }
+    function keyAt(effect, key, frame, value) {
+      if (!effect.keys) effect.keys = {};
+      if (!effect.keys[key] || !Array.isArray(effect.keys[key].keys)) effect.keys[key] = { keys: [] };
+      const keys = effect.keys[key].keys, here = keys.find((k) => k.frame === frame);
+      if (here) { here.v = [value]; return; }
+      const curve = host.SMMotion && typeof host.SMMotion.DEFAULT_CURVE === 'function' ? host.SMMotion.DEFAULT_CURVE() : [{ x: 0, y: 0 }, { x: 1, y: 1 }];
+      keys.push({ frame, v: [value], curvePoints: copy(curve), hOut: [0, 0], hIn: [0, 0] });
+      keys.sort((a, b) => a.frame - b.frame);
     }
     function run(make, after) {
       const comp = live();
@@ -189,12 +214,40 @@
       add: (type, d, after) => run((comp, i) => comp.addEffect(i, { type, enabled: true, p1: d[0], p2: d[1], p3: d[2], p4: d[3], p5: d[4], p6: d[5], p7: d[6], p8: d[7] }), after),
       toggle: (at2) => run((comp, i) => comp.toggleEffect(i, at2)),
       remove: (at2, after) => run((comp, i) => comp.removeEffect(i, at2), after),
-      keyed() { if (!live()) return false; toast('Keyed effect parameters are not available on native projects yet.'); return true; },
+      // The stopwatch of one parameter at the current frame (baseline toggleParamKeying): off -> one key holding the static value; on -> the
+      // value the animation shows here becomes the static value and the track goes. `valueAt(effect, key, frame)` is the panel's own getter.
+      keying(at2, key, valueAt) {
+        const frame = host.state.currentFrame;
+        if (!keyOk(key, frame)) return live() !== null;
+        return run((comp, i) => comp.editEffect(i, at2, (effect) => {
+          if (keysOf(effect, key).length) { effect[key] = number(valueAt(effect, key, frame)); delete effect.keys[key]; }
+          else keyAt(effect, key, frame, number(effect[key]));
+        }));
+      },
+      // The navigator's key toggle at the current frame (baseline toggleKeyHere): a key here goes (the last one collapses the track to its
+      // value); none here -> a key holding the value the animation shows. A parameter that is not keyed is left alone.
+      keyHere(at2, key, valueAt) {
+        const comp = live(), frame = host.state.currentFrame;
+        if (!comp) return false;
+        if (!keyOk(key, frame) || !keysOf((comp.stackOf(at()) || [])[at2], key).length) return true;
+        return run((c, i) => c.editEffect(i, at2, (effect) => {
+          const keys = keysOf(effect, key), here = keys.find((k) => k.frame === frame);
+          if (!keys.length) throw fault('not_found', 'No such effect key', { reason: 'effect_missing' });
+          if (!here) keyAt(effect, key, frame, number(valueAt(effect, key, frame)));
+          else if (keys.length === 1) { effect[key] = number(here.v[0]); delete effect.keys[key]; }
+          else keys.splice(keys.indexOf(here), 1);
+        }));
+      },
+      // A parameter field edit (baseline setParam): the static value, or on a keyed parameter a key at the current frame.
       param(at2, key, value, isKeyed) {
         const comp = live();
         if (!comp) return false;
-        const effect = (comp.stackOf(at()) || [])[at2];
-        if (effect && isKeyed(effect, key)) return api.keyed();
+        const effect = (comp.stackOf(at()) || [])[at2], frame = host.state.currentFrame;
+        if (effect && isKeyed(effect, key)) {
+          if (!keyOk(key, frame) || typeof value !== 'number' || !Number.isFinite(value)) return true;
+          comp.editEffect(at(), at2, (e) => { if (keysOf(e, key).length) keyAt(e, key, frame, value); else e[key] = value; }).catch(refused);
+          return true;
+        }
         comp.setEffectParam(at(), at2, key, value).catch(refused);
         return true;
       },
