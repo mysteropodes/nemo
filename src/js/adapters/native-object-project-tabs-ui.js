@@ -19,6 +19,31 @@
   function sameView(a,b){return a.frame===b.frame&&a.activeLayerUid===b.activeLayerUid&&
     a.anchorLayerUid===b.anchorLayerUid&&a.layerUids.length===b.layerUids.length&&
     a.layerUids.every(function(uid,index){return uid===b.layerUids[index];});}
+  function confirmDiscard(root){var msg='Unsaved changes will be lost. Close the project?',tauri=root.__TAURI__;
+    try{
+      if(tauri&&tauri.dialog&&typeof tauri.dialog.ask==='function')return tauri.dialog.ask(msg,{title:'Unsaved changes',kind:'warning',okLabel:'Discard and close',cancelLabel:'Cancel'});
+      if(typeof root.confirm==='function')return Promise.resolve(root.confirm(msg));
+    }catch(_){}
+    return Promise.resolve(false);}
+  // Closing the ACTIVE tab while a second project is retained (Mac trial 7d8d0e32, point 12). The unsaved-changes prompt comes
+  // first; then the retained project is activated through the ordinary tab switch (the active one becomes the retained one) and
+  // that now-retained project is closed. The same two native steps the project lifecycle already uses after Open.
+  function closeActive(root,ports,inactive){
+    var busy=false;
+    return async function(){
+      if(busy||inactive.isBusy())return {status:'busy'};
+      var held=inactive.held();
+      if(!held){ports.notice('Closing the active project tab is unavailable in this build.');return {status:'unavailable'};}
+      busy=true;
+      try{
+        if(ports.dirty()&&(await confirmDiscard(root))!==true)return {status:'cancelled'};
+        if(inactive.held()!==held)return {status:'unavailable'};
+        var activated=await inactive.activateClick(held);
+        if(!activated||activated.status!=='activated')return activated||{status:'unavailable'};
+        return await inactive.close(inactive.held());
+      }finally{busy=false;}
+    };
+  }
   // #2381: closing the only tab. The unsaved-changes prompt comes first; the project is then released and the home screen shown.
   function closeLast(root,ports){
     var closer=null;
@@ -27,12 +52,7 @@
       if(!closer)closer=Close.create({
         native:function(){var file=ports.file();return !!file&&file.isActive();},
         current:function(){var now=ports.read();return now.tabs.length+':'+now.activeTabId;},isDirty:ports.dirty,notice:ports.notice,
-        confirmDiscard:function(){var msg='Unsaved changes will be lost. Close the project?',tauri=root.__TAURI__;
-          try{
-            if(tauri&&tauri.dialog&&typeof tauri.dialog.ask==='function')return tauri.dialog.ask(msg,{title:'Unsaved changes',kind:'warning',okLabel:'Discard and close',cancelLabel:'Cancel'});
-            if(typeof root.confirm==='function')return Promise.resolve(root.confirm(msg));
-          }catch(_){}
-          return Promise.resolve(false);},
+        confirmDiscard:function(){return confirmDiscard(root);},
         closeNative:function(){return ports.file().closeProject();},closeLegacy:ports.closeLegacy,
         finish:function(){ports.read().tabs.splice(0);ports.activateTab(null,null,'Untitled');ports.saved();ports.render();ports.showStart();}
       });
@@ -114,7 +134,7 @@
         ports.activateTab(to.id,to.path||null,to.name);ports.render();return true;
       }
     });
-    return Object.freeze(Object.assign({},inactive,{closeLast:closeLast(root,ports)}));
+    return Object.freeze(Object.assign({},inactive,{closeLast:closeLast(root,ports),closeActive:closeActive(root,ports,inactive)}));
   }
   function render(root,ports){
     var add=root.document.getElementById('project-tab-add');
