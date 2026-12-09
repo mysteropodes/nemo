@@ -412,6 +412,7 @@ function exportTempDirPath(){
 }
 function pad4(n){var s=''+n;while(s.length<4)s='0'+s;return s;}
 async function exportMP4ToPath(outPath,opts){
+  var blockedMp4=exportNativeUnavailable('MP4 video');if(blockedMp4)return blockedMp4;
   var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var tmp=exportTempDirPath?await exportTempDirPath():null;
   var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
@@ -1229,6 +1230,7 @@ async function exportGIFToPath(outPath,opts){
   return{ok:true,path:outPath};
 }
 async function exportProResToPath(outPath,opts){
+  var blockedProRes=exportNativeUnavailable('ProRes video');if(blockedProRes)return blockedProRes;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
   var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var alpha=!!(opts&&opts.alpha);
