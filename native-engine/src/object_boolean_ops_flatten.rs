@@ -122,7 +122,9 @@ pub(super) fn plan_flatten_group(
         return Err(PlanError::EmptyResult);
     }
     admit_polygons(&folded).map_err(PlanError::Topology)?;
-    let islands = flatten_polygons(&folded, false).map_err(PlanError::Topology)?;
+    // `flattenGroup` uses the same WASM fold as `booleanOp` (closed rings, first point repeated), so the
+    // baseline never refits the baked outline with `simplify(2.5)`: keep the exact polygon.
+    let islands = flatten_polygons(&folded, true).map_err(PlanError::Topology)?;
     let style_id = strokes[flatten.style_item].clone();
     let style_at = find_record(document, scope, &style_id)
         .ok_or(PlanError::Internal("style member vanished"))?;

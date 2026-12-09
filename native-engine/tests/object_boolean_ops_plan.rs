@@ -4,8 +4,9 @@
 //!
 //! Literal expectations are derived by hand from the geometry (areas, bounds, ring cycles). A result ring
 //! has no canonical start vertex, so rings are compared as cycles rotated to their smallest point and
-//! rounded to 1e-6; where the baseline refits a result to curves, the checks are invariants (ids, order,
-//! family, paint, anchors inside the exact polygon result), never invented coordinates.
+//! rounded to 1e-6; the result is the provider's exact polygon (the baseline never refits it), and where a
+//! ring is too dense to list, the checks are invariants (ids, order, family, paint, anchors inside the exact
+//! polygon result), never invented coordinates.
 use super::*;
 use crate::commands::PreparedBooleanEdit;
 use crate::object_codec::{decode_storage_project, encode_storage_project};
