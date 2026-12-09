@@ -295,9 +295,26 @@
     w.ports.barUi.setBarSelection(values.map(function(v){return {li:info.layers.findIndex(function(l){return l.layerUid===v.layerUid;}),part:v.part};}),li);
     return values;
   }
+  // Animation 2D: the baseline row is frame cells, not a layer bar (origin/main timeline.js, #frame-grid mousedown: stopPlay, setActiveLayer, goToFrame(fi)).
+  // A plain press on the row or the bar body there activates the layer and moves the playhead to the pressed frame through the native navigator;
+  // it starts no range drag (dragging the body moved the layer's keys, which the baseline cells never do) and writes no document.
+  function cellMode(root,part,event){return part==='both'&&root.state.appMode!=='motion'&&!(event.metaKey||event.ctrlKey||event.shiftKey);}
+  function cellPress(root,li,row,event){
+    var w=works.get(root),info=w&&w.info,box=row&&typeof row.getBoundingClientRect==='function'?row.getBoundingClientRect():null,fail='The playhead could not move to this frame.';
+    if(!w||w.rows[li]!==row||!info||!info.layers[li]||!box||!Number.isFinite(box.left)||!Number.isFinite(event.clientX)||!Number.isFinite(root.FC)||root.FC<=0||
+       w.down||w.marquee||w.capture||typeof root.goToFrame!=='function'){notice(root,fail);return true;}
+    var frame=Math.max(0,Math.min(info.totalFrames-1,Math.floor((event.clientX-box.left)/root.FC)));
+    try{
+      if(root.state.playing&&typeof root.stopPlay==='function')root.stopPlay();
+      if(li!==root.state.activeLayerIdx&&w.ports&&typeof w.ports.selectLayer==='function')w.ports.selectLayer(li,false,info.layers[li].layerUid,info);
+      var jump=root.goToFrame(frame);if(jump&&typeof jump.catch==='function')jump.catch(function(){notice(root,fail);});
+    }catch(_){notice(root,fail);}
+    return true;
+  }
   function down(root,li,row,part,event){
     if(event.button!==undefined&&event.button!==0)return true; // a right-click opens the bar menu; it starts no drag
     event.preventDefault();event.stopPropagation();
+    if(cellMode(root,part,event))return cellPress(root,li,row,event);
     var w=works.get(root),s=session(root),info=s&&s.info(),controller;
     try{controller=root.NemoNativeFrameEditDesktop.install(root);}catch(_){notice(root);return true;}
     if(!w||!w.barUiReady||w.rows[li]!==row||!ready(root,s,info)||!same(w.info,info)||controller.isPending()||w.down||w.marquee||
@@ -389,7 +406,7 @@
       handle.addEventListener('mousedown',function(event){w.ports.barUi.onDown(li,row,part,event,handle);});bar.appendChild(handle);});
     bar.addEventListener('mousedown',function(event){if(event.target===bar)w.ports.barUi.onDown(li,row,'both',event);});
     bar.addEventListener('contextmenu',function(event){event.preventDefault();event.stopPropagation();barMenu(root,event,li,row);});
-    row.appendChild(bar);row.addEventListener('mousedown',function(event){if(event.target===row){event.preventDefault();event.stopPropagation();startMarquee(root,event);}});paint(root,row,li);return true;
+    row.appendChild(bar);row.addEventListener('mousedown',function(event){if(event.target===row){event.preventDefault();event.stopPropagation();if((event.button===undefined||event.button===0)&&cellMode(root,'both',event))cellPress(root,li,row,event);else startMarquee(root,event);}});paint(root,row,li);return true;
   }
   function owns(root,grid,noticeNode){var w=works.get(root);return !!w&&w.grid===grid&&w.node&&w.node.parentNode===grid&&grid.children.length===2&&grid.children[0]===noticeNode&&grid.children[1]===w.node;}
   function mount(root,grid,info,ports){
