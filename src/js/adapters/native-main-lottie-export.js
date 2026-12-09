@@ -3,16 +3,21 @@
  * owner across the save dialog and reports. It answers null while no native owner
  * blocks, so the caller's legacy writer runs exactly as before. */
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoNativeMainLottieExport = api;
-}(typeof globalThis === 'object' ? globalThis : this, function () {
+}(typeof globalThis === 'object' ? globalThis : this, function (root) {
   'use strict';
   var PIN_FIELDS = ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId', 'lifecycleGeneration'];
   var DESKTOP_ONLY = 'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).';
   var MAX_FRAMES = 32; // The host bounds one native Lottie job like one native SVG batch.
   var UNAVAILABLE = 'Lottie export is not available for native projects yet.';
-  var TOO_LONG = 'Native Lottie export is limited to ' + MAX_FRAMES + ' frames per file; shorten the work area.';
+  var TOO_LONG = 'Native Lottie export is limited to {n} frames per file; shorten the work area.';
+  function tooLong(root) {
+    var text = TOO_LONG;
+    try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t('exportLottieTooLong'); if (typeof t === 'string' && t && t !== 'exportLottieTooLong') text = t; } catch (_) { /* English */ }
+    return text.replace('{n}', String(MAX_FRAMES));
+  }
   function refusal(error) { return { ok: false, unavailable: true, error: error }; }
   function cancelled(opts) { return !!(opts && opts.signal && opts.signal.aborted); }
   function create(ports) {
@@ -27,7 +32,7 @@
       var range = ports.range(opts);
       if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) ||
           range.start < 0 || range.end < range.start) throw new Error('Native Lottie export frame range is invalid');
-      if (range.end - range.start >= MAX_FRAMES) return TOO_LONG;
+      if (range.end - range.start >= MAX_FRAMES) return tooLong(root);
       var frames = [];
       for (var frame = range.start; frame <= range.end; frame++) frames.push(frame);
       return { authority: authority, frames: frames };
@@ -40,6 +45,7 @@
       if (cancelled(opts)) return { cancelled: true };
       var receipt = await job.authority.exportLottie(outPath, job.frames, opts && opts.signal,
         { includeShadowGuides: ports.includeShadowGuides() === true });
+      // Reachable: the request adapter answers cancelled when the signal aborts while the job waits in the owner queue.
       if (receipt && receipt.status === 'cancelled') return { cancelled: true };
       if (!receipt || receipt.status !== 'succeeded' || receipt.published !== true || receipt.cleanupComplete !== true) {
         throw new Error('Native Lottie export publication is unconfirmed');

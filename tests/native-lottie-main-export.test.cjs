@@ -185,6 +185,28 @@ test('cancellation, a changed owner and an unconfirmed or refused job publish no
   assert.equal(refusedHarness.calls.some((call) => call[0] === 'read-back' || String(call[0]).startsWith('legacy')), false);
 });
 
+test('a signal aborted while the job waits in the owner queue ends cancelled without a host request', async () => {
+  const { project, requests } = await session();
+  const controller = new AbortController();
+  // The abort lands after the adapter's own checks and before the queued request is built.
+  const queued = owner(project, { exportLottie: (...args) => { controller.abort(); return project.exportLottie(...args); } });
+  const { ctx, calls } = harness(queued);
+  const result = await ctx.SMExport.exportLottieToPath('/queue/a.json', { start: 0, end: 1, signal: controller.signal });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { cancelled: true });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(requests, []);
+});
+
+test('the frame-limit refusal is localized through SM.t in every locale block', async () => {
+  const { project } = await session();
+  const { ctx } = harness(owner(project));
+  ctx.SM = { t: (key) => (key === 'exportLottieTooLong' ? 'Limite : {n} images.' : key) };
+  const result = await ctx.SMExport.exportLottie({ start: 0, end: 40 });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: false, unavailable: true, error: 'Limite : 32 images.' });
+  const blocks = read('src/js/i18n.js').match(/exportLottieTooLong:'[^\n]*\{n\}[^\n]*',/g);
+  assert.equal(blocks && blocks.length, 4);
+});
+
 test('the object session refuses a gapped Lottie range before any host request', async () => {
   const { project, requests } = await session();
   await assert.rejects(project.exportLottie('/out/a.json', [0, 2]), /frame range is invalid/);

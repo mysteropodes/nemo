@@ -147,6 +147,11 @@ impl StagedArtifactPort for LottieFilePort {
             stage.sibling = None;
         }
         self.published = true;
+        // The job does not call `cleanup` after a committed publish, so the private stage is
+        // removed here (after a cross-volume copy it still holds the staged file). A removal
+        // failure cannot unpublish the artifact: the stage stays retained, so a later explicit
+        // `cleanup` retries and reports it. The desktop ports keep no log of their own.
+        let _ = self.cleanup(job_id);
         Ok(ExportArtifact {
             target: target.into(),
             files: files.to_vec(),

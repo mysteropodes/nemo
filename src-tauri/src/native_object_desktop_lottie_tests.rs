@@ -44,10 +44,11 @@ fn native_object_lottie_port_publishes_one_file_and_replaces_a_confirmed_one() {
             (artifact.target.as_str(), artifact.files),
             (HANDLE, manifest())
         );
-        port.cleanup(job).unwrap();
-        port.cleanup(job).unwrap();
-        assert_eq!(fs::read(&destination).unwrap(), bytes);
+        // Publication itself leaves no private stage behind; the job never calls cleanup here.
         assert_eq!(staged_entries(&sandbox), 0);
+        assert_eq!(fs::read(&destination).unwrap(), bytes);
+        port.cleanup(job).unwrap();
+        assert!(port.begin_staging(job, HANDLE).is_err());
     }
     assert_eq!(fs::read_dir(sandbox.join("out")).unwrap().count(), 1);
     fs::remove_dir_all(sandbox).unwrap();
