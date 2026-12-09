@@ -349,3 +349,20 @@ fn import_input_requires_a_revision_and_its_declared_payload_before_availability
 
 #[path = "native_request_input_history_tests.rs"]
 mod request_input_history;
+
+/// One integer rule at ingress (#2363): operations whose table validator (`int_ok`) used to accept
+/// any zero-fraction number now require an integer literal where the schema declares `integer`.
+#[test]
+fn rig_image_mesh_and_labs_integers_require_integer_literals() {
+    let cases = [
+        ("command.document.object.rig.pose", r#"{"command":"object.rig.pose","layerUid":"native-layer:8:0","action":{"kind":"commit","frame":N}}"#),
+        ("command.document.object.image.mesh.edit", r#"{"command":"object.image.mesh.edit","meshId":"im_1","action":{"kind":"setOffset","index":N,"du":0.1,"dv":0}}"#),
+        ("command.document.object.labs.pingpong", r#"{"command":"object.labs.pingpong","fromLayer":"layer-1","toLayer":"layer-2","fromFrame":0,"toFrame":3,"times":N}"#),
+    ];
+    for (operation, template) in cases {
+        for (literal, expected) in [("3", true), ("3.0", false), ("3e0", false)] {
+            let payload: serde_json::Value = serde_json::from_str(&template.replace('N', literal)).unwrap();
+            assert_eq!(crate::native_contract::validate_request(operation, &payload), expected, "{operation} {literal}");
+        }
+    }
+}

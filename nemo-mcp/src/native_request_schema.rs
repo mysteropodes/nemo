@@ -144,12 +144,15 @@ fn validator(operation: &str, envelope: bool) -> Result<Option<&'static Validato
     .map_err(String::as_str)
 }
 
-/// Payload `type` keyword with a literal integer rule. Draft 2020-12 calls any number with a
-/// zero fraction an integer, so the stock keyword admits `3.0` and `3e0`; the hand validators
-/// read integers with `as_u64`/`as_i64` and refuse both. Under `"type": "integer"` a number
-/// is therefore accepted only when serde_json parsed it as an integer (`is_i64() || is_u64()`),
-/// never when it is stored as `f64` — whatever its value. `"number"` still admits every number,
-/// and bounds stay with `minimum`/`maximum`. The other type names keep their standard meaning.
+/// Payload `type` keyword with one literal integer rule for every operation. Draft 2020-12 calls
+/// any number with a zero fraction an integer, so the stock keyword admits `3.0` and `3e0`. Under
+/// `"type": "integer"` a number is accepted here only when serde_json parsed it as an integer
+/// (`is_i64() || is_u64()`), never when it is stored as `f64`. Most hand validators already read
+/// integers with `as_u64`/`as_i64` and refused both spellings; the table validator `int_ok`
+/// (`native_object_rig_contract.rs`: rig, image-mesh, labs) accepted any zero-fraction number, so
+/// for those operations this rule is a deliberate tightening (`times: 3.0` is now refused).
+/// `"number"` still admits every number and bounds stay with `minimum`/`maximum`. Integer
+/// `const`/`enum` without a sibling `type` keep stock numeric equality (`1.0` matches `1`).
 struct LiteralType(Vec<String>);
 
 impl LiteralType {
