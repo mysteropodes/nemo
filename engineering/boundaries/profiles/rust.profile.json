@@ -1401,6 +1401,7 @@
         "native_vector_export_svg_reader.rs",
         "native_vector_export_lottie.rs",
         "native_vector_export_lottie_job.rs",
+        "native_vector_export_lottie_job_controls.rs",
         "native_ae_camera_export.rs",
         "native_vector_export_rive.rs",
         "native_media_export_plan.rs",

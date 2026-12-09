@@ -27,14 +27,14 @@ const BUDGET: usize = 1 << 20;
 
 /// Every port effect in order; `fail` names the callback that refuses.
 #[derive(Default)]
-struct Port {
-    events: Vec<&'static str>,
-    staged: Vec<(String, Vec<u8>)>,
-    published: Vec<(String, Vec<u8>)>,
-    fail: Option<&'static str>,
+pub(super) struct Port {
+    pub(super) events: Vec<&'static str>,
+    pub(super) staged: Vec<(String, Vec<u8>)>,
+    pub(super) published: Vec<(String, Vec<u8>)>,
+    pub(super) fail: Option<&'static str>,
     /// How many cleanups refuse before one succeeds.
-    failing_cleanups: usize,
-    foreign_manifest: bool,
+    pub(super) failing_cleanups: usize,
+    pub(super) foreign_manifest: bool,
 }
 impl Port {
     fn callback(&mut self, name: &'static str) -> Result<(), String> {
@@ -82,19 +82,19 @@ impl StagedArtifactPort for Port {
     }
 }
 
-fn case(id: &str) -> Value {
+pub(super) fn case(id: &str) -> Value {
     let oracle: Value = serde_json::from_str(ORACLE).unwrap();
     let cases = oracle["cases"].as_array().unwrap();
     cases.iter().find(|case| case["id"] == id).unwrap().clone()
 }
-fn owner(case: &Value) -> NativeObjectHistory {
+pub(super) fn owner(case: &Value) -> NativeObjectHistory {
     NativeObjectHistory::new(
         "lottie-job",
         decode_storage_project(&serde_json::to_vec(&case["document"]).unwrap()).unwrap(),
     )
     .unwrap()
 }
-fn witness(snapshot: &ObjectSnapshot, frame: u32) -> ObjectCompositionWitness {
+pub(super) fn witness(snapshot: &ObjectSnapshot, frame: u32) -> ObjectCompositionWitness {
     let pins = ObjectFrameSelector {
         instance_id: snapshot.instance_id(),
         document_id: snapshot.document_id(),
@@ -108,7 +108,7 @@ fn witness(snapshot: &ObjectSnapshot, frame: u32) -> ObjectCompositionWitness {
     let scene = prepare_object_render_scene(&packet, &pins).unwrap();
     prepare_object_composition(&prepare_object_paint_plan(&scene, &pins).unwrap(), &pins).unwrap()
 }
-fn request(snapshot: &ObjectSnapshot, case: &Value) -> ObjectLottieExportRequest {
+pub(super) fn request(snapshot: &ObjectSnapshot, case: &Value) -> ObjectLottieExportRequest {
     let spec = &case["spec"];
     let dimension = |key: &str| spec[key].as_u64().unwrap() as u32;
     ObjectLottieExportRequest {
@@ -141,7 +141,7 @@ fn request(snapshot: &ObjectSnapshot, case: &Value) -> ObjectLottieExportRequest
         include_shadow_guides: spec["includeShadowGuides"].as_bool().unwrap_or(false),
     }
 }
-fn run(
+pub(super) fn run(
     owner: &NativeObjectHistory,
     port: &mut Port,
     request: ObjectLottieExportRequest,
@@ -176,7 +176,7 @@ fn same(actual: &Value, expected: &Value) -> bool {
     }
 }
 /// Nothing reached a destination and the staging area is gone.
-fn assert_contained(port: &Port, outcome: &ObjectHostExportOutcome) {
+pub(super) fn assert_contained(port: &Port, outcome: &ObjectHostExportOutcome) {
     assert!(port.published.is_empty() && port.staged.is_empty());
     assert_eq!(port.events.last(), Some(&"cleanup"));
     assert!(outcome.release.cleanup_complete);
@@ -444,122 +444,5 @@ fn producer_port_and_budget_failures_end_failed_with_staging_removed() {
             ExternalEffectDisposition::Indeterminate
         );
         assert!(!outcome.release.cleanup_complete);
-    }
-}
-
-#[test]
-fn a_cleanup_retry_after_an_attempted_publish_never_reports_a_clean_release() {
-    let case = case("two-layers-moving");
-    let owner = owner(&case);
-    let snapshot = owner.acquire_snapshot(0).unwrap();
-    // The manifest is foreign, the first cleanup fails and the retry at release succeeds:
-    // staging is gone, but the published file may exist.
-    let mut port = Port {
-        foreign_manifest: true,
-        failing_cleanups: 1,
-        ..Port::default()
-    };
-    let outcome = run(&owner, &mut port, request(&snapshot, &case), &snapshot);
-    assert_eq!(
-        port.events,
-        ["begin", "write", "publish", "cleanup", "cleanup"]
-    );
-    let receipt = outcome.receipt.unwrap();
-    assert_eq!(receipt.status, JobStatus::Failed);
-    assert_eq!(receipt.cleanup.status, CleanupStatus::Complete);
-    assert_eq!(
-        receipt.external_effect_disposition,
-        ExternalEffectDisposition::Indeterminate
-    );
-    assert!(!outcome.release.cleanup_complete);
-
-    // Without an attempted publish the same retry does contain the effect.
-    let mut port = Port {
-        fail: Some("write"),
-        failing_cleanups: 1,
-        ..Port::default()
-    };
-    let outcome = run(&owner, &mut port, request(&snapshot, &case), &snapshot);
-    assert_eq!(
-        outcome.receipt.unwrap().external_effect_disposition,
-        ExternalEffectDisposition::None
-    );
-    assert!(outcome.release.cleanup_complete);
-}
-
-#[test]
-fn the_frame_cap_admits_exactly_its_count_inside_a_longer_document() {
-    let mut case = case("two-layers-moving");
-    let cap = MAX_OBJECT_LOTTIE_FRAMES as u32;
-    case["document"]["totalFrames"] = json!(cap + 100);
-    // Every frame of a document has an authored scope; the added ones are empty.
-    let scopes = case["document"]["compositionOrder"]["contexts"][0]["scopes"]
-        .as_array_mut()
-        .unwrap();
-    for frame in scopes.len() as u32..cap + 100 {
-        scopes.push(json!({"frameScope":{"kind":"authored","frame":frame},"elements":[]}));
-    }
-    let owner = owner(&case);
-    let snapshot = owner.acquire_snapshot(0).unwrap();
-    assert_eq!(snapshot.document().total_frames(), cap + 100);
-    // Frames 3..=cap+2 are exactly the cap and lie inside the document.
-    let mut at_cap = request(&snapshot, &case);
-    at_cap.host.pins.frame = 3;
-    at_cap.end = cap + 2;
-    at_cap.host.maximum_encoded_bytes = usize::MAX;
-    let mut over_cap = at_cap.clone();
-    over_cap.end = cap + 3;
-    let mut port = Port::default();
-    let outcome = run(&owner, &mut port, at_cap, &snapshot);
-    assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
-    let lottie: Value = serde_json::from_slice(&port.published[0].1).unwrap();
-    assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(3), &json!(cap + 3)));
-    let mut port = Port::default();
-    let outcome = run(&owner, &mut port, over_cap, &snapshot);
-    let error = outcome.receipt.unwrap_err();
-    assert_eq!(
-        (error.kind, error.message.as_str()),
-        (
-            ExportJobErrorKind::InvalidRequest,
-            "bounded ascending Lottie frame range required"
-        )
-    );
-    assert!(port.events.is_empty());
-}
-
-#[test]
-fn a_panicking_cancellation_probe_fails_the_job_and_leaves_nothing_behind() {
-    let case = case("two-layers-moving");
-    let owner = owner(&case);
-    let snapshot = owner.acquire_snapshot(0).unwrap();
-    // The probe is asked five times: panic at the first, a middle and the last question.
-    for panic_at in [1, 3, 5] {
-        let mut port = Port::default();
-        let mut scheduler = FrameScheduler::new();
-        let mut asked = 0;
-        let outcome = export_object_lottie(
-            &owner,
-            &mut scheduler,
-            &mut port,
-            request(&snapshot, &case),
-            |frame| Ok(witness(&snapshot, frame)),
-            || {
-                asked += 1;
-                if asked == panic_at {
-                    panic!("injected probe unwind");
-                }
-                false
-            },
-        );
-        let receipt = outcome.receipt.clone().unwrap();
-        assert_eq!(receipt.status, JobStatus::Failed, "{panic_at}");
-        let error = receipt.error.unwrap();
-        assert_eq!(
-            (error.code, error.message.as_str()),
-            ("frame_failed", "export callback panicked")
-        );
-        assert_eq!(port.events, ["begin", "cleanup"]);
-        assert_contained(&port, &outcome);
-        assert_eq!(scheduler.lease_counters().live(), 0);
     }
 }

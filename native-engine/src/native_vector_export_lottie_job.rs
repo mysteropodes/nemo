@@ -364,5 +364,8 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
 }
 
 #[cfg(test)]
+#[path = "../tests/native_vector_export_lottie_job_controls.rs"]
+mod controls;
+#[cfg(test)]
 #[path = "../tests/native_vector_export_lottie_job.rs"]
 mod tests;
