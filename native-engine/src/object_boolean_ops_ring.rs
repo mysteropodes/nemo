@@ -33,6 +33,8 @@ const REVISIT_TOL: f64 = 1.5;
 const MIN_LOOP_FRAC: f64 = 0.002;
 /// `path.simplify(2.5)`.
 const REFIT_TOLERANCE: f64 = 2.5;
+/// Farthest (document units) a vertex dropped to fit the storage cap may lie from the stored outline.
+const THIN_CEILING: f64 = 64.0;
 
 /// One finished island: its ring and whether the refit ran on it.
 #[derive(Debug, Clone, PartialEq)]
@@ -213,6 +215,78 @@ pub(crate) fn flatten_polygons(
         });
     }
     Ok(islands)
+}
+
+fn chord_distance(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    distance(p, [a[0] + t * dx, a[1] + t * dy])
+}
+
+/// The vertex of `from+1..to` farthest from the chord `from -> to` (indices into the closed ring), with its distance.
+fn farthest(points: &[Point], from: usize, to: usize) -> Option<(usize, f64)> {
+    let (a, b) = (points[from], points[to % points.len()]);
+    (from + 1..to)
+        .map(|i| (i, chord_distance(points[i], a, b)))
+        .max_by(|x, y| x.1.total_cmp(&y.1))
+}
+
+/// Douglas-Peucker over the closed ring, most significant vertex first, until `cap` vertices are kept: the kept
+/// indices in ring order and the largest distance of a dropped vertex to the outline that replaces it. Vertices
+/// are only dropped, never moved, so the corners that matter most stay exactly where they are.
+fn thinned(points: &[Point], cap: usize) -> (Vec<usize>, f64) {
+    let n = points.len();
+    let far = (1..n)
+        .max_by(|&a, &b| distance(points[0], points[a]).total_cmp(&distance(points[0], points[b])))
+        .unwrap_or(0);
+    let mut keep = vec![false; n];
+    keep[0] = true;
+    keep[far] = true;
+    let mut kept = 2;
+    // open spans with their farthest vertex; the next vertex kept is the farthest of all
+    let mut spans: Vec<(usize, usize, usize, f64)> = [(0, far), (far, n)]
+        .into_iter()
+        .filter_map(|(from, to)| farthest(points, from, to).map(|(i, d)| (from, to, i, d)))
+        .collect();
+    let worst = |spans: &[(usize, usize, usize, f64)]| {
+        (0..spans.len()).max_by(|&a, &b| spans[a].3.total_cmp(&spans[b].3))
+    };
+    while kept < cap {
+        let Some(at) = worst(&spans) else { break };
+        let (from, to, i, _) = spans.swap_remove(at);
+        keep[i] = true;
+        kept += 1;
+        for (from, to) in [(from, i), (i, to)] {
+            if let Some((j, d)) = farthest(points, from, to) {
+                spans.push((from, to, j, d));
+            }
+        }
+    }
+    let dropped = worst(&spans).map_or(0.0, |at| spans[at].3);
+    ((0..n).filter(|&i| keep[i]).collect(), dropped)
+}
+
+/// A ring the storage admits (`object_codec`: at most `cap` anchors). The baseline Path has no cap and a dense
+/// result is realistic (a flattened curve, a long scribble, two large discs), so a longer straight-edged ring is
+/// thinned to exactly `cap` anchors, the least significant vertices first (the same remedy, and the same 64-unit
+/// ceiling, as `fitRecord` of `native-object-draw-paint.js` for a drawn outline, #2343 B1); a ring that fits is
+/// returned untouched. `None`: a curved ring over the cap, or one that would move by more than the ceiling.
+pub(crate) fn fit_stored(segments: &[RingSeg], cap: usize) -> Option<Vec<RingSeg>> {
+    if segments.len() <= cap {
+        return Some(segments.to_vec());
+    }
+    let zero = [0.0, 0.0];
+    if cap < 3 || segments.iter().any(|s| s.handle_in != zero || s.handle_out != zero) {
+        return None;
+    }
+    let points: Vec<Point> = segments.iter().map(|s| s.point).collect();
+    let (kept, dropped) = thinned(&points, cap);
+    (dropped <= THIN_CEILING).then(|| kept.into_iter().map(|i| segments[i]).collect())
 }
 
 #[cfg(test)]
