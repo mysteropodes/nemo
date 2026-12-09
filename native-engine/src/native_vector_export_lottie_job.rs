@@ -116,6 +116,10 @@ impl<P: StagedArtifactPort> Run<'_, P> {
             {
                 retain_cleanup_failure(&mut self.receipt, "cleanup callback panicked".into());
             }
+            // A cleanup retry only covers private staging, never an attempted publish.
+            if self.publication_attempted && self.receipt.status != JobStatus::Succeeded {
+                self.receipt.external_effect_disposition = ExternalEffectDisposition::Indeterminate;
+            }
         }
         let cleanup_complete = cleanup_allows_release(&self.receipt) && !self.work_active;
         ObjectHostExportOutcome {
@@ -272,13 +276,20 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
     let mut plans: Vec<ObjectPaintPlan> = Vec::with_capacity(count as usize);
     let mut witness = first;
     for frame in start..=end {
-        if cancelled() {
-            run.terminate(
-                JobStatus::Cancelled,
-                "cancelled",
-                "object export cancelled".into(),
-            );
-            return run.release();
+        match invoke(|| Ok(cancelled())) {
+            Ok(false) => {}
+            Ok(true) => {
+                run.terminate(
+                    JobStatus::Cancelled,
+                    "cancelled",
+                    "object export cancelled".into(),
+                );
+                return run.release();
+            }
+            Err(error) => {
+                run.terminate(JobStatus::Failed, "frame_failed", error);
+                return run.release();
+            }
         }
         let step = (|| {
             if frame > start {
@@ -312,7 +323,7 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
         if bytes.len() > begin.maximum_encoded_bytes {
             return Err(("frame_failed", "LOTTIE encoded byte budget exceeded".into()));
         }
-        if cancelled() {
+        if invoke(|| Ok(cancelled())).map_err(|error| ("frame_failed", error))? {
             return Err(("cancelled", "object export cancelled".into()));
         }
         // The last frame's permit is checked again right before the first external byte.
