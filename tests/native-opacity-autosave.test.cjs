@@ -261,3 +261,13 @@ test('an active native object project skips the legacy tick with no warning and 
     }
   }
 });
+
+test('an opening or indeterminate native object project (blocksLegacy true, isActive false) is skipped too', () => {
+  const fixture = harness();
+  fixture.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => true }; } };
+  assert.equal(fixture.tick().status, 'native-recovery');
+  assert.deepEqual(fixture.warnings, []);
+  const legacy = harness();
+  legacy.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => false }; } };
+  assert.notEqual((legacy.tick() || {}).status, 'native-recovery');
+});
