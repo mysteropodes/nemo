@@ -9,6 +9,25 @@ function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;ret
 // export. A format with no native exporter refuses (typed) instead, and the SVG
 // workflow's legacy branch may only run when no native authority is present.
 function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
+// #2375: a native project's raster sequence/video frames come only from the native PNG route, which renders 1× opaque.
+function exportNativeRasterRefusal(format,scale,alpha){
+  if(!exportNativeOpacity())return null;
+  var why=!exportTauriAvailable()?'is only available in the Nemo desktop app':scale!==1?'supports only 1× scale':alpha?'does not support a transparent background yet':null;
+  return why?{ok:false,unavailable:true,error:format+' export of a native project '+why+'.'}:null;
+}
+// Renders the range to PNG frames in a private work directory, hands them to `encode`, and always removes the
+// directory. Native frames land in `<temp>/sm-export-<ts>/<new dir>` — the only unpicked place the host admits.
+async function exportViaPngFrames(fallbackBase,sep,opts,scale,alpha,encode){
+  var r=exportFrameRange(opts);var tmp=exportTempDirPath?await exportTempDirPath():null;var native=exportNativeOpacity();
+  if(native&&!tmp)throw new Error('Native export needs the system temporary directory');
+  var workDir=(native?String(tmp).replace(/[\\/]+$/,'')+'/':(tmp||fallbackBase)+sep)+'sm-export-'+Date.now();
+  await exportMkdir(workDir);
+  try{
+    var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress,alpha,opts&&opts.signal);
+    if(!pngDir)return{cancelled:true};
+    await encode(pngDir,workDir);return null;
+  }finally{await exportRemoveDir(workDir);}
+}
 async function exportRefuseRelease(kind){if(exportNativeOpacity())throw new Error(kind+' cannot release native authority to the legacy writer');}
 
 function exportEnsureLayer(){
@@ -412,11 +431,8 @@ function exportTempDirPath(){
 }
 function pad4(n){var s=''+n;while(s.length<4)s='0'+s;return s;}
 async function exportMP4ToPath(outPath,opts){
-  var blockedMp4=exportNativeUnavailable('MP4 video');if(blockedMp4)return blockedMp4;
-  var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
-  var tmp=exportTempDirPath?await exportTempDirPath():null;
-  var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
-  await exportMkdir(workDir);var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress);
+  var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
+  var blockedMp4=exportNativeRasterRefusal('MP4 video',scale,false);if(blockedMp4)return blockedMp4;
   // h264_videotoolbox (Apple's own hardware/OS H.264 encoder via the
   // VideoToolbox framework), not libx264 — the 2026-08-18 license rebuild
   // (THIRD_PARTY_NOTICES.md) dropped libx264 (GPL + H.264 patent exposure).
@@ -427,9 +443,9 @@ async function exportMP4ToPath(outPath,opts){
   // 65 is a high-quality default, roughly matching the visual target the
   // old -crf 18 aimed for.
   var qv=MP4_QUALITY_QV[(opts&&opts.quality)||'high']||'65';
-  await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-c:v','h264_videotoolbox','-pix_fmt','yuv420p','-q:v',qv,'-profile:v','high',outPath],opts&&opts.onFfmpeg);
-  await exportRemoveDir(workDir);
-  return{ok:true,path:outPath};
+  return await exportViaPngFrames(outPath.replace(/[^/\\]+$/,''),'',opts,scale,undefined,async function(pngDir){
+    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-c:v','h264_videotoolbox','-pix_fmt','yuv420p','-q:v',qv,'-profile:v','high',outPath],opts&&opts.onFfmpeg);
+  })||{ok:true,path:outPath};
 }
 
 // ---- ffmpeg sidecar ----
@@ -1192,14 +1208,11 @@ async function exportPNGSequenceToDir(dir,opts){
 }
 async function exportTIFFSequenceToDir(outDir,opts){
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-  var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;
+  var scale=(opts&&opts.scale)||1;var blockedTiff=exportNativeRasterRefusal('TIFF sequence',scale,false);if(blockedTiff)return blockedTiff;
   await exportMkdir(outDir);
-  var tmp=exportTempDirPath?await exportTempDirPath():null;
-  var workDir=(tmp||outDir)+'/sm-export-'+Date.now();
-  await exportMkdir(workDir);
-  var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress);await exportRunFfmpeg(['-y','-start_number','1','-i',pngDir+'/frame_%04d.png','-start_number','1',outDir+'/frame_%04d.tif'],opts&&opts.onFfmpeg);
-  await exportRemoveDir(workDir);
-  return{ok:true,dir:outDir};
+  return await exportViaPngFrames(outDir,'/',opts,scale,undefined,async function(pngDir){
+    await exportRunFfmpeg(['-y','-start_number','1','-i',pngDir+'/frame_%04d.png','-start_number','1',outDir+'/frame_%04d.tif'],opts&&opts.onFfmpeg);
+  })||{ok:true,dir:outDir};
 }
 // ---- SVG sequence job (P18/#1020): bounded begin/status/cancel around the
 // unchanged evaluator (exportFrameSVGString → exportBuildFrame), bound in
@@ -1218,32 +1231,30 @@ async function exportSVGSequenceToDir(dir,opts){
   return await exportMainSvgWorkflow().toDir(dir,opts);
 }
 async function exportGIFToPath(outPath,opts){
-  var bGifPath=exportNativeUnavailable('GIF');if(bGifPath)return bGifPath;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportGifBrowser.'};
-  var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
-  var tmp=exportTempDirPath?await exportTempDirPath():null;
-  var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
-  await exportMkdir(workDir);
-  var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress);var palette=workDir+'/palette.png';
-  await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-vf','palettegen=stats_mode=diff',palette],opts&&opts.onFfmpeg);
-  await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-i',palette,'-lavfi','paletteuse=dither=bayer','-loop','0',outPath],opts&&opts.onFfmpeg);
-  await exportRemoveDir(workDir);
-  return{ok:true,path:outPath};
+  var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
+  var bGifPath=exportNativeRasterRefusal('GIF',scale,false);if(bGifPath)return bGifPath;
+  return await exportViaPngFrames(outPath.replace(/[^/\\]+$/,''),'',opts,scale,undefined,async function(pngDir,workDir){
+    var palette=workDir+'/palette.png';
+    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-vf','palettegen=stats_mode=diff',palette],opts&&opts.onFfmpeg);
+    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-i',palette,'-lavfi','paletteuse=dither=bayer','-loop','0',outPath],opts&&opts.onFfmpeg);
+  })||{ok:true,path:outPath};
 }
 async function exportProResToPath(outPath,opts){
-  var blockedProRes=exportNativeUnavailable('ProRes video');if(blockedProRes)return blockedProRes;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-  var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
+  var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
   var alpha=!!(opts&&opts.alpha);
-  var tmp=exportTempDirPath?await exportTempDirPath():null;
-  var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
-  await exportMkdir(workDir);var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress,alpha);
+  var blockedProRes=exportNativeRasterRefusal('ProRes video',scale,alpha);if(blockedProRes)return blockedProRes;
+  // ProRes 4444 (profile 4) is the alpha-capable variant — regular ProRes
+  // (profile 3, "HQ") has no alpha channel at all, same as any other
+  // standard video codec, so a real alpha export needs both the profile
+  // AND pixel format switched together, not just the pix_fmt.
   var vArgs=alpha
     ?['-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le']
     :['-c:v','prores_ks','-profile:v','3','-pix_fmt','yuv422p10le'];
-  await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
-  await exportRemoveDir(workDir);
-  return{ok:true,path:outPath};
+  return await exportViaPngFrames(outPath.replace(/[^/\\]+$/,''),'',opts,scale,alpha,async function(pngDir){
+    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
+  })||{ok:true,path:outPath};
 }
 async function exportLottieToPath(outPath,opts){
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportLottie (repli navigateur).'};
@@ -1296,35 +1307,22 @@ window.SMExport={
 
   exportTIFFSequence:async function(opts){
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;
+    var blockedTiff=exportNativeRasterRefusal('TIFF sequence',(opts&&opts.scale)||1,false);if(blockedTiff)return blockedTiff;
     var outDir=await exportPickDir('Dossier de séquence TIFF');
     if(!outDir)return{cancelled:true};
-    var tmp=exportTempDirPath?await exportTempDirPath():null;
-    var workDir=(tmp||outDir)+'/sm-export-'+Date.now();
-    await exportMkdir(workDir);
-    var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress);await exportRunFfmpeg(['-y','-start_number','1','-i',pngDir+'/frame_%04d.png','-start_number','1',outDir+'/frame_%04d.tif'],opts&&opts.onFfmpeg);
-    await exportRemoveDir(workDir);
-    return{ok:true,dir:outDir};
+    return exportTIFFSequenceToDir(outDir,opts);
   },
 
   exportGIF:async function(opts){
-    var bGif=exportNativeUnavailable('GIF');if(bGif)return bGif;
+    var bGif=exportNativeRasterRefusal('GIF',(opts&&opts.scale)||1,false);if(bGif)return bGif;
     if(!exportTauriAvailable())return exportGifBrowser(opts);
-    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
     var outPath=await exportPickSaveFile('Exporter en GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
     if(!outPath)return{cancelled:true};
-    var tmp=exportTempDirPath?await exportTempDirPath():null;
-    var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
-    await exportMkdir(workDir);
-    var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress);var palette=workDir+'/palette.png';
-    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-vf','palettegen=stats_mode=diff',palette],opts&&opts.onFfmpeg);
-    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png','-i',palette,'-lavfi','paletteuse=dither=bayer','-loop','0',outPath],opts&&opts.onFfmpeg);
-    await exportRemoveDir(workDir);
-    return{ok:true,path:outPath};
+    return exportGIFToPath(outPath,opts);
   },
 
   exportMP4:async function(opts){
-    var bMp4=exportNativeUnavailable('MP4 video');if(bMp4)return bMp4;
+    var bMp4=exportNativeRasterRefusal('MP4 video',(opts&&opts.scale)||1,false);if(bMp4)return bMp4;
     if(!exportTauriAvailable())return exportVideoBrowser(opts);
     var outPath=await exportPickSaveFile('Exporter en MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
     if(!outPath)return{cancelled:true};
@@ -1347,25 +1345,11 @@ window.SMExport={
   },
 
   exportProRes:async function(opts){
-    var bPro=exportNativeUnavailable('ProRes video');if(bPro)return bPro;
+    var bPro=exportNativeRasterRefusal('ProRes video',(opts&&opts.scale)||1,!!(opts&&opts.alpha));if(bPro)return bPro;
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var fps=(opts&&opts.fps)||state.fps;
-    var alpha=!!(opts&&opts.alpha);
     var outPath=await exportPickSaveFile('Exporter en ProRes','animation.mov',[{name:'QuickTime',extensions:['mov']}]);
     if(!outPath)return{cancelled:true};
-    var tmp=exportTempDirPath?await exportTempDirPath():null;
-    var workDir=(tmp||outPath.replace(/[^/\\]+$/,''))+'sm-export-'+Date.now();
-    await exportMkdir(workDir);var pngDir=await exportRenderPNGsToDir(workDir,r.start,r.end,scale,opts&&opts.onProgress,alpha);
-    // ProRes 4444 (profile 4) is the alpha-capable variant — regular ProRes
-    // (profile 3, "HQ") has no alpha channel at all, same as any other
-    // standard video codec, so a real alpha export needs both the profile
-    // AND pixel format switched together, not just the pix_fmt.
-    var vArgs=alpha
-      ?['-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le']
-      :['-c:v','prores_ks','-profile:v','3','-pix_fmt','yuv422p10le'];
-    await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
-    await exportRemoveDir(workDir);
-    return{ok:true,path:outPath};
+    return exportProResToPath(outPath,opts);
   },
 
   exportLottie:async function(opts){
