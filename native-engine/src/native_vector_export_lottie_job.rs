@@ -1,0 +1,357 @@
+//! One Lottie document for a frame range of ONE pinned snapshot (#2357 G43 job join).
+//!
+//! The PNG/SVG host (`object_export_host.rs`) stages one artifact per frame. A Lottie
+//! export is the opposite shape: every frame of the range is evaluated first and the
+//! writer (`build_lottie`) turns all of them into a single file. The rules are the same
+//! ones: the request is admitted on the original current owner
+//! (`validate_object_begin`), every frame is scheduled against that one snapshot and its
+//! paint plan is read only through a live permit, bytes reach a destination only through
+//! the staged-artifact port, a refusal or cancellation removes the staging area, and the
+//! caller gets the receipt together with its release reconciliation. No GPU is involved.
+//!
+//! The plan of a frame is copied out under its permit and the work is settled at once;
+//! the work of the last frame stays live across serialization, write and publish.
+use crate::export_job::native_media_export::native_media_export_job::declared_resources;
+use crate::export_job::native_vector_export::native_vector_export_lottie::{
+    build_lottie, LottieSpec,
+};
+use crate::export_job::{
+    CleanupReceipt, CleanupStatus, ExportJobError, ExportJobErrorKind, ExportReleaseReconciliation,
+    ExternalEffectDisposition, JobError, JobReceipt, JobStatus, ObjectExportBegin,
+    ObjectHostExportOutcome, ObjectHostExportRequest, StagedArtifactPort,
+};
+use crate::export_job_lifecycle::{
+    cleanup_allows_release, invoke, retain_cleanup_failure, retry_failed_cleanup, terminalize,
+    validate_object_begin,
+};
+use crate::history::NativeObjectHistory;
+use crate::object_render_scene::{
+    prepare_scheduled_object_composition_from_witness as prepare, ObjectCompositionWitness,
+    ObjectPaintPlan,
+};
+use crate::scheduler::{
+    EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, ScheduledFrame,
+};
+use serde_json::Number;
+
+/// The one file a Lottie export stages and publishes.
+pub const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
+/// Bounds the synchronous occupancy of the original owner (50 s at 24 fps).
+pub const MAX_OBJECT_LOTTIE_FRAMES: usize = 1200;
+
+/// `host.pins.frame` is the first frame of the range and `host.output` the composition
+/// size; the remaining fields are the document facts the baseline writer reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObjectLottieExportRequest {
+    pub host: ObjectHostExportRequest,
+    /// Last frame of the range, inclusive.
+    pub end: u32,
+    pub fps: Number,
+    /// The background solid, as the hex colour the document stores.
+    pub background: String,
+    pub include_shadow_guides: bool,
+}
+
+fn invalid(message: impl Into<String>) -> ExportJobError {
+    ExportJobError::new(ExportJobErrorKind::InvalidRequest, message)
+}
+
+struct Run<'a, P: StagedArtifactPort> {
+    port: &'a mut P,
+    scheduler: &'a mut FrameScheduler,
+    receipt: JobReceipt,
+    work: ScheduledFrame,
+    work_active: bool,
+    publication_attempted: bool,
+}
+
+impl<P: StagedArtifactPort> Run<'_, P> {
+    /// Same settlement order as `ObjectExportJob::terminate`.
+    fn terminate(&mut self, status: JobStatus, code: &'static str, error: String) {
+        let settlement = if !self.work_active {
+            Ok(())
+        } else if status == JobStatus::Failed {
+            let failure = FrameFailure::new(FrameFailureKind::Worker, error.clone());
+            self.scheduler
+                .fail(self.work.work_id(), failure)
+                .map(|_| ())
+        } else {
+            self.scheduler.cancel(self.work.work_id()).map(|_| ())
+        };
+        if settlement.is_ok() {
+            self.work_active = false;
+        }
+        let (port, receipt) = (&mut *self.port, &mut self.receipt);
+        if invoke(|| {
+            terminalize(port, receipt, status, Some(JobError::new(code, error)));
+            Ok(())
+        })
+        .is_err()
+        {
+            retain_cleanup_failure(&mut self.receipt, "cleanup callback panicked".into());
+        }
+        if let Err(error) = settlement {
+            retain_cleanup_failure(&mut self.receipt, error.to_string());
+        }
+        // A publish error or a foreign manifest cannot prove that nothing was published.
+        if self.publication_attempted {
+            self.receipt.external_effect_disposition = ExternalEffectDisposition::Indeterminate;
+        }
+    }
+
+    fn release(mut self) -> ObjectHostExportOutcome {
+        if self.receipt.status == JobStatus::Running || self.work_active {
+            self.terminate(
+                JobStatus::Cancelled,
+                "authority_released",
+                "object export authority released".into(),
+            );
+        } else {
+            let (port, receipt) = (&mut *self.port, &mut self.receipt);
+            if invoke(|| {
+                retry_failed_cleanup(port, receipt);
+                Ok(())
+            })
+            .is_err()
+            {
+                retain_cleanup_failure(&mut self.receipt, "cleanup callback panicked".into());
+            }
+        }
+        let cleanup_complete = cleanup_allows_release(&self.receipt) && !self.work_active;
+        ObjectHostExportOutcome {
+            receipt: Ok(self.receipt.clone()),
+            release: ExportReleaseReconciliation {
+                receipts: vec![self.receipt],
+                cleanup_complete,
+            },
+        }
+    }
+}
+
+fn refused(error: ExportJobError) -> ObjectHostExportOutcome {
+    ObjectHostExportOutcome {
+        receipt: Err(error),
+        release: ExportReleaseReconciliation {
+            receipts: Vec::new(),
+            cleanup_complete: true,
+        },
+    }
+}
+
+/// Export frames `request.host.pins.frame ..= request.end` of the pinned snapshot as one
+/// Lottie file. `witness_for` produces the export witness of a frame; `cancelled` is
+/// asked before each frame and before anything is written, and a `true` answer ends the
+/// job as `Cancelled` with its staging removed.
+pub fn export_object_lottie<P: StagedArtifactPort>(
+    history: &NativeObjectHistory,
+    scheduler: &mut FrameScheduler,
+    port: &mut P,
+    request: ObjectLottieExportRequest,
+    mut witness_for: impl FnMut(u32) -> Result<ObjectCompositionWitness, String>,
+    mut cancelled: impl FnMut() -> bool,
+) -> ObjectHostExportOutcome {
+    let ObjectLottieExportRequest {
+        host,
+        end,
+        fps,
+        background,
+        include_shadow_guides,
+    } = request;
+    let begin = ObjectExportBegin {
+        request_id: host.request_id,
+        target: host.target,
+        pins: host.pins,
+        output: host.output,
+        maximum_encoded_bytes: host.maximum_encoded_bytes,
+    };
+    // Admission: nothing is scheduled, materialized or staged before all of it holds.
+    let snapshot = match validate_object_begin(history, &begin, scheduler) {
+        Ok(snapshot) => snapshot,
+        Err(error) => return refused(error),
+    };
+    let start = begin.pins.frame;
+    let count = u64::from(end).saturating_sub(u64::from(start)) + 1;
+    if end < start || count > MAX_OBJECT_LOTTIE_FRAMES as u64 {
+        return refused(invalid("bounded ascending Lottie frame range required"));
+    }
+    if end >= snapshot.document().total_frames() {
+        return refused(invalid("source frame is outside the pinned document"));
+    }
+    let output = &begin.output;
+    if output.kind() != "frame"
+        || output.format() != "rgba8"
+        || output.color_interpretation() != "srgb"
+        || output.alpha_mode() != "straight"
+    {
+        return refused(invalid("native object export output is unavailable"));
+    }
+    if !fps.as_f64().is_some_and(|fps| fps.is_finite() && fps > 0.0)
+        || background.is_empty()
+        || background.chars().any(char::is_control)
+    {
+        return refused(invalid(
+            "positive frame rate and background colour required",
+        ));
+    }
+    let (width, height) = output.dimensions();
+    let spec = LottieSpec {
+        start,
+        end,
+        fps,
+        width,
+        height,
+        background,
+        include_shadow_guides,
+    };
+    let schedule = |scheduler: &mut FrameScheduler,
+                    frame: u32,
+                    witness: &ObjectCompositionWitness|
+     -> Result<ScheduledFrame, String> {
+        if witness.is_viewport() {
+            return Err("viewport content is not an artwork export source".into());
+        }
+        let mut pins = begin.pins.clone();
+        pins.frame = frame;
+        let key = EvaluationKey::new(
+            &pins.document_snapshot_id,
+            &pins.context_id,
+            frame,
+            "final",
+            begin.output.clone(),
+            declared_resources(witness),
+        )
+        .map_err(|error| error.to_string())?;
+        scheduler
+            .schedule_object(snapshot.clone(), pins, key)
+            .map_err(|error| error.to_string())
+    };
+    // The first frame is scheduled and permitted before a job exists, as in `begin_frames`.
+    let first = match invoke(|| witness_for(start)) {
+        Ok(witness) => witness,
+        Err(error) => return refused(invalid(error)),
+    };
+    let work = match schedule(scheduler, start, &first) {
+        Ok(work) => work,
+        Err(error) => return refused(invalid(error)),
+    };
+    if let Err(error) = prepare(scheduler, &work, &first) {
+        return refused(match scheduler.cancel(work.work_id()) {
+            Ok(_) => invalid(format!("object export permit refused: {error:?}")),
+            Err(cancel) => invalid(cancel.to_string()),
+        });
+    }
+    let mut run = Run {
+        receipt: JobReceipt {
+            job_id: format!("native-object-lottie-export-{}", work.work_id().value()),
+            status: JobStatus::Running,
+            pinned_revision: begin.pins.content_revision,
+            document_snapshot_id: begin.pins.document_snapshot_id.clone(),
+            progress: 0.0,
+            artifact: None,
+            cleanup: CleanupReceipt {
+                status: CleanupStatus::Pending,
+                error: None,
+            },
+            external_effect_disposition: ExternalEffectDisposition::None,
+            error: None,
+        },
+        port,
+        scheduler,
+        work,
+        work_active: true,
+        publication_attempted: false,
+    };
+    let (job_id, target) = (run.receipt.job_id.clone(), begin.target.clone());
+    match invoke(|| run.port.begin_staging(&job_id, &target)) {
+        Ok(()) => run.receipt.external_effect_disposition = ExternalEffectDisposition::Contained,
+        Err(error) => {
+            run.terminate(JobStatus::Failed, "staging_failed", error);
+            return run.release();
+        }
+    }
+    let mut plans: Vec<ObjectPaintPlan> = Vec::with_capacity(count as usize);
+    let mut witness = first;
+    for frame in start..=end {
+        if cancelled() {
+            run.terminate(
+                JobStatus::Cancelled,
+                "cancelled",
+                "object export cancelled".into(),
+            );
+            return run.release();
+        }
+        let step = (|| {
+            if frame > start {
+                witness = invoke(|| witness_for(frame))?;
+                run.work = schedule(run.scheduler, frame, &witness)?;
+                run.work_active = true; // Retained before the witness is validated.
+            }
+            let live = prepare(run.scheduler, &run.work, &witness).map_err(|e| format!("{e:?}"))?;
+            plans.push(live.prepared().composition().plan().clone());
+            if frame < end {
+                run.scheduler
+                    .succeed(run.work.work_id())
+                    .map_err(|error| error.to_string())?;
+                run.work_active = false;
+            }
+            Ok::<(), String>(())
+        })();
+        if let Err(error) = step {
+            run.terminate(JobStatus::Failed, "frame_failed", error);
+            return run.release();
+        }
+        // The last tenth is serialization, write and publish.
+        run.receipt.progress = 0.9 * plans.len() as f64 / count as f64;
+    }
+    let files = vec![OBJECT_LOTTIE_FILE_NAME.to_owned()];
+    let written = (|| {
+        let bytes = build_lottie(&plans, &spec)
+            .map_err(|error| format!("Lottie serialization refused: {error:?}"))
+            .and_then(|lottie| serde_json::to_vec(&lottie).map_err(|error| error.to_string()))
+            .map_err(|error| ("frame_failed", error))?;
+        if bytes.len() > begin.maximum_encoded_bytes {
+            return Err(("frame_failed", "LOTTIE encoded byte budget exceeded".into()));
+        }
+        if cancelled() {
+            return Err(("cancelled", "object export cancelled".into()));
+        }
+        // The last frame's permit is checked again right before the first external byte.
+        prepare(run.scheduler, &run.work, &witness)
+            .map_err(|error| ("frame_failed", format!("{error:?}")))?;
+        invoke(|| {
+            run.port
+                .write_frame(&job_id, OBJECT_LOTTIE_FILE_NAME, &bytes)
+        })
+        .map_err(|error| ("write_failed", error))?;
+        run.publication_attempted = true;
+        let artifact = invoke(|| run.port.publish(&job_id, &target, &files))
+            .map_err(|error| ("publish_failed", error))?;
+        if artifact.target != target || artifact.files != files {
+            return Err((
+                "publish_failed",
+                "artifact manifest does not match pinned target/file".into(),
+            ));
+        }
+        Ok(artifact)
+    })();
+    match written {
+        Ok(artifact) => match run.scheduler.succeed(run.work.work_id()) {
+            Ok(_) => {
+                run.work_active = false;
+                run.receipt.progress = 1.0;
+                run.receipt.status = JobStatus::Succeeded;
+                run.receipt.artifact = Some(artifact);
+                run.receipt.cleanup.status = CleanupStatus::Complete;
+                run.receipt.external_effect_disposition = ExternalEffectDisposition::Committed;
+            }
+            Err(error) => run.terminate(JobStatus::Failed, "schedule_failed", error.to_string()),
+        },
+        Err(("cancelled", error)) => run.terminate(JobStatus::Cancelled, "cancelled", error),
+        Err((code, error)) => run.terminate(JobStatus::Failed, code, error),
+    }
+    run.release()
+}
+
+#[cfg(test)]
+#[path = "../tests/native_vector_export_lottie_job.rs"]
+mod tests;
