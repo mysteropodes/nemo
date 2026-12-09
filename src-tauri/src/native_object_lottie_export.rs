@@ -134,13 +134,7 @@ impl NativeObjectHost {
             witnesses,
             || false,
         );
-        if !outcome.release.receipts.is_empty() || !outcome.release.cleanup_complete {
-            self.object_export = Some(super::ObjectExportSession {
-                request_id: session_request_id,
-                reconciliation: outcome.release.clone(),
-                media: None,
-            });
-        }
+        self.retain_vector_export(session_request_id, &outcome);
         Ok(outcome)
     }
 }

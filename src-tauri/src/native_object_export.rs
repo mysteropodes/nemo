@@ -328,6 +328,19 @@ impl NativeObjectHost {
     }
 }
 
+impl NativeObjectHost {
+    /// Retains a media-free export's reconciliation for its child route (Lottie, #2357).
+    fn retain_vector_export(&mut self, request_id: String, outcome: &ObjectHostExportOutcome) {
+        if !outcome.release.receipts.is_empty() || !outcome.release.cleanup_complete {
+            self.object_export = Some(ObjectExportSession {
+                request_id,
+                reconciliation: outcome.release.clone(),
+                media: None,
+            });
+        }
+    }
+}
+
 #[path = "native_object_lottie_export.rs"]
 mod lottie;
 
