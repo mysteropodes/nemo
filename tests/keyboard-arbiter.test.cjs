@@ -89,3 +89,11 @@ test('F6 and F7 stay distinct native commands, and every frame insert also has a
     assert.ok(menu.includes("SM.t('"+label+"'),shortcut:shortcutHint('"+action+"'),action:function(){"+fn+"();}"),label);
   for(const fn of ['insertFrame','insertKeyframe','insertBlankKeyframe'])assert.ok(FrameEdit.writerNames('global').includes(fn),fn);
 });
+
+test('macOS reports an uppercase key with Shift: Cmd+Shift+Z redoes and Cmd+Shift+S saves as',()=>{
+  assert.equal(kind(ev('Z',{shiftKey:true})),'redo');
+  assert.equal(kind(ev('S',{shiftKey:true})),'saveAs');
+  assert.equal(kind(ev('Z',{shiftKey:true,target:{tagName:'INPUT'}})),'field');
+  assert.equal(kind(ev('z')),'undo');
+  assert.equal(kind(ev('Z',{ctrlKey:true,metaKey:false,shiftKey:true})),'redo');
+});
