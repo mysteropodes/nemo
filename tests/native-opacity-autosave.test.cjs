@@ -241,3 +241,33 @@ for (const native of [undefined, nativePin().controller]) {
     assert.equal(fixture.warnings.length, 0);
   });
 }
+
+// Mac trial 7d8d0e32: a native OBJECT project has its own Rust-side recovery writer, so the legacy tick must stay
+// silent instead of warning "Timed autosave unavailable" every 30 s.
+test('an active native object project skips the legacy tick with no warning and no effect', () => {
+  for (const active of [true, false, 'throws']) {
+    const fixture = harness();
+    fixture.window.NemoNativeObjectProject = { desktop() {
+      if (active === 'throws') throw new Error('no session');
+      return { isActive: () => active };
+    } };
+    const result = fixture.tick();
+    if (active === true) {
+      assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 'native-recovery' });
+      assert.deepEqual(fixture.effects, []);
+      assert.deepEqual(fixture.warnings, []);
+    } else {
+      assert.notEqual(result && result.status, 'native-recovery', String(active));
+    }
+  }
+});
+
+test('an opening or indeterminate native object project (blocksLegacy true, isActive false) is skipped too', () => {
+  const fixture = harness();
+  fixture.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => true }; } };
+  assert.equal(fixture.tick().status, 'native-recovery');
+  assert.deepEqual(fixture.warnings, []);
+  const legacy = harness();
+  legacy.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => false }; } };
+  assert.notEqual((legacy.tick() || {}).status, 'native-recovery');
+});
