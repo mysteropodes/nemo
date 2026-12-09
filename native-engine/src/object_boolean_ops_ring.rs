@@ -33,8 +33,10 @@ const REVISIT_TOL: f64 = 1.5;
 const MIN_LOOP_FRAC: f64 = 0.002;
 /// `path.simplify(2.5)`.
 const REFIT_TOLERANCE: f64 = 2.5;
-/// Farthest (document units) a vertex dropped to fit the storage cap may lie from the stored outline.
-const THIN_CEILING: f64 = 64.0;
+/// Farthest (document units) a vertex dropped to fit the storage cap may lie from the stored outline. Kept at
+/// the Paper fallback's refit tolerance: realistic dense curves lose well under a unit, while a ring whose
+/// features would be flattened is refused instead of silently simplified.
+const THIN_CEILING: f64 = 2.5;
 
 /// One finished island: its ring and whether the refit ran on it.
 #[derive(Debug, Clone, PartialEq)]
@@ -273,8 +275,7 @@ fn thinned(points: &[Point], cap: usize) -> (Vec<usize>, f64) {
 
 /// A ring the storage admits (`object_codec`: at most `cap` anchors). The baseline Path has no cap and a dense
 /// result is realistic (a flattened curve, a long scribble, two large discs), so a longer straight-edged ring is
-/// thinned to exactly `cap` anchors, the least significant vertices first (the same remedy, and the same 64-unit
-/// ceiling, as `fitRecord` of `native-object-draw-paint.js` for a drawn outline, #2343 B1); a ring that fits is
+/// thinned to exactly `cap` anchors, the least significant vertices first, within `THIN_CEILING`; a ring that fits is
 /// returned untouched. `None`: a curved ring over the cap, or one that would move by more than the ceiling.
 pub(crate) fn fit_stored(segments: &[RingSeg], cap: usize) -> Option<Vec<RingSeg>> {
     if segments.len() <= cap {
