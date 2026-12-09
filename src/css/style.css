@@ -1531,6 +1531,8 @@ body.mode-motion #frame-grid .motion-discrete-row{margin-top:0;}
    especially at low timeline zoom. Purely a bigger click area: the visible
    pill's own size/position is unchanged. */
 .layer-inout-bar .layer-inout-handle::before{content:'';position:absolute;left:-5px;right:-5px;top:-6px;bottom:-6px;}
+/* Native rows outside Motion: a handle press is a frame-cell press (native-layer-range-desktop.js down), so no resize cursor. */
+body:not(.mode-motion) .native-layer-range-row .layer-inout-handle{cursor:default;}
 /* More discoverable trim handles, Motion mode ONLY (2026-07-29,
    LottieFiles-inspired: "l'affichage du calque avec ses poignées out/in
    Point" — a plain 7px sliver read as part of the bar's own border, not as

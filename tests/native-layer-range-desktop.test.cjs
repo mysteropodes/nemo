@@ -148,12 +148,11 @@ test('long gestures refuse without dropping samples and pointer FC/context drift
 });
 
 
-test('ordinary Drawing bar uses known-cleared native selection without Motion click semantics',async()=>{
- const h=await harness();h.root.state.appMode='drawing';h.down(0,'out');h.move(120);h.up(120);await h.settle();
- assert.equal(h.commands().length,1);assert.deepEqual(h.commands()[0].q.payload.selectedKeys,[]);
- assert.equal(h.commands()[0].q.payload.plainClick,false);assert.equal(h.s.info().contentRevision,1);assert.equal(h.legacy(),0);
+test('ordinary Drawing bar starts no range drag from a handle: the press is a frame-cell press, as on the baseline Animation 2D row',async()=>{
+ const h=await harness(),frames=[];h.root.state.appMode='drawing';h.root.goToFrame=(frame)=>{frames.push(frame);};h.rows()[0].getBoundingClientRect=()=>({left:20});
+ h.down(0,'out');h.move(120);h.up(120);await h.settle();
+ assert.deepEqual(frames,[8]);assert.equal(h.commands().length,0);assert.equal(h.s.info().contentRevision,0);assert.equal(h.legacy(),0);assert.deepEqual(h.root.notices,[]);
 });
-
 
 test('actual native row marquee authors mixed in/out handle selection and group drag without legacy key writers',async()=>{
  const h=await harness();

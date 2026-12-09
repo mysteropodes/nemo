@@ -314,6 +314,7 @@
   function down(root,li,row,part,event){
     if(event.button!==undefined&&event.button!==0)return true; // a right-click opens the bar menu; it starts no drag
     event.preventDefault();event.stopPropagation();
+    if(root.state.appMode!=='motion')part='both'; // the baseline Animation 2D row has no trim handles: a handle press there is a cell press
     if(cellMode(root,part,event))return cellPress(root,li,row,event);
     var w=works.get(root),s=session(root),info=s&&s.info(),controller;
     try{controller=root.NemoNativeFrameEditDesktop.install(root);}catch(_){notice(root);return true;}

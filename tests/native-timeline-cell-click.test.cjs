@@ -63,10 +63,24 @@ test('Animation 2D: a press on the row outside the bar moves the playhead too an
   assert.equal(b.root.state.currentFrame, 4); assert.equal(h.doc.body.querySelector('.layer-inout-marquee-rect'), null); assert.equal(h.commands().length, 0);
 });
 
-test('Animation 2D: the edge handles and the modifier selection keep their bar gestures; a refused move is reported', async () => {
-  const b = await bench('anim2d'), h = b.h;
-  h.down(0, 'out'); h.move(120); h.up(120); await h.settle();
-  assert.equal(h.commands().length, 1); assert.equal(b.jumps.length, 0);
+test('Animation 2D: a press on an edge handle is a cell press too (the baseline row has no trim handles): it navigates and trims nothing', async () => {
+  for (const [side, x, frame] of [['left', 22, 0], ['right', 135, 11]]) {
+    const b = await bench('anim2d'), h = b.h;
+    press(h.bar(0).querySelector('.layer-inout-handle.' + side), x); h.move(x + 40); h.move(x - 40); h.up(x - 40); await b.settle(); await h.settle();
+    assert.equal(b.root.state.currentFrame, frame); assert.equal(b.jumps.length, 1);
+    assert.equal(h.commands().length, 0); assert.equal(h.s.info().contentRevision, 0); assert.equal(h.legacy(), 0); assert.deepEqual(b.root.notices, []);
+    assert.deepEqual(b.root.SMLayerInOut.getBarSelection(), []);
+  }
+});
+
+test('Motion: an edge handle keeps its trim drag; no playhead move is added', async () => {
+  const b = await bench('motion'), h = b.h;
+  press(h.bar(0).querySelector('.layer-inout-handle.right'), 100); h.move(120); h.up(120); await h.settle();
+  assert.equal(h.commands().length, 1); assert.equal(h.commands()[0].q.payload.part, 'out'); assert.deepEqual(h.commands()[0].q.payload.samples, [2]);
+  assert.equal(b.jumps.length, 0); assert.equal(b.root.state.currentFrame, 2);
+});
+
+test('Animation 2D: the modifier selection keeps its bar gesture; a refused move is reported', async () => {
   const c = await bench('anim2d');
   press(c.h.bar(0), 95, { shiftKey: true }); await c.settle();
   assert.equal(c.jumps.length, 0); assert.deepEqual(c.root.SMLayerInOut.getBarSelection(), [{ li: 0, part: 'both' }]);
