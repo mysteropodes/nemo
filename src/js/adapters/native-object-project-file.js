@@ -359,6 +359,9 @@
       reveal:async function(info,view){
         diagnostic('file-stage','projection');projectView(root,info,view);
         diagnostic('file-stage','ui-refresh');if(root.updateUI)root.updateUI();
+        // The component strip (#symbol-tabs) is not part of updateUI: without this the strip of the project that was presented before
+        // (another project tab, or the one replaced by Open/New) stays on screen over this one. The strip reads this project's own workspace.
+        try{if(typeof root.renderSymbolTabs==='function')root.renderSymbolTabs();}catch(_){/* presentation only */}
         diagnostic('file-stage','hide-start');ports.hide();
         diagnostic('file-stage','layout-wait');
         await new Promise(function(resolve,reject){var done=false,timer=setTimeout(function(){
