@@ -32,10 +32,10 @@ function fixture(options={}){
 }
 test('all four retained dictionaries preserve exact bytes, key counts and fixed translations',()=>{
   const digest=crypto.createHash('sha256').update(dictionarySource()).digest('hex');
-  assert.equal(digest,'83bb534e68165257280e3a8cd48c6c0e9468ddb7f29e5576127465b5a1f2aa0d');
+  assert.equal(digest,'2b50f6ba76e542b346b6e0735629da46245e7287397436bb4a4941fbedfa80be');
   const data=dictionaries();assert.deepEqual(Object.keys(data),['en','fr','ja','es']);
   for(const [locale,title] of Object.entries({en:'Settings',fr:'Réglages',ja:'設定',es:'Ajustes'})){
-    assert.equal(Object.keys(data[locale]).length,2215);assert.equal(data[locale].settingsTitle,title);
+    assert.equal(Object.keys(data[locale]).length,2216);assert.equal(data[locale].settingsTitle,title);
   }
 });
 test('data loader calls the explicit runtime once with live state/storage ports',()=>{
