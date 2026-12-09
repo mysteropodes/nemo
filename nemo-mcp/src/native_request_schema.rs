@@ -1,8 +1,8 @@
 //! Schema-derived request shapes, compiled once per used operation. No document
 //! admission, execution availability, or authoritative native semantics live here.
 use crate::contract::NativeApplicationRequest;
-use jsonschema::{Registry, Resource, Validator};
-use serde_json::{json, Value};
+use jsonschema::{Keyword, Registry, Resource, ValidationError, Validator};
+use serde_json::{json, Map, Value};
 use std::{collections::HashMap, sync::OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/native_request_resources.rs"));
@@ -144,6 +144,60 @@ fn validator(operation: &str, envelope: bool) -> Result<Option<&'static Validato
     .map_err(String::as_str)
 }
 
+/// Payload `type` keyword with one literal integer rule for every operation. Draft 2020-12 calls
+/// any number with a zero fraction an integer, so the stock keyword admits `3.0` and `3e0`. Under
+/// `"type": "integer"` a number is accepted here only when serde_json parsed it as an integer
+/// (`is_i64() || is_u64()`), never when it is stored as `f64`. Most hand validators already read
+/// integers with `as_u64`/`as_i64` and refused both spellings; the table validator `int_ok`
+/// (`native_object_rig_contract.rs`: rig, image-mesh, labs) accepted any zero-fraction number, so
+/// for those operations this rule is a deliberate tightening (`times: 3.0` is now refused).
+/// `"number"` still admits every number and bounds stay with `minimum`/`maximum`. Integer
+/// `const`/`enum` without a sibling `type` keep stock numeric equality (`1.0` matches `1`).
+struct LiteralType(Vec<String>);
+
+impl LiteralType {
+    const NAMES: [&'static str; 7] = ["array", "boolean", "integer", "null", "number", "object", "string"];
+
+    fn compile<'a>(
+        _: &'a Map<String, Value>,
+        value: &'a Value,
+        _: jsonschema::paths::Location,
+    ) -> Result<Box<dyn for<'i> Keyword<'i>>, ValidationError<'a>> {
+        let names: Option<Vec<String>> = match value {
+            Value::String(name) => Some(vec![name.clone()]),
+            Value::Array(names) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
+            _ => None,
+        };
+        match names.filter(|names| names.iter().all(|name| Self::NAMES.contains(&name.as_str()))) {
+            Some(names) => Ok(Box::new(Self(names))),
+            None => Err(ValidationError::custom("unsupported type keyword")),
+        }
+    }
+}
+
+impl<'i> Keyword<'i> for LiteralType {
+    fn validate(&self, instance: &'i Value) -> Result<(), ValidationError<'i>> {
+        if self.is_valid(instance) {
+            Ok(())
+        } else {
+            Err(ValidationError::custom(format!("value is not of type {}", self.0.join("|"))))
+        }
+    }
+
+    fn is_valid(&self, instance: &'i Value) -> bool {
+        self.0.iter().any(|name| match (name.as_str(), instance) {
+            ("integer", Value::Number(number)) => number.is_i64() || number.is_u64(),
+            ("number", Value::Number(_))
+            | ("array", Value::Array(_))
+            | ("boolean", Value::Bool(_))
+            | ("null", Value::Null)
+            | ("object", Value::Object(_))
+            | ("string", Value::String(_)) => true,
+            _ => false,
+        })
+    }
+}
+
 fn compile(catalog: &Catalog, entry: &Operation, envelope: bool) -> Result<Validator, String> {
     let id = catalog.schema["$id"]
         .as_str()
@@ -159,8 +213,10 @@ fn compile(catalog: &Catalog, entry: &Operation, envelope: bool) -> Result<Valid
         json!({"$ref":format!("{id}#/$defs/Request/oneOf/{}/allOf/1/properties/payload", entry.branch)})
     };
     // All entries resolve into one shared registry, not cloned full trees.
-    jsonschema::draft202012::options()
-        .with_registry(&catalog.resources)
+    let options = jsonschema::draft202012::options().with_registry(&catalog.resources);
+    // The envelope is rebuilt from typed fields, so only client payload bytes need the rule.
+    let options = if envelope { options } else { options.with_keyword("type", LiteralType::compile) };
+    options
         .build(&schema)
         .map_err(|e| e.to_string())
 }

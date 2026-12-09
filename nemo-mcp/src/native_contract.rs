@@ -167,9 +167,16 @@ const SCHEMA_OWNED_REQUESTS: [&str; 7] = [
     "job.export.media.cancel",
 ];
 
+/// Schema-owned requests that additionally rely on the literal integer rule of the payload
+/// projection (`request_schema::LiteralType`): their retired validators read integers with
+/// `as_u64`. Pinned by `perspective_requests_keep_*` in `native_request_schema_tests.rs`.
+const SCHEMA_OWNED_INTEGER_REQUESTS: [&str; 2] = [perspective::READ, perspective::EDIT];
+
 fn request_check(operation: &str, payload: &Value) -> Option<bool> {
     Some(match operation {
-        op if SCHEMA_OWNED_REQUESTS.contains(&op) => request_schema::payload(op, payload) == Some(true),
+        op if SCHEMA_OWNED_REQUESTS.contains(&op) || SCHEMA_OWNED_INTEGER_REQUESTS.contains(&op) => {
+            request_schema::payload(op, payload) == Some(true)
+        }
         history_read::OP => history_read::request(payload),
         font::IMPORT | font::QUERY => font::request(operation, payload),
         brush::PUBLISH | brush::QUERY => brush::request(operation, payload),
@@ -187,7 +194,6 @@ fn request_check(operation: &str, payload: &Value) -> Option<bool> {
         palette::READ | palette::EDIT => palette::request(operation, payload),
         guide::READ | guide::EDIT => guide::request(operation, payload),
         shadow::READ | shadow::EDIT => shadow::request(operation, payload),
-        perspective::READ | perspective::EDIT => perspective::request(operation, payload),
         settings::symmetry::READ | settings::camera::READ => settings::route_request(operation, payload),
         workspace::READ | workspace::EDIT => workspace::request(operation, payload),
         comments::READ | comments::EDIT => comments::request(operation, payload),
@@ -437,8 +443,14 @@ fn document_read_result(
     payload: &Value,
     result: &Value,
 ) -> bool {
-    let selector = payload.as_object().expect("validated native read payload");
-    let at_revision = revision(selector.get("atRevision")).expect("validated revision");
+    // Refuse rather than trust ingress: a payload that is not a selector with a literal
+    // integer revision cannot be correlated, so the result is rejected as a contract error.
+    let Some(selector) = payload.as_object() else {
+        return false;
+    };
+    let Some(at_revision) = revision(selector.get("atRevision")) else {
+        return false;
+    };
     match operation {
         "query.document.serialize" => exact(
             result,
