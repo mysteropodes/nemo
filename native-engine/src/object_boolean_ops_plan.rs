@@ -21,7 +21,8 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     StackError, MAX_SEGMENTS,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    flatten_polygons, fold_multi, BoolOp, ElementMat, Island, MultiPolygon, OpsError, Point,
+    fit_stored, flatten_polygons, fold_multi, BoolOp, ElementMat, Island, MultiPolygon, OpsError,
+    Point,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::{
     admit_polygons, DataValue, Polygon, SourceData, TopologyError,
@@ -301,13 +302,13 @@ pub(crate) fn finish(
     }
     let mut records = Vec::with_capacity(islands.len());
     for (k, island) in islands.iter().enumerate() {
-        if island.segments.len() > MAX_SEGMENTS {
-            return Err(PlanError::TooManySegments {
+        // storage caps a record at MAX_SEGMENTS anchors, the baseline Path at none: a longer polygon is thinned
+        let segments =
+            fit_stored(&island.segments, MAX_SEGMENTS).ok_or(PlanError::TooManySegments {
                 island: k,
                 segments: island.segments.len(),
-            });
-        }
-        let record = island_record(style, scope.target(&ids[k]), &island.segments, island.build)
+            })?;
+        let record = island_record(style, scope.target(&ids[k]), &segments, island.build)
             .ok_or(PlanError::Internal("non-finite result coordinate"))?;
         records.push(record);
     }

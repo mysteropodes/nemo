@@ -406,3 +406,84 @@ fn a_vertical_sweep_cuts_a_shape_tool_rectangle_in_two_with_straight_corners() {
         "area {area} vs {want_area}"
     );
 }
+
+/// A closed smooth record through `n` points on a (wobbly) ellipse: Catmull-Rom style relative handles.
+fn smooth_blob(id: &str, cx: f64, cy: f64, rx: f64, ry: f64, n: usize, wobble: f64) -> Value {
+    let tau = std::f64::consts::TAU;
+    let at = |i: usize| {
+        let t = tau * (i % n) as f64 / n as f64;
+        let k = 1.0 + wobble * (7.0 * t).sin();
+        (cx + rx * k * t.cos(), cy + ry * k * t.sin())
+    };
+    let pts: Vec<(f64, f64)> = (0..n).map(at).collect();
+    let spec = VectorSpec {
+        fill: Some(green()),
+        stroke: None,
+        ..VectorSpec::default()
+    };
+    let mut record = vector("L0", id, 0, &pts, &spec);
+    let c = if n == 4 { 0.5522847498 } else { 1.0 / 3.0 };
+    for i in 0..n {
+        let (p, q) = (at(i + n - 1), at(i + 1));
+        let (dx, dy) = ((q.0 - p.0) / 2.0 * c, (q.1 - p.1) / 2.0 * c);
+        record["geometry"]["segments"][i]["handleIn"] = json!({"x": -dx, "y": -dy});
+        record["geometry"]["segments"][i]["handleOut"] = json!({"x": dx, "y": dy});
+    }
+    record
+}
+
+/// The baseline Path has no anchor cap; a native record stores 2..=256. A smooth 200-anchor outline flattens
+/// (tolerance 0.25) to a ring that a short scribble pushes past the cap: the bite still lands, as a polygon
+/// thinned by under a document unit, straight (never the old `simplify(2.5)` refit) and with its area kept.
+#[test]
+fn a_scribble_through_a_dense_curved_outline_keeps_cutting_past_the_anchor_cap() {
+    let blob = smooth_blob("e", 400.0, 400.0, 300.0, 260.0, 200, 0.04);
+    let mut owner = owner_of(&document(2, vec![blob], None, None));
+    let mut from: Option<(f64, f64)> = None;
+    let mut erased = 0.0;
+    let mut densest = 0;
+    for s in 0..60 {
+        let p = (150.0 + 10.0 * s as f64, 180.0 + if s % 2 == 0 { 0.0 } else { 3.0 });
+        let footprint = eraser_capsule(from, p, 4.0);
+        for id in ids_of(&frame_records(&state(&owner), "L0", 0)) {
+            let area = |o: &NativeObjectHistory| -> f64 {
+                let records = frame_records(&state(o), "L0", 0);
+                records.iter().map(|r| shoelace(&ring_points(r)).abs()).sum()
+            };
+            let before = area(&owner);
+            apply(&mut owner, "erase", &erase("L0", 0, &id, &footprint)).unwrap();
+            erased += before - area(&owner);
+        }
+        from = Some(p);
+        for record in frame_records(&state(&owner), "L0", 0) {
+            let segments = record["geometry"]["segments"].as_array().unwrap().clone();
+            assert!(segments.len() <= 256, "{} anchors", segments.len());
+            densest = densest.max(segments.len());
+            assert!(segments.iter().all(|s| s["handleOut"] == json!({"x":0.0,"y":0.0})));
+        }
+    }
+    assert_eq!(densest, 256, "the ring stays as dense as a record can be, it is not refitted");
+    // the 8 px wide chord at y = 180 (~320 px inside the blob) and nothing else: thinning moved the outline
+    // by far less than the cut
+    assert!((2200.0..2900.0).contains(&erased), "erased {erased}");
+    assert_eq!(frame_records(&state(&owner), "L0", 0).len(), 2, "the scribble cut the blob in two");
+}
+
+/// A shape-tool sized ellipse (300 x 200, four smooth anchors) stays far below the cap: one bite leaves the
+/// 0.25-flattened polygon the baseline subtracted from, minus the footprint.
+#[test]
+fn a_bite_through_an_ellipse_cuts_its_flattened_polygon() {
+    let ellipse = smooth_blob("e", 300.0, 250.0, 150.0, 100.0, 4, 0.0);
+    let mut owner = owner_of(&document(2, vec![ellipse], None, None));
+    let bite = eraser_capsule(None, (300.0, 150.0), 15.0);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "e", &bite)), Ok(true));
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["e"]);
+    let ring = ring_points(&records[0]);
+    assert!((40..=80).contains(&ring.len()), "{} anchors", ring.len());
+    let full = std::f64::consts::PI * 150.0 * 100.0;
+    let area = shoelace(&ring).abs();
+    assert!(area < full - 250.0 && area > full - 450.0, "area {area} of {full}");
+    // the notch: no anchor is left inside the bitten disc
+    assert!(ring.iter().all(|p| (p[0] - 300.0).hypot(p[1] - 150.0) >= 14.5));
+}

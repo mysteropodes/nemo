@@ -340,13 +340,24 @@ fn an_empty_result_is_refused_not_inserted_as_an_empty_path() {
 }
 
 #[test]
-fn a_result_ring_beyond_the_storage_bound_is_refused() {
-    // 150 + 150 anchors plus the slit: 302 > 256
+fn a_result_ring_no_thinning_can_bring_within_the_storage_bound_is_refused() {
+    // Two 100-spike stars (inner radius 100, outer 400), one turned half a spike: the union keeps ~200 spikes
+    // tens of units deep, far more than 256 anchors none of which can go without moving the outline past the
+    // thinning ceiling. (A merely dense ring is thinned and stored: object_boolean_ops_apply.)
+    let star = |turn: f64| -> Vec<(f64, f64)> {
+        (0..200)
+            .map(|i| {
+                let t = std::f64::consts::TAU * (i as f64 + turn) / 200.0;
+                let r = if i % 2 == 0 { 400.0 } else { 100.0 };
+                (500.0 + r * t.cos(), 500.0 + r * t.sin())
+            })
+            .collect()
+    };
     let doc = document(
         1,
         vec![
-            legacy("L0", "outer", 0, &ngon(100.0, 100.0, 90.0, 150), RED),
-            legacy("L0", "inner", 0, &ngon(100.0, 100.0, 40.0, 150), BLUE),
+            legacy("L0", "a", 0, &star(0.0), RED),
+            legacy("L0", "b", 0, &star(1.0), BLUE),
         ],
         None,
         None,
@@ -354,11 +365,7 @@ fn a_result_ring_beyond_the_storage_bound_is_refused() {
     let mut owner = owner_of(&doc);
     let before = frozen(&owner);
     assert_eq!(
-        apply(
-            &mut owner,
-            "apply",
-            &op_payload("subtract", "L0", 0, &["outer", "inner"])
-        ),
+        apply(&mut owner, "apply", &op_payload("unite", "L0", 0, &["a", "b"])),
         Err(DispatchErrorCode::InvalidRequest)
     );
     assert_eq!(frozen(&owner), before);
