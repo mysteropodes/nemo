@@ -161,30 +161,26 @@ fn native_object_lottie_range_publishes_one_file_without_document_or_history_cha
 fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget() {
     let mut owner = host();
     let snapshot = owner.history.acquire_snapshot(0).unwrap();
-    fn run(
-        owner: &mut NativeObjectHost,
-        expected: &ObjectFrameSelector<'_>,
-        frames: &[u32],
-        id: &str,
-        budget: usize,
-        port: &mut MemoryPort,
-    ) -> Result<native_engine::export_job::ObjectHostExportOutcome, String> {
-        owner.export_pinned_object_lottie(
-            expected,
-            frames,
-            id.into(),
-            "object-output".into(),
-            output(),
-            budget,
-            false,
-            port,
-        )
+    // A macro, so the outcome type stays inferred from the host method.
+    macro_rules! run {
+        ($owner:expr, $expected:expr, $frames:expr, $id:expr, $budget:expr, $port:expr $(,)?) => {
+            $owner.export_pinned_object_lottie(
+                $expected,
+                $frames,
+                $id.into(),
+                "object-output".into(),
+                output(),
+                $budget,
+                false,
+                $port,
+            )
+        };
     }
     let gapped: [&[u32]; 4] = [&[0, 2], &[1, 2], &[], &[0, 0]];
     for frames in gapped {
         let mut port = MemoryPort::default();
-        let refused = run(
-            &mut owner,
+        let refused = run!(
+            owner,
             &selector(&snapshot, 0),
             frames,
             "gapped",
@@ -200,14 +196,14 @@ fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget()
     let mut stale = selector(&snapshot, 0);
     stale.content_revision = 1;
     let mut port = MemoryPort::default();
-    let refused = run(&mut owner, &stale, &[0, 1], "stale", 1 << 20, &mut port);
+    let refused = run!(owner, &stale, &[0, 1], "stale", 1 << 20, &mut port);
     assert_eq!(refused.unwrap_err(), "native object export owner is stale");
     assert!(port.events.is_empty());
 
     // A document larger than the budget is staged, then removed: nothing is published.
     let mut port = MemoryPort::default();
-    let outcome = run(
-        &mut owner,
+    let outcome = run!(
+        owner,
         &selector(&snapshot, 0),
         &[0, 1],
         "small",

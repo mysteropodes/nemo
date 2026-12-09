@@ -3,8 +3,19 @@
 //! difference in shape: the frames are one contiguous range and the engine job publishes a single
 //! `animation.json`. Frame rate and background are read by the engine from the pinned snapshot.
 //! No media preflight: the Lottie writer drops video frames, as the baseline writer does.
-use super::*;
-use native_engine::export_job::export_pinned_object_lottie;
+use crate::native_dispatch::NativeObjectHost;
+use native_engine::{
+    application::prepare_object_motion_exposure_frame_for_control,
+    export_job::{
+        export_pinned_object_lottie, ObjectHostExportOutcome, ObjectHostExportRequest,
+        StagedArtifactPort,
+    },
+    object_frame_packet::ObjectFrameSelector,
+    object_render_scene::{
+        prepare_object_composition, prepare_object_paint_plan, prepare_object_render_scene,
+    },
+    scheduler::{ObjectSchedulePins, ObjectScheduleScope, OutputSpec},
+};
 
 impl NativeObjectHost {
     pub(crate) fn export_pinned_object_lottie<P: StagedArtifactPort>(
@@ -124,7 +135,7 @@ impl NativeObjectHost {
             || false,
         );
         if !outcome.release.receipts.is_empty() || !outcome.release.cleanup_complete {
-            self.object_export = Some(ObjectExportSession {
+            self.object_export = Some(super::ObjectExportSession {
                 request_id: session_request_id,
                 reconciliation: outcome.release.clone(),
                 media: None,
