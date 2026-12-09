@@ -82,7 +82,7 @@ var NemoShortcutRegistry = (function () {
     {action:'cmdDuplicateKey',key:'',cat:'frames',label:'shortcutCmdDuplicateKey'},
     {action:'cmdExtendExposure',key:'+',cat:'frames',label:'shortcutCmdExtendExposure'},
     // Tween is deliberately unbound by default: T is the Text tool (Illustrator/Figma
-    // convention, per installed-build validation feedback) and Tween is unavailable in native Nemo anyway.
+    // convention, per installed-build validation feedback) and Tween (native tween command) is reachable from the panel button and the menus.
     // Rebindable in Réglages > Raccourcis like cmdDuplicateKey.
     {action:'cmdTween',key:'',cat:'frames',label:'shortcutCmdTween'},
     {action:'cmdFlipPreview',key:'f',cat:'view',label:'shortcutCmdFlipPreview'},

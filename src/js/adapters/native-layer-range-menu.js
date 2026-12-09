@@ -109,6 +109,14 @@
         host.showContextMenu(x + 8, y + 8, parent.timeLinkMenuItems(host, adapter, view.li, () => refresh(host)));
       } });
     }
+    // Baseline's cell menu offers "Generate / redo the tween" (timeline.js); the bar covers the cells, so the native bar menu offers it too.
+    // The action is the one tweens.js generateTweens, which sends the native tween command for the active layer; component bars have none.
+    if (typeof view.send !== 'function' && host.SM && typeof host.SM.generateTweens === 'function') {
+      menu.push({ label: tr(host, 'ctxRegenerateTween', 'Generate / redo the tween'), action: () => {
+        if (view.li !== host.state.activeLayerIdx && typeof host.SM.setActiveLayer === 'function') host.SM.setActiveLayer(view.li);
+        host.SM.generateTweens();
+      } });
+    }
     if (uids.length >= 2) {
       menu.push({ sep: true });
       menu.push({ label: 'Aligner à gauche (in)', action: () => { batch('alignLeft'); } });
