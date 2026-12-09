@@ -29,8 +29,10 @@
     var field=inField(event.target),k=event.key;
     if(k==='Enter'&&event.target&&event.target.tagName==='INPUT')return BLUR;
     if(!cmd(event))return NONE;
-    if(k==='z')return field?FIELD:(event.shiftKey?REDO:UNDO);
-    if(k==='s')return event.shiftKey?SAVE_AS:SAVE;
+    /* With Shift, macOS reports event.key as 'Z'/'S'; compare case-insensitively. */
+    var lk=typeof k==='string'&&k.length===1?k.toLowerCase():k;
+    if(lk==='z')return field?FIELD:(event.shiftKey?REDO:UNDO);
+    if(lk==='s')return event.shiftKey?SAVE_AS:SAVE;
     if(event.shiftKey&&(k==='c'||k==='C'))return field?FIELD:COMPONENT;
     if(field&&(k==='c'||k==='x'||k==='v'))return FIELD;
     if(k==='c'||k==='x'||k==='v')ctx=(typeof ctx==='function'?ctx():ctx)||{};
