@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "eace2ea47a44bbece0d223b39f4a99800ff7dd8f",
-  "describe": "eace2ea4-dirty"
+  "head": "36d77ef84fb3004d9aeacffd4da93629311e65d0",
+  "describe": "36d77ef84"
  },
- "inputsDigest": "fde7cc2bc764bbc8084b774f1cde5ea336ed233ac5e293eb3c4886a03c546754",
+ "inputsDigest": "e7501268b972348d0b50a58147649451262360080cdcf08e0d9477754a79995c",
  "states": [
   "inventoried",
   "characterized",
@@ -54,7 +54,7 @@
   "byConsumer": {
    "native": 245,
    "export": 5,
-   "animation": 393,
+   "animation": 402,
    "history": 358,
    "selection": 393,
    "render": 464,
@@ -181,7 +181,7 @@
   },
   "SM": {
    "file": "src/js/timeline.js",
-   "line": 11571,
+   "line": 11575,
    "members": 0
   },
   "SMKitsu": {
@@ -441,7 +441,8 @@
    "sdk": "none",
    "consumers": {
     "export": 1,
-    "native": 1
+    "native": 1,
+    "animation": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -453,7 +454,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 102,
+    "functionsVisited": 105,
     "via": "variable btn",
     "references": []
    },
@@ -2465,7 +2466,7 @@
    "capability": "history",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:733 initStartScreen()"
+    "src/js/project.js:734 initStartScreen()"
    ],
    "events": [
     "click"
@@ -2477,7 +2478,8 @@
    "sdk": "none",
    "consumers": {
     "native": 1,
-    "selection": 3
+    "selection": 3,
+    "animation": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -2489,7 +2491,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 90,
+    "functionsVisited": 93,
     "via": "variable histBtn",
     "references": [
      "src/js/timeline.js:9036 action()"
@@ -2576,7 +2578,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 203,
+    "functionsVisited": 206,
     "via": "chain",
     "references": [
      "src/js/timeline.js:9038 action()"
@@ -2659,7 +2661,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 256,
+    "functionsVisited": 259,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3329,7 +3331,7 @@
    "capability": "new",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:730 initStartScreen()"
+    "src/js/project.js:731 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3406,7 +3408,7 @@
    "capability": "open",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:729 initStartScreen()"
+    "src/js/project.js:730 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3418,7 +3420,8 @@
    "sdk": "none",
    "consumers": {
     "native": 1,
-    "render": 2
+    "render": 2,
+    "animation": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -3430,7 +3433,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 164,
+    "functionsVisited": 167,
     "via": "chain",
     "references": []
    },
@@ -4306,9 +4309,9 @@
    "consumers": {
     "history": 1,
     "render": 1,
+    "animation": 2,
     "persist": 3,
     "native": 3,
-    "animation": 3,
     "selection": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
@@ -4321,7 +4324,7 @@
     "container": "rig-assign-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 264,
+    "functionsVisited": 292,
     "via": "chain",
     "references": []
    },
@@ -4355,8 +4358,8 @@
     "persist": 2,
     "history": 2,
     "render": 2,
+    "animation": 2,
     "selection": 3,
-    "animation": 3,
     "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
@@ -4369,7 +4372,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 141,
+    "functionsVisited": 173,
     "via": "chain",
     "references": []
    },
@@ -4549,9 +4552,9 @@
    "consumers": {
     "history": 1,
     "render": 1,
+    "animation": 2,
     "persist": 3,
     "native": 3,
-    "animation": 3,
     "selection": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
@@ -4564,7 +4567,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 267,
+    "functionsVisited": 295,
     "via": "chain",
     "references": []
    },
@@ -4674,7 +4677,7 @@
    "capability": "save",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:727 initStartScreen()"
+    "src/js/project.js:728 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4714,7 +4717,7 @@
    "capability": "saveas",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:728 initStartScreen()"
+    "src/js/project.js:729 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4869,7 +4872,7 @@
     "via": "variable b",
     "references": [
      "src/js/adapters/native-component-layer-edit.js:164 shy()",
-     "src/js/adapters/native-object-ui.js:373 setShyMode()",
+     "src/js/adapters/native-object-ui.js:375 setShyMode()",
      "src/js/motion.js:13217 setAppMode()",
      "src/js/timeline.js:1069 toggleLayerShy()"
     ]
@@ -5251,7 +5254,9 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "animation": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -5262,7 +5267,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 46,
+    "functionsVisited": 49,
     "via": "chain",
     "references": []
    },
@@ -5307,7 +5312,7 @@
     "container": "tween-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 230,
+    "functionsVisited": 248,
     "via": "chain",
     "references": []
    },
@@ -7442,7 +7447,7 @@
     "container": "export-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 85,
+    "functionsVisited": 88,
     "via": "variable runBtn",
     "references": []
    },
@@ -7873,7 +7878,7 @@
    "capability": "file input",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:734 initStartScreen()"
+    "src/js/project.js:735 initStartScreen()"
    ],
    "events": [
     "change"
@@ -9812,7 +9817,9 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "animation": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -9825,7 +9832,7 @@
     "container": "layer-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 30,
+    "functionsVisited": 33,
     "via": "variable dd",
     "references": [
      "src/js/timeline.js:3247 updatePropsContext()"
@@ -9900,7 +9907,9 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "animation": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -9911,7 +9920,7 @@
     "container": "p-brushpreset-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 24,
+    "functionsVisited": 27,
     "via": "variable btn",
     "references": [
      "src/js/timeline.js:504 setTool()"
@@ -10006,7 +10015,7 @@
     "functionsVisited": 27,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-ui.js:319 renderNativeObjectUiMetadata()"
+     "src/js/adapters/native-object-ui.js:321 renderNativeObjectUiMetadata()"
     ]
    },
    "fixtures": [
@@ -11408,7 +11417,9 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "animation": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -11421,7 +11432,7 @@
     "container": "layer-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 30,
+    "functionsVisited": 33,
     "via": "variable dd",
     "references": [
      "src/js/timeline.js:3253 updatePropsContext()",
@@ -12538,7 +12549,7 @@
     "container": "tween-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 2,
+    "functionsVisited": 11,
     "via": "chain",
     "references": []
    },
@@ -12890,7 +12901,7 @@
     "container": "tween-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 2,
+    "functionsVisited": 11,
     "via": "chain",
     "references": []
    },
@@ -14266,6 +14277,7 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
+    "animation": 3,
     "history": 3,
     "render": 3
    },
@@ -14279,7 +14291,7 @@
     "container": "path-fx-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 50,
+    "functionsVisited": 66,
     "via": "variable add",
     "references": []
    },
@@ -14408,7 +14420,9 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "animation": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -14419,7 +14433,7 @@
     "container": "stroke-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 28,
+    "functionsVisited": 31,
     "via": "exported ColorPicker.wireColorSwatches()",
     "references": [
      "src/js/timeline.js:3793 updateFsSelPanel()",
@@ -14768,7 +14782,7 @@
    "capability": "New project (new tab)",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:660"
+    "src/js/project.js:661"
    ],
    "events": [
     "click"
@@ -14798,8 +14812,8 @@
     "functionsVisited": 243,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-project-tabs-ui.js:120 render()",
-     "src/js/project.js:660",
+     "src/js/adapters/native-object-project-tabs-ui.js:140 render()",
+     "src/js/project.js:661",
      "src/js/timeline.js:9021 action()"
     ]
    },
@@ -14849,7 +14863,7 @@
    "capability": "Collapse panel",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11570 initPropsPanelCollapse()"
+    "src/js/timeline.js:11574 initPropsPanelCollapse()"
    ],
    "events": [
     "click"
@@ -14873,7 +14887,7 @@
     "functionsVisited": 9,
     "via": "variable btn",
     "references": [
-     "src/js/timeline.js:11563 syncPropsPanelCollapseTitle()"
+     "src/js/timeline.js:11567 syncPropsPanelCollapseTitle()"
     ]
    },
    "fixtures": [
@@ -16506,7 +16520,7 @@
     "functionsVisited": 5,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-ui.js:308 renderNativeObjectUiMetadata()",
+     "src/js/adapters/native-object-ui.js:310 renderNativeObjectUiMetadata()",
      "src/js/app.js:5100 syncInput()",
      "src/js/timeline.js:247 updatePlayhead()",
      "src/js/timeline.js:2691 updateUI()"
@@ -22546,7 +22560,7 @@
    "capability": "Aligner à droite (out)",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:116 items()"
+    "src/js/adapters/native-layer-range-menu.js:124 items()"
    ],
    "events": [
     "click"
@@ -22560,7 +22574,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:116",
+   "source": "src/js/adapters/native-layer-range-menu.js:124",
    "meta": {
     "i18n": null,
     "functionsVisited": 13
@@ -22574,7 +22588,7 @@
    "capability": "Aligner à gauche (in)",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:114 items()"
+    "src/js/adapters/native-layer-range-menu.js:122 items()"
    ],
    "events": [
     "click"
@@ -22588,7 +22602,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:114",
+   "source": "src/js/adapters/native-layer-range-menu.js:122",
    "meta": {
     "i18n": null,
     "functionsVisited": 13
@@ -22602,7 +22616,7 @@
    "capability": "Aligner au centre",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:115 items()"
+    "src/js/adapters/native-layer-range-menu.js:123 items()"
    ],
    "events": [
     "click"
@@ -22616,7 +22630,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:115",
+   "source": "src/js/adapters/native-layer-range-menu.js:123",
    "meta": {
     "i18n": null,
     "functionsVisited": 13
@@ -22630,7 +22644,7 @@
    "capability": "Distribuer uniformément",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:117 items()"
+    "src/js/adapters/native-layer-range-menu.js:125 items()"
    ],
    "events": [
     "click"
@@ -22644,7 +22658,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:117",
+   "source": "src/js/adapters/native-layer-range-menu.js:125",
    "meta": {
     "i18n": null,
     "functionsVisited": 13
@@ -22658,7 +22672,7 @@
    "capability": "Échelonner (stagger)…",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:118 items()"
+    "src/js/adapters/native-layer-range-menu.js:126 items()"
    ],
    "events": [
     "click"
@@ -22672,7 +22686,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:118",
+   "source": "src/js/adapters/native-layer-range-menu.js:126",
    "meta": {
     "i18n": null,
     "functionsVisited": 40
@@ -22686,7 +22700,7 @@
    "capability": "Inverser l’ordre (flip)",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:119 items()"
+    "src/js/adapters/native-layer-range-menu.js:127 items()"
    ],
    "events": [
     "click"
@@ -22700,7 +22714,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:119",
+   "source": "src/js/adapters/native-layer-range-menu.js:127",
    "meta": {
     "i18n": null,
     "functionsVisited": 13
@@ -22714,7 +22728,7 @@
    "capability": "Inverser la sélection",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:122 items()"
+    "src/js/adapters/native-layer-range-menu.js:130 items()"
    ],
    "events": [
     "click"
@@ -22730,7 +22744,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:122",
+   "source": "src/js/adapters/native-layer-range-menu.js:130",
    "meta": {
     "i18n": null,
     "functionsVisited": 12
@@ -22802,7 +22816,7 @@
    "capability": "Sélectionner 1 sur 2",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-range-menu.js:120 items()"
+    "src/js/adapters/native-layer-range-menu.js:128 items()"
    ],
    "events": [
     "click"
@@ -22818,7 +22832,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:120",
+   "source": "src/js/adapters/native-layer-range-menu.js:128",
    "meta": {
     "i18n": null,
     "functionsVisited": 19
@@ -32753,7 +32767,7 @@
    "source": "src/js/timeline.js:5263",
    "meta": {
     "i18n": "ctxRegenerateTween",
-    "functionsVisited": 230
+    "functionsVisited": 248
    },
    "fixtures": [
     "keyed-props",
@@ -33549,7 +33563,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 409
+    "functionsVisited": 424
    },
    "fixtures": [
     "media",
