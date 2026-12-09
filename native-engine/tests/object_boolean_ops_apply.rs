@@ -191,6 +191,33 @@ fn a_unite_of_two_discs_is_refit_to_curves_keeping_its_anchors_inside_the_union(
     }));
 }
 
+/// A donut whose slit ring has 150 + 150 anchors plus the slit (302): stored at the cap, the slit intact.
+#[test]
+fn a_dense_donut_is_stored_within_the_anchor_cap_with_its_hole() {
+    let doc = document(
+        1,
+        vec![
+            legacy("L0", "outer", 0, &ngon(100.0, 100.0, 90.0, 150), RED),
+            legacy("L0", "inner", 0, &ngon(100.0, 100.0, 40.0, 150), BLUE),
+        ],
+        None,
+        None,
+    );
+    let mut owner = owner_of(&doc);
+    let subtract = op_payload("subtract", "L0", 0, &["outer", "inner"]);
+    assert_eq!(apply(&mut owner, "apply", &subtract), Ok(true));
+    let ring = ring_points(&frame_records(&state(&owner), "L0", 0)[0]);
+    assert_eq!(ring.len(), 256);
+    let exact = std::f64::consts::PI * (8100.0 - 1600.0);
+    let area = shoelace(&ring).abs();
+    assert!((area - exact).abs() < 2e-3 * exact, "area {area} vs {exact}");
+    // both ends of the slit (one outer vertex, one inner) are still visited twice
+    let visits = |p: &[f64; 2]| ring.iter().filter(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < 1e-6).count();
+    let mut twice: Vec<f64> = ring.iter().filter(|p| visits(p) == 2).map(|p| (p[0] - 100.0).hypot(p[1] - 100.0).round()).collect();
+    twice.sort_by(f64::total_cmp);
+    assert_eq!(twice, [40.0, 40.0, 90.0, 90.0], "{ring:?}");
+}
+
 #[test]
 fn intersect_of_overlapping_squares_leaves_the_overlap_with_the_style_id() {
     let doc = document(

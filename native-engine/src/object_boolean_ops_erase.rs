@@ -97,7 +97,7 @@ pub(super) fn plan_erase(
         }
     };
     // A footprint whose box misses the target's box cannot change it: nothing is rewritten
-    // (the baseline replaced the target with an identical copy, refit included).
+    // (the baseline replaced the target with an identical copy).
     if area.iter().all(|polygon| boxes_apart(&polygon.exterior, footprint)) {
         return Ok(unchanged(document));
     }
@@ -158,7 +158,12 @@ pub(super) fn plan_erase(
             )
         }
         EraseOutcome::Replace(insert) => {
-            let islands = flatten_polygons(&polygons, false).map_err(PlanError::Topology)?;
+            // The baseline bite ran through the pinned WASM `erase_at_point`, whose rings come back closed with
+            // their first point repeated: `_eraseDegenerateSelfLoops` keeps that whole-area revisit and so never
+            // reaches `simplify(2.5)` (as `tween_ghost_geometry` notes for the same provider). Refitting here
+            // turned a straight rectangle into a puffy curve on the first bite, which later bites then pierced
+            // instead of cutting.
+            let islands = flatten_polygons(&polygons, true).map_err(PlanError::Topology)?;
             if islands.len() != insert.islands.len() {
                 return Err(PlanError::Internal(
                     "island count differs from the topology plan",

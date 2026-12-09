@@ -316,3 +316,174 @@ fn refusals_are_typed_and_leave_state_and_history_alone() {
         frozen
     );
 }
+
+/// `capsule` of src/js/adapters/native-object-eraser-tool.js: the stadium swept from `a` to `b`.
+fn eraser_capsule(a: Option<(f64, f64)>, b: (f64, f64), radius: f64) -> Vec<(f64, f64)> {
+    let r = radius.max(0.1);
+    let k = 2 * (std::f64::consts::PI / (4.0 * (1.0 - 0.25 / r.max(0.3)).max(0.0).acos()))
+        .ceil()
+        .clamp(2.0, 20.0) as usize;
+    let round = |n: f64| (n * 1000.0).round() / 1000.0;
+    let pi = std::f64::consts::PI;
+    let mut out = Vec::new();
+    match a.filter(|a| (b.0 - a.0).hypot(b.1 - a.1) >= 0.5) {
+        None => {
+            for i in 0..2 * k {
+                let t = pi * i as f64 / k as f64;
+                out.push((round(b.0 + r * t.cos()), round(b.1 + r * t.sin())));
+            }
+        }
+        Some(a) => {
+            let angle = (b.1 - a.1).atan2(b.0 - a.0);
+            for i in 0..=k {
+                let t = angle - pi / 2.0 + pi * i as f64 / k as f64;
+                out.push((round(b.0 + r * t.cos()), round(b.1 + r * t.sin())));
+            }
+            for i in 0..=k {
+                let t = angle + pi / 2.0 + pi * i as f64 / k as f64;
+                out.push((round(a.0 + r * t.cos()), round(a.1 + r * t.sin())));
+            }
+        }
+    }
+    out
+}
+
+fn ring_box(points: &[[f64; 2]]) -> [f64; 4] {
+    points.iter().fold(
+        [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+        |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])],
+    )
+}
+
+/// Parity (Mac 2026-12-09): a shape-tool rectangle (400x300, green, paramShape rect) cut by one vertical
+/// eraser sweep (size 30, ~10 px samples) through its middle splits in two with straight corners, as the
+/// baseline `eraseAtPoint` did.
+#[test]
+fn a_vertical_sweep_cuts_a_shape_tool_rectangle_in_two_with_straight_corners() {
+    let spec = VectorSpec {
+        fill: Some(green()),
+        stroke: None,
+        ..VectorSpec::default()
+    };
+    let mut record = vector("L0", "r", 0, &rect(100.0, 100.0, 400.0, 300.0), &spec);
+    record["vectorExt"] = json!({"paramShape":{"kind":"rect","tl":0,"tr":0,"br":0,"bl":0,
+        "box":{"x1":100,"y1":100,"x2":500,"y2":400}}});
+    let mut owner = owner_of(&document(2, vec![record], None, None));
+    let mut from: Option<(f64, f64)> = None;
+    let mut y = 85.0;
+    while y <= 415.0 {
+        let p = (300.0, y);
+        let footprint = eraser_capsule(from, p, 15.0);
+        // every record the sweep reaches (the adapter bites each distinct hit along the sweep)
+        for id in ids_of(&frame_records(&state(&owner), "L0", 0)) {
+            apply(&mut owner, "erase", &erase("L0", 0, &id, &footprint)).unwrap();
+        }
+        from = Some(p);
+        y += 10.0;
+    }
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(records.len(), 2, "two islands: {records:#?}");
+    let mut boxes: Vec<[f64; 4]> = records.iter().map(|r| ring_box(&ring_points(r))).collect();
+    boxes.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap());
+    let want = [[100.0, 100.0, 285.0, 400.0], [315.0, 100.0, 500.0, 400.0]];
+    for (got, want) in boxes.iter().zip(want) {
+        for i in 0..4 {
+            assert!((got[i] - want[i]).abs() <= 2.5, "box {got:?} vs {want:?}");
+        }
+    }
+    // the four outer corners of the rectangle survive as anchors
+    let all: Vec<[f64; 2]> = records.iter().flat_map(ring_points).collect();
+    for c in [[100.0, 100.0], [500.0, 100.0], [500.0, 400.0], [100.0, 400.0]] {
+        assert!(
+            all.iter().any(|p| (p[0] - c[0]).hypot(p[1] - c[1]) <= 2.5),
+            "corner {c:?} lost: {all:?}"
+        );
+    }
+    let area: f64 = records.iter().map(|r| shoelace(&ring_points(r)).abs()).sum();
+    let want_area = 400.0 * 300.0 - 30.0 * 300.0;
+    assert!(
+        (area - want_area).abs() <= 0.02 * want_area,
+        "area {area} vs {want_area}"
+    );
+}
+
+/// A closed smooth record through `n` points on a (wobbly) ellipse: Catmull-Rom style relative handles.
+fn smooth_blob(id: &str, cx: f64, cy: f64, rx: f64, ry: f64, n: usize, wobble: f64) -> Value {
+    let tau = std::f64::consts::TAU;
+    let at = |i: usize| {
+        let t = tau * (i % n) as f64 / n as f64;
+        let k = 1.0 + wobble * (7.0 * t).sin();
+        (cx + rx * k * t.cos(), cy + ry * k * t.sin())
+    };
+    let pts: Vec<(f64, f64)> = (0..n).map(at).collect();
+    let spec = VectorSpec {
+        fill: Some(green()),
+        stroke: None,
+        ..VectorSpec::default()
+    };
+    let mut record = vector("L0", id, 0, &pts, &spec);
+    let c = if n == 4 { 0.5522847498 } else { 1.0 / 3.0 };
+    for i in 0..n {
+        let (p, q) = (at(i + n - 1), at(i + 1));
+        let (dx, dy) = ((q.0 - p.0) / 2.0 * c, (q.1 - p.1) / 2.0 * c);
+        record["geometry"]["segments"][i]["handleIn"] = json!({"x": -dx, "y": -dy});
+        record["geometry"]["segments"][i]["handleOut"] = json!({"x": dx, "y": dy});
+    }
+    record
+}
+
+/// The baseline Path has no anchor cap; a native record stores 2..=256. A smooth 200-anchor outline flattens
+/// (tolerance 0.25) to a ring that a short scribble pushes past the cap: the bite still lands, as a polygon
+/// thinned by under a document unit, straight (never the old `simplify(2.5)` refit) and with its area kept.
+#[test]
+fn a_scribble_through_a_dense_curved_outline_keeps_cutting_past_the_anchor_cap() {
+    let blob = smooth_blob("e", 400.0, 400.0, 300.0, 260.0, 200, 0.04);
+    let mut owner = owner_of(&document(2, vec![blob], None, None));
+    let mut from: Option<(f64, f64)> = None;
+    let mut erased = 0.0;
+    let mut densest = 0;
+    for s in 0..60 {
+        let p = (150.0 + 10.0 * s as f64, 180.0 + if s % 2 == 0 { 0.0 } else { 3.0 });
+        let footprint = eraser_capsule(from, p, 4.0);
+        for id in ids_of(&frame_records(&state(&owner), "L0", 0)) {
+            let area = |o: &NativeObjectHistory| -> f64 {
+                let records = frame_records(&state(o), "L0", 0);
+                records.iter().map(|r| shoelace(&ring_points(r)).abs()).sum()
+            };
+            let before = area(&owner);
+            apply(&mut owner, "erase", &erase("L0", 0, &id, &footprint)).unwrap();
+            erased += before - area(&owner);
+        }
+        from = Some(p);
+        for record in frame_records(&state(&owner), "L0", 0) {
+            let segments = record["geometry"]["segments"].as_array().unwrap().clone();
+            assert!(segments.len() <= 256, "{} anchors", segments.len());
+            densest = densest.max(segments.len());
+            assert!(segments.iter().all(|s| s["handleOut"] == json!({"x":0.0,"y":0.0})));
+        }
+    }
+    assert_eq!(densest, 256, "the ring stays as dense as a record can be, it is not refitted");
+    // the 8 px wide chord at y = 180 (~320 px inside the blob) and nothing else: thinning moved the outline
+    // by far less than the cut
+    assert!((2200.0..2900.0).contains(&erased), "erased {erased}");
+    assert_eq!(frame_records(&state(&owner), "L0", 0).len(), 2, "the scribble cut the blob in two");
+}
+
+/// A shape-tool sized ellipse (300 x 200, four smooth anchors) stays far below the cap: one bite leaves the
+/// 0.25-flattened polygon the baseline subtracted from, minus the footprint.
+#[test]
+fn a_bite_through_an_ellipse_cuts_its_flattened_polygon() {
+    let ellipse = smooth_blob("e", 300.0, 250.0, 150.0, 100.0, 4, 0.0);
+    let mut owner = owner_of(&document(2, vec![ellipse], None, None));
+    let bite = eraser_capsule(None, (300.0, 150.0), 15.0);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "e", &bite)), Ok(true));
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["e"]);
+    let ring = ring_points(&records[0]);
+    assert!((40..=80).contains(&ring.len()), "{} anchors", ring.len());
+    let full = std::f64::consts::PI * 150.0 * 100.0;
+    let area = shoelace(&ring).abs();
+    assert!(area < full - 250.0 && area > full - 450.0, "area {area} of {full}");
+    // the notch: no anchor is left inside the bitten disc
+    assert!(ring.iter().all(|p| (p[0] - 300.0).hypot(p[1] - 150.0) >= 14.5));
+}

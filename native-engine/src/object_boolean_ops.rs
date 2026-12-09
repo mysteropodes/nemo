@@ -48,8 +48,8 @@ pub(crate) use bake::{bake_multi, bake_ring, ElementMat};
 pub(crate) use fit::simplify_closed;
 #[allow(unused_imports)]
 pub(crate) use ring::{
-    erase_degenerate_self_loops, flatten_polygons, is_clockwise, merge_hole_into_exterior,
-    set_clockwise, signed_area, Island,
+    erase_degenerate_self_loops, fit_stored, flatten_polygons, is_clockwise,
+    merge_hole_into_exterior, set_clockwise, signed_area, Island,
 };
 
 /// One vertex of a ring.
