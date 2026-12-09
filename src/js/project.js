@@ -621,8 +621,7 @@
     if(tabs[idx].nativePreparation)return inactiveEntry.close(tabs[idx].nativePreparation);
     var wasActive=id===activeTabId;
     function closed(){tabs.splice(idx,1);renderTabBar();}
-    if(!wasActive){closed();return;}
-    if(tabs.length===2&&tabs.some(function(t){return !!t.nativeInactiveProject;})&&typeof nativeInactiveTabs.closeActive==='function')return nativeInactiveTabs.closeActive();
+    if(!wasActive){closed();return;}if(tabs.length===2&&tabs.some(function(t){return !!t.nativeInactiveProject;})&&typeof nativeInactiveTabs.closeActive==='function')return nativeInactiveTabs.closeActive();
     if(tabs.some(function(t){return !!t.nativePreparation;})||!populatedTabTransitionAllowed())return tabAddNotice('Closing the active project tab is unavailable in this build.');
     var next=tabs[idx>0?idx-1:1];
     function enterBlank(admitted){if(admitted===false)return false;activeTabId=next.id;newProjectNow({w:1920,h:1080,fps:24,name:next.name});

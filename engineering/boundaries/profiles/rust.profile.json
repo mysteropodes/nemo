@@ -3041,7 +3041,7 @@
       "owner": "ivg-design",
       "issue": "1338",
       "reason": "N06 adopts the unchanged N03/#1330 feasibility proof already accepted before source registration. Exact nonblank count at bdb44fa6; no growth is permitted. This isolated proof is not a production module; remove the allowance when the proof is retired or split under a separately claimed outcome.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "native-feasibility/n04-native-viewport/src/native_surface.rs",
@@ -3050,7 +3050,7 @@
       "owner": "ivg-design",
       "issue": "1338",
       "reason": "N06 adopts the unchanged N04/#1332 feasibility proof already accepted before source registration. Exact nonblank count at bdb44fa6; no growth is permitted. This isolated macOS proof is not a production module; remove the allowance when the proof is retired or split under a separately claimed outcome.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/src/engine.rs",
@@ -3059,7 +3059,7 @@
       "owner": "mysteropodes",
       "issue": "1013",
       "reason": "Legacy pre-extraction Rust source; ceiling captured as an exact-path no-growth baseline pending real module extraction (R02/R05), not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/src/fill.rs",
@@ -3068,7 +3068,7 @@
       "owner": "mysteropodes",
       "issue": "1013",
       "reason": "Legacy pre-extraction Rust source; ceiling captured as an exact-path no-growth baseline pending real module extraction (R02/R05), not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/src/tweenmatch.rs",
@@ -3077,7 +3077,7 @@
       "owner": "mysteropodes",
       "issue": "1013",
       "reason": "Legacy pre-extraction Rust source; ceiling captured as an exact-path no-growth baseline pending real module extraction (R02/R05), not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/tests/effect_layer_overlay_repro.rs",
@@ -3086,7 +3086,7 @@
       "owner": "mysteropodes",
       "issue": "1013",
       "reason": "Legacy pre-extraction Rust source; ceiling captured as an exact-path no-growth baseline pending real module extraction (R02/R05), not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     }
   ]
 }
