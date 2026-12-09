@@ -1,5 +1,6 @@
-//! Original Perspective metadata gestures. Native owns defaults, storage and history.
-use super::{exact, revision};
+//! Original Perspective metadata results. Native owns defaults, storage and history; the request
+//! shape is owned by the declared transport schema (`SCHEMA_OWNED_INTEGER_REQUESTS`, #2363).
+use super::{exact, request_schema};
 use crate::contract::bounded_identifier;
 use serde_json::Value;
 
@@ -25,67 +26,6 @@ fn text(value: &Value) -> bool {
     value
         .as_str()
         .is_some_and(|s| s.len() <= 1024 && !s.contains('\0'))
-}
-fn action(value: &Value) -> bool {
-    match value["kind"].as_str() {
-        Some("setEnabled") => {
-            exact(value, &["kind", "enabled"], &[]).is_some() && value["enabled"].is_boolean()
-        }
-        Some("setMode") => {
-            exact(value, &["kind", "mode"], &[]).is_some()
-                && matches!(
-                    value["mode"].as_str(),
-                    Some("1pt" | "2pt" | "3pt" | "fisheye")
-                )
-        }
-        Some("reset") => exact(value, &["kind"], &[]).is_some(),
-        Some("lockAll") => {
-            exact(value, &["kind", "locked"], &[]).is_some() && value["locked"].is_boolean()
-        }
-        Some("move") => {
-            exact(value, &["kind", "ordinal", "x", "y"], &[]).is_some()
-                && integer(value.get("ordinal"), 1, SAFE)
-                && finite(&value["x"])
-                && finite(&value["y"])
-        }
-        Some("translate") => {
-            exact(value, &["kind", "dx", "dy"], &[]).is_some()
-                && finite(&value["dx"])
-                && finite(&value["dy"])
-        }
-        _ => false,
-    }
-}
-fn selector(value: &Value) -> bool {
-    match value["kind"].as_str() {
-        Some("settings") => exact(value, &["kind"], &[]).is_some(),
-        Some("vpPage") => {
-            exact(value, &["kind", "cursor", "limit"], &[]).is_some()
-                && integer(value.get("cursor"), 0, SAFE)
-                && integer(value.get("limit"), 1, 16)
-        }
-        _ => false,
-    }
-}
-pub(super) fn request(operation: &str, value: &Value) -> bool {
-    if operation == EDIT {
-        return exact(value, &["command", "action"], &[]).is_some()
-            && value["command"] == "object.project.perspective.edit"
-            && action(&value["action"]);
-    }
-    operation == READ
-        && exact(
-            value,
-            &["atRevision", "documentSnapshotId", "contextId", "selector"],
-            &[],
-        )
-        .is_some()
-        && revision(value.get("atRevision")).is_some()
-        && value["documentSnapshotId"]
-            .as_str()
-            .is_some_and(bounded_identifier)
-        && value["contextId"].as_str().is_some_and(|s| !s.is_empty())
-        && selector(&value["selector"])
 }
 fn counts(value: &Value) -> bool {
     let Some(present) = value["perspectiveVPsPresent"].as_bool() else {
@@ -185,7 +125,7 @@ pub(super) fn result(operation: &str, document: &str, payload: &Value, value: &V
         return super::settings::result(value);
     }
     if operation != READ
-        || !request(operation, payload)
+        || request_schema::payload(operation, payload) != Some(true)
         || exact(
             value,
             &[

@@ -379,3 +379,141 @@ fn malformed_embedded_contracts_refuse_setup_or_compilation_without_panicking() 
     )
     .is_err());
 }
+
+fn mutation_probes() -> Vec<Value> {
+    let mut out = vec![json!(null), json!(true), json!(""), json!("x"), json!("a b"), json!("a\0b"), json!(-1), json!(0), json!(1), json!(3),
+        json!(16), json!(17), json!(1.0), json!(3.0), json!(1.5), json!(-0.0), json!(4294967295u64), json!(4294967296u64),
+        json!(9007199254740991u64), json!(9007199254740992u64), json!(u64::MAX), json!(9007199254740991.0), json!([]), json!([1]), json!({}), json!({"k":1})];
+    out.extend([("x", 128), ("x", 129), ("é", 65), ("x", 1025), ("é", 513)].map(|(c, n)| json!(c.repeat(n))));
+    out
+}
+
+fn mutation_paths(value: &Value, at: &str, out: &mut Vec<String>) {
+    out.push(at.to_owned());
+    match value {
+        Value::Object(map) => map.iter().for_each(|(k, v)| mutation_paths(v, &format!("{at}/{k}"), out)),
+        Value::Array(items) => items.iter().enumerate().for_each(|(i, v)| mutation_paths(v, &format!("{at}/{i}"), out)),
+        _ => {}
+    }
+}
+
+/// Each seed, then with every node replaced by every probe or removed, and every object given an unknown member.
+fn mutation_corpus(seeds: &[Value]) -> Vec<Value> {
+    let mut out = mutation_probes();
+    for seed in seeds {
+        out.push(seed.clone());
+        let mut all = vec![];
+        mutation_paths(seed, "", &mut all);
+        for at in all.iter().filter(|at| !at.is_empty()) {
+            for probe in mutation_probes() {
+                let mut next = seed.clone();
+                *next.pointer_mut(at).unwrap() = probe;
+                out.push(next);
+            }
+            let (parent, key) = at.rsplit_once('/').unwrap();
+            let mut next = seed.clone();
+            match next.pointer_mut(parent) {
+                Some(Value::Object(map)) => drop(map.remove(key)),
+                Some(Value::Array(items)) => drop(items.remove(key.parse().unwrap())),
+                _ => unreachable!(),
+            }
+            out.push(next);
+        }
+        for at in &all {
+            let mut next = seed.clone();
+            if let Some(Value::Object(map)) = next.pointer_mut(at) {
+                map.insert("unknownMember".into(), json!(1));
+                out.push(next);
+            }
+        }
+    }
+    out
+}
+
+fn perspective_seeds(op: &str) -> Vec<Value> {
+    use super::super::perspective::{EDIT, READ};
+    let read = |selector: Value| json!({"atRevision":3,"documentSnapshotId":"native-object:document:3","contextId":"scene-root","selector":selector});
+    let edit = |action: Value| json!({"command":"object.project.perspective.edit","action":action});
+    let mut all = vec![(READ, read(json!({"kind":"settings"}))), (READ, read(json!({"kind":"vpPage","cursor":0,"limit":16})))];
+    all.extend(["1pt", "2pt", "3pt", "fisheye"].map(|mode| (EDIT, edit(json!({"kind":"setMode","mode":mode})))));
+    all.extend([json!({"kind":"setEnabled","enabled":true}), json!({"kind":"reset"}), json!({"kind":"lockAll","locked":false}),
+        json!({"kind":"move","ordinal":1,"x":-48.5,"y":90}), json!({"kind":"translate","dx":1,"dy":-2.25})].map(|action| (EDIT, edit(action))));
+    all.into_iter().filter(|seed| seed.0 == op).map(|seed| seed.1).collect()
+}
+
+/// (cases, accepted, hash of the ordered accept bits of the public gate, of the response-correlation
+/// re-check, and of the ordered `validate_input` outcomes). Recorded while `perspective::request`
+/// still existed and decided every case exactly as the schema and the public gate did.
+fn perspective_fingerprint(op: &str) -> (usize, usize, u64, u64, u64) {
+    let fnv = |hash: u64, bytes: &[u8]| bytes.iter().fold(hash, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3));
+    let (mut cases, mut accepted, [mut bits, mut retained, mut outcomes]) = (0, 0, [0xcbf2_9ce4_8422_2325u64; 3]);
+    for value in mutation_corpus(&perspective_seeds(op)) {
+        let ok = super::super::validate_request(op, &value);
+        (cases, accepted, bits) = (cases + 1, accepted + usize::from(ok), fnv(bits, &[u8::from(ok)]));
+        retained = fnv(retained, &[u8::from(super::super::retained_request_constraints(op, &value))]);
+        let mut envelope = json!({"apiVersion":2,"requestId":"r","instanceId":"i","documentId":"d","operation":op,"payload":value});
+        if expected_revision_policy(op) == Some(true) {
+            envelope["expectedRevision"] = json!(7);
+        }
+        let request: NativeApplicationRequest = serde_json::from_value(envelope).unwrap();
+        outcomes = fnv(outcomes, format!("{:?}", request.validate_input()).as_bytes());
+    }
+    (cases, accepted, bits, retained, outcomes)
+}
+
+#[test]
+fn perspective_requests_keep_the_retired_validators_decisions_and_visible_errors() {
+    use super::super::perspective::{EDIT, READ};
+    assert!(super::super::SCHEMA_OWNED_INTEGER_REQUESTS == [READ, EDIT]);
+    assert_eq!(perspective_fingerprint(READ), (421, 49, 14111145992756196726, 14111145992756196726, 14738715088910768761));
+    assert_eq!(perspective_fingerprint(EDIT), (1274, 82, 17497008464099919819, 17497008464099919819, 8106839588065677461));
+    let read = |revision: &str, limit: &str| -> Value {
+        serde_json::from_str(&format!(r#"{{"atRevision":{revision},"documentSnapshotId":"s","contextId":"scene-root","selector":{{"kind":"vpPage","cursor":0,"limit":{limit}}}}}"#)).unwrap()
+    };
+    let moved = |ordinal: Value, x: Value| json!({"command":"object.project.perspective.edit","action":{"kind":"move","ordinal":ordinal,"x":x,"y":0}});
+    for (value, expected) in [(read("3", "16"), true), (read("3.0", "16"), false), (read("3", "16.0"), false), (read("3e0", "16"), false)] {
+        assert_eq!(super::super::validate_request(READ, &value), expected, "{value}");
+    }
+    // A declared `number` still admits integral floats; only `integer` requires an integer literal.
+    for (value, expected) in [(moved(json!(1), json!(3)), true), (moved(json!(1), json!(3.0)), true), (moved(json!(1.0), json!(3)), false)] {
+        assert_eq!(super::super::validate_request(EDIT, &value), expected, "{value}");
+    }
+}
+
+#[test]
+fn declared_integers_admit_only_integer_literals_at_payload_ingress() {
+    // Stock draft 2020-12 admits any number with a zero fraction; the payload projection does not.
+    let stock = jsonschema::validator_for(&json!({"type":"integer"})).unwrap();
+    assert!(stock.is_valid(&json!(3.0)));
+    let strict = jsonschema::draft202012::options()
+        .with_keyword("type", LiteralType::compile)
+        .build(&json!({"properties":{"i":{"type":"integer","minimum":0},"n":{"type":"number"},"o":{"type":["integer","null"]}}}))
+        .unwrap();
+    for (text, expected) in [
+        (r#"{"i":3}"#, true), (r#"{"i":0}"#, true), (r#"{"i":18446744073709551615}"#, true), (r#"{"i":3.0}"#, false),
+        (r#"{"i":3e0}"#, false), (r#"{"i":-0.0}"#, false), (r#"{"i":1e2}"#, false), (r#"{"i":18446744073709551616}"#, false),
+        (r#"{"i":-1}"#, false), (r#"{"i":"3"}"#, false), (r#"{"n":3.0}"#, true), (r#"{"n":3}"#, true), (r#"{"n":true}"#, false),
+        (r#"{"o":null}"#, true), (r#"{"o":-9223372036854775808}"#, true), (r#"{"o":2.0}"#, false), (r#"{"o":[]}"#, false),
+    ] {
+        let value: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(strict.is_valid(&value), expected, "{text}");
+        assert_eq!(strict.validate(&value).is_ok(), expected, "{text}");
+    }
+    assert!(jsonschema::draft202012::options().with_keyword("type", LiteralType::compile).build(&json!({"type":"int"})).is_err());
+    // The same rule reaches operations already validated by their schema alone.
+    for revision in ["1", "1.0"] {
+        let value: Value = serde_json::from_str(&format!(r#"{{"atRevision":{revision}}}"#)).unwrap();
+        assert_eq!(payload("query.document.serialize", &value), Some(revision == "1"), "{revision}");
+    }
+}
+
+#[test]
+fn document_read_result_refuses_an_uncorrelatable_request_instead_of_panicking() {
+    let snapshot = json!({"atRevision":1,"documentSnapshotId":"s","document":{}});
+    for operation in ["query.document.serialize", "query.document.evaluate"] {
+        for request in [json!({"atRevision":1.0}), json!({"atRevision":-1}), json!({}), json!(null), json!([1])] {
+            assert!(!super::super::document_read_result(operation, "d", &request, &snapshot), "{operation} {request}");
+            assert!(!super::super::validate_result(operation, "d", &request, &snapshot), "{operation} {request}");
+        }
+    }
+}
