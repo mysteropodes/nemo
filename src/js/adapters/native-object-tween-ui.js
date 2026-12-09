@@ -244,5 +244,18 @@
       return () => commands.split(uid, frame, options);
     }, index);
   }
-  return Object.freeze({ active: nativeMode, generate, reassign, pairCurve, reassignSpan, pickStroke, startReassign, reassignClick, afterPicks, split, harmonize, CODES });
+  // The Tween entry points (panel button, Tween shortcut, cell and bar menu items) and the panel's Resample / Step fields enter
+  // here, not through window.SM: SM.generateTweens / setResamplePts / setTweenStep are wrapped legacy writers that refuse on a
+  // native project before their body runs, which would leave these controls silently dead. Native: the tween command, and the
+  // two fields as panel memory read by panelOptions at click time (never a document write). Otherwise the baseline SM path.
+  function entry(host) { return generate(host) || host.SM.generateTweens(); }
+  function setPanel(host, field, value) {
+    if (field !== 'resamplePts' && field !== 'tweenStep') return false;
+    if (!nativeMode(host)) return field === 'tweenStep' ? host.SM.setTweenStep(value) : host.SM.setResamplePts(value);
+    const n = Math.floor(Number(value));
+    if (!Number.isFinite(n)) return false;
+    host.state[field] = n;
+    return true;
+  }
+  return Object.freeze({ active: nativeMode, generate, entry, setPanel, reassign, pairCurve, reassignSpan, pickStroke, startReassign, reassignClick, afterPicks, split, harmonize, CODES });
 }));
