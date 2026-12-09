@@ -13,6 +13,13 @@ test('MP4 and ProRes exporters open with the native-unavailable guard, before an
     assert.ok(!/exportFrameRange|exportTempDirPath|exportRenderPNGsToDir/.test(head), name + ' touches the renderer before the guard');
   }
 });
+test('the public dialog entry points (picker first) and the GIF exporters are guarded too', () => {
+  for (const [marker, label] of [['  exportMP4:async function(opts){', 'MP4 video'], ['  exportProRes:async function(opts){', 'ProRes video'],
+    ['  exportGIF:async function(opts){', 'GIF'], ['async function exportGIFToPath(outPath,opts){', 'GIF']]) {
+    const i = src.indexOf(marker); assert.ok(i >= 0, marker);
+    assert.ok(src.slice(i, i + marker.length + 120).includes("exportNativeUnavailable('" + label + "')"), marker);
+  }
+});
 test('the guard returns a readable typed refusal on a native project and nothing otherwise', () => {
   const guard = src.slice(src.indexOf('function exportNativeOpacity(){'), src.indexOf('\nfunction exportEnsureLayer('));
   const make = blocks => vm.runInNewContext(guard + ';exportNativeUnavailable', { window: { NemoNativeOpacityCutover: { blocksLegacy: () => blocks } } });
