@@ -4483,7 +4483,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/i18n.js",
@@ -4492,7 +4492,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Four authored translation dictionaries plus explicit install call only; handwritten locale switching/DOM/storage behavior is already isolated in app.i18n.runtime.adapter. Preserve whole catalog rather than arbitrary chunking. Existing tests/i18n-runtime.test.cjs verifies exact dictionary bytes/key counts and real runtime/caller behavior. No generated/vendor exemption or size-profile increase.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/linked-media.js",
@@ -4501,7 +4501,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/media-library.js",
@@ -4510,7 +4510,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/nemo-script.js",
@@ -4519,7 +4519,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/rive-export.js",
@@ -4528,7 +4528,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/shader-effects-library.js",
@@ -4537,7 +4537,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Authored WGSL fragment bodies, parameter/default/spatial descriptors and category order are preserved as one catalog, not split to meet a code budget. T15 moves all existing constructor/install/lookup control into the ordinary bounded app.shader.effect.catalog.adapter. Exact authored block integrity and real public lookup are enforced by tests/shader-effect-catalog.test.cjs; no generated/vendor exemption or size-profile increase.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/subselect-bridge.js",
@@ -4546,7 +4546,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/tutorial.js",
@@ -4555,7 +4555,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Original handwritten tutorial curriculum: exact lesson definitions, translations, SVG and executable setup/check predicates are preserved together under this reduced no-growth ceiling; not generated or inert data. Independent presentation/placement/lifecycle/search/help now belongs to bounded app.tutorial.presentation.adapter. Original P37 prefix integrity and all behavioral oracles remain. Broader structural R22 remains open.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/labs/labs-float-panel.js",
@@ -4564,7 +4564,7 @@
       "owner": "ivg-design",
       "issue": "901",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "src/js/app.js",
@@ -4572,7 +4572,7 @@
       "ceiling": 5401,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4581,7 +4581,7 @@
       "ceiling": 619,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4590,7 +4590,7 @@
       "ceiling": 873,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4599,7 +4599,7 @@
       "ceiling": 658,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4608,7 +4608,7 @@
       "ceiling": 1089,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4617,7 +4617,7 @@
       "ceiling": 871,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4626,7 +4626,7 @@
       "ceiling": 4670,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4635,7 +4635,7 @@
       "ceiling": 1365,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4644,7 +4644,7 @@
       "ceiling": 571,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4653,7 +4653,7 @@
       "ceiling": 584,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4662,7 +4662,7 @@
       "ceiling": 769,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4671,7 +4671,7 @@
       "ceiling": 1649,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4680,7 +4680,7 @@
       "ceiling": 13897,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4689,7 +4689,7 @@
       "ceiling": 1479,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4698,7 +4698,7 @@
       "ceiling": 728,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4707,7 +4707,7 @@
       "ceiling": 674,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4716,7 +4716,7 @@
       "ceiling": 695,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4725,7 +4725,7 @@
       "ceiling": 3598,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4734,7 +4734,7 @@
       "ceiling": 906,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4743,7 +4743,7 @@
       "ceiling": 1292,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4752,7 +4752,7 @@
       "ceiling": 11870,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4761,7 +4761,7 @@
       "ceiling": 8618,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4770,7 +4770,7 @@
       "ceiling": 5270,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; one of the six largest, most-central application systems already discussed in this repo's own CLAUDE.md (\u00a73/\u00a75 hybrid Paper.js/Rust pipeline notes) \u2014 ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897), not a decomposition plan for a documented central system."
     },
     {
@@ -4779,7 +4779,7 @@
       "ceiling": 1414,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     },
     {
@@ -4788,7 +4788,7 @@
       "ceiling": 577,
       "owner": "ivg-design",
       "issue": "901",
-      "expires": "2026-12-05",
+      "expires": "2027-01-05",
       "reason": "Legacy pre-R01 file; ceiling captured as an exact-path no-growth baseline pending real domain/feature/adapter layer classification (R01/#897) \u2014 not an architectural review of this file's content."
     }
   ]

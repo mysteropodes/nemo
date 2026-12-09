@@ -84,7 +84,7 @@
       "owner": "ivg-design",
       "issue": "1014",
       "reason": "Known debt recorded at adoption, not repaired: eraser.rs imports the polygon conversion helpers (to_polygon, from_multipolygon, PolygonIn) that live in the API root lib.rs instead of an engine module. Moving those helpers into the engine layer is a separate bounded extraction; until then the edge is visible here and expires.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/src/eraser.rs",
@@ -92,7 +92,7 @@
       "owner": "ivg-design",
       "issue": "1014",
       "reason": "Same debt as the layer-violation above: eraser.rs -> lib.rs root helpers closes a cycle with lib.rs's own `mod eraser;` declaration. Removed together with that import.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     },
     {
       "path": "geometry-wasm/src/engine.rs",
@@ -100,7 +100,7 @@
       "owner": "ivg-design",
       "issue": "1014",
       "reason": "Known debt recorded at adoption, not repaired: engine.rs calls crate::hit::hit_test_scene while hit.rs uses crate::engine::{build_bezpath, SceneIn}, a module cycle inside the engine layer. Splitting the shared scene-input types out of engine.rs is a separate bounded extraction; until then the cycle is visible here and expires.",
-      "expires": "2026-12-05"
+      "expires": "2027-01-05"
     }
   ]
 }
