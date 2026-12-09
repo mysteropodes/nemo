@@ -121,6 +121,17 @@ test('correlated duration growth and Undo project native work-area settings whil
  const redone=info({totalFrames:30,waOut:29},3);assert.equal(Files.refreshLayerTable(root,redone),true);
  assert.equal(Files.projectionReadyForUI(root,redone),true);assert.equal(root.state.currentFrame,20);
 });
+test('an absent native work-area end follows a length change: F5 on 120 frames exports 121, removal pulls the end back',()=>{
+ const root=rootView(info({totalFrames:120}));assert.equal(root.state.waOut,119);
+ assert.equal(Files.refreshLayerTable(root,info({totalFrames:121},1)),true);
+ assert.deepEqual([root.state.totalFrames,root.state.waIn,root.state.waOut,root._waOut],[121,0,120,120]);
+ assert.equal(root.state.waOut-root.state.waIn+1,121,'baseline exportFrameRange is waIn..waOut inclusive');
+ assert.equal(Files.projectionReadyForUI(root,info({totalFrames:121},1)),true);
+ assert.equal(Files.refreshLayerTable(root,info({totalFrames:100},2)),true);assert.deepEqual([root.state.waOut,root._waOut],[99,99]);
+ root.state.waOut=40;root._waOut=40;assert.equal(Files.refreshLayerTable(root,info({totalFrames:101},3)),true);
+ assert.equal(root.state.waOut,40,'an established inner end is not moved by this projection');
+ assert.equal(Files.refreshLayerTable(root,info({totalFrames:30},4)),true);assert.deepEqual([root.state.waOut,root._waOut],[29,29]);
+});
 test('duration publication rejects stale/foreign/malformed metadata and prior UI-duration drift without mutation',()=>{
  for(const values of [{totalFrames:30,contentRevision:-1},{totalFrames:30,documentId:'other'},
    {totalFrames:30,lifecycleGeneration:2}]){
