@@ -47,8 +47,15 @@ test('native header drag publishes all rectangular cells and visible one-based l
   const h=selectionHarness(),selection=h.root._sel,clip=selection.clipboard;h.root._layerActiveExplicit=true;
   h.down(0);h.move(1);assert.deepEqual(selection.frames,[]);
   assert.equal(h.strip().children[0].style.width,'40px');
-  assert.equal(h.strip().children[1].children[0].textContent,'1');
-  assert.equal(h.strip().children[1].children[1].textContent,'2');
+  // Batch B (2026-12-10): the ruler cells are the baseline .fhc ticks; at 20px a cell every second frame carries its one-based number.
+  const cells=h.strip().children[1].children;
+  assert.deepEqual([0,1,2,3,4].map(i=>cells[i].textContent),['','2','','4','']);
+  assert.equal(cells[0].className,'native-frame-selection-cell fhc tick');assert.equal(cells[4].className,'native-frame-selection-cell fhc tick tickMaj');
+  assert.equal(cells[0].style.fontSize,undefined,'type and colour come from .fhc, not inline');assert.equal(h.strip().style.backgroundImage,undefined);
+  const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src','css','style.css'),'utf8');
+  assert.match(css,/\n\.native-object-timing-unavailable\{position:absolute;width:1px;height:1px;/,'the timing line reserves no height above the grid rows');
+  assert.match(css,/\nbody:not\(\.mode-motion\) \.native-layer-range-row>\.layer-inout-bar\{background:transparent!important;/,'no in/out bar paint outside Motion');
+  assert.match(css,/\n\.native-frame-selection-mode\{position:sticky;right:0;float:right;height:20px;/);
   h.up(1);
   assert.deepEqual(selection.frames,[{layer:0,frame:0},{layer:0,frame:1},{layer:1,frame:0},{layer:1,frame:1}]);
   assert.equal(h.root._sel,selection);assert.equal(selection.clipboard,clip);assert.equal(selection.clipOp,'copy');assert.equal(h.root._layerActiveExplicit,false);
