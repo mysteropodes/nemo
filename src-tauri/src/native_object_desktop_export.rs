@@ -46,23 +46,6 @@ enum ObjectExportFormat {
     /// One `animation.json` for a contiguous `frames` list or `frameRange`; the destination is that file (#2357).
     Lottie,
 }
-impl ObjectExportFormat {
-    fn maximum_bytes(self) -> usize {
-        if self == Self::Lottie {
-            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES
-        } else {
-            MAX_PNG_BYTES
-        }
-    }
-    /// Frames one owner borrow may read: a whole Lottie range, or one bounded PNG/SVG batch.
-    fn maximum_frames(self) -> usize {
-        if self == Self::Lottie {
-            NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES
-        } else {
-            MAX_OBJECT_EXPORT_FRAMES
-        }
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -262,7 +245,6 @@ pub(crate) struct ObjectExportReceipt {
     cleanup_status: String,
     external_effect_disposition: String,
     error_code: Option<String>,
-    /// The failed job's own message, so the UI can tell an over-budget file from other failures.
     #[serde(skip_serializing_if = "Option::is_none")]
     error_message: Option<String>,
     artifact_files: Vec<String>,
@@ -321,12 +303,7 @@ struct ObjectExportConsumer<'a> {
 impl ObjectExportConsumer<'_> {
     fn run(self, compositor: &mut Compositor) -> Result<ObjectHostExportOutcome, String> {
         if self.format == ObjectExportFormat::Lottie {
-            let mut port = lottie::LottieFilePort::new(
-                self.staging_root.clone(),
-                OUTPUT_HANDLE.into(),
-                self.destination.clone(),
-            );
-            return self.run_with_port(compositor, &mut port);
+            return lottie::run(self);
         }
         let mut port = if self.format == ObjectExportFormat::Svg {
             LazyDesktopArtifactPort::new_svg(
@@ -348,18 +325,6 @@ impl ObjectExportConsumer<'_> {
         compositor: &mut Compositor,
         port: &mut P,
     ) -> Result<ObjectHostExportOutcome, String> {
-        if self.format == ObjectExportFormat::Lottie {
-            return self.owner.export_pinned_object_lottie(
-                &self.selector,
-                &self.frames,
-                self.request_id,
-                OUTPUT_HANDLE.into(),
-                self.output,
-                self.maximum_encoded_bytes,
-                self.include_shadow_guides,
-                port,
-            );
-        }
         if self.format == ObjectExportFormat::Svg {
             return self.owner.export_pinned_object_svg_frames(
                 &self.selector,
@@ -453,15 +418,7 @@ fn export_with_target(
     staging_root: PathBuf,
     target: impl FnOnce(ObjectExportConsumer<'_>) -> HostResult<ObjectHostExportOutcome>,
 ) -> HostResult<ObjectExportReceipt> {
-    // Only a Lottie range reaches this single-job path; a PNG range is a sequence of children.
-    let frames = match admitted.request.frame_range {
-        Some(range) => (range.start..=range.end).collect(),
-        None => admitted
-            .request
-            .frames
-            .clone()
-            .unwrap_or_else(|| vec![admitted.request.frame]),
-    };
+    let frames = lottie::requested_frames(&admitted.request);
     let outcome = with_export_consumer(
         state,
         admitted,

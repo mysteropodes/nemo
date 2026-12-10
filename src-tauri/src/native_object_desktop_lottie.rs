@@ -4,7 +4,13 @@
 //! Only `publish` touches the user-chosen destination, by rename (or by a sibling temporary
 //! and rename when the staging root is on another volume). Nothing is claimed on Drop:
 //! the job calls `cleanup` and retains the debt when it fails.
-use native_engine::export_job::{ExportArtifact, StagedArtifactPort};
+use crate::native_dispatch::NativeObjectHost;
+use crate::native_object_desktop_export::{
+    ObjectExportConsumer, ObjectExportFormat, ObjectExportRequest, MAX_PNG_BYTES, OUTPUT_HANDLE,
+};
+use native_engine::export_job::{
+    ExportArtifact, ObjectHostExportOutcome, StagedArtifactPort, MAX_OBJECT_EXPORT_FRAMES,
+};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -13,6 +19,64 @@ use std::{
 
 /// The engine job's only artifact name; any other name or manifest is refused here.
 const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
+
+impl ObjectExportFormat {
+    /// A Lottie file holds every drawing of its range; a PNG or SVG budget is one frame's.
+    pub(super) fn maximum_bytes(self) -> usize {
+        if self == Self::Lottie {
+            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES
+        } else {
+            MAX_PNG_BYTES
+        }
+    }
+    /// Frames one owner borrow may read: a whole Lottie range, or one bounded PNG/SVG batch.
+    pub(super) fn maximum_frames(self) -> usize {
+        if self == Self::Lottie {
+            NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES
+        } else {
+            MAX_OBJECT_EXPORT_FRAMES
+        }
+    }
+}
+
+/// The frames of one single-job export. Only a Lottie range arrives here with a `frameRange`:
+/// a PNG range is a sequence of bounded children and is routed before this is asked.
+pub(super) fn requested_frames(request: &ObjectExportRequest) -> Vec<u32> {
+    match request.frame_range {
+        Some(range) => (range.start..=range.end).collect(),
+        None => request
+            .frames
+            .clone()
+            .unwrap_or_else(|| vec![request.frame]),
+    }
+}
+
+/// The Lottie consumer: one job over the admitted frames, published to the user-chosen file.
+pub(super) fn run(consumer: ObjectExportConsumer<'_>) -> Result<ObjectHostExportOutcome, String> {
+    let ObjectExportConsumer {
+        owner,
+        selector,
+        frames,
+        request_id,
+        output,
+        maximum_encoded_bytes,
+        include_shadow_guides,
+        destination,
+        staging_root,
+        ..
+    } = consumer;
+    let mut port = LottieFilePort::new(staging_root, OUTPUT_HANDLE.into(), destination);
+    owner.export_pinned_object_lottie(
+        &selector,
+        &frames,
+        request_id,
+        OUTPUT_HANDLE.into(),
+        output,
+        maximum_encoded_bytes,
+        include_shadow_guides,
+        &mut port,
+    )
+}
 
 struct Stage {
     job_id: String,
@@ -182,8 +246,8 @@ impl StagedArtifactPort for LottieFilePort {
 }
 
 #[cfg(test)]
-#[path = "native_object_desktop_lottie_tests.rs"]
-mod tests;
-#[cfg(test)]
 #[path = "native_object_lottie_desktop_range_tests.rs"]
 mod range_tests;
+#[cfg(test)]
+#[path = "native_object_desktop_lottie_tests.rs"]
+mod tests;
