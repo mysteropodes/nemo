@@ -190,6 +190,39 @@ fn admit_request(
     })
 }
 
+/// The video exporters' private frame directory: `<system temp>/sm-export-<digits>/<new directory>`. No dialog
+/// grants it, so the dynamic fs scope never holds it; this admits exactly that shape and nothing else under temp.
+fn video_intermediate(path: &Path) -> bool {
+    let work = match path.parent() {
+        Some(work)
+            if path.is_absolute()
+                && path
+                    .components()
+                    .all(|part| !matches!(part, Component::ParentDir | Component::CurDir))
+                && matches!(path.components().next_back(), Some(Component::Normal(_))) =>
+        {
+            work
+        }
+        _ => return false,
+    };
+    let stamped = work
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix("sm-export-"))
+        .is_some_and(|stamp| {
+            !stamp.is_empty() && stamp.len() <= 20 && stamp.bytes().all(|b| b.is_ascii_digit())
+        });
+    stamped
+        && fs::symlink_metadata(work).is_ok_and(|meta| meta.file_type().is_dir())
+        && match (
+            work.parent().map(Path::canonicalize),
+            std::env::temp_dir().canonicalize(),
+        ) {
+            (Some(Ok(root)), Ok(temp)) => root == temp,
+            _ => false,
+        }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ObjectExportReceipt {
@@ -397,6 +430,7 @@ pub(crate) async fn nemo_native_object_export(
             window
                 .try_fs_scope()
                 .is_some_and(|scope| scope.is_allowed(path))
+                || video_intermediate(path)
         })?);
     let staging_root = app
         .path()
