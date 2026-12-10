@@ -197,7 +197,7 @@ test('adopted nemo-desktop policy holds at HEAD: exact edges, no debt, MCP and n
       'export_job::ExternalEffectDisposition', 'export_job::JobReceipt', 'export_job::JobStatus',
       'export_job::ObjectHostExportOutcome', 'export_job::ObjectHostExportRequest', 'export_job::PendingFrame',
       'export_job::ReconciliationStage', 'export_job::StagedArtifactPort',
-      'export_job::export_object_svg_frames', 'history::InactiveProject', 'history::NativeObjectHistory',
+      'export_job::export_object_svg_frames', 'export_job::export_pinned_object_lottie', 'history::InactiveProject', 'history::NativeObjectHistory',
       'history::PreparedProjectReplacement', 'native_media_frame_export::NativeMediaRelease',
       'native_media_frame_export::NativeVideoDecoder', 'native_media_frame_export::NativeVideoInfo',
       'native_media_frame_export::NativeVideoPort', 'native_media_frame_export::begin_native_media_frames',
@@ -256,9 +256,10 @@ test('temporal preview and export require the precise owner-controlled exposure 
     .concat('object_frame_packet::prepare_object_frame');
   const result = R.checkRustCrate(profile, denied, { root: ROOT });
   assert.equal(result.ok, false);
-  assert.equal(result.violations.length, 2, JSON.stringify(result.violations));
+  assert.equal(result.violations.length, 3, JSON.stringify(result.violations));
   assert.ok(result.violations.every((violation) => violation.rule === 'private-port-access'
     && violation.module === moduleId && violation.detail.path === item));
   assert.deepEqual(result.violations.map((violation) => violation.file).sort(),
-    ['src-tauri/src/native_object_export.rs', 'src-tauri/src/native_object_preview_prepare.rs']);
+    ['src-tauri/src/native_object_export.rs', 'src-tauri/src/native_object_lottie_export.rs',
+      'src-tauri/src/native_object_preview_prepare.rs']);
 });

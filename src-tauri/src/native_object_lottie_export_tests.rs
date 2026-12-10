@@ -1,0 +1,219 @@
+//! Real original-owner Lottie publication (#2357). Run with `cargo test native_object_lottie`.
+use crate::native_dispatch::NativeObjectHost;
+use native_engine::{
+    export_job::{ExportArtifact, ExternalEffectDisposition, JobStatus, StagedArtifactPort},
+    object_codec::decode_storage_project,
+    object_document::FrameScopeKind,
+    object_frame_packet::ObjectFrameSelector,
+    scheduler::OutputSpec,
+};
+use serde_json::{json, Value};
+
+/// Pinned literally: the engine's artifact name and its default background for a bare drawing.
+const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
+const DEFAULT_LOTTIE_BACKGROUND: &str = "#ffffff";
+
+/// Every port effect in order; the published bytes are kept.
+#[derive(Default)]
+struct MemoryPort {
+    events: Vec<&'static str>,
+    staged: Option<Vec<u8>>,
+    published: Option<Vec<u8>>,
+}
+impl StagedArtifactPort for MemoryPort {
+    fn begin_staging(&mut self, _: &str, _: &str) -> Result<(), String> {
+        self.events.push("begin");
+        Ok(())
+    }
+    fn write_frame(&mut self, _: &str, name: &str, bytes: &[u8]) -> Result<(), String> {
+        self.events.push("write");
+        if name != OBJECT_LOTTIE_FILE_NAME {
+            return Err("unexpected artifact name".into());
+        }
+        self.staged = Some(bytes.to_vec());
+        Ok(())
+    }
+    fn publish(
+        &mut self,
+        _: &str,
+        target: &str,
+        files: &[String],
+    ) -> Result<ExportArtifact, String> {
+        self.events.push("publish");
+        self.published = self.staged.take();
+        Ok(ExportArtifact {
+            target: target.into(),
+            files: files.to_vec(),
+        })
+    }
+    fn cleanup(&mut self, _: &str) -> Result<(), String> {
+        self.events.push("cleanup");
+        self.staged = None;
+        Ok(())
+    }
+}
+
+/// A bare drawing: one blue square on frame 0, held over eight frames.
+fn host() -> NativeObjectHost {
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../engineering/application/examples/native-object-v1/cases.json"
+    ))
+    .unwrap();
+    let mut record = cases["records"][0].clone();
+    record["target"] = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":"L0","strokeId":"vector"});
+    record["geometry"]["segments"] = json!([[4, 4], [28, 4], [28, 28], [4, 28]].map(
+        |[x, y]| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}})
+    ));
+    record["fill"] = json!({"kind":"solid","r":0,"g":0,"b":1,"a":1});
+    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":8,
+        "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
+        "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
+            "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],"scopes":[{"frameScope":{"kind":"authored","frame":0},
+            "elements":[{"layerUid":"L0","strokeId":"vector","naturalPosition":0,"order":{}}]}]}],"migration":"explicit-plan-required","referencePolicy":"unresolved"}});
+    NativeObjectHost::new(
+        "lottie-owner".into(),
+        decode_storage_project(&serde_json::to_vec(&document).unwrap()).unwrap(),
+    )
+    .unwrap()
+}
+fn selector(
+    snapshot: &native_engine::object_snapshot::ObjectSnapshot,
+    frame: u32,
+) -> ObjectFrameSelector<'_> {
+    ObjectFrameSelector {
+        instance_id: snapshot.instance_id(),
+        document_id: snapshot.document_id(),
+        content_revision: snapshot.content_revision(),
+        document_snapshot_id: snapshot.snapshot_id(),
+        context_id: "scene-root",
+        scope_kind: FrameScopeKind::Authored,
+        frame,
+    }
+}
+fn output() -> OutputSpec {
+    OutputSpec::new("frame", "rgba8", 64, 64, "srgb", "straight").unwrap()
+}
+
+#[test]
+fn native_object_lottie_range_publishes_one_file_without_document_or_history_changes() {
+    let mut owner = host();
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let document = serde_json::to_value(snapshot.document()).unwrap();
+    let history = owner.history.history_depths();
+    let mut port = MemoryPort::default();
+    let result = owner
+        .export_pinned_object_lottie(
+            &selector(&snapshot, 2),
+            &[2, 3, 4],
+            "lottie-first".into(),
+            "object-output".into(),
+            output(),
+            1 << 20,
+            false,
+            &mut port,
+        )
+        .unwrap();
+    assert!(result.release.cleanup_complete);
+    let receipt = result.receipt.unwrap();
+    assert_eq!(receipt.status, JobStatus::Succeeded);
+    assert_eq!(
+        receipt.external_effect_disposition,
+        ExternalEffectDisposition::Committed
+    );
+    assert_eq!(receipt.document_snapshot_id, snapshot.snapshot_id());
+    assert_eq!(receipt.pinned_revision, 0);
+    assert_eq!(receipt.artifact.unwrap().files, [OBJECT_LOTTIE_FILE_NAME]);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
+    let lottie: Value = serde_json::from_slice(port.published.as_ref().unwrap()).unwrap();
+    // The request's range and size; the bare drawing's default rate and background.
+    assert_eq!(
+        (&lottie["ip"], &lottie["op"], &lottie["w"], &lottie["h"]),
+        (&json!(2), &json!(5), &json!(64), &json!(64))
+    );
+    assert_eq!(lottie["fr"], json!(24));
+    let layers = lottie["layers"].as_array().unwrap();
+    assert_eq!(layers.len(), 2, "the held square and the background solid");
+    assert_eq!(layers[1]["sc"], DEFAULT_LOTTIE_BACKGROUND);
+    assert_eq!(
+        serde_json::to_value(owner.history.acquire_snapshot(0).unwrap().document()).unwrap(),
+        document
+    );
+    assert_eq!(owner.history.history_depths(), history);
+
+    // The session barrier of the PNG and SVG exports: the same request id is not replayed.
+    let replay = owner.export_pinned_object_lottie(
+        &selector(&snapshot, 2),
+        &[2, 3, 4],
+        "lottie-first".into(),
+        "object-output".into(),
+        output(),
+        1 << 20,
+        false,
+        &mut MemoryPort::default(),
+    );
+    assert_eq!(
+        replay.unwrap_err(),
+        "native object export session is unavailable"
+    );
+}
+
+#[test]
+fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget() {
+    let mut owner = host();
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    // A macro, so the outcome type stays inferred from the host method.
+    macro_rules! run {
+        ($owner:expr, $expected:expr, $frames:expr, $id:expr, $budget:expr, $port:expr $(,)?) => {
+            $owner.export_pinned_object_lottie(
+                $expected,
+                $frames,
+                $id.into(),
+                "object-output".into(),
+                output(),
+                $budget,
+                false,
+                $port,
+            )
+        };
+    }
+    let gapped: [&[u32]; 4] = [&[0, 2], &[1, 2], &[], &[0, 0]];
+    for frames in gapped {
+        let mut port = MemoryPort::default();
+        let refused = run!(
+            owner,
+            &selector(&snapshot, 0),
+            frames,
+            "gapped",
+            1 << 20,
+            &mut port,
+        );
+        assert_eq!(
+            refused.unwrap_err(),
+            "native Lottie export frames must be one bounded contiguous range"
+        );
+        assert!(port.events.is_empty());
+    }
+    let mut stale = selector(&snapshot, 0);
+    stale.content_revision = 1;
+    let mut port = MemoryPort::default();
+    let refused = run!(owner, &stale, &[0, 1], "stale", 1 << 20, &mut port);
+    assert_eq!(refused.unwrap_err(), "native object export owner is stale");
+    assert!(port.events.is_empty());
+
+    // A document larger than the budget is staged, then removed: nothing is published.
+    let mut port = MemoryPort::default();
+    let outcome = run!(
+        owner,
+        &selector(&snapshot, 0),
+        &[0, 1],
+        "small",
+        16,
+        &mut port,
+    )
+    .unwrap();
+    let receipt = outcome.receipt.unwrap();
+    assert_eq!(receipt.status, JobStatus::Failed);
+    assert_eq!(receipt.error.unwrap().code, "frame_failed");
+    assert_eq!(port.events, ["begin", "cleanup"]);
+    assert!(port.published.is_none() && outcome.release.cleanup_complete);
+}

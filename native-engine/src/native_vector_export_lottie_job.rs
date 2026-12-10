@@ -363,6 +363,53 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
     run.release()
 }
 
+/// The baseline `state.canvasBg` default: a project that stores no background exports white.
+pub const DEFAULT_LOTTIE_BACKGROUND: &str = "#ffffff";
+/// The frame rate of a snapshot that is a bare drawing and so stores none.
+const DEFAULT_LOTTIE_FPS: u32 = 24;
+
+/// [`export_object_lottie`] with the frame rate and the background the pinned snapshot's project
+/// stores (`state.fps`, `state.canvasBg`): the caller names the range, the composition size
+/// (`host.output`) and the shadow-guide setting only. A whole frame rate is written as an integer,
+/// as `JSON.stringify` writes it.
+pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
+    history: &NativeObjectHistory,
+    scheduler: &mut FrameScheduler,
+    port: &mut P,
+    host: ObjectHostExportRequest,
+    end: u32,
+    include_shadow_guides: bool,
+    witness_for: impl FnMut(u32) -> Result<ObjectCompositionWitness, String>,
+    cancelled: impl FnMut() -> bool,
+) -> ObjectHostExportOutcome {
+    // The same revision the job pins; an absent snapshot is refused there.
+    let snapshot = history.acquire_snapshot(host.pins.content_revision);
+    let settings = snapshot
+        .as_ref()
+        .and_then(|snapshot| snapshot.project())
+        .map(|project| project.project());
+    let fps = match settings.map(|settings| settings.fps()) {
+        None => Number::from(DEFAULT_LOTTIE_FPS),
+        Some(fps) if fps.fract() == 0.0 && (1.0..=f64::from(u32::MAX)).contains(&fps) => {
+            Number::from(fps as u32)
+        }
+        // A non-finite rate has no JSON number; zero is refused by the job.
+        Some(fps) => Number::from_f64(fps).unwrap_or_else(|| Number::from(0)),
+    };
+    let background = settings
+        .and_then(|settings| settings.canvas_background())
+        .unwrap_or(DEFAULT_LOTTIE_BACKGROUND)
+        .to_owned();
+    let request = ObjectLottieExportRequest {
+        host,
+        end,
+        fps,
+        background,
+        include_shadow_guides,
+    };
+    export_object_lottie(history, scheduler, port, request, witness_for, cancelled)
+}
+
 #[cfg(test)]
 #[path = "../tests/native_vector_export_lottie_job_controls.rs"]
 mod controls;

@@ -1,4 +1,4 @@
-//! Private main-window object PNG/SVG route; no SDK/MCP capability activation.
+//! Private main-window object PNG/SVG/Lottie route; no SDK/MCP capability activation.
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::{
     bounded_id, host_error, reconcile_export, require_api_instance, require_main, HostResult,
@@ -27,6 +27,8 @@ use tauri_plugin_fs::FsExt;
 #[path = "native_object_desktop_export_port.rs"]
 mod port;
 use port::LazyDesktopArtifactPort;
+#[path = "native_object_desktop_lottie.rs"]
+mod lottie;
 #[path = "native_object_desktop_sequence.rs"]
 mod sequence;
 
@@ -41,6 +43,8 @@ enum ObjectExportFormat {
     #[default]
     Png,
     Svg,
+    /// One `animation.json` for a contiguous `frames` range; the destination is that file (#2357).
+    Lottie,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +73,8 @@ struct ObjectExportRequest {
     /// The Solo view of the layers (#2371): the baseline export paints only the soloed layers. Sorted, unique, bounded.
     #[serde(default)]
     solo_layers: Vec<String>,
+    #[serde(default)]
+    include_shadow_guides: bool,
     #[serde(default)]
     cancelled_before_dispatch: bool,
 }
@@ -125,6 +131,7 @@ fn admit_request(
         || request.maximum_encoded_bytes > MAX_PNG_BYTES
         || !crate::native_object_desktop_preview::valid_solo(&request.solo_layers)
         || !sequence::valid_range(&request)
+        || (request.include_shadow_guides && request.format != ObjectExportFormat::Lottie)
         || request.frames.as_ref().is_some_and(|frames| {
             frames.is_empty()
                 || frames.len() > MAX_OBJECT_EXPORT_FRAMES
@@ -168,6 +175,8 @@ fn admit_request(
         ));
     }
     match fs::symlink_metadata(&destination) {
+        // A Lottie export replaces the regular file the save dialog already confirmed.
+        Ok(found) if request.format == ObjectExportFormat::Lottie && found.is_file() => {}
         Ok(_) => {
             return Err(host_error(
                 "unavailable",
@@ -284,11 +293,20 @@ struct ObjectExportConsumer<'a> {
     output: OutputSpec,
     maximum_encoded_bytes: usize,
     format: ObjectExportFormat,
+    include_shadow_guides: bool,
     destination: PathBuf,
     staging_root: PathBuf,
 }
 impl ObjectExportConsumer<'_> {
     fn run(self, compositor: &mut Compositor) -> Result<ObjectHostExportOutcome, String> {
+        if self.format == ObjectExportFormat::Lottie {
+            let mut port = lottie::LottieFilePort::new(
+                self.staging_root.clone(),
+                OUTPUT_HANDLE.into(),
+                self.destination.clone(),
+            );
+            return self.run_with_port(compositor, &mut port);
+        }
         let mut port = if self.format == ObjectExportFormat::Svg {
             LazyDesktopArtifactPort::new_svg(
                 self.staging_root.clone(),
@@ -309,6 +327,18 @@ impl ObjectExportConsumer<'_> {
         compositor: &mut Compositor,
         port: &mut P,
     ) -> Result<ObjectHostExportOutcome, String> {
+        if self.format == ObjectExportFormat::Lottie {
+            return self.owner.export_pinned_object_lottie(
+                &self.selector,
+                &self.frames,
+                self.request_id,
+                OUTPUT_HANDLE.into(),
+                self.output,
+                self.maximum_encoded_bytes,
+                self.include_shadow_guides,
+                port,
+            );
+        }
         if self.format == ObjectExportFormat::Svg {
             return self.owner.export_pinned_object_svg_frames(
                 &self.selector,
@@ -387,6 +417,7 @@ fn with_export_consumer<T>(
                     output: admitted.output.clone(),
                     maximum_encoded_bytes: admitted.request.maximum_encoded_bytes,
                     format: admitted.request.format,
+                    include_shadow_guides: admitted.request.include_shadow_guides,
                     destination: admitted.destination.clone(),
                     staging_root,
                 }))

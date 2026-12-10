@@ -3362,7 +3362,7 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
   assert.strictEqual(desktop.SMEngineBridge.nativeEditGuard, desktop.SMNativeEditGuard);
   assert.equal(Object.isFrozen(desktop.NemoNativeOpacityCutover), true);
   assert.deepEqual(Object.keys(desktop.NemoNativeOpacityCutover).sort(), [
-    'blocksLegacy', 'exportPng', 'exportSvg', 'getNativeIdentity', 'historyFromUi', 'identity', 'isActive', 'persistenceJSON',
+    'blocksLegacy', 'exportLottie', 'exportPng', 'exportSvg', 'getNativeIdentity', 'historyFromUi', 'identity', 'isActive', 'persistenceJSON',
     'prepared', 'presentPreview', 'projectSelection', 'releaseCurrent', 'renderPreview',
   ]);
   assert.equal(desktop.NemoNativeOpacityCutover.exportSvg, undefined, 'older opacity owner does not advertise the object SVG route');

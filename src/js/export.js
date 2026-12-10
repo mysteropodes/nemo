@@ -5,9 +5,8 @@
 var _exportLayer = null;
 function exportTauriAvailable(){return typeof window.__TAURI__!=='undefined';}
 function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;return authority&&authority.blocksLegacy()?authority:null;}
-// CS4/#2343: native authority is never released to the legacy writer for an
-// export. A format with no native exporter refuses (typed) instead, and the SVG
-// workflow's legacy branch may only run when no native authority is present.
+// CS4/#2343: native authority is never released to the legacy writer for an export. A format with no native exporter
+// refuses (typed); the SVG and Lottie (#2357) workflows reach their legacy branch only when no native authority is present.
 function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
 // #2375: a native project's raster sequence/video frames come only from the native PNG route, which renders 1× opaque.
 function exportNativeRasterRefusal(format,scale,alpha){
@@ -1256,9 +1255,10 @@ async function exportProResToPath(outPath,opts){
     await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
   })||{ok:true,path:outPath};
 }
+function exportNativeLottie(){return window.NemoNativeMainLottieExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange,pick:function(){return exportPickSaveFile('Exporter en Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);},readText:function(path){return exportTauri().fs.readTextFile(path);},includeShadowGuides:function(){return state.exportIncludeShadowGuides===true;}});}
 async function exportLottieToPath(outPath,opts){
-  if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportLottie (repli navigateur).'};
-  var blocked=exportNativeUnavailable('Lottie');if(blocked)return blocked;var r=exportFrameRange(opts);
+  var native=await exportNativeLottie().toPath(outPath,opts);if(native)return native;
+  if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportLottie (repli navigateur).'};var r=exportFrameRange(opts);
   var json=lottieBuild(r.start,r.end);
   var text=JSON.stringify(json);
   await exportWriteText(outPath,text);
@@ -1353,7 +1353,7 @@ window.SMExport={
   },
 
   exportLottie:async function(opts){
-    var blocked=exportNativeUnavailable('Lottie');if(blocked)return blocked;var r=exportFrameRange(opts);
+    var native=await exportNativeLottie().run(opts);if(native)return native;var r=exportFrameRange(opts);
     var json=lottieBuild(r.start,r.end);
     var text=JSON.stringify(json);
     if(exportTauriAvailable()){

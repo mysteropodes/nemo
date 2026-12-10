@@ -122,3 +122,60 @@ fn a_panicking_cancellation_probe_fails_the_job_and_leaves_nothing_behind() {
         assert_eq!(scheduler.lease_counters().live(), 0);
     }
 }
+
+/// The pinned entry reads the frame rate and the background from the snapshot's project, and a bare
+/// drawing (no project) exports at the baseline defaults.
+#[test]
+fn the_pinned_entry_takes_frame_rate_and_background_from_the_pinned_project() {
+    use super::{export_pinned_object_lottie, DEFAULT_LOTTIE_BACKGROUND};
+    let export = |history: &crate::history::NativeObjectHistory, case: &Value| {
+        let snapshot = history.acquire_snapshot(0).unwrap();
+        let full = request(&snapshot, case);
+        let mut port = Port::default();
+        let outcome = export_pinned_object_lottie(
+            history,
+            &mut FrameScheduler::new(),
+            &mut port,
+            full.host,
+            full.end,
+            false,
+            |frame| Ok(witness(&snapshot, frame)),
+            || false,
+        );
+        assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
+        String::from_utf8(port.published.remove(0).1).unwrap()
+    };
+    // A bare drawing stores neither: 24 fps on white, which is what this oracle case was built with.
+    let bare = case("two-layers-moving");
+    let text = export(&owner(&bare), &bare);
+    let lottie: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(lottie["fr"], bare["lottie"]["fr"]);
+    assert_eq!(
+        lottie["layers"].as_array().unwrap().len(),
+        bare["lottie"]["layers"].as_array().unwrap().len()
+    );
+    assert!(text.contains(r#""fr":24,"#), "a whole rate is an integer");
+    assert_eq!(
+        lottie["layers"].as_array().unwrap().last().unwrap()["sc"],
+        DEFAULT_LOTTIE_BACKGROUND
+    );
+
+    #[cfg(feature = "project_media_codec")]
+    {
+        let mut stored = case("camera-move");
+        let project = |case: &Value| {
+            let bytes = serde_json::to_vec(&case["project"]).unwrap();
+            crate::history::NativeObjectHistory::from_project_file("lottie-job", &bytes).unwrap()
+        };
+        let lottie: Value = serde_json::from_str(&export(&project(&stored), &stored)).unwrap();
+        assert_eq!(lottie["fr"], stored["lottie"]["fr"]);
+        stored["project"]["project"]["fps"] = json!(12.5);
+        stored["project"]["project"]["canvasBg"] = json!("#123456");
+        let lottie: Value = serde_json::from_str(&export(&project(&stored), &stored)).unwrap();
+        assert_eq!(lottie["fr"], json!(12.5));
+        assert_eq!(
+            lottie["layers"].as_array().unwrap().last().unwrap()["sc"],
+            "#123456"
+        );
+    }
+}

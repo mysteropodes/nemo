@@ -124,7 +124,6 @@ test('what the native PNG route cannot render is refused up front: typed, readab
     [SM => SM.exportProResToPath('/q/a.mov', { alpha: true }), 'ProRes video export of a native project does not support a transparent background yet.'],
     [SM => SM.exportTIFFSequence({ scale: 2 }), 'TIFF sequence export of a native project supports only 1× scale.'],
     [SM => SM.exportTIFFSequenceToDir('/d', { scale: 2 }), 'TIFF sequence export of a native project supports only 1× scale.'],
-    [SM => SM.exportLottie({}), 'Lottie export is not available for native projects yet.'],
   ];
   for (const [run, error] of refused) {
     const { SM, calls } = harness();

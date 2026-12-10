@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "2e744198613879ede8112dc44ed6c0415a856f35",
-  "describe": "2e744198"
+  "head": "97041ea24c13774b02edccde6e67842e470d024e",
+  "describe": "97041ea2"
  },
- "inputsDigest": "c08c75c8a35293e0309db746ee147aa58ad2518f08c6ef0943b05571634acdad",
+ "inputsDigest": "e1fc656e7d23688b3d87408e2da8b9c10c90421ff5a9bf247aa8862efaf1817a",
  "states": [
   "inventoried",
   "characterized",
@@ -53,7 +53,7 @@
   },
   "byConsumer": {
    "native": 245,
-   "export": 5,
+   "export": 6,
    "animation": 402,
    "history": 358,
    "selection": 393,
@@ -16257,7 +16257,8 @@
     "render": 1,
     "selection": 2,
     "animation": 2,
-    "native": 3
+    "native": 3,
+    "export": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -16269,7 +16270,7 @@
     "container": "text-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 537,
+    "functionsVisited": 538,
     "via": "variable save",
     "references": []
    },
