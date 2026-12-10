@@ -2921,12 +2921,48 @@ body.mode-motion .layer-inout-bar .layer-inout-handle{width:4px;border-radius:2p
 :where(select:not([class]):not([id])){max-width:100%;text-overflow:ellipsis;}
 :where(button:not([class]):not([id]),select:not([class]):not([id])){margin:2px 0;}
 :where(:not(.native-object-layer)>button:not([class]):not([id])+button:not([class]):not([id])){margin-left:4px;}
-/* Native layer rows stay one line: the layer name truncates instead of wrapping under its Hide/Lock/Shy pills. */
-.native-object-layer{gap:3px;align-items:center;min-width:0;margin:1px 0;}
+/* Native layer rows (native-layer-list-presenter.js) ARE the baseline .lrow: its height (34px, Motion 22px), hover, .act/.sel
+   highlight, folder indent and .lnm name text apply as they are. Only what a <button> name and the fixed DOM order need is added here.
+   The adapters write a 22px inline height on both panels (Motion's row rhythm); outside Motion the baseline 34px wins on BOTH, so
+   a list row and its frame-grid row keep the same ordinate (CLAUDE.md section 11). */
+.native-object-layer{min-width:0;overflow:hidden;}
+body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-layer-range-row.frow{height:34px!important;}
 .native-object-layer>button{flex:none;}
-.native-object-layer>button:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis;}
-/* #2371: display-only decorations of a native layer row (baseline .lico/.lkind/.comp-badge rules apply); the folder indent matches .lrow.in-folder. */
-.native-object-layer.in-folder{padding-left:16px;}
+.native-object-layer>button.lnm{flex:1 1 0;min-width:0;height:100%;margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+/* Column order. The four controls are the row's first four children (consumers address them by position), so the baseline order is
+   CSS `order`: arrow, dot, kind, eye, lock, S, 3D, duplicator, badges, name, parent. The fixed-width switches come first and the
+   name is the only flexible cell, so a row with badges squeezes its name instead of pushing eye/lock/S out of the panel. */
+.native-object-layer>.larrow,.native-object-layer>.larrow-spacer{order:-7;}
+.native-object-layer>.layer-color-dot{order:-6;}
+.native-object-layer>.lkind{order:-5;}
+.native-object-layer>button:not(.lnm){order:-4;}
+.native-object-layer>.solo-btn{order:-3;}
+.native-object-layer>.motion-col-3d,.native-object-layer>.motion-col-duplicator{order:-2;}
+.native-object-layer>.comp-badge{order:-1;}
+.native-object-layer>button.lnm{order:0;}
+.native-object-layer>.lparent{order:1;flex-shrink:1;min-width:24px;} /* after the name, the parent pill gives way next */
+/* The shy mark is not a row column in the baseline: it is the row's context-menu entry (native-layer-row-ui.js) plus the #btn-shy
+   switch. The control stays in the DOM (fourth child) and is not drawn. */
+.native-object-layer>button[data-policy-flag="shy"]{display:none;}
+/* Motion (owner request 2026-12-10, After Effects-like): the same controls in four groups with a thin divider between them and
+   fixed widths, so columns line up down the list: [dot eye lock S] | [arrow kind name badges] | [3D duplicator] | [parent]. */
+body.mode-motion .native-object-layer>.layer-color-dot{order:-9;}
+body.mode-motion .native-object-layer>button:not(.lnm){order:-8;}
+body.mode-motion .native-object-layer>.solo-btn{order:-7;}
+body.mode-motion .native-object-layer>.larrow,body.mode-motion .native-object-layer>.larrow-spacer{order:-6;}
+body.mode-motion .native-object-layer>.lkind{order:-5;}
+body.mode-motion .native-object-layer>button.lnm{order:-4;}
+body.mode-motion .native-object-layer>.native-layer-rename{order:-4!important;} /* the rename field takes the name's place (it carries an inline order 0) */
+body.mode-motion .native-object-layer>.comp-badge{order:-3;}
+body.mode-motion .native-object-layer>.motion-col-3d,body.mode-motion .native-object-layer>.motion-col-duplicator{order:-2;}
+body.mode-motion .native-object-layer>.lparent{order:-1;flex:0 1 84px;width:84px;margin-left:0;} /* fixed while the panel has room; it gives way before the switches are pushed out */
+body.mode-motion .native-object-layer>.solo-btn,body.mode-motion .native-object-layer:not(:has(>.solo-btn))>button[data-policy-flag="locked"],
+body.mode-motion .native-object-layer>.motion-col-duplicator{box-sizing:content-box;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);border-radius:0;background-clip:content-box;}
+body.mode-motion .native-object-layer>.motion-col-3d{box-sizing:content-box;padding-left:5px;margin-left:2px;border-left:1px solid var(--border2);border-radius:0;background-clip:content-box;}
+/* A folder child indents its name group, not its switches: the first group stays one column down the list. */
+body.mode-motion .native-object-layer.in-folder{padding-left:6px;}
+body.mode-motion .native-object-layer.in-folder>.solo-btn,body.mode-motion .native-object-layer.in-folder:not(:has(>.solo-btn))>button[data-policy-flag="locked"]{margin-right:18px;}
+/* #2371: display-only decorations of a native layer row (baseline .lico/.lkind/.comp-badge rules apply). */
 .native-object-layer>[data-native-layer-decor]{flex:none;}
 /* Parity: the eye and the padlock of a native layer row are the baseline .lico icons (timeline.js ICO_EYE / ICO_EYE_CLOSED / ICO_LOCK / ICO_UNLOCK,
    same shapes, dim when off), not text pills. The eye is the button right after the row's name button (native-layer-list-presenter.js row order), closed when its label starts with Show. The buttons keep their caption (font-size 0) and aria-label for assistive technology. */
@@ -2937,10 +2973,9 @@ body.mode-motion .layer-inout-bar .layer-inout-handle{width:4px;border-radius:2p
 .native-object-layer>button:first-of-type~button:not([data-policy-flag])[aria-label^="Show "]{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22m9.342 18.781-1.931-.518.787-2.939a10.99 10.99 0 0 1-3.237-1.872l-2.153 2.154-1.415-1.415 2.154-2.153a10.957 10.957 0 0 1-2.371-5.07l1.968-.359C3.903 10.811 7.579 14 12 14c4.42 0 8.097-3.188 8.856-7.39l1.968.358a10.958 10.958 0 0 1-2.37 5.071l2.153 2.153-1.415 1.415-2.153-2.154a10.99 10.99 0 0 1-3.237 1.872l.787 2.94-1.931.517-.788-2.94a11.07 11.07 0 0 1-3.74 0l-.788 2.94Z%22/%3E%3C/svg%3E");color:var(--text-dark);}
 .native-object-layer>button[data-policy-flag="locked"][aria-pressed="true"]{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%225%22 y=%2211%22 width=%2214%22 height=%229%22 rx=%221.8%22 fill=%22%23000%22/%3E%3Cpath d=%22M8 11V8a4 4 0 018 0v3%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");background:transparent;}
 .native-object-layer>button[data-policy-flag="locked"][aria-pressed="false"]{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%225%22 y=%2211%22 width=%2214%22 height=%229%22 rx=%221.8%22 fill=%22%23000%22/%3E%3Cpath d=%22M8 11V8a4 4 0 017.6-1.8%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");color:var(--text-dark);}
-.native-object-layer>button[data-policy-flag="shy"]{height:20px;padding:0 4px;margin:0;font-size:0;background:transparent;border-radius:4px;color:var(--text-dark);} /* compact, like the row's other text badges: the name keeps the room */
-.native-object-layer>button[data-policy-flag="shy"]::before{content:'SHY';font-size:9px;font-weight:700;line-height:20px;}
-.native-object-layer>button[data-policy-flag="shy"][aria-pressed="true"]{color:var(--accent);}
-.native-object-layer>button[data-policy-flag="shy"]:hover:not(:disabled){background:var(--panel3);}
+/* Motion rows are 22px: the eye and the padlock take the 16px of the baseline `body.mode-motion .lico`. */
+body.mode-motion .native-object-layer>button:first-of-type~button:not([data-policy-flag]),body.mode-motion .native-object-layer>button[data-policy-flag="locked"]{width:16px;height:16px;}
+body.mode-motion .native-object-layer>button:first-of-type~button:not([data-policy-flag])::before,body.mode-motion .native-object-layer>button[data-policy-flag="locked"]::before{left:1px;top:1px;}
 /* Badges, panel buttons and shortcut pills never break their label over two rows. */
 .badge,.pbtn,.sc{white-space:nowrap;}
 /* The status-bar help is one line, truncated, never a second row inside the 20px bar. */
