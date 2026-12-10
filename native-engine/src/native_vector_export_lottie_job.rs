@@ -45,6 +45,8 @@ pub struct ObjectLottieExportRequest {
     pub host: ObjectHostExportRequest,
     /// Last frame of the range, inclusive.
     pub end: u32,
+    /// Last frame this call reads; `end` unless the host reads the range in bounded batches.
+    pub through: u32,
     pub fps: Number,
     /// The background solid, as the hex colour the document stores.
     pub background: String,
@@ -141,21 +143,40 @@ fn refused(error: ExportJobError) -> ObjectHostExportOutcome {
     }
 }
 
+/// The frames earlier batches of one range have read. A host that may read only a bounded number
+/// of frames per owner borrow keeps this between its calls; it is memory only, so dropping it
+/// abandons the range with nothing staged.
+#[derive(Default)]
+pub struct LottieCarry(Option<LottieFrames>);
+impl LottieCarry {
+    /// How many frames of the range are read: the next batch starts right after them.
+    pub fn read(&self) -> usize {
+        self.0.as_ref().map_or(0, LottieFrames::read)
+    }
+}
+
 /// Export frames `request.host.pins.frame ..= request.end` of the pinned snapshot as one
 /// Lottie file. `witness_for` produces the export witness of a frame; `cancelled` is
 /// asked before each frame and before anything is written, and a `true` answer ends the
 /// job as `Cancelled` with its staging removed.
+///
+/// One call reads the frames after those `carry` holds, up to `request.through`. A call that
+/// stops before `request.end` only reads: nothing is staged, and its receipt is still `Running`,
+/// released with no debt. The call that ends the range stages, writes and publishes the whole
+/// file. A refusal leaves `carry` as it was given; a failed job empties it, abandoning the range.
 pub fn export_object_lottie<P: StagedArtifactPort>(
     history: &NativeObjectHistory,
     scheduler: &mut FrameScheduler,
     port: &mut P,
     request: ObjectLottieExportRequest,
+    carry: &mut LottieCarry,
     mut witness_for: impl FnMut(u32) -> Result<ObjectCompositionWitness, String>,
     mut cancelled: impl FnMut() -> bool,
 ) -> ObjectHostExportOutcome {
     let ObjectLottieExportRequest {
         host,
         end,
+        through,
         fps,
         background,
         include_shadow_guides,
@@ -228,16 +249,22 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
             .schedule_object(snapshot.clone(), pins, key)
             .map_err(|error| error.to_string())
     };
+    let first = start.saturating_add(carry.read() as u32);
+    if !(first..=end).contains(&through)
+        || carry.0.as_ref().is_some_and(|read| read.spec() != &spec)
+    {
+        return refused(invalid("Lottie batch does not continue the frames read"));
+    }
     // The first frame is scheduled and permitted before a job exists, as in `begin_frames`.
-    let first = match invoke(|| witness_for(start)) {
+    let first_witness = match invoke(|| witness_for(first)) {
         Ok(witness) => witness,
         Err(error) => return refused(invalid(error)),
     };
-    let work = match schedule(scheduler, start, &first) {
+    let work = match schedule(scheduler, first, &first_witness) {
         Ok(work) => work,
         Err(error) => return refused(invalid(error)),
     };
-    if let Err(error) = prepare(scheduler, &work, &first) {
+    if let Err(error) = prepare(scheduler, &work, &first_witness) {
         return refused(match scheduler.cancel(work.work_id()) {
             Ok(_) => invalid(format!("object export permit refused: {error:?}")),
             Err(cancel) => invalid(cancel.to_string()),
@@ -265,19 +292,20 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
         publication_attempted: false,
     };
     let (job_id, target) = (run.receipt.job_id.clone(), begin.target.clone());
-    match invoke(|| run.port.begin_staging(&job_id, &target)) {
-        Ok(()) => run.receipt.external_effect_disposition = ExternalEffectDisposition::Contained,
-        Err(error) => {
-            run.terminate(JobStatus::Failed, "staging_failed", error);
-            return run.release();
-        }
+    if through < end {
+        run.receipt.cleanup.status = CleanupStatus::NotRequired; // Only reads: the port is untouched.
+    } else if let Err(error) = invoke(|| run.port.begin_staging(&job_id, &target)) {
+        run.terminate(JobStatus::Failed, "staging_failed", error);
+        return run.release();
+    } else {
+        run.receipt.external_effect_disposition = ExternalEffectDisposition::Contained;
     }
     // Each frame's plan is read into the writer and dropped with its render scene: the job holds
     // the extracted shapes of the range, never its scenes.
-    let mut frames = Some(LottieFrames::new(spec));
-    let mut read = 0u64;
-    let mut witness = first;
-    for frame in start..=end {
+    let mut frames = Some(carry.0.take().unwrap_or_else(|| LottieFrames::new(spec)));
+    let mut read = u64::from(first - start);
+    let mut witness = first_witness;
+    for frame in first..=through {
         match invoke(|| Ok(cancelled())) {
             Ok(false) => {}
             Ok(true) => {
@@ -294,7 +322,7 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
             }
         }
         let step = (|| {
-            if frame > start {
+            if frame > first {
                 witness = invoke(|| witness_for(frame))?;
                 run.work = schedule(run.scheduler, frame, &witness)?;
                 run.work_active = true; // Retained before the witness is validated.
@@ -307,6 +335,7 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
                 .map_err(|error| format!("Lottie serialization refused: {error:?}"))?;
             read += 1;
             if frame < end {
+                // Also the last frame of a batch that only reads: no work outlives its borrow.
                 run.scheduler
                     .succeed(run.work.work_id())
                     .map_err(|error| error.to_string())?;
@@ -320,6 +349,16 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
         }
         // The last tenth is serialization, write and publish.
         run.receipt.progress = 0.9 * read as f64 / count as f64;
+    }
+    if through < end {
+        carry.0 = frames;
+        return ObjectHostExportOutcome {
+            receipt: Ok(run.receipt),
+            release: ExportReleaseReconciliation {
+                receipts: Vec::new(),
+                cleanup_complete: true,
+            },
+        };
     }
     let files = vec![OBJECT_LOTTIE_FILE_NAME.to_owned()];
     let written = (|| {
@@ -414,7 +453,7 @@ pub const DEFAULT_LOTTIE_BACKGROUND: &str = "#ffffff";
 const DEFAULT_LOTTIE_FPS: u32 = 24;
 
 /// [`export_object_lottie`] with the frame rate and the background the pinned snapshot's project
-/// stores (`state.fps`, `state.canvasBg`): the caller names the range, the composition size
+/// stores (`state.fps`, `state.canvasBg`): the caller names the batch and the range, the composition size
 /// (`host.output`) and the shadow-guide setting only. A whole frame rate is written as an integer,
 /// as `JSON.stringify` writes it.
 pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
@@ -422,8 +461,9 @@ pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
     scheduler: &mut FrameScheduler,
     port: &mut P,
     host: ObjectHostExportRequest,
-    end: u32,
+    (through, end): (u32, u32),
     include_shadow_guides: bool,
+    carry: &mut LottieCarry,
     witness_for: impl FnMut(u32) -> Result<ObjectCompositionWitness, String>,
     cancelled: impl FnMut() -> bool,
 ) -> ObjectHostExportOutcome {
@@ -448,11 +488,20 @@ pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
     let request = ObjectLottieExportRequest {
         host,
         end,
+        through,
         fps,
         background,
         include_shadow_guides,
     };
-    export_object_lottie(history, scheduler, port, request, witness_for, cancelled)
+    export_object_lottie(
+        history,
+        scheduler,
+        port,
+        request,
+        carry,
+        witness_for,
+        cancelled,
+    )
 }
 
 #[cfg(test)]

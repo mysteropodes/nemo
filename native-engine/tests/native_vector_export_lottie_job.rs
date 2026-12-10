@@ -136,6 +136,7 @@ pub(super) fn request(snapshot: &ObjectSnapshot, case: &Value) -> ObjectLottieEx
             maximum_encoded_bytes: BUDGET,
         },
         end: dimension("end"),
+        through: dimension("end"),
         fps: spec["fps"].as_number().unwrap().clone(),
         background: spec["background"].as_str().unwrap().into(),
         include_shadow_guides: spec["includeShadowGuides"].as_bool().unwrap_or(false),
@@ -153,6 +154,7 @@ pub(super) fn run(
         &mut scheduler,
         port,
         request,
+        &mut Default::default(),
         |frame| Ok(witness(snapshot, frame)),
         || false,
     );
@@ -268,6 +270,7 @@ fn the_output_is_the_pinned_revision_and_no_other_revision_can_enter_it() {
         &mut scheduler,
         &mut mixed,
         request(&edited, &case),
+        &mut Default::default(),
         |frame| Ok(witness(if frame == 2 { &pinned } else { &edited }, frame)),
         || false,
     );
@@ -321,6 +324,7 @@ fn an_empty_oversized_or_out_of_document_range_is_refused_before_any_effect() {
             &mut scheduler,
             &mut port,
             refused,
+            &mut Default::default(),
             |frame| {
                 asked += 1;
                 Ok(witness(&snapshot, frame))
@@ -352,6 +356,7 @@ fn cancellation_at_any_point_removes_staging_and_publishes_nothing() {
             &mut scheduler,
             &mut port,
             request(&snapshot, &case),
+            &mut Default::default(),
             |frame| {
                 evaluated += 1;
                 Ok(witness(&snapshot, frame))
@@ -389,6 +394,7 @@ fn producer_port_and_budget_failures_end_failed_with_staging_removed() {
         &mut scheduler,
         &mut port,
         request(&snapshot, &case),
+        &mut Default::default(),
         |frame| match frame {
             2 => Err("producer failed".into()),
             _ => Ok(witness(&snapshot, frame)),

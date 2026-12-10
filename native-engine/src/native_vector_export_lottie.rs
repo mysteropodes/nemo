@@ -369,6 +369,15 @@ impl LottieFrames {
         }
     }
 
+    /// How many frames of the range have been pushed.
+    pub(crate) fn read(&self) -> usize {
+        self.frames.len()
+    }
+
+    pub(crate) fn spec(&self) -> &LottieSpec {
+        &self.spec
+    }
+
     /// The next frame of the range, in order, pinned to the first plan's snapshot.
     pub(crate) fn push(&mut self, plan: &ObjectPaintPlan) -> Result<(), LottieExportError> {
         let (spec, index) = (&self.spec, self.frames.len());

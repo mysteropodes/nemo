@@ -3,14 +3,16 @@
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::host_error;
 use crate::native_dispatch::NativeObjectHost;
+use crate::native_object_desktop_export::lottie::step;
 use crate::native_object_desktop_export::{
-    admit_request, export_with_target, ObjectExportFormat, MAX_PNG_BYTES,
+    admit_request, AdmittedExport, ObjectExportFormat, ObjectExportReceipt, MAX_PNG_BYTES,
 };
-use native_engine::{compositor::Compositor, object_codec::decode_storage_project};
+use native_engine::export_job::LottieCarry;
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
-const TOTAL_FRAMES: u32 = 1300;
+/// The frame count of a native New project.
+const TOTAL_FRAMES: u32 = 120;
 
 struct Scratch(PathBuf);
 impl Scratch {
@@ -32,47 +34,52 @@ impl Drop for Scratch {
     }
 }
 
-/// One blue square held over 1300 frames, and a Lottie request for its first 1200.
+/// A real native New project (64x64, 24 fps, 120 frames): a `frameRange` export reads the
+/// project file's metadata, which a bare object document does not have. The request asks for a
+/// Lottie file of 1200 frames, which only admission is asked about.
 fn fixture(scratch: &Scratch) -> (ApplicationMcp, Value) {
-    let cases: Value = serde_json::from_str(include_str!(
-        "../../engineering/application/examples/native-object-v1/cases.json"
-    ))
-    .unwrap();
-    let mut record = cases["records"][0].clone();
-    record["target"] = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":"L0","strokeId":"a"});
-    record["geometry"]["segments"] = json!([[4, 4], [28, 4], [28, 28], [4, 28]].map(
-        |[x, y]| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}})
-    ));
-    record["fill"] = json!({"kind":"solid","r":0,"g":0,"b":1,"a":1});
-    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":TOTAL_FRAMES,
-        "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
-        "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
-        "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],
-        "scopes":[{"frameScope":{"kind":"authored","frame":0},"elements":[{"layerUid":"L0","strokeId":"a","naturalPosition":0,"order":{}}]}]}],
-        "migration":"explicit-plan-required","referencePolicy":"unresolved"}});
     let state = ApplicationMcp::default();
-    let (document_id, revision) = state
-        .install_native_object(
-            decode_storage_project(&serde_json::to_vec(&document).unwrap()).unwrap(),
-        )
+    let create = json!({"apiVersion":2,"requestId":"lottie-range-new","instanceId":state.instance_id(),
+        "newProject":{"canvasW":64,"canvasH":64,"fps":24.0}});
+    let created =
+        crate::native_object_bootstrap::bootstrap_raw(&state, &create.to_string()).unwrap();
+    let created = serde_json::to_value(created).unwrap();
+    let info = state
+        .native_project_info(created["documentId"].as_str().unwrap())
         .unwrap();
-    let generation = state.native_state().lock().unwrap().active().unwrap().0;
-    let query = json!({"apiVersion":2,"requestId":"lottie-range-pins","instanceId":state.instance_id(),
-        "documentId":document_id,"operation":"query.document.object.serialize","payload":{"atRevision":revision}});
-    let response = state
-        .serialize_object_file_snapshot(&query.to_string())
-        .unwrap();
-    assert!(response.ok);
+    assert_eq!(info["totalFrames"], json!(TOTAL_FRAMES));
     let raw = json!({"apiVersion":2,"requestId":"main-lottie-export","instanceId":state.instance_id(),
-        "documentId":document_id,"contentRevision":revision,"documentSnapshotId":response.result.unwrap()["documentSnapshotId"],
-        "lifecycleGeneration":generation,"contextId":"scene-root","scopeKind":"authored","frame":0,
+        "documentId":info["documentId"],"contentRevision":info["contentRevision"],
+        "documentSnapshotId":info["documentSnapshotId"],"lifecycleGeneration":info["lifecycleGeneration"],
+        "contextId":"scene-root","scopeKind":"authored","frame":0,
         "frameRange":{"start":0,"end":1199},
-        "outputSpec":{"kind":"frame","format":"rgba8","width":320,"height":180,"colorInterpretation":"srgb","alphaMode":"straight"},
-        "viewport":{"cssBounds":{"x":0,"y":0,"width":320,"height":180},"physicalExtent":{"width":320,"height":180},
-        "compositionExtent":{"width":320,"height":180},"reportedDpr":1},
+        "outputSpec":{"kind":"frame","format":"rgba8","width":64,"height":64,"colorInterpretation":"srgb","alphaMode":"straight"},
+        "viewport":{"cssBounds":{"x":0,"y":0,"width":64,"height":64},"physicalExtent":{"width":64,"height":64},
+        "compositionExtent":{"width":64,"height":64},"reportedDpr":1},
         "destinationDirectory":scratch.destination(),
         "maximumEncodedBytes":NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,"format":"lottie"});
     (state, raw)
+}
+/// The production driver's loop without its main-thread hops: one owner borrow per batch, until
+/// the receipt is no longer `running`. Motion is sealed by the owner borrow itself.
+fn drive(state: &ApplicationMcp, admitted: &AdmittedExport, stage: PathBuf) -> ObjectExportReceipt {
+    let mut carry = LottieCarry::default();
+    let mut batches = Vec::new();
+    loop {
+        let receipt = step(state, admitted, stage.clone(), &mut carry, |batch| {
+            batches.push(batch.consumer.frames.len());
+            batch
+                .run()
+                .map_err(|message| host_error("unavailable", message))
+        })
+        .unwrap();
+        if receipt.status != "running" {
+            assert!(batches.iter().all(|frames| *frames <= 32) && batches.len() > 1);
+            return receipt;
+        }
+        assert!(!receipt.published && receipt.cleanup_complete);
+        assert_eq!(receipt.external_effect_disposition, "none");
+    }
 }
 fn admits(state: &ApplicationMcp, raw: &Value) -> bool {
     admit_request(&raw.to_string(), state.instance_id(), |_| true).is_ok()
@@ -131,10 +138,11 @@ fn native_object_lottie_admission_takes_the_engine_frame_cap_and_its_own_byte_bu
 fn native_object_lottie_range_past_the_pinned_document_never_reaches_the_target() {
     let scratch = Scratch::new();
     let (state, mut raw) = fixture(&scratch);
-    raw["frame"] = json!(200);
-    raw["frameRange"] = json!({"start":200,"end":TOTAL_FRAMES});
+    raw["frame"] = json!(100);
+    raw["frameRange"] = json!({"start":100,"end":TOTAL_FRAMES});
     let admitted = admit_request(&raw.to_string(), state.instance_id(), |_| true).unwrap();
-    let refused = export_with_target(&state, &admitted, scratch.stage(), |_| {
+    let mut carry = LottieCarry::default();
+    let refused = step(&state, &admitted, scratch.stage(), &mut carry, |_| {
         Err(host_error("internal", "unexpected target"))
     });
     assert_eq!(
@@ -145,27 +153,20 @@ fn native_object_lottie_range_past_the_pinned_document_never_reaches_the_target(
 }
 
 #[test]
-#[cfg(target_os = "macos")]
 fn native_object_lottie_main_route_publishes_a_range_longer_than_one_batch_and_names_the_budget() {
+    // Forty frames cross the 32-frame Motion batch: two owner borrows, one published file.
     let scratch = Scratch::new();
     let (state, mut raw) = fixture(&scratch);
-    let mut gpu = Compositor::new().unwrap();
     raw["frameRange"] = json!({"start":0,"end":39});
     let admitted = admit_request(&raw.to_string(), state.instance_id(), |_| true).unwrap();
-    let result = export_with_target(&state, &admitted, scratch.stage(), |consumer| {
-        assert_eq!(consumer.frames.len(), 40);
-        consumer
-            .run(&mut gpu)
-            .map_err(|message| host_error("unavailable", message))
-    })
-    .unwrap();
+    let result = drive(&state, &admitted, scratch.stage());
     assert_eq!(result.status, "succeeded");
     assert!(result.published && result.cleanup_complete);
     assert!(result.error_message.is_none() && result.error_reason.is_none());
     assert_eq!(result.artifact_files, ["animation.json"]);
     let lottie: Value = serde_json::from_slice(&fs::read(scratch.destination()).unwrap()).unwrap();
     assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(0), &json!(40)));
-    assert_eq!((&lottie["w"], &lottie["h"]), (&json!(320), &json!(180)));
+    assert_eq!((&lottie["w"], &lottie["h"]), (&json!(64), &json!(64)));
 
     // Over budget: a failed, unpublished receipt that carries the job's own message.
     let second = Scratch::new();
@@ -173,12 +174,7 @@ fn native_object_lottie_main_route_publishes_a_range_longer_than_one_batch_and_n
     raw["frameRange"] = json!({"start":0,"end":39});
     raw["maximumEncodedBytes"] = json!(16);
     let admitted = admit_request(&raw.to_string(), state.instance_id(), |_| true).unwrap();
-    let result = export_with_target(&state, &admitted, second.stage(), |consumer| {
-        consumer
-            .run(&mut gpu)
-            .map_err(|message| host_error("unavailable", message))
-    })
-    .unwrap();
+    let result = drive(&state, &admitted, second.stage());
     assert_eq!(result.status, "failed");
     assert_eq!(
         result.error_message.as_deref(),

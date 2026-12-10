@@ -33,7 +33,7 @@ use crate::scheduler::{
 };
 pub use native_vector_export::native_vector_export_job::export_object_svg_frames;
 pub use native_vector_export::native_vector_export_lottie_job::{
-    export_object_lottie, export_pinned_object_lottie, ObjectLottieExportRequest,
+    export_object_lottie, export_pinned_object_lottie, LottieCarry, ObjectLottieExportRequest,
     DEFAULT_LOTTIE_BACKGROUND, MAX_OBJECT_LOTTIE_FRAMES, OBJECT_LOTTIE_FILE_NAME,
 };
 pub(crate) use object::{ObjectExportBegin, ObjectExportJob, PendingObjectFrame};

@@ -2,13 +2,15 @@
 //! exposure and session bookkeeping as the SVG branch in `native_object_export.rs`, with one
 //! difference in shape: the frames are one contiguous range and the engine job publishes a single
 //! `animation.json`. Frame rate and background are read by the engine from the pinned snapshot.
+//! The Motion control holds one 32-frame batch of unfinalized reads, so a longer range is read in
+//! batches: the caller finalizes Motion between them and keeps the engine's carry of read frames.
 //! No media preflight: the Lottie writer drops video frames, as the baseline writer does.
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     application::prepare_object_motion_exposure_frame_for_control,
     export_job::{
-        export_pinned_object_lottie, ObjectHostExportOutcome, ObjectHostExportRequest,
-        StagedArtifactPort, MAX_OBJECT_LOTTIE_FRAMES,
+        export_pinned_object_lottie, LottieCarry, ObjectHostExportOutcome, ObjectHostExportRequest,
+        StagedArtifactPort, MAX_OBJECT_EXPORT_FRAMES, MAX_OBJECT_LOTTIE_FRAMES,
     },
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
@@ -24,10 +26,14 @@ impl NativeObjectHost {
     /// 1200 frames of an ordinary drawn scene run to tens of MiB; the job refuses anything larger.
     pub(crate) const MAX_LOTTIE_EXPORT_BYTES: usize = 64 * 1024 * 1024;
 
+    /// Reads `frames`, the batch of `range` (first and last frame) right after the frames `carry`
+    /// holds. The batch that ends the range publishes; an earlier one leaves a `Running` receipt.
     pub(crate) fn export_pinned_object_lottie<P: StagedArtifactPort>(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
         frames: &[u32],
+        (start, end): (u32, u32),
+        carry: &mut LottieCarry,
         request_id: String,
         target: String,
         output: OutputSpec,
@@ -55,15 +61,18 @@ impl NativeObjectHost {
             .ok_or("native object export snapshot is unavailable")?;
         // Bound the exact original request before any guest or artifact work.
         if frames.is_empty()
-            || frames.len() > Self::MAX_LOTTIE_EXPORT_FRAMES
+            || frames.len() > MAX_OBJECT_EXPORT_FRAMES
             || frames.first() != Some(&expected.frame)
             || frames
                 .windows(2)
                 .any(|pair| pair[0].checked_add(1) != Some(pair[1]))
+            || u64::from(expected.frame) != u64::from(start) + carry.read() as u64
+            || frames[frames.len() - 1] > end
+            || u64::from(end) - u64::from(start) >= Self::MAX_LOTTIE_EXPORT_FRAMES as u64
         {
             return Err("native Lottie export frames must be one bounded contiguous range".into());
         }
-        let end = frames[frames.len() - 1];
+        let through = frames[frames.len() - 1];
         let _solo_view = native_engine::object_frame_packet::solo_view::enter(
             expected.context_id,
             &self.preview.export_solo,
@@ -79,7 +88,7 @@ impl NativeObjectHost {
                 content_revision: expected.content_revision,
                 document_snapshot_id: expected.document_snapshot_id.into(),
                 context_id: expected.context_id.into(),
-                frame: expected.frame,
+                frame: start,
                 scope: ObjectScheduleScope::Authored,
             },
             output,
@@ -116,8 +125,9 @@ impl NativeObjectHost {
             scheduler,
             port,
             request,
-            end,
+            (through, end),
             include_shadow_guides,
+            carry,
             witness_for,
             || false,
         );

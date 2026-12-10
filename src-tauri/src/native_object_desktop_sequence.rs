@@ -25,7 +25,7 @@ pub(super) fn valid_range(request: &ObjectExportRequest) -> bool {
             && u64::from(range.end) - u64::from(range.start) + 1
                 <= match request.format {
                     ObjectExportFormat::Png => 9999,
-                    // #2357: one Lottie job reads its whole range; it is not a sequence of children.
+                    // #2357: one Lottie file for the whole range, read in bounded batches.
                     ObjectExportFormat::Lottie => NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES as u64,
                     ObjectExportFormat::Svg => 0,
                 }

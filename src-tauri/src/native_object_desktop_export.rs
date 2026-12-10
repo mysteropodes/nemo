@@ -380,7 +380,6 @@ fn with_export_consumer<T>(
             admitted.request.lifecycle_generation,
             &selector,
             &read_frames,
-            admitted.request.format.maximum_frames(),
             |owner| {
                 if !owner.matches_project_snapshot(&admitted.request.document_snapshot_id) {
                     return Err("native object export snapshot is stale".into());
@@ -454,10 +453,11 @@ pub(crate) async fn nemo_native_object_export(
         .app_cache_dir()
         .map_err(|_| host_error("unavailable", "native staging root unavailable"))?
         .join("native-export-staging");
-    if admitted.request.frame_range.is_some()
-        && admitted.request.format != ObjectExportFormat::Lottie
-    {
-        return sequence::run(&app, admitted, staging_root).await;
+    if admitted.request.frame_range.is_some() {
+        return match admitted.request.format {
+            ObjectExportFormat::Lottie => lottie::drive(&app, admitted, staging_root).await,
+            _ => sequence::run(&app, admitted, staging_root).await,
+        };
     }
     for attempt in 0..2 {
         let app_for_main = app.clone();
