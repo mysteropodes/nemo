@@ -90,6 +90,15 @@ test('F6 and F7 stay distinct native commands, and every frame insert also has a
   for(const fn of ['insertFrame','insertKeyframe','insertBlankKeyframe'])assert.ok(FrameEdit.writerNames('global').includes(fn),fn);
 });
 
+test('Caps Lock uppercases event.key without Shift: copy, cut and paste still route',()=>{
+  const all={shapeSelection:true,canvasClipboard:true};
+  assert.equal(kind(ev('C'),all),'copyShapes');
+  assert.equal(kind(ev('X'),all),'cutShapes');
+  assert.equal(kind(ev('V'),Object.assign({lastClipKind:'canvas'},all)),'pasteShapes');
+  assert.equal(kind(ev('C',{target:{tagName:'INPUT'}})),'field','a field keeps its own editing');
+  assert.equal(kind(ev('C',{shiftKey:true}),all),'convertToComponent','Cmd+Shift+C is not a copy');
+});
+
 test('macOS reports an uppercase key with Shift: Cmd+Shift+Z redoes and Cmd+Shift+S saves as',()=>{
   assert.equal(kind(ev('Z',{shiftKey:true})),'redo');
   assert.equal(kind(ev('S',{shiftKey:true})),'saveAs');
