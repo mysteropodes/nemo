@@ -127,15 +127,14 @@
     if(!controller||typeof controller.edit!=='function')return;
     if(!prior.settings){
       var box=createNativeObjectUiText(root,'div','');box.id='native-project-settings';
-      var heading=createNativeObjectUiText(root,'div','Document');heading.className='phdr';box.appendChild(heading);
       prior.settings={box:box,moves:[],pin:null,bg:null};prior.section.appendChild(box);
-      [['p-cw','Width'],['p-ch','Height'],['btn-dims-lock','Proportions'],['proj-fps','FPS'],['p-cbg','Background'],['btn-rulers','Rulers',true]].forEach(function(entry){
+      [['p-cw','W','fieldW'],['p-ch','H','fieldH'],['btn-dims-lock',''],['proj-fps','FPS'],['p-cbg','BG'],['btn-rulers','',null,true]].forEach(function(entry){
         var node=root.document.getElementById(entry[0]);if(!node||!node.parentNode)return;
         var parent=node.parentNode,marker=root.document.createComment('native settings position'),row=createNativeObjectUiText(root,'div','');row.className='pr';
-        var label=createNativeObjectUiText(root,'span',entry[1]);label.className='pl';row.appendChild(label);
+        var caption=entry[2]?label(root,'span',entry[2],entry[1]):createNativeObjectUiText(root,'span',entry[1]);caption.className='pl';row.appendChild(caption);
         var saved={node:node,parent:parent,marker:marker,hidden:node.hidden,display:node.style.display,pointer:node.style.pointerEvents,events:[],gesture:null};
         parent.insertBefore(marker,node);row.appendChild(node);node.hidden=false;node.style.display='';box.appendChild(row);prior.settings.moves.push(saved);
-        if(entry[2])return; // View-only (rulersOn is a session flag the native guide bars read; never saved): moved as is, no edit guard (#2378).
+        if(entry[3])return; // View-only (rulersOn is a session flag the native guide bars read; never saved): moved as is, no edit guard (#2378).
         function observe(event,sourceEvent){
           try{var diagnostic=root.NemoNativeObjectProjectDesktop;if(diagnostic&&diagnostic.settingsDiagnostic){
             var session=ports.currentSession();diagnostic.settingsDiagnostic(root,event,Object.assign({},session&&session.info(),{
@@ -170,7 +169,7 @@
     if(prior&&prior.panel!==panel){restoreInspector(root);prior=null;}
     if(!prior){
       var section=createNativeObjectUiText(root,'div','');section.id='native-object-inspector';section.className='psec';
-      var heading=createNativeObjectUiText(root,'div','Native document');heading.className='phdr';section.appendChild(heading);
+      var heading=label(root,'div','hdrDocument','Document');heading.className='phdr';section.appendChild(heading);
       var notice=createNativeObjectUiText(root,'div','Native drawing property inspectors are unavailable.');notice.setAttribute('role','status');section.appendChild(notice);
       var rail=root.document.getElementById('props-panel-rail'),trigger=root.document.getElementById('p-ref-menu');
       // Swatches stays shown (always visible at baseline): its native palette controller renders into it (#2378). Animation 2D Tween + its global Easing curve stay reachable too: their Tween button / Reassign / Step / Resample controls send the native tween commands (native-object-tween-ui.js, #2358).
@@ -179,13 +178,13 @@
         .map(function(child){return {node:child,hidden:child.hidden,display:child.style.display};}),section:section,
         notice:notice,rail:rail,railChildren:rail?Array.from(rail.children):[],previousShow:root._lastPropsShow,show:{'native-object-inspector':true,'swatches-sec':palette}};
       if(trigger&&trigger.parentNode){
-        var reference=createNativeObjectUiText(root,'div','Reference');reference.className='pr';
+        var reference=createNativeObjectUiText(root,'div',''),referenceLabel=label(root,'span','fieldReference','Reference');reference.className='pr';referenceLabel.className='pl';reference.appendChild(referenceLabel);
         prior.trigger={node:trigger,parent:trigger.parentNode,next:trigger.nextSibling};prior.reference=reference;
         reference.appendChild(trigger);section.appendChild(reference); // Reuse the bound trigger, never clone reference controls.
       }
       panel.appendChild(section);inspectors.set(root,prior);root._lastPropsShow=prior.show;
       if(root.renderPropsPanelRail)root.renderPropsPanelRail(prior.show);
-      else if(rail){var expand=createNativeObjectUiText(root,'button','Native document');expand.type='button';expand.className='rail-item';
+      else if(rail){var expand=label(root,'button','hdrDocument','Document');expand.type='button';expand.className='rail-item';
         expand.addEventListener('click',function(){if(root.togglePropsPanelCollapse)root.togglePropsPanelCollapse(false);else panel.classList.remove('collapsed');});rail.replaceChildren(expand);}
     }
     settingsInspector(root,prior,ports,info);
@@ -210,6 +209,7 @@
   }
   function node(root,id){var el=root.document.getElementById(id);if(!el)throw new Error('Native document UI is unavailable: '+id);return el;}
   function createNativeObjectUiText(root,tag,value){var el=root.document.createElement(tag);el.textContent=value;return el;}
+  /* A baseline panel label: the app's SM.t string, tagged data-i18n so a language switch re-translates it. */ function label(root,tag,key,fallback){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t(key):null;}catch(_){}var el=createNativeObjectUiText(root,tag,typeof v==='string'&&v&&v!==key?v:fallback);el.dataset.i18n=key;return el;}
   function sameTimingPin(a,b){return !!a&&!!b&&['instanceId','documentId','lifecycleGeneration','contentRevision','documentSnapshotId'].every(function(k){return a[k]===b[k];});}
   function timingText(value){
     var kind={key:'Key',interpolated:'Sample',held:'Held',unexposed:'Unexposed'}[value.cellKind];
@@ -323,7 +323,7 @@
       if(settings&&settings.settings&&settings.settings.bg)settings.settings.bg.style.backgroundColor=background.dataset.hex8;
     }
     if(root.updateWaBar&&root.document.getElementById('wa-bar'))root.updateWaBar();
-    ['info-badge','info-strokes','info-sel'].forEach(function(id){var el=root.document.getElementById(id);if(el){el.textContent='Unavailable';if(id==='info-badge')el.style.display='none';}});
+    ['info-badge','info-strokes','info-sel'].forEach(function(id){var el=root.document.getElementById(id);if(el){el.textContent=id==='info-strokes'?'\u2014':'';if(id==='info-badge')el.style.display='none';}});
     requestTiming(root,info,ports);refreshPolicy(root);
     if(root.SMImageMeshUI&&typeof root.SMImageMeshUI.refresh==='function')root.SMImageMeshUI.refresh();
     return true;

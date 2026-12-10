@@ -1534,7 +1534,7 @@ body.mode-motion #frame-grid .motion-discrete-row{margin-top:0;}
    pill's own size/position is unchanged. */
 .layer-inout-bar .layer-inout-handle::before{content:'';position:absolute;left:-5px;right:-5px;top:-6px;bottom:-6px;}
 /* Native rows outside Motion: a handle press is a frame-cell press (native-layer-range-desktop.js down), so no resize cursor. */
-body:not(.mode-motion) .native-layer-range-row .layer-inout-handle{cursor:default;}
+body:not(.mode-motion) .native-layer-range-row .layer-inout-handle{cursor:pointer;} /* the same pointer as the unpainted bar around it */
 /* More discoverable trim handles, Motion mode ONLY (2026-07-29,
    LottieFiles-inspired: "l'affichage du calque avec ses poignées out/in
    Point" — a plain 7px sliver read as part of the bar's own border, not as
@@ -2974,6 +2974,7 @@ body:not(.mode-motion) .native-layer-range-row>.layer-inout-bar{background:trans
 body:not(.mode-motion) .native-layer-range-row>.layer-inout-bar>*{opacity:0;}
 /* The native ruler strip carries the baseline .fhc cells; the pointer is the baseline #frame-hdr one, a crosshair only while frames are being selected. */
 .native-frame-selection-strip{cursor:pointer;}
+.native-frame-selection-cell.fhc{min-width:0;} /* the cell's inline width (root.FC) rules, not the baseline --fc minimum */
 .native-frame-selection-strip:has(>.native-frame-selection-mode[aria-pressed="true"]){cursor:crosshair;}
 /* The frame caption repeats the transport's frame field (#tl-cf / #tl-tf): kept for assistive technology, not drawn on the ruler. */
 .native-frame-selection-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none;}
@@ -2981,6 +2982,11 @@ body:not(.mode-motion) .native-layer-range-row>.layer-inout-bar>*{opacity:0;}
   background:var(--panel3);color:var(--text-dim);font:inherit;font-size:9px;font-weight:600;line-height:20px;white-space:nowrap;cursor:pointer;}
 .native-frame-selection-mode:hover{color:var(--text);}
 .native-frame-selection-mode[aria-pressed="true"]{background:var(--accent-dim);color:var(--text);}
+/* Native right panel (UI conformance batch C, 2026-12-10): the native "Document" section reads as one baseline .psec. The panels the
+   adapters mount inside it (Elements, Footage, fonts) are sub-blocks of that section, not cards nested in a card. */
+#native-object-inspector .psec{margin:8px 0 0;padding:0;background:none;border-radius:0;box-shadow:none;}
+#native-object-inspector>.pr,#native-project-settings>.pr{padding:2px 14px;}
+#native-project-settings>.pr>.pl:empty{display:none;} /* the proportion lock and the rulers are icon buttons with no caption, as in the baseline */
 /* #2371: display-only decorations of a native layer row (baseline .lico/.lkind/.comp-badge rules apply). */
 .native-object-layer>[data-native-layer-decor]{flex:none;}
 /* Parity: the eye and the padlock of a native layer row are the baseline .lico icons (timeline.js ICO_EYE / ICO_EYE_CLOSED / ICO_LOCK / ICO_UNLOCK,
