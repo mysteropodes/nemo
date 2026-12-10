@@ -3922,6 +3922,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/i18n-native.js",
+      "moduleId": "app.i18n.runtime.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2457,
+          "scriptOrdinal": 137
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/i18n-runtime.js",
       "moduleId": "app.i18n.runtime.adapter",
       "executionClass": "document-classic",
