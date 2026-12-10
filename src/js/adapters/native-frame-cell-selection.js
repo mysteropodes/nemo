@@ -58,7 +58,8 @@
     if((w.capture||w.dialog)&&button){if(!w.cycle)w.cycle={node:button,disabled:button.disabled,title:button.title};
       button.disabled=true;button.title='Finish or cancel the frame selection first';}
   }
-  function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=on?'Done selecting':'Select frames';w.button.setAttribute('aria-pressed',String(on));}}
+  function word(s){try{var sm=typeof globalThis==='object'&&globalThis.SM;return sm&&typeof sm.t==='function'?sm.t(s):s;}catch(_){return s;}} // a sentence is its own SM.t key (i18n.js)
+  function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=word(on?'Done selecting':'Select frames');w.button.setAttribute('aria-pressed',String(on));}}
   function dismiss(root,w){var d=w.dialog;if(!d)return;w.dialog=null;d.done=true;
     if(d.overlay.parentNode)d.overlay.parentNode.removeChild(d.overlay);cycle(root,w);}
   function cancel(root,exit){var w=works.get(root);if(!w)return;if(w.gate)w.gate.cancel();w.capture=null;if(exit)mode(w,false);
@@ -96,11 +97,13 @@
     var wrap=root.document.getElementById('fg-wrap'),first=Math.max(0,Math.floor((wrap&&wrap.scrollLeft||0)/fc));
     var width=wrap&&wrap.clientWidth||w.node.getBoundingClientRect().width;
     var last=Math.min(w.info.totalFrames-1,first+Math.ceil(width/fc));
+    // The baseline ruler cell (.fhc with its .tick/.tickMaj/.sec graduations, style.css): a number where it fits, "Ns" on each second.
+    var fps=w.info.fps,step=fc>=28?1:fc>=12?2:fc>=6?5:10;
     for(var frame=first;frame<=last;frame++){
-      var cell=root.document.createElement('span');cell.textContent=String(frame+1);cell.dataset.frame=String(frame);
-      cell.className='native-frame-selection-cell';
-      Object.assign(cell.style,{position:'absolute',left:(frame*fc)+'px',width:fc+'px',height:'20px',
-        textAlign:'center',lineHeight:'20px',pointerEvents:'none',fontSize:'10px',overflow:'hidden'});
+      var cell=root.document.createElement('span'),sec=frame>0&&Number.isSafeInteger(fps)&&fps>0&&frame%fps===0;
+      cell.textContent=sec?(frame/fps)+'s':(frame+1)%step===0?String(frame+1):'';cell.dataset.frame=String(frame);
+      cell.className='native-frame-selection-cell fhc tick'+((frame+1)%5===0?' tickMaj':'')+(sec?' sec':'');
+      Object.assign(cell.style,{position:'absolute',left:(frame*fc)+'px',width:fc+'px',height:'20px',pointerEvents:'none'});
       w.labels.appendChild(cell);
     }
   }
@@ -194,16 +197,16 @@
     var width=stripWidth(root,info);w.fc=fc;w.width=width;
     caption.style.minWidth='100%';
     Object.assign(node.style,{position:'relative',height:'20px',width:width+'px',
-      minWidth:'100%',cursor:'crosshair',userSelect:'none',backgroundImage:'repeating-linear-gradient(to right,transparent 0,transparent '+Math.max(0,fc-1)+'px,var(--border) '+Math.max(0,fc-1)+'px,var(--border) '+fc+'px)'});
+      minWidth:'100%',userSelect:'none'});
     Object.assign(highlight.style,{position:'absolute',top:'0',height:'20px',background:'rgba(63,107,245,.35)',pointerEvents:'none'});
     pending.setAttribute('role','status');Object.assign(pending.style,{position:'absolute',left:'0',top:'0',whiteSpace:'nowrap',background:'var(--panel2)',pointerEvents:'none'});
     w.node=node;w.labels=labels;w.highlight=highlight;w.status=pending;
     node.appendChild(highlight);node.appendChild(labels);node.appendChild(pending);caption.replaceChildren(node);
     var frameLabel=root.document.createElement('span');frameLabel.className='native-frame-selection-caption';frameLabel.textContent=captionText;
-    Object.assign(frameLabel.style,{position:'sticky',right:'0',float:'right',lineHeight:'20px',background:'var(--panel2)',pointerEvents:'none'});node.appendChild(frameLabel);w.frameLabel=frameLabel;
+    node.appendChild(frameLabel);w.frameLabel=frameLabel;
     var button=root.document.createElement('button');button.type='button';button.className='native-frame-selection-mode';
     button.title='Select frame cells for the selected layer bounds; normal ruler clicks move the playhead';
-    Object.assign(button.style,{position:'sticky',right:'0',float:'right',height:'20px',fontSize:'10px',padding:'0 5px'});node.appendChild(button);w.button=button;mode(w,w.enabled);
+    node.appendChild(button);w.button=button;mode(w,w.enabled);
     button.addEventListener('mousedown',function(e){if(works.get(root)===w&&w.node===node&&e.button===0){e.preventDefault();e.stopPropagation();}});
     button.addEventListener('click',function(e){if(works.get(root)!==w||w.node!==node)return;e.preventDefault();e.stopPropagation();
       if(!connected(root,w)||!presented(root,w.ports,w.info)||!rows(root,w.info))return;
@@ -224,11 +227,11 @@
     var overlay=root.document.createElement('div'),form=root.document.createElement('form'),heading=root.document.createElement('h2');
     var label=root.document.createElement('label'),input=root.document.createElement('input'),repeat=root.document.createElement('button'),close=root.document.createElement('button');
     overlay.className='native-repeat-dialog-overlay';Object.assign(overlay.style,{position:'fixed',inset:'0',display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,.4)',zIndex:'20000'});
-    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label','Repeat selected frames');
+    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label',word('Repeat selected frames'));
     Object.assign(form.style,{background:'var(--panel2)',color:'var(--text)',border:'1px solid var(--border2)',borderRadius:'8px',padding:'18px',display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap',maxWidth:'360px'});
-    heading.textContent='Repeat selected frames';heading.style.width='100%';heading.style.fontSize='15px';
-    label.textContent='Repetitions';label.setAttribute('for','native-repeat-count');input.id='native-repeat-count';input.type='text';input.inputMode='numeric';input.value='2';
-    input.setAttribute('aria-label','Repetitions');input.style.width='90px';repeat.type='submit';repeat.textContent='Repeat';close.type='button';close.textContent='Cancel';
+    heading.textContent=word('Repeat selected frames');heading.style.width='100%';heading.style.fontSize='15px';
+    label.textContent=word('Repetitions');label.setAttribute('for','native-repeat-count');input.id='native-repeat-count';input.type='text';input.inputMode='numeric';input.value='2';
+    input.setAttribute('aria-label',word('Repetitions'));input.style.width='90px';repeat.type='submit';repeat.textContent='Repeat';close.type='button';close.textContent='Cancel';
     d.overlay=overlay;w.dialog=d;cycle(root,w);[heading,label,input,repeat,close].forEach(function(n){form.appendChild(n);});overlay.appendChild(form);root.document.body.appendChild(overlay);
     function commit(e){e.preventDefault();e.stopPropagation();if(d.done||works.get(root)!==w||w.dialog!==d)return;
       var valid=false;try{valid=sourceCurrent(root,w,d)&&!w.capture&&root.document.body.contains(overlay)&&isCurrent()===true;}catch(_){}
