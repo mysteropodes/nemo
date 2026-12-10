@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "4e30a0fe3e6d88f6a83442d7ad7c8cf4190c0062",
-  "describe": "4e30a0fe"
+  "head": "c23f58b5bc61afb3f45546fe7c5f545cfb65665c",
+  "describe": "c23f58b5"
  },
- "inputsDigest": "a961713d4b8dbd6db49a376bef327e166c5741564f3e2d8bf27ae05d394af6e0",
+ "inputsDigest": "763bae43454f344379b17c857d36e8ff02aca79d9a28844bf6c8e92b311ad59f",
  "states": [
   "inventoried",
   "characterized",
@@ -1741,7 +1741,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 163,
+    "functionsVisited": 164,
     "via": "variable cyc",
     "references": [
      "src/js/adapters/native-frame-cell-selection.js:54 cycle()"
@@ -9104,7 +9104,7 @@
     "container": "",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 29,
+    "functionsVisited": 31,
     "via": "helper macBtn()",
     "references": [
      "src/js/updater-bridge.js:138 macBtn()",
@@ -15444,7 +15444,7 @@
    "capability": "settings language",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/i18n-runtime.js:45 initLanguage()"
+    "src/js/adapters/i18n-runtime.js:48 initLanguage()"
    ],
    "events": [
     "change"
@@ -15468,7 +15468,7 @@
     "functionsVisited": 17,
     "via": "variable sel",
     "references": [
-     "src/js/adapters/i18n-runtime.js:25 applyI18n()",
+     "src/js/adapters/i18n-runtime.js:28 applyI18n()",
      "src/js/tutorial.js:1030 measure()"
     ]
    },

@@ -1,4 +1,4 @@
-/* Presentation-only localization. Dictionary bytes remain owned by i18n.js.
+/* Presentation-only localization. Dictionary bytes remain owned by i18n.js (and, for native adapter sentences, i18n-native.js).
  * install ports: root (SM namespace), document, state() and storage().
  * State/storage are resolved at use time; no native document port is retained.
  * Existing SM lookup/language/apply and afterI18n contracts stay unchanged.
@@ -12,6 +12,9 @@
   function install(ports,I18N){
     var root=ports.root,document=ports.document;
     var LANGS=['en','fr','ja','es'];
+    // Extension rows (i18n-native.js, loaded first): added to the tables once, never over a key i18n.js already has.
+    var extra=root.NemoI18nNative;if(extra)LANGS.forEach(function(lang){var add=extra[lang],table=I18N[lang];if(!add||!table)return;
+      Object.keys(add).forEach(function(key){if(!Object.prototype.hasOwnProperty.call(table,key)&&typeof add[key]==='string')table[key]=add[key];});});
     function currentLang(){return (root.state&&ports.state().language)||'fr';}
     function t(key){
       var table=I18N[currentLang()]||I18N.fr;

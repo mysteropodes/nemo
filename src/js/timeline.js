@@ -7530,7 +7530,7 @@ function renderDuplicatorEffectors(dup){
 // this function lives above that closure.
 function dupRefreshFromPanel(){loadFrame(state.currentFrame);if(window.SMEngineBridge)SMEngineBridge.renderNow();}
 window.updateDuplicatorPanel=updateDuplicatorPanel;
-function showToast(m){var el=document.getElementById('toast');el.textContent=m;el.classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(function(){el.classList.remove('show');},2500);}
+function showToast(m){var el=document.getElementById('toast');/* a native adapter's sentence is its own SM.t key (i18n.js); any other text comes back unchanged */if(typeof m==='string'&&window.SM&&typeof SM.t==='function'){var _tm=SM.t(m);if(typeof _tm==='string')m=_tm;}el.textContent=m;el.classList.add('show');clearTimeout(window._toastT);window._toastT=setTimeout(function(){el.classList.remove('show');},2500);}
 
 // ---- KEYBOARD ----
 // ---- Remappable tool shortcuts (v15) ----

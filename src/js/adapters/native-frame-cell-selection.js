@@ -58,7 +58,8 @@
     if((w.capture||w.dialog)&&button){if(!w.cycle)w.cycle={node:button,disabled:button.disabled,title:button.title};
       button.disabled=true;button.title='Finish or cancel the frame selection first';}
   }
-  function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=on?'Done selecting':'Select frames';w.button.setAttribute('aria-pressed',String(on));}}
+  function word(s){try{var sm=typeof globalThis==='object'&&globalThis.SM;return sm&&typeof sm.t==='function'?sm.t(s):s;}catch(_){return s;}} // a sentence is its own SM.t key (i18n.js)
+  function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=word(on?'Done selecting':'Select frames');w.button.setAttribute('aria-pressed',String(on));}}
   function dismiss(root,w){var d=w.dialog;if(!d)return;w.dialog=null;d.done=true;
     if(d.overlay.parentNode)d.overlay.parentNode.removeChild(d.overlay);cycle(root,w);}
   function cancel(root,exit){var w=works.get(root);if(!w)return;if(w.gate)w.gate.cancel();w.capture=null;if(exit)mode(w,false);
@@ -226,11 +227,11 @@
     var overlay=root.document.createElement('div'),form=root.document.createElement('form'),heading=root.document.createElement('h2');
     var label=root.document.createElement('label'),input=root.document.createElement('input'),repeat=root.document.createElement('button'),close=root.document.createElement('button');
     overlay.className='native-repeat-dialog-overlay';Object.assign(overlay.style,{position:'fixed',inset:'0',display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,.4)',zIndex:'20000'});
-    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label','Repeat selected frames');
+    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label',word('Repeat selected frames'));
     Object.assign(form.style,{background:'var(--panel2)',color:'var(--text)',border:'1px solid var(--border2)',borderRadius:'8px',padding:'18px',display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap',maxWidth:'360px'});
-    heading.textContent='Repeat selected frames';heading.style.width='100%';heading.style.fontSize='15px';
-    label.textContent='Repetitions';label.setAttribute('for','native-repeat-count');input.id='native-repeat-count';input.type='text';input.inputMode='numeric';input.value='2';
-    input.setAttribute('aria-label','Repetitions');input.style.width='90px';repeat.type='submit';repeat.textContent='Repeat';close.type='button';close.textContent='Cancel';
+    heading.textContent=word('Repeat selected frames');heading.style.width='100%';heading.style.fontSize='15px';
+    label.textContent=word('Repetitions');label.setAttribute('for','native-repeat-count');input.id='native-repeat-count';input.type='text';input.inputMode='numeric';input.value='2';
+    input.setAttribute('aria-label',word('Repetitions'));input.style.width='90px';repeat.type='submit';repeat.textContent='Repeat';close.type='button';close.textContent='Cancel';
     d.overlay=overlay;w.dialog=d;cycle(root,w);[heading,label,input,repeat,close].forEach(function(n){form.appendChild(n);});overlay.appendChild(form);root.document.body.appendChild(overlay);
     function commit(e){e.preventDefault();e.stopPropagation();if(d.done||works.get(root)!==w||w.dialog!==d)return;
       var valid=false;try{valid=sourceCurrent(root,w,d)&&!w.capture&&root.document.body.contains(overlay)&&isCurrent()===true;}catch(_){}
