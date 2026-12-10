@@ -247,6 +247,8 @@ pub(crate) struct ObjectExportReceipt {
     error_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_reason: Option<String>,
     artifact_files: Vec<String>,
     published: bool,
     cleanup_complete: bool,
@@ -278,6 +280,7 @@ fn receipt(
         external_effect_disposition: disposition.external_effect_disposition,
         error_code: disposition.error_code,
         error_message: job.error.as_ref().map(|error| error.message.clone()),
+        error_reason: lottie::reason(job.error.as_ref().and_then(|e| e.details.as_ref())),
         artifact_files: job
             .artifact
             .as_ref()

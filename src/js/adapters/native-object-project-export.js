@@ -46,7 +46,7 @@
       request.maximumEncodedBytes = (lottie ? 64 : 4) * 1024 * 1024;
       var receipt = await ports.invoke(request);
       if (lottie && receipt && receipt.status === 'failed' && receipt.published !== true &&
-          /byte budget exceeded/.test(String(receipt.errorMessage))) {
+          receipt.errorReason === 'encoded_budget_exceeded') {
         throw Object.assign(new Error('Native Lottie export exceeds its byte budget'), { code: 'lottie_too_large' });
       }
       if (!receipt || receipt.apiVersion !== 2 || receipt.requestId !== request.requestId ||

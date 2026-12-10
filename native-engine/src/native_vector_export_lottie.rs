@@ -341,61 +341,129 @@ pub(crate) fn build_lottie(
             return Err(LottieExportError::MixedSnapshot);
         }
     }
-    let layers = plans[0].packet().source_layers();
-    let frames = plans
-        .iter()
-        .map(|plan| shown_by_layer(plan, layers.len(), spec.include_shadow_guides))
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut ind = 1u32;
-    let mut out = vec![
-        json!({"ddd":0,"ty":1,"nm":"Background","sr":1,"sc":spec.background,"sw":spec.width,"sh":spec.height,
-        "ks":identity_ks(),"ao":0,"ip":spec.start,"op":spec.end + 1,"st":0,"bm":0,"ind":ind}),
-    ];
-    ind += 1;
-    for (li, layer) in layers.iter().enumerate().rev() {
-        let bm = blend_code(layer.blend_mode.value().and_then(|mode| mode.as_deref()));
-        let name = layer.name.value().map_or("undefined", String::as_str);
-        let slots = frames
-            .iter()
-            .map(|frame| frame[li].len())
-            .max()
-            .unwrap_or(0);
-        for slot in 0..slots {
-            // Contiguous frames where this slot exists, each one Lottie layer.
-            let mut run: Vec<&Shown> = Vec::new();
-            let mut run_start = spec.start;
-            for (k, frame) in frames.iter().enumerate() {
-                match frame[li].get(slot) {
-                    Some(shown) => {
-                        if run.is_empty() {
-                            run_start = spec.start + k as u32;
-                        }
-                        run.push(shown);
-                    }
-                    None if !run.is_empty() => {
-                        let mut layer =
-                            path_layer(format!("{name} / shape{slot}"), &run, run_start, bm)?;
-                        layer["ind"] = json!(ind);
-                        ind += 1;
-                        out.push(layer);
-                        run.clear();
-                    }
-                    None => {}
-                }
-            }
-            if !run.is_empty() {
-                let mut layer = path_layer(format!("{name} / shape{slot}"), &run, run_start, bm)?;
-                layer["ind"] = json!(ind);
-                ind += 1;
-                out.push(layer);
-            }
+    let mut frames = LottieFrames::new(spec.clone());
+    for plan in plans {
+        frames.push(plan)?;
+    }
+    frames.finish()
+}
+
+/// The range read one plan at a time. `push` keeps only what the document is written from (each
+/// shown stroke's path value and paint, and the layers' names and blend codes), so the caller can
+/// drop every plan, and the render scene it holds, as soon as it is pushed.
+pub(crate) struct LottieFrames {
+    spec: LottieSpec,
+    pinned: Option<String>,
+    /// Blend code and name of every source layer, read from the first plan.
+    layers: Vec<(u32, String)>,
+    frames: Vec<Vec<Vec<Shown>>>,
+}
+
+impl LottieFrames {
+    pub(crate) fn new(spec: LottieSpec) -> Self {
+        Self {
+            spec,
+            pinned: None,
+            layers: Vec::new(),
+            frames: Vec::new(),
         }
     }
-    out.reverse();
-    Ok(
-        json!({"v":"5.9.0","fr":spec.fps,"ip":spec.start,"op":spec.end + 1,"w":spec.width,"h":spec.height,
-        "nm":"Nemo Export","ddd":0,"assets":[],"layers":out}),
-    )
+
+    /// The next frame of the range, in order, pinned to the first plan's snapshot.
+    pub(crate) fn push(&mut self, plan: &ObjectPaintPlan) -> Result<(), LottieExportError> {
+        let (spec, index) = (&self.spec, self.frames.len());
+        if spec.start > spec.end || index as u64 > u64::from(spec.end - spec.start) {
+            return Err(LottieExportError::InvalidRange);
+        }
+        if plan.packet().frame() != spec.start + index as u32 {
+            return Err(LottieExportError::WrongFrame { index });
+        }
+        let snapshot = plan.packet().snapshot().snapshot_id();
+        match &self.pinned {
+            Some(pinned) if pinned.as_str() != snapshot => {
+                return Err(LottieExportError::MixedSnapshot)
+            }
+            Some(_) => {}
+            None => {
+                self.pinned = Some(snapshot.to_owned());
+                self.layers = plan
+                    .packet()
+                    .source_layers()
+                    .iter()
+                    .map(|layer| {
+                        let mode = layer.blend_mode.value().and_then(|mode| mode.as_deref());
+                        let name = layer.name.value().map_or("undefined", String::as_str);
+                        (blend_code(mode), name.to_owned())
+                    })
+                    .collect();
+            }
+        }
+        let shown = shown_by_layer(plan, self.layers.len(), self.spec.include_shadow_guides)?;
+        self.frames.push(shown);
+        Ok(())
+    }
+
+    /// The whole range as one Lottie document; every frame of the range must have been pushed.
+    pub(crate) fn finish(self) -> Result<Value, LottieExportError> {
+        let Self {
+            spec,
+            layers,
+            frames,
+            ..
+        } = self;
+        if spec.start > spec.end || frames.len() as u64 != u64::from(spec.end - spec.start) + 1 {
+            return Err(LottieExportError::InvalidRange);
+        }
+        let mut ind = 1u32;
+        let mut out = vec![
+            json!({"ddd":0,"ty":1,"nm":"Background","sr":1,"sc":spec.background,"sw":spec.width,"sh":spec.height,
+            "ks":identity_ks(),"ao":0,"ip":spec.start,"op":spec.end + 1,"st":0,"bm":0,"ind":ind}),
+        ];
+        ind += 1;
+        for (li, (bm, name)) in layers.iter().enumerate().rev() {
+            let bm = *bm;
+            let slots = frames
+                .iter()
+                .map(|frame| frame[li].len())
+                .max()
+                .unwrap_or(0);
+            for slot in 0..slots {
+                // Contiguous frames where this slot exists, each one Lottie layer.
+                let mut run: Vec<&Shown> = Vec::new();
+                let mut run_start = spec.start;
+                for (k, frame) in frames.iter().enumerate() {
+                    match frame[li].get(slot) {
+                        Some(shown) => {
+                            if run.is_empty() {
+                                run_start = spec.start + k as u32;
+                            }
+                            run.push(shown);
+                        }
+                        None if !run.is_empty() => {
+                            let mut layer =
+                                path_layer(format!("{name} / shape{slot}"), &run, run_start, bm)?;
+                            layer["ind"] = json!(ind);
+                            ind += 1;
+                            out.push(layer);
+                            run.clear();
+                        }
+                        None => {}
+                    }
+                }
+                if !run.is_empty() {
+                    let mut layer = path_layer(format!("{name} / shape{slot}"), &run, run_start, bm)?;
+                    layer["ind"] = json!(ind);
+                    ind += 1;
+                    out.push(layer);
+                }
+            }
+        }
+        out.reverse();
+        Ok(
+            json!({"v":"5.9.0","fr":spec.fps,"ip":spec.start,"op":spec.end + 1,"w":spec.width,"h":spec.height,
+            "nm":"Nemo Export","ddd":0,"assets":[],"layers":out}),
+        )
+    }
 }
 
 #[cfg(test)]

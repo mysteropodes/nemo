@@ -51,6 +51,11 @@ pub(super) fn requested_frames(request: &ObjectExportRequest) -> Vec<u32> {
     }
 }
 
+/// The stable reason a failed job attached to its error (`encoded_budget_exceeded`), if any.
+pub(super) fn reason(details: Option<&serde_json::Value>) -> Option<String> {
+    details?.get("reason")?.as_str().map(str::to_owned)
+}
+
 /// The Lottie consumer: one job over the admitted frames, published to the user-chosen file.
 pub(super) fn run(consumer: ObjectExportConsumer<'_>) -> Result<ObjectHostExportOutcome, String> {
     let ObjectExportConsumer {

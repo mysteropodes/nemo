@@ -218,6 +218,7 @@ impl SequenceExport {
             external_effect_disposition: "committed".into(),
             error_code: None,
             error_message: None,
+            error_reason: None,
             artifact_files: self.files.clone(),
             published: true,
             cleanup_complete: true,

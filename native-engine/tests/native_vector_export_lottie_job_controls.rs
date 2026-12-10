@@ -179,3 +179,37 @@ fn the_pinned_entry_takes_frame_rate_and_background_from_the_pinned_project() {
         );
     }
 }
+
+#[test]
+fn the_byte_budget_is_exact_and_an_over_budget_document_stops_encoding_at_it() {
+    let case = case("brush-texture");
+    let owner = owner(&case);
+    let snapshot = owner.acquire_snapshot(0).unwrap();
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, request(&snapshot, &case), &snapshot);
+    assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
+    let exact = port.published[0].1.len();
+
+    let mut fits = request(&snapshot, &case);
+    fits.host.maximum_encoded_bytes = exact;
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, fits, &snapshot);
+    assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.published[0].1.len(), exact);
+
+    let mut over = request(&snapshot, &case);
+    over.host.maximum_encoded_bytes = exact - 1;
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, over, &snapshot);
+    let error = outcome.receipt.clone().unwrap().error.unwrap();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        ("frame_failed", "LOTTIE encoded byte budget exceeded")
+    );
+    assert_eq!(
+        error.details,
+        Some(json!({"reason": "encoded_budget_exceeded"}))
+    );
+    assert_eq!(port.events, ["begin", "cleanup"]);
+    assert_contained(&port, &outcome);
+}

@@ -160,7 +160,8 @@ fn native_object_lottie_main_route_publishes_a_range_longer_than_one_batch_and_n
     })
     .unwrap();
     assert_eq!(result.status, "succeeded");
-    assert!(result.published && result.cleanup_complete && result.error_message.is_none());
+    assert!(result.published && result.cleanup_complete);
+    assert!(result.error_message.is_none() && result.error_reason.is_none());
     assert_eq!(result.artifact_files, ["animation.json"]);
     let lottie: Value = serde_json::from_slice(&fs::read(scratch.destination()).unwrap()).unwrap();
     assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(0), &json!(40)));
@@ -182,6 +183,10 @@ fn native_object_lottie_main_route_publishes_a_range_longer_than_one_batch_and_n
     assert_eq!(
         result.error_message.as_deref(),
         Some("LOTTIE encoded byte budget exceeded")
+    );
+    assert_eq!(
+        result.error_reason.as_deref(),
+        Some("encoded_budget_exceeded")
     );
     assert!(!result.published && !second.destination().exists());
 }

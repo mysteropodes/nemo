@@ -9,11 +9,11 @@
 //! the staged-artifact port, a refusal or cancellation removes the staging area, and the
 //! caller gets the receipt together with its release reconciliation. No GPU is involved.
 //!
-//! The plan of a frame is copied out under its permit and the work is settled at once;
+//! The plan of a frame is read into the writer under its permit and the work is settled at once;
 //! the work of the last frame stays live across serialization, write and publish.
 use crate::export_job::native_media_export::native_media_export_job::declared_resources;
 use crate::export_job::native_vector_export::native_vector_export_lottie::{
-    build_lottie, LottieSpec,
+    LottieExportError, LottieFrames, LottieSpec,
 };
 use crate::export_job::{
     CleanupReceipt, CleanupStatus, ExportJobError, ExportJobErrorKind, ExportReleaseReconciliation,
@@ -27,7 +27,6 @@ use crate::export_job_lifecycle::{
 use crate::history::NativeObjectHistory;
 use crate::object_render_scene::{
     prepare_scheduled_object_composition_from_witness as prepare, ObjectCompositionWitness,
-    ObjectPaintPlan,
 };
 use crate::scheduler::{
     EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, ScheduledFrame,
@@ -273,7 +272,10 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
             return run.release();
         }
     }
-    let mut plans: Vec<ObjectPaintPlan> = Vec::with_capacity(count as usize);
+    // Each frame's plan is read into the writer and dropped with its render scene: the job holds
+    // the extracted shapes of the range, never its scenes.
+    let mut frames = Some(LottieFrames::new(spec));
+    let mut read = 0u64;
     let mut witness = first;
     for frame in start..=end {
         match invoke(|| Ok(cancelled())) {
@@ -298,7 +300,12 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
                 run.work_active = true; // Retained before the witness is validated.
             }
             let live = prepare(run.scheduler, &run.work, &witness).map_err(|e| format!("{e:?}"))?;
-            plans.push(live.prepared().composition().plan().clone());
+            frames
+                .as_mut()
+                .ok_or("Lottie frames already consumed")?
+                .push(live.prepared().composition().plan())
+                .map_err(|error| format!("Lottie serialization refused: {error:?}"))?;
+            read += 1;
             if frame < end {
                 run.scheduler
                     .succeed(run.work.work_id())
@@ -312,17 +319,27 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
             return run.release();
         }
         // The last tenth is serialization, write and publish.
-        run.receipt.progress = 0.9 * plans.len() as f64 / count as f64;
+        run.receipt.progress = 0.9 * read as f64 / count as f64;
     }
     let files = vec![OBJECT_LOTTIE_FILE_NAME.to_owned()];
     let written = (|| {
-        let bytes = build_lottie(&plans, &spec)
-            .map_err(|error| format!("Lottie serialization refused: {error:?}"))
-            .and_then(|lottie| serde_json::to_vec(&lottie).map_err(|error| error.to_string()))
-            .map_err(|error| ("frame_failed", error))?;
-        if bytes.len() > begin.maximum_encoded_bytes {
-            return Err(("frame_failed", "LOTTIE encoded byte budget exceeded".into()));
+        let lottie = frames
+            .take()
+            .ok_or(LottieExportError::InvalidRange)
+            .and_then(LottieFrames::finish)
+            .map_err(|error| {
+                (
+                    "frame_failed",
+                    format!("Lottie serialization refused: {error:?}"),
+                )
+            })?;
+        // Encoding stops at the budget: an over-budget document never allocates past it.
+        let mut bytes = Budgeted(Vec::new(), begin.maximum_encoded_bytes);
+        if serde_json::to_writer(&mut bytes, &lottie).is_err() {
+            return Err((OVER_BUDGET, "LOTTIE encoded byte budget exceeded".into()));
         }
+        drop(lottie);
+        let bytes = bytes.0;
         if invoke(|| Ok(cancelled())).map_err(|error| ("frame_failed", error))? {
             return Err(("cancelled", "object export cancelled".into()));
         }
@@ -358,9 +375,34 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
             Err(error) => run.terminate(JobStatus::Failed, "schedule_failed", error.to_string()),
         },
         Err(("cancelled", error)) => run.terminate(JobStatus::Cancelled, "cancelled", error),
+        // The contract's failure code stays `frame_failed`; the reason is the stable detail a host matches.
+        Err((OVER_BUDGET, error)) => {
+            run.terminate(JobStatus::Failed, "frame_failed", error);
+            if let Some(error) = run.receipt.error.as_mut() {
+                error.details = Some(serde_json::json!({ "reason": OVER_BUDGET }));
+            }
+        }
         Err((code, error)) => run.terminate(JobStatus::Failed, code, error),
     }
     run.release()
+}
+
+/// `error.details.reason` of a job whose document is larger than its byte budget.
+const OVER_BUDGET: &str = "encoded_budget_exceeded";
+
+/// A byte sink that refuses the write that would pass its budget.
+struct Budgeted(Vec<u8>, usize);
+impl std::io::Write for Budgeted {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() > self.1.saturating_sub(self.0.len()) {
+            return Err(std::io::Error::other("byte budget exceeded"));
+        }
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// The baseline `state.canvasBg` default: a project that stores no background exports white.

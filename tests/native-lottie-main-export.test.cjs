@@ -54,7 +54,8 @@ async function session(options = {}) {
         return { apiVersion: 2, requestId: request.requestId, instanceId: metadata.instanceId,
           documentId: metadata.documentId, contentRevision: 0, documentSnapshotId: metadata.documentSnapshotId,
           status: 'failed', cleanupStatus: 'complete', externalEffectDisposition: 'contained',
-          errorCode: 'frame_failed', errorMessage: 'LOTTIE encoded byte budget exceeded',
+          errorCode: 'frame_failed', errorMessage: options.message || 'LOTTIE encoded byte budget exceeded',
+          errorReason: options.reason === undefined ? 'encoded_budget_exceeded' : options.reason,
           artifactFiles: [], published: false, cleanupComplete: true };
       }
       if (options.refuse) throw new Error('object export refused: native Lottie export frames must be one bounded contiguous range');
@@ -239,6 +240,11 @@ test('an over-budget file is a typed, localized refusal that says how to get und
   assert.equal((await ctx.SMExport.exportLottie({})).error, 'Plus de 64 Mo.');
   assert.equal(requests.length, 3);
   assert.equal(read('src/js/i18n.js').match(/exportLottieTooLarge:'[^\n']*\{n\}[^\n']*',/g).length, 4);
+  // The stable reason decides, never the message text.
+  const worded = await session({ overBudget: true, reason: null });
+  await assert.rejects(harness(owner(worded.project)).ctx.SMExport.exportLottie({}), /publication is unconfirmed/);
+  const renamed = await session({ overBudget: true, message: 'another wording' });
+  assert.equal((await harness(owner(renamed.project)).ctx.SMExport.exportLottie({})).unavailable, true);
   // The same failed receipt on another format stays the generic unconfirmed publication.
   await assert.rejects(project.exportSvg('/out/svg', [0, 1]), /publication is unconfirmed/);
 });

@@ -86,8 +86,10 @@ impl NativeObjectHost {
             maximum_encoded_bytes,
         };
         let (scheduler, motion_control) = self.preview.export_frame_ports()?;
-        // Witnesses are built one frame at a time as the job asks for them, in ascending order:
-        // a 1200-frame range never holds more than one composition (the SVG batch holds 32).
+        // Witnesses are built one frame at a time as the job asks for them, in ascending order.
+        // The job reads each plan into the Lottie writer and drops it with its render scene, so
+        // what a 1200-frame range holds is its extracted shapes (about the size of the output),
+        // then the JSON tree and at most the byte budget of encoded bytes; never 1200 scenes.
         let witness_for = |frame| {
             let selector = ObjectFrameSelector {
                 frame,
