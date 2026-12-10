@@ -95,11 +95,14 @@ impl NativeObjectHost {
             maximum_encoded_bytes,
         };
         let (scheduler, motion_control) = self.preview.export_frame_ports()?;
-        // Witnesses are built one frame at a time as the job asks for them, in ascending order.
+        // The batch's witnesses (at most 32 scenes) are built before the job, as the SVG branch
+        // builds them: every frame is visited, so a frame whose Motion effects await the owner's
+        // finalization refuses the whole batch here with `carry` untouched, all of the batch's
+        // effects are pending together, and the caller retries the batch once they are finalized.
         // The job reads each plan into the Lottie writer and drops it with its render scene, so
         // what a 1200-frame range holds is its extracted shapes (about the size of the output),
         // then the JSON tree and at most the byte budget of encoded bytes; never 1200 scenes.
-        let witness_for = |frame| {
+        let mut witness_for = |frame| {
             let selector = ObjectFrameSelector {
                 frame,
                 ..expected.clone()
@@ -119,6 +122,25 @@ impl NativeObjectHost {
                 .map_err(|error| format!("object export witness: {error:?}"))?
                 .with_export_solo(&solo)
                 .map_err(|error| format!("object export solo layers: {error:?}"))
+        };
+        let mut prepared = std::collections::BTreeMap::new();
+        let mut refusal = None;
+        for &frame in frames {
+            match witness_for(frame) {
+                Ok(witness) => {
+                    prepared.insert(frame, witness);
+                }
+                Err(error) => {
+                    refusal.get_or_insert(error);
+                }
+            }
+        }
+        if let Some(error) = refusal {
+            return Err(error);
+        }
+        let witness_for = |frame| {
+            let consumed = || "object export witness already consumed".to_owned();
+            prepared.remove(&frame).ok_or_else(consumed)
         };
         let outcome = export_pinned_object_lottie(
             &self.history,

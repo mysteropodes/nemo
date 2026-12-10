@@ -57,9 +57,10 @@ impl StagedArtifactPort for MemoryPort {
 
 /// A bare drawing: one blue square on frame 0, held over eight frames.
 fn host() -> NativeObjectHost {
-    host_with(8)
+    host_with(8, None)
 }
-fn host_with(total_frames: u32) -> NativeObjectHost {
+/// `expression` drives the layer's opacity; one that fails is a Motion effect to finalize.
+fn host_with(total_frames: u32, expression: Option<&str>) -> NativeObjectHost {
     let cases: Value = serde_json::from_str(include_str!(
         "../../engineering/application/examples/native-object-v1/cases.json"
     ))
@@ -70,11 +71,15 @@ fn host_with(total_frames: u32) -> NativeObjectHost {
         |[x, y]| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}})
     ));
     record["fill"] = json!({"kind":"solid","r":0,"g":0,"b":1,"a":1});
-    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":total_frames,
+    let mut document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":total_frames,
         "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
         "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
             "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],"scopes":[{"frameScope":{"kind":"authored","frame":0},
             "elements":[{"layerUid":"L0","strokeId":"vector","naturalPosition":0,"order":{}}]}]}],"migration":"explicit-plan-required","referencePolicy":"unresolved"}});
+    if let Some(code) = expression {
+        document["propertyHolders"] = json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
+            "properties":[{"property":"opacity","static":[40],"expression":{"enabled":true,"code":code}}]}]);
+    }
     NativeObjectHost::new(
         "lottie-owner".into(),
         decode_storage_project(&serde_json::to_vec(&document).unwrap()).unwrap(),
@@ -252,7 +257,7 @@ fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget()
 
 #[test]
 fn native_object_lottie_range_runs_to_the_engine_cap_in_motion_batches_and_not_one_frame_further() {
-    let mut owner = host_with(1400);
+    let mut owner = host_with(1400, None);
     let snapshot = owner.history.acquire_snapshot(0).unwrap();
     let mut port = MemoryPort::default();
     // A 1201-frame range, and a batch of 33 frames: refused before any witness or port effect.
@@ -326,4 +331,45 @@ fn native_object_lottie_range_runs_to_the_engine_cap_in_motion_batches_and_not_o
     let lottie: Value = serde_json::from_slice(port.published.as_ref().unwrap()).unwrap();
     assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(100), &json!(1300)));
     assert_eq!(lottie["layers"].as_array().unwrap().len(), 2);
+}
+
+/// A frame whose Motion effects await the owner's finalization refuses the whole batch before the
+/// job, as the SVG branch does: every frame is pending together, nothing is staged or carried,
+/// and the same batch is exported once the owner has finalized them.
+#[test]
+fn native_object_lottie_batch_with_unfinalized_motion_is_refused_whole_then_exported() {
+    let mut owner = host_with(8, Some("missing.value"));
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let (mut port, mut carry) = (MemoryPort::default(), LottieCarry::default());
+    let frames = [0u32, 1, 2];
+    macro_rules! export {
+        () => {
+            owner.export_pinned_object_lottie(
+                &selector(&snapshot, 0),
+                &frames,
+                whole(&frames),
+                &mut carry,
+                "lottie-motion".into(),
+                "object-output".into(),
+                output(),
+                1 << 20,
+                false,
+                &mut port,
+            )
+        };
+    }
+    let refused = export!().unwrap_err();
+    assert!(
+        refused.contains("await owner finalization"),
+        "unexpected refusal: {refused}"
+    );
+    assert_eq!(owner.pending_object_motion_frames(), frames);
+    assert!(port.events.is_empty() && carry.read() == 0);
+    let commit = owner
+        .finalize_object_motion_effects(&selector(&snapshot, 0), &frames)
+        .unwrap();
+    assert!(commit.is_some_and(|commit| !commit.changed()));
+    let exported = export!().unwrap();
+    assert_eq!(exported.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
 }
