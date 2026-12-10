@@ -66,7 +66,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--gutter);color:
 /* position:relative — positioning ancestor for the dockable tools panel's
    top/right/bottom overlay modes (tools-panel-dock.js) and their drop-zone
    overlay, both anchored with position:absolute against this box. */
-#top-area{flex:1;display:flex;overflow:hidden;min-height:0;gap:8px;position:relative;}
+#top-area{flex:1;display:flex;overflow:hidden;min-height:0;gap:4px;position:relative;} /* 4px (was 8): the gutters either side of the canvas column */
 /* App-wide top bar (2026-07 redesign): burger menu + app-mode segmented
    switcher, full width, above everything (tools panel, canvas, right
    panel alike) — distinct from #project-tabs-bar, which is scoped to the
@@ -266,7 +266,8 @@ body.tools-docked-away #tools-panel-resize{display:none;}
 .tools-dock-zone-right{right:4px;top:4px;bottom:4px;width:64px;}
 .tools-dock-zone-top{left:76px;right:76px;top:4px;height:64px;}
 .tools-dock-zone-bottom{left:76px;right:76px;bottom:4px;height:64px;}
-#tools-panel-resize,#props-panel-resize{width:8px;margin:0 -8px;cursor:ew-resize;background:transparent;flex-shrink:0;z-index:5;position:relative;}
+/* The 8px grab strip is centred on the 4px gutter: 4 + (8 - 12) + 4 keeps the panels 4px apart. */
+#tools-panel-resize,#props-panel-resize{width:8px;margin:0 -6px;cursor:ew-resize;background:transparent;flex-shrink:0;z-index:5;position:relative;}
 #tools-panel-resize::after,#props-panel-resize::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:44px;border-radius:99px;background:transparent;transition:background .15s;}
 #tools-panel-resize:hover::after,#tools-panel-resize.active::after,
 #props-panel-resize:hover::after,#props-panel-resize.active::after{background:var(--accent);}
@@ -901,7 +902,8 @@ input[type="checkbox"]:disabled{opacity:.4;cursor:not-allowed;}
 #curve-coords{font-size:9px;color:var(--text-dim);text-align:center;font-family:monospace;}
 
 /* TIMELINE */
-#timeline-area{flex-shrink:0;background:var(--panel);border-top:none;display:flex;flex-direction:column;height:250px;min-height:80px;}
+/* margin-top -4px halves the #app 8px gap under the canvas area only (the other #app gaps keep 8px). */
+#timeline-area{margin-top:-4px;flex-shrink:0;background:var(--panel);border-top:none;display:flex;flex-direction:column;height:250px;min-height:80px;}
 #tl-resize{height:4px;cursor:ns-resize;background:transparent;flex-shrink:0;}
 #tl-resize:hover{background:var(--accent);}
 /* v12: matches --panel (not --panel2) — the mockup's own darker header
