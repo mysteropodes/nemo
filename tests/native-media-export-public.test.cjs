@@ -20,6 +20,7 @@ const { identity, snapshotResponse, SNAPSHOT, names, receipts, response } = requ
 const v = validator(schema);
 const inUnion = (request) => v.check({ $ref: '#/$defs/Request' }, request);
 const OPS = ['job.export.svg.begin', 'job.export.svg.status', 'job.export.svg.cancel', 'job.export.media.begin', 'job.export.media.status', 'job.export.media.cancel'];
+const LOTTIE_OPS = ['job.export.lottie.begin', 'job.export.lottie.status', 'job.export.lottie.cancel'];
 const branches = (operation) => schema.$defs.Request.oneOf.filter((b) => (b.allOf[1].properties.operation.const || '') === operation || (b.allOf[1].properties.operation.enum || []).includes(operation));
 
 test('the six operations are declared once each in the v2 union and once each by a descriptor', () => {
@@ -31,7 +32,7 @@ test('the six operations are declared once each in the v2 union and once each by
     const payload = found[0].allOf[1].properties.payload.$ref;
     assert.equal(payload, begin ? (operation.includes('.svg.') ? '#/$defs/ExportSvgBeginPayload' : '#/$defs/ExportMediaBeginPayload') : '#/$defs/JobIdPayload');
   }
-  assert.deepEqual(vectorDescriptor.operations, OPS.slice(0, 3));
+  assert.deepEqual(vectorDescriptor.operations, OPS.slice(0, 3).concat(LOTTIE_OPS));
   assert.deepEqual(mediaDescriptor.operations, OPS.slice(3));
   assert.equal(schema.$defs.ResponseBase.properties.result.oneOf.filter((e) => e.$ref === '#/$defs/JobReceipt').length, 1, 'the existing JobReceipt is the result; the union is unchanged');
   for (const d of [vectorDescriptor, mediaDescriptor]) {

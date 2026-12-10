@@ -1,4 +1,4 @@
-/* L09-K public v2 contract of the native SVG and media export jobs: begin payloads, job receipt, correlation.
+/* L09-K public v2 contract of the native SVG, Lottie and media export jobs: begin payloads, job receipt, correlation.
  * Pure validation: no state, no transport. The adapters build their payloads through it and the common SDK joins it
  * through compose(); the native owner stays the only authority and repeats every rule on the pinned snapshot. */
 (function (root, factory) {
@@ -11,8 +11,10 @@
 
   const SVG_BEGIN = 'job.export.svg.begin', SVG_STATUS = 'job.export.svg.status', SVG_CANCEL = 'job.export.svg.cancel';
   const MEDIA_BEGIN = 'job.export.media.begin', MEDIA_STATUS = 'job.export.media.status', MEDIA_CANCEL = 'job.export.media.cancel';
-  const BEGINS = [SVG_BEGIN, MEDIA_BEGIN];
-  const OPS = new Set([SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL]);
+  const LOTTIE_BEGIN = 'job.export.lottie.begin', LOTTIE_STATUS = 'job.export.lottie.status', LOTTIE_CANCEL = 'job.export.lottie.cancel';
+  const BEGINS = [SVG_BEGIN, MEDIA_BEGIN, LOTTIE_BEGIN];
+  const OPS = new Set([SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL, LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL]);
+  const MAX_LOTTIE_FRAMES = 1200; // MAX_OBJECT_LOTTIE_FRAMES (native_vector_export_lottie_job.rs): one file, so no receipt bound
   const KINDS = ['still', 'sequence', 'video'];
   const FORMATS = ['png', 'svg'];
   // MAX_OBJECT_EXPORT_FRAMES (export_job.rs): frames of one host job. Sequences of more frames are several jobs of
@@ -58,6 +60,18 @@
     if (payload.contextId !== 'scene-root') fail('contextId must be scene-root');
     core.id(payload.outputHandle, 'outputHandle');
     copyFrames(payload.frames, MAX_JOB_FRAMES);
+  }
+  // #2357: one file for the inclusive range start..end; both bounds are named. Size, frame rate and background are the pinned project's.
+  function lottieBegin(payload) {
+    core.exact(payload, ['documentSnapshotId', 'contextId', 'outputHandle', 'range'], ['includeShadowGuides'], 'Lottie begin');
+    core.id(payload.documentSnapshotId, 'documentSnapshotId');
+    if (payload.contextId !== 'scene-root') fail('contextId must be scene-root');
+    core.id(payload.outputHandle, 'outputHandle');
+    core.exact(payload.range, ['start', 'end'], [], 'range');
+    const start = core.frame(payload.range.start, 'range.start'), end = core.frame(payload.range.end, 'range.end');
+    if (end < start) fail('range.end must not precede range.start');
+    if (end - start + 1 > MAX_LOTTIE_FRAMES) fail(`a Lottie export covers at most ${MAX_LOTTIE_FRAMES} frames`);
+    if (Object.prototype.hasOwnProperty.call(payload, 'includeShadowGuides') && typeof payload.includeShadowGuides !== 'boolean') fail('includeShadowGuides must be a boolean');
   }
   // `range` members absent mean the project work area (baseline exportFrameRange: `opts.start !== undefined ? opts.start : waIn`).
   // Both present: the SVG job's invalid_range rule (start <= end). A still names its frame (start === end).
@@ -107,6 +121,7 @@
   function payload(operation, value) {
     if (operation === SVG_BEGIN) return svgBegin(value);
     if (operation === MEDIA_BEGIN) return mediaBegin(value);
+    if (operation === LOTTIE_BEGIN) return lottieBegin(value);
     return jobId(value, operation);
   }
   function result(operation, value) {
@@ -143,5 +158,6 @@
   return Object.freeze(Object.assign({
     compose, copyFrames, copySolo, KINDS, FORMATS, MAX_JOB_FRAMES, MAX_SEQUENCE_FRAMES, MAX_DIMENSION, FIXED_SPEC,
     SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL,
+    LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL, MAX_LOTTIE_FRAMES,
   }, own));
 }));
