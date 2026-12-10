@@ -2674,6 +2674,7 @@
         "native_object_desktop_preview_camera_return_tests.rs",
         "native_object_desktop_export_extent_tests.rs",
         "native_object_desktop_export_text_tests.rs",
+        "native_object_desktop_export_video_tests.rs",
         "native_object_project_tests.rs",
         "native_object_project_info_tests.rs",
         "native_object_project_timing_tests.rs",
