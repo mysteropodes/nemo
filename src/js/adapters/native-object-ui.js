@@ -275,7 +275,7 @@
     if(reuse){rows=previous.rows;caption=previous.caption;unavailable=previous.unavailable;}
     else{
       // CS5 pilot surface: the rows come from the presenter mounted on the seam.
-      rows=layerListRows(root,{document:root.document,info:info,selection:selection,shyMode:shyMode,policyOwner:policyOwner,
+      rows=layerListRows(root,{document:root.document,info:info,selection:selection,active:root.state.activeLayerIdx,shyMode:shyMode,policyOwner:policyOwner,
         onPick:function(i,layer,event,row){
           var view=views.get(root);
           if(!nativeObjectUiPortsReady(ports)||row.parentNode!==list||!view||view.rows[i]!==row)return false;

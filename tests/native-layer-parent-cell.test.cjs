@@ -79,7 +79,7 @@ test('every native row carries the baseline Parent cell: native parent name or t
   assert.equal(cells[0].children[0].className, 'lpick');
   assert.equal(cells[1].title, 'Parent : Alpha — cliquer pour changer');
   assert.equal(cells[0].title, 'Aucun parent — cliquer pour en choisir un');
-  assert.equal(cells[0].style.order, '1');
+  assert.equal(cells[0].style.order, undefined, 'the column order is CSS on .lparent (style.css), not inline');
 });
 
 test('the label follows the confirmed native revision, not a legacy layer row', () => {
