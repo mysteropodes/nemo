@@ -96,11 +96,13 @@
     var wrap=root.document.getElementById('fg-wrap'),first=Math.max(0,Math.floor((wrap&&wrap.scrollLeft||0)/fc));
     var width=wrap&&wrap.clientWidth||w.node.getBoundingClientRect().width;
     var last=Math.min(w.info.totalFrames-1,first+Math.ceil(width/fc));
+    // The baseline ruler cell (.fhc with its .tick/.tickMaj/.sec graduations, style.css): a number where it fits, "Ns" on each second.
+    var fps=w.info.fps,step=fc>=28?1:fc>=12?2:fc>=6?5:10;
     for(var frame=first;frame<=last;frame++){
-      var cell=root.document.createElement('span');cell.textContent=String(frame+1);cell.dataset.frame=String(frame);
-      cell.className='native-frame-selection-cell';
-      Object.assign(cell.style,{position:'absolute',left:(frame*fc)+'px',width:fc+'px',height:'20px',
-        textAlign:'center',lineHeight:'20px',pointerEvents:'none',fontSize:'10px',overflow:'hidden'});
+      var cell=root.document.createElement('span'),sec=frame>0&&Number.isSafeInteger(fps)&&fps>0&&frame%fps===0;
+      cell.textContent=sec?(frame/fps)+'s':(frame+1)%step===0?String(frame+1):'';cell.dataset.frame=String(frame);
+      cell.className='native-frame-selection-cell fhc tick'+((frame+1)%5===0?' tickMaj':'')+(sec?' sec':'');
+      Object.assign(cell.style,{position:'absolute',left:(frame*fc)+'px',width:fc+'px',height:'20px',pointerEvents:'none'});
       w.labels.appendChild(cell);
     }
   }
@@ -194,16 +196,16 @@
     var width=stripWidth(root,info);w.fc=fc;w.width=width;
     caption.style.minWidth='100%';
     Object.assign(node.style,{position:'relative',height:'20px',width:width+'px',
-      minWidth:'100%',cursor:'crosshair',userSelect:'none',backgroundImage:'repeating-linear-gradient(to right,transparent 0,transparent '+Math.max(0,fc-1)+'px,var(--border) '+Math.max(0,fc-1)+'px,var(--border) '+fc+'px)'});
+      minWidth:'100%',userSelect:'none'});
     Object.assign(highlight.style,{position:'absolute',top:'0',height:'20px',background:'rgba(63,107,245,.35)',pointerEvents:'none'});
     pending.setAttribute('role','status');Object.assign(pending.style,{position:'absolute',left:'0',top:'0',whiteSpace:'nowrap',background:'var(--panel2)',pointerEvents:'none'});
     w.node=node;w.labels=labels;w.highlight=highlight;w.status=pending;
     node.appendChild(highlight);node.appendChild(labels);node.appendChild(pending);caption.replaceChildren(node);
     var frameLabel=root.document.createElement('span');frameLabel.className='native-frame-selection-caption';frameLabel.textContent=captionText;
-    Object.assign(frameLabel.style,{position:'sticky',right:'0',float:'right',lineHeight:'20px',background:'var(--panel2)',pointerEvents:'none'});node.appendChild(frameLabel);w.frameLabel=frameLabel;
+    node.appendChild(frameLabel);w.frameLabel=frameLabel;
     var button=root.document.createElement('button');button.type='button';button.className='native-frame-selection-mode';
     button.title='Select frame cells for the selected layer bounds; normal ruler clicks move the playhead';
-    Object.assign(button.style,{position:'sticky',right:'0',float:'right',height:'20px',fontSize:'10px',padding:'0 5px'});node.appendChild(button);w.button=button;mode(w,w.enabled);
+    node.appendChild(button);w.button=button;mode(w,w.enabled);
     button.addEventListener('mousedown',function(e){if(works.get(root)===w&&w.node===node&&e.button===0){e.preventDefault();e.stopPropagation();}});
     button.addEventListener('click',function(e){if(works.get(root)!==w||w.node!==node)return;e.preventDefault();e.stopPropagation();
       if(!connected(root,w)||!presented(root,w.ports,w.info)||!rows(root,w.info))return;
