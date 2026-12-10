@@ -212,4 +212,18 @@ fn the_byte_budget_is_exact_and_an_over_budget_document_stops_encoding_at_it() {
     );
     assert_eq!(port.events, ["begin", "cleanup"]);
     assert_contained(&port, &outcome);
+
+    // Over budget with a cleanup that keeps failing: the debt is the error, without the reason.
+    let mut over = request(&snapshot, &case);
+    over.host.maximum_encoded_bytes = exact - 1;
+    let mut port = Port {
+        failing_cleanups: usize::MAX,
+        ..Port::default()
+    };
+    let outcome = run(&owner, &mut port, over, &snapshot);
+    let receipt = outcome.receipt.clone().unwrap();
+    let error = receipt.error.unwrap();
+    assert_eq!(receipt.cleanup.status, CleanupStatus::Failed);
+    assert_eq!((error.code, error.details), ("cleanup_failed", None));
+    assert!(!outcome.release.cleanup_complete);
 }

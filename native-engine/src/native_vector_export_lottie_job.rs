@@ -376,10 +376,13 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
         },
         Err(("cancelled", error)) => run.terminate(JobStatus::Cancelled, "cancelled", error),
         // The contract's failure code stays `frame_failed`; the reason is the stable detail a host matches.
+        // A cleanup failure replaces the error: the reason is not carried while staging debt remains.
         Err((OVER_BUDGET, error)) => {
             run.terminate(JobStatus::Failed, "frame_failed", error);
             if let Some(error) = run.receipt.error.as_mut() {
-                error.details = Some(serde_json::json!({ "reason": OVER_BUDGET }));
+                if error.code == "frame_failed" {
+                    error.details = Some(serde_json::json!({ "reason": OVER_BUDGET }));
+                }
             }
         }
         Err((code, error)) => run.terminate(JobStatus::Failed, code, error),
