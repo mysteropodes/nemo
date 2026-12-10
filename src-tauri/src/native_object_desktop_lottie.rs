@@ -184,3 +184,6 @@ impl StagedArtifactPort for LottieFilePort {
 #[cfg(test)]
 #[path = "native_object_desktop_lottie_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "native_object_lottie_desktop_range_tests.rs"]
+mod range_tests;

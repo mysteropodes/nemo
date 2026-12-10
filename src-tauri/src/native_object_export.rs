@@ -330,7 +330,26 @@ impl NativeObjectHost {
 
 impl NativeObjectHost {
     /// Retains a media-free export's reconciliation for its child route (Lottie, #2357).
+    /// A job that failed or was cancelled with nothing published and its staging removed leaves
+    /// no debt, so it is not retained: an over-budget Lottie range can be shortened and retried.
     fn retain_vector_export(&mut self, request_id: String, outcome: &ObjectHostExportOutcome) {
+        let settled_without_effect = outcome.release.cleanup_complete
+            && outcome.release.receipts.iter().all(|receipt| {
+                receipt.status != JobStatus::Succeeded
+                    && matches!(
+                        receipt.external_effect_disposition,
+                        ExternalEffectDisposition::None | ExternalEffectDisposition::Contained
+                    )
+                    && matches!(
+                        receipt.cleanup.status,
+                        CleanupStatus::Complete | CleanupStatus::NotRequired
+                    )
+                    && receipt.cleanup.error.is_none()
+                    && receipt.artifact.is_none()
+            });
+        if settled_without_effect {
+            return;
+        }
         if !outcome.release.receipts.is_empty() || !outcome.release.cleanup_complete {
             self.object_export = Some(ObjectExportSession {
                 request_id,

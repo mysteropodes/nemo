@@ -62,10 +62,11 @@ impl ApplicationMcp {
         lifecycle_generation: u64,
         expected: &ObjectFrameSelector<'_>,
         frames: &[u32],
+        maximum_frames: usize,
         operation: impl FnOnce(&mut NativeObjectHost) -> Result<T, String>,
     ) -> Result<T, String> {
         if frames.is_empty()
-            || frames.len() > native_engine::export_job::MAX_OBJECT_EXPORT_FRAMES
+            || frames.len() > maximum_frames
             || frames.first() != Some(&expected.frame)
             || frames.windows(2).any(|pair| pair[0] >= pair[1])
         {

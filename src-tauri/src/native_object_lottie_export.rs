@@ -8,7 +8,7 @@ use native_engine::{
     application::prepare_object_motion_exposure_frame_for_control,
     export_job::{
         export_pinned_object_lottie, ObjectHostExportOutcome, ObjectHostExportRequest,
-        StagedArtifactPort,
+        StagedArtifactPort, MAX_OBJECT_LOTTIE_FRAMES,
     },
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
@@ -18,6 +18,12 @@ use native_engine::{
 };
 
 impl NativeObjectHost {
+    /// One Lottie file covers a whole work area up to the engine job's own frame cap.
+    pub(crate) const MAX_LOTTIE_EXPORT_FRAMES: usize = MAX_OBJECT_LOTTIE_FRAMES;
+    /// Sixteen PNG frame budgets: a held drawing weighs about 1 KiB per shape in Lottie JSON, so
+    /// 1200 frames of an ordinary drawn scene run to tens of MiB; the job refuses anything larger.
+    pub(crate) const MAX_LOTTIE_EXPORT_BYTES: usize = 64 * 1024 * 1024;
+
     pub(crate) fn export_pinned_object_lottie<P: StagedArtifactPort>(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
@@ -49,7 +55,7 @@ impl NativeObjectHost {
             .ok_or("native object export snapshot is unavailable")?;
         // Bound the exact original request before any guest or artifact work.
         if frames.is_empty()
-            || frames.len() > native_engine::export_job::MAX_OBJECT_EXPORT_FRAMES
+            || frames.len() > Self::MAX_LOTTIE_EXPORT_FRAMES
             || frames.first() != Some(&expected.frame)
             || frames
                 .windows(2)
@@ -80,7 +86,9 @@ impl NativeObjectHost {
             maximum_encoded_bytes,
         };
         let (scheduler, motion_control) = self.preview.export_frame_ports()?;
-        let mut witness_for = |frame| {
+        // Witnesses are built one frame at a time as the job asks for them, in ascending order:
+        // a 1200-frame range never holds more than one composition (the SVG batch holds 32).
+        let witness_for = |frame| {
             let selector = ObjectFrameSelector {
                 frame,
                 ..expected.clone()
@@ -101,29 +109,6 @@ impl NativeObjectHost {
                 .with_export_solo(&solo)
                 .map_err(|error| format!("object export solo layers: {error:?}"))
         };
-        // Visit every requested Motion frame once before staging, as the SVG branch does.
-        let mut prepared = std::collections::BTreeMap::new();
-        let mut refusal = None;
-        for &frame in frames {
-            match witness_for(frame) {
-                Ok(witness) => {
-                    prepared.insert(frame, witness);
-                }
-                Err(error) => {
-                    if refusal.is_none() {
-                        refusal = Some(error);
-                    }
-                }
-            }
-        }
-        if let Some(error) = refusal {
-            return Err(error);
-        }
-        let witnesses = |frame| {
-            prepared
-                .remove(&frame)
-                .ok_or_else(|| "object export witness already consumed".into())
-        };
         let outcome = export_pinned_object_lottie(
             &self.history,
             scheduler,
@@ -131,7 +116,7 @@ impl NativeObjectHost {
             request,
             end,
             include_shadow_guides,
-            witnesses,
+            witness_for,
             || false,
         );
         self.retain_vector_export(session_request_id, &outcome);

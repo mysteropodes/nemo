@@ -55,6 +55,9 @@ impl StagedArtifactPort for MemoryPort {
 
 /// A bare drawing: one blue square on frame 0, held over eight frames.
 fn host() -> NativeObjectHost {
+    host_with(8)
+}
+fn host_with(total_frames: u32) -> NativeObjectHost {
     let cases: Value = serde_json::from_str(include_str!(
         "../../engineering/application/examples/native-object-v1/cases.json"
     ))
@@ -65,7 +68,7 @@ fn host() -> NativeObjectHost {
         |[x, y]| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}})
     ));
     record["fill"] = json!({"kind":"solid","r":0,"g":0,"b":1,"a":1});
-    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":8,
+    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":total_frames,
         "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
         "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
             "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],"scopes":[{"frameScope":{"kind":"authored","frame":0},
@@ -216,4 +219,64 @@ fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget()
     assert_eq!(receipt.error.unwrap().code, "frame_failed");
     assert_eq!(port.events, ["begin", "cleanup"]);
     assert!(port.published.is_none() && outcome.release.cleanup_complete);
+
+    // The clean failure left no debt: the same range is exported again under a workable budget.
+    let mut port = MemoryPort::default();
+    let retried = run!(
+        owner,
+        &selector(&snapshot, 0),
+        &[0, 1],
+        "retried",
+        1 << 20,
+        &mut port,
+    )
+    .unwrap();
+    assert_eq!(retried.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
+}
+
+#[test]
+fn native_object_lottie_range_runs_to_the_engine_cap_and_not_one_frame_further() {
+    let mut owner = host_with(1300);
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    // 1201 contiguous frames inside the document: refused before any witness or port effect.
+    let over: Vec<u32> = (0..1201).collect();
+    let mut port = MemoryPort::default();
+    let refused = owner.export_pinned_object_lottie(
+        &selector(&snapshot, 0),
+        &over,
+        "lottie-over".into(),
+        "object-output".into(),
+        output(),
+        NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,
+        false,
+        &mut port,
+    );
+    assert_eq!(
+        refused.unwrap_err(),
+        "native Lottie export frames must be one bounded contiguous range"
+    );
+    assert!(port.events.is_empty());
+
+    // Exactly the cap, far past one 32-frame batch: one file, one witness at a time.
+    let full: Vec<u32> = (100..1300).collect();
+    assert_eq!(full.len(), NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES);
+    let result = owner
+        .export_pinned_object_lottie(
+            &selector(&snapshot, 100),
+            &full,
+            "lottie-full".into(),
+            "object-output".into(),
+            output(),
+            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,
+            false,
+            &mut port,
+        )
+        .unwrap();
+    let receipt = result.receipt.unwrap();
+    assert_eq!(receipt.status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
+    let lottie: Value = serde_json::from_slice(port.published.as_ref().unwrap()).unwrap();
+    assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(100), &json!(1300)));
+    assert_eq!(lottie["layers"].as_array().unwrap().len(), 2);
 }

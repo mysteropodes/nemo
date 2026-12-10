@@ -43,8 +43,25 @@ enum ObjectExportFormat {
     #[default]
     Png,
     Svg,
-    /// One `animation.json` for a contiguous `frames` range; the destination is that file (#2357).
+    /// One `animation.json` for a contiguous `frames` list or `frameRange`; the destination is that file (#2357).
     Lottie,
+}
+impl ObjectExportFormat {
+    fn maximum_bytes(self) -> usize {
+        if self == Self::Lottie {
+            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES
+        } else {
+            MAX_PNG_BYTES
+        }
+    }
+    /// Frames one owner borrow may read: a whole Lottie range, or one bounded PNG/SVG batch.
+    fn maximum_frames(self) -> usize {
+        if self == Self::Lottie {
+            NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES
+        } else {
+            MAX_OBJECT_EXPORT_FRAMES
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -128,7 +145,7 @@ fn admit_request(
         || request.lifecycle_generation > MAX_SAFE_INTEGER
         || request.scope_kind != FrameScopeKind::Authored
         || request.maximum_encoded_bytes == 0
-        || request.maximum_encoded_bytes > MAX_PNG_BYTES
+        || request.maximum_encoded_bytes > request.format.maximum_bytes()
         || !crate::native_object_desktop_preview::valid_solo(&request.solo_layers)
         || !sequence::valid_range(&request)
         || (request.include_shadow_guides && request.format != ObjectExportFormat::Lottie)
@@ -245,6 +262,9 @@ pub(crate) struct ObjectExportReceipt {
     cleanup_status: String,
     external_effect_disposition: String,
     error_code: Option<String>,
+    /// The failed job's own message, so the UI can tell an over-budget file from other failures.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_message: Option<String>,
     artifact_files: Vec<String>,
     published: bool,
     cleanup_complete: bool,
@@ -275,6 +295,7 @@ fn receipt(
         cleanup_status: disposition.cleanup_status,
         external_effect_disposition: disposition.external_effect_disposition,
         error_code: disposition.error_code,
+        error_message: job.error.as_ref().map(|error| error.message.clone()),
         artifact_files: job
             .artifact
             .as_ref()
@@ -391,6 +412,7 @@ fn with_export_consumer<T>(
             admitted.request.lifecycle_generation,
             &selector,
             &read_frames,
+            admitted.request.format.maximum_frames(),
             |owner| {
                 if !owner.matches_project_snapshot(&admitted.request.document_snapshot_id) {
                     return Err("native object export snapshot is stale".into());
@@ -431,11 +453,15 @@ fn export_with_target(
     staging_root: PathBuf,
     target: impl FnOnce(ObjectExportConsumer<'_>) -> HostResult<ObjectHostExportOutcome>,
 ) -> HostResult<ObjectExportReceipt> {
-    let frames = admitted
-        .request
-        .frames
-        .clone()
-        .unwrap_or_else(|| vec![admitted.request.frame]);
+    // Only a Lottie range reaches this single-job path; a PNG range is a sequence of children.
+    let frames = match admitted.request.frame_range {
+        Some(range) => (range.start..=range.end).collect(),
+        None => admitted
+            .request
+            .frames
+            .clone()
+            .unwrap_or_else(|| vec![admitted.request.frame]),
+    };
     let outcome = with_export_consumer(
         state,
         admitted,
@@ -468,7 +494,9 @@ pub(crate) async fn nemo_native_object_export(
         .app_cache_dir()
         .map_err(|_| host_error("unavailable", "native staging root unavailable"))?
         .join("native-export-staging");
-    if admitted.request.frame_range.is_some() {
+    if admitted.request.frame_range.is_some()
+        && admitted.request.format != ObjectExportFormat::Lottie
+    {
         return sequence::run(&app, admitted, staging_root).await;
     }
     for attempt in 0..2 {
