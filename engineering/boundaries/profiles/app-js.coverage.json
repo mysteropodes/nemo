@@ -5314,6 +5314,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-main-rive-export.js",
+      "moduleId": "app.native.main.rive.export.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2402,
+          "scriptOrdinal": 91
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-frame-edit-desktop.js",
       "moduleId": "app.native.frame-edit.desktop.adapter",
       "executionClass": "document-classic",
