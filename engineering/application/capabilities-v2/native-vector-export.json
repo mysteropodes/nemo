@@ -6,7 +6,7 @@
   "status": "active",
   "availability": {
     "state": "unavailable",
-    "reason": "host export route for native SVG frame and Lottie jobs is not registered"
+    "reason": "host export route for native SVG frame, Lottie and Rive jobs is not registered"
   },
   "transportSchema": "../native-transport-v2.schema.json",
   "documentKinds": ["object"],
@@ -16,7 +16,10 @@
     "job.export.svg.cancel": "Cancel an SVG export job.",
     "job.export.lottie.begin": "Start a Lottie export job over a frame range (not available in this build).",
     "job.export.lottie.status": "Read the status of a Lottie export job.",
-    "job.export.lottie.cancel": "Cancel a Lottie export job."
+    "job.export.lottie.cancel": "Cancel a Lottie export job.",
+    "job.export.rive.begin": "Start a Rive export job that builds a frame range in the running Rive Editor (not available in this build).",
+    "job.export.rive.status": "Read the status of a Rive export job.",
+    "job.export.rive.cancel": "Cancel a Rive export job."
   },
   "operations": [
     "job.export.svg.begin",
@@ -24,7 +27,10 @@
     "job.export.svg.cancel",
     "job.export.lottie.begin",
     "job.export.lottie.status",
-    "job.export.lottie.cancel"
+    "job.export.lottie.cancel",
+    "job.export.rive.begin",
+    "job.export.rive.status",
+    "job.export.rive.cancel"
   ],
   "commonErrorCodes": [
     "invalid_request",
@@ -65,11 +71,12 @@
       "canvas",
       "SVG text",
       "Lottie JSON",
+      "editor endpoint or URL",
       "geometry JSON",
       "file paths"
     ]
   },
-  "semantics": "Export up to 32 frames of the pinned snapshot as SVG through the one bounded native export job (same permit, staging, cancel, cleanup and replacement fences as the PNG job). The job publishes frame_0001.svg ... in the requested order into the host-picked destination; the receipt is the shared JobReceipt. The page never sees SVG text. Scene equivalence with the pinned PNG frame is the target (the baseline Paper exportSVG bytes are not reproducible). Unavailable until the host registers the export route; until then every caller receives typed unavailability and no legacy writer exists. An optional soloLayers member (strictly ascending layer ids, at most 512) is the Solo view of the layers: the baseline export paints only the soloed layers and the children of a soloed folder layer, whatever their eyes say; it is a session view fact and never document data. A Lottie job (native-engine::export_job::native_vector_export::native_vector_export_lottie_job) exports the inclusive range start..end (start <= end, at most 1200 frames) of the pinned snapshot as the one file animation.json, the baseline frame-baked Bodymovin document; composition size, frame rate and background are read from the pinned project, never from the page, and includeShadowGuides (default false) is the baseline exportIncludeShadowGuides setting. It shares the receipt, the error codes and the same typed unavailability until the host registers its route.",
+  "semantics": "Export up to 32 frames of the pinned snapshot as SVG through the one bounded native export job (same permit, staging, cancel, cleanup and replacement fences as the PNG job). The job publishes frame_0001.svg ... in the requested order into the host-picked destination; the receipt is the shared JobReceipt. The page never sees SVG text. Scene equivalence with the pinned PNG frame is the target (the baseline Paper exportSVG bytes are not reproducible). Unavailable until the host registers the export route; until then every caller receives typed unavailability and no legacy writer exists. An optional soloLayers member (strictly ascending layer ids, at most 512) is the Solo view of the layers: the baseline export paints only the soloed layers and the children of a soloed folder layer, whatever their eyes say; it is a session view fact and never document data. A Lottie job (native-engine::export_job::native_vector_export::native_vector_export_lottie_job) exports the inclusive range start..end (start <= end, at most 1200 frames) of the pinned snapshot as the one file animation.json, the baseline frame-baked Bodymovin document; composition size, frame rate and background are read from the pinned project, never from the page, and includeShadowGuides (default false) is the baseline exportIncludeShadowGuides setting. It shares the receipt, the error codes and the same typed unavailability until the host registers its route. A Rive job (native-engine::export_job::native_vector_export::native_vector_export_rive_job) builds the same kind of inclusive range (at most 1200 frames) as one artboard and Timeline animation in the running Rive Editor, as the baseline exportRive does over the editor's MCP tools; no file is written. The editor endpoint is the host's (the baseline's local 127.0.0.1:9791 Rive Editor MCP server) and never comes from the wire: outputHandle is an opaque handle the receipt echoes, not an address. Artboard size, frame rate and background are the pinned project's. A succeeded receipt names the output handle with an empty file list; an editor refusal is publish_failed with details.reason rive_editor_failed; the byte budget bounds the bytes sent to the editor; any failure or cancellation after a first editor call is indeterminate, since the editor may hold a partial scene.",
   "ports": [
     {
       "label": "ui",
@@ -189,6 +196,46 @@
           "artifact": null,
           "cleanup": {
             "status": "pending"
+          },
+          "externalEffectDisposition": "none"
+        }
+      }
+    },
+    {
+      "label": "Rive begin names only a pinned snapshot, an opaque output handle and one inclusive frame range, never an editor endpoint",
+      "request": {
+        "apiVersion": 2,
+        "requestId": "fixture-rive",
+        "instanceId": "instance-a",
+        "documentId": "native-document-1",
+        "expectedRevision": 0,
+        "operation": "job.export.rive.begin",
+        "payload": {
+          "documentSnapshotId": "native-object:native-document-1:0",
+          "contextId": "scene-root",
+          "outputHandle": "output/fixture",
+          "range": {
+            "start": 0,
+            "end": 23
+          }
+        }
+      },
+      "response": {
+        "apiVersion": 2,
+        "requestId": "fixture-rive",
+        "instanceId": "instance-a",
+        "documentId": "native-document-1",
+        "contentRevision": 0,
+        "ok": true,
+        "result": {
+          "jobId": "native-export-job-1",
+          "status": "running",
+          "pinnedRevision": 0,
+          "documentSnapshotId": "native-object:native-document-1:0",
+          "progress": 0,
+          "artifact": null,
+          "cleanup": {
+            "status": "not_required"
           },
           "externalEffectDisposition": "none"
         }

@@ -28,6 +28,9 @@
     'link_missing', 'link_permission', 'media_facts_unavailable', 'media_placement_refused',
     'media_plan_invalid', 'media_source_frame_invalid', 'media_decoder_unavailable',
   ]);
+  // Why a running job failed (a job receipt's error.details.reason only): the #2357 Rive job's editor refused a call
+  // or its reply lacked what the baseline reads, or the range has no Rive plan.
+  const JOB_REASONS = Object.freeze(['rive_editor_failed', 'rive_plan_refused']);
   const UNAVAILABLE_REASON = 'export_route_unavailable';
   const MAX_FRAME = 4294967295;
   const MAX_REQUEST_BYTES = 4096;
@@ -146,20 +149,20 @@
     return freeze(projected);
   }
   // details: a closed record. reason names a typed refusal; frame is the first exported frame that cannot be produced.
-  function details(value) {
+  function details(value, reasons = REASONS) {
     exact(value, [], ['reason', 'frame'], 'response.error.details');
-    if (has(value, 'reason') && !REASONS.includes(value.reason)) throw new TypeError('response.error.details.reason is not admitted');
+    if (has(value, 'reason') && !reasons.includes(value.reason)) throw new TypeError('response.error.details.reason is not admitted');
     return freeze({
       ...(has(value, 'reason') ? { reason: value.reason } : {}),
       ...(has(value, 'frame') ? { frame: frame(value.frame, 'response.error.details.frame') } : {}),
     });
   }
-  function error(value, codes, label) {
+  function error(value, codes, label, reasons) {
     exact(value, ['code', 'message'], ['details'], 'response.error');
     if (typeof value.message !== 'string') throw new TypeError('response.error.message must be a string');
     const code = id(value.code, 'response.error.code');
     if (!codes.has(code)) throw new TypeError(`${label} code is not admitted`);
-    return freeze({ code, message: value.message, ...(has(value, 'details') ? { details: details(value.details) } : {}) });
+    return freeze({ code, message: value.message, ...(has(value, 'details') ? { details: details(value.details, reasons) } : {}) });
   }
   function receipt(value) {
     exact(value, ['jobId', 'status', 'pinnedRevision', 'documentSnapshotId', 'progress', 'artifact', 'cleanup', 'externalEffectDisposition'], ['error'], 'job receipt');
@@ -177,7 +180,7 @@
       return freeze({ target: id(value.artifact.target, 'job receipt.artifact.target'), files: freeze([...value.artifact.files]) });
     })();
     const cleanup = freeze({ status: value.cleanup.status, ...(has(value.cleanup, 'error') ? { error: error(value.cleanup.error, jobErrors, 'job cleanup error') } : {}) });
-    return freeze({ jobId: id(value.jobId, 'job receipt.jobId'), status: value.status, pinnedRevision: revision(value.pinnedRevision, 'job receipt.pinnedRevision'), documentSnapshotId: id(value.documentSnapshotId, 'job receipt.documentSnapshotId'), progress: value.progress, artifact, cleanup, externalEffectDisposition: value.externalEffectDisposition, ...(has(value, 'error') ? { error: error(value.error, jobErrors, 'job error') } : {}) });
+    return freeze({ jobId: id(value.jobId, 'job receipt.jobId'), status: value.status, pinnedRevision: revision(value.pinnedRevision, 'job receipt.pinnedRevision'), documentSnapshotId: id(value.documentSnapshotId, 'job receipt.documentSnapshotId'), progress: value.progress, artifact, cleanup, externalEffectDisposition: value.externalEffectDisposition, ...(has(value, 'error') ? { error: error(value.error, jobErrors, 'job error', REASONS.concat(JOB_REASONS)) } : {}) });
   }
   function terminalInvariant(value) {
     const cleanupFailed = value.cleanup.status === 'failed';
@@ -292,6 +295,6 @@
   return freeze({
     createJobAdapter, identity, snapshot, request, receipt, terminalInvariant, checkArtifact, error, details, rejectRaw,
     exact, id, revision, frame, plain, freeze, pad4, frameName, unavailable,
-    REASONS, UNAVAILABLE_REASON, MAX_FRAME, MAX_LISTED_FILES, commonErrors, jobErrors,
+    REASONS, JOB_REASONS, UNAVAILABLE_REASON, MAX_FRAME, MAX_LISTED_FILES, commonErrors, jobErrors,
   });
 }));

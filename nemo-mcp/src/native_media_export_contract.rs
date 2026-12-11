@@ -1,4 +1,4 @@
-//! L09-K native SVG, Lottie and media export jobs: closed request payloads. Shape only: the one native owner
+//! L09-K native SVG, Lottie, Rive and media export jobs: closed request payloads. Shape only: the one native owner
 //! repeats every rule on the pinned snapshot and stays the only authority. The result is the shared
 //! `JobReceipt`, which (like the PNG job) is bounded by the common response check and the v2 schema.
 use super::{bounded_identifier, exact, frame};
@@ -7,11 +7,14 @@ use serde_json::Value;
 pub(crate) const SVG_BEGIN: &str = "job.export.svg.begin";
 pub(crate) const MEDIA_BEGIN: &str = "job.export.media.begin";
 pub(crate) const LOTTIE_BEGIN: &str = "job.export.lottie.begin";
-const CONTROLS: [&str; 6] = [
+pub(crate) const RIVE_BEGIN: &str = "job.export.rive.begin";
+const CONTROLS: [&str; 8] = [
     "job.export.svg.status",
     "job.export.svg.cancel",
     "job.export.lottie.status",
     "job.export.lottie.cancel",
+    "job.export.rive.status",
+    "job.export.rive.cancel",
     "job.export.media.status",
     "job.export.media.cancel",
 ];
@@ -19,6 +22,8 @@ const CONTROLS: [&str; 6] = [
 const MAX_JOB_FRAMES: usize = 32;
 /// MAX_OBJECT_LOTTIE_FRAMES: frames of one Lottie job (one file, so no receipt bound applies).
 const MAX_LOTTIE_FRAMES: u64 = 1200;
+/// MAX_OBJECT_RIVE_FRAMES: frames of one Rive job (no file, so no receipt bound applies).
+const MAX_RIVE_FRAMES: u64 = 1200;
 /// One receipt lists at most this many frame names (a response is at most 4096 bytes).
 const MAX_SEQUENCE_FRAMES: u64 = 120;
 /// The Solo set bound of the desktop preview and export requests.
@@ -27,7 +32,7 @@ const MAX_SOLO_LAYERS: usize = 512;
 const MAX_DIMENSION: u64 = 4096;
 
 pub(crate) fn owns(operation: &str) -> bool {
-    [SVG_BEGIN, MEDIA_BEGIN, LOTTIE_BEGIN].contains(&operation) || CONTROLS.contains(&operation)
+    [SVG_BEGIN, MEDIA_BEGIN, LOTTIE_BEGIN, RIVE_BEGIN].contains(&operation) || CONTROLS.contains(&operation)
 }
 
 fn id(value: Option<&Value>) -> bool {
@@ -75,15 +80,28 @@ fn svg_begin(payload: &Value) -> bool {
 
 /// One file for the inclusive range `start..=end`: both bounds named, at most 1200 frames.
 fn lottie_begin(payload: &Value) -> bool {
+    range_begin(payload, &["includeShadowGuides"], MAX_LOTTIE_FRAMES)
+        && payload
+            .get("includeShadowGuides")
+            .is_none_or(Value::is_boolean)
+}
+
+/// One Rive Editor animation for the inclusive range: the same closed range, no option. The editor
+/// endpoint is the host's; `outputHandle` is an opaque handle, never an address the job dials.
+fn rive_begin(payload: &Value) -> bool {
+    range_begin(payload, &[], MAX_RIVE_FRAMES)
+}
+
+/// A pinned snapshot, the scene root, an output handle and `start <= end` within `max` frames.
+fn range_begin(payload: &Value, optional: &[&str], max: u64) -> bool {
     let members = ["documentSnapshotId", "contextId", "outputHandle", "range"];
-    exact(payload, &members, &["includeShadowGuides"]).is_some_and(|m| {
+    exact(payload, &members, optional).is_some_and(|m| {
         let bounds = exact(&payload["range"], &["start", "end"], &[])
             .and_then(|range| Some((frame(range.get("start"))?, frame(range.get("end"))?)));
         id(m.get("documentSnapshotId"))
             && scene_root(m.get("contextId"))
             && id(m.get("outputHandle"))
-            && m.get("includeShadowGuides").is_none_or(Value::is_boolean)
-            && bounds.is_some_and(|(start, end)| start <= end && end - start < MAX_LOTTIE_FRAMES)
+            && bounds.is_some_and(|(start, end)| start <= end && end - start < max)
     })
 }
 
@@ -187,6 +205,7 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
         SVG_BEGIN => svg_begin(payload),
         MEDIA_BEGIN => media_begin(payload),
         LOTTIE_BEGIN => lottie_begin(payload),
+        RIVE_BEGIN => rive_begin(payload),
         // Status and cancel name only the job: owned by the declared transport schema alone.
         _ => super::request_schema::payload(operation, payload) == Some(true),
     }
@@ -195,3 +214,6 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
 #[cfg(test)]
 #[path = "native_media_export_contract_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "native_media_export_contract_rive_tests.rs"]
+mod rive_tests;
