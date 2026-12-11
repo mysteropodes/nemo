@@ -43,7 +43,7 @@ test('cancel: before the job, and a cancelled or failed receipt after the first 
   const clean = main(async () => ({ status: 'cancelled', externalEffectDisposition: 'not_started' }));
   assert.deepEqual(await clean.run({}), { cancelled: true });
   const late = main(async () => ({ status: 'cancelled', externalEffectDisposition: 'indeterminate' }));
-  assert.deepEqual(await late.run({}), { cancelled: true, partial: true });
+  assert.deepEqual(await late.run({}), { cancelled: true, partial: true, note: ' (Rive Editor may hold a partial artboard.)' });
   const failed = main(async () => ({ status: 'failed', externalEffectDisposition: 'indeterminate', errorMessage: 'editor said no' }));
   assert.deepEqual(await failed.run({}), { ok: false, error: 'editor said no (Rive Editor may hold a partial artboard.)', partial: true });
 });

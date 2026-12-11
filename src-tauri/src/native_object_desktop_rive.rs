@@ -185,62 +185,106 @@ fn settle(
     Ok(settled)
 }
 
-/// The last Rive request, whether its conversation still runs, and its cancel signal.
-static CONVERSATION: Mutex<Option<(String, bool, Arc<AtomicBool>)>> = Mutex::new(None);
+/// The Rive conversation registry: the last request, whether its conversation still runs and its
+/// cancel signal, plus a Cancel that reached the host before its request claimed the slot (the
+/// window's Cancel and its export request are two independent commands, so either may land first).
+struct Registry {
+    last: Option<(String, bool, Arc<AtomicBool>)>,
+    early_cancel: Option<String>,
+}
+impl Registry {
+    const fn new() -> Self {
+        Self {
+            last: None,
+            early_cancel: None,
+        }
+    }
+
+    /// Claims the single conversation for `request_id`; a Cancel already recorded for it raises
+    /// `cancelled` at once, so the job stops before its first frame and its first editor call.
+    fn claim(&mut self, request_id: &str, cancelled: &Arc<AtomicBool>) -> HostResult<()> {
+        match self.last.as_ref() {
+            Some((_, true, _)) => {
+                return Err(host_error(
+                    "unavailable",
+                    "another native Rive export is talking to the Rive Editor",
+                ))
+            }
+            Some((last, false, _)) if last == request_id => {
+                return Err(host_error(
+                    "unavailable",
+                    "native Rive request is already terminal",
+                ))
+            }
+            _ => {}
+        }
+        if self.early_cancel.as_deref() == Some(request_id) {
+            self.early_cancel = None;
+            cancelled.store(true, Ordering::Release);
+        }
+        self.last = Some((request_id.to_owned(), true, Arc::clone(cancelled)));
+        Ok(())
+    }
+
+    fn release(&mut self) {
+        if let Some((_, active, _)) = self.last.as_mut() {
+            *active = false;
+        }
+    }
+
+    /// Cancels `request_id`: raises the signal of its running conversation, or keeps the Cancel for
+    /// its claim when it has not claimed yet (only the latest such Cancel is kept: one export runs at
+    /// a time). A request that already ended is left alone. Answers whether the Cancel was taken.
+    fn cancel(&mut self, request_id: &str) -> bool {
+        match self.last.as_ref() {
+            Some((running, true, cancelled)) if running == request_id => {
+                cancelled.store(true, Ordering::Release);
+                true
+            }
+            Some((ended, false, _)) if ended == request_id => false,
+            _ => {
+                self.early_cancel = Some(request_id.to_owned());
+                true
+            }
+        }
+    }
+}
+
+static CONVERSATION: Mutex<Registry> = Mutex::new(Registry::new());
 
 /// The single conversation slot of one request, freed when dropped: by the driver when the export
 /// ends before the editor, or by the blocking thread once the conversation has returned.
 struct Slot;
 impl Slot {
     fn claim(request_id: &str, cancelled: &Arc<AtomicBool>) -> HostResult<Self> {
-        let mut slot = CONVERSATION
+        CONVERSATION
             .lock()
-            .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?;
-        match slot.as_ref() {
-            Some((_, true, _)) => Err(host_error(
-                "unavailable",
-                "another native Rive export is talking to the Rive Editor",
-            )),
-            Some((last, false, _)) if last == request_id => Err(host_error(
-                "unavailable",
-                "native Rive request is already terminal",
-            )),
-            _ => {
-                *slot = Some((request_id.to_owned(), true, Arc::clone(cancelled)));
-                Ok(Self)
-            }
-        }
+            .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?
+            .claim(request_id, cancelled)
+            .map(|()| Self)
     }
 }
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut slot = CONVERSATION
+        CONVERSATION
             .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        if let Some((_, active, _)) = slot.as_mut() {
-            *active = false;
-        }
+            .unwrap_or_else(|error| error.into_inner())
+            .release();
     }
 }
 
-/// Raises the cancel signal of the running Rive request `request_id`: the window's export Cancel.
-/// Answers whether that request was still running; a finished or unknown request is left alone.
+/// The window's export Cancel for the Rive request `request_id`, whether its conversation already
+/// runs or the request has not reached the host yet. Answers whether the Cancel was taken.
 #[tauri::command]
 pub(crate) fn nemo_native_object_rive_cancel(
     window: tauri::Window,
     request_id: String,
 ) -> HostResult<bool> {
     require_main(&window)?;
-    let slot = CONVERSATION
+    Ok(CONVERSATION
         .lock()
-        .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?;
-    Ok(match slot.as_ref() {
-        Some((running, true, cancelled)) if *running == request_id => {
-            cancelled.store(true, Ordering::Release);
-            true
-        }
-        _ => false,
-    })
+        .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?
+        .cancel(&request_id))
 }
 
 /// Raises the cancel signal when the awaiting request is dropped before the export settles.

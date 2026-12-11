@@ -94,4 +94,6 @@ test('Lottie and Rive are routed to their native workflows ahead of the legacy b
 test('the export modal surfaces the refusal as the visible error line', () => {
   const t = read('src/js/timeline.js');
   assert.match(t, /else\{progEl\.textContent=SM\.t\('exportError'\)\.replace\('\{e\}',res\.error\|\|/);
+  // A native Rive cancel after the first editor call carries the partial-artboard note.
+  assert.match(t, /if\(res\.cancelled\)\{progEl\.textContent=SM\.t\('exportCancelled'\)\+\(res\.note\|\|''\);\}/);
 });

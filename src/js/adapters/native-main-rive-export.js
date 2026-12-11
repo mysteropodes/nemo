@@ -53,7 +53,9 @@
         throw error;
       }
       if (receipt.status === 'cancelled') {
-        return receipt.externalEffectDisposition === 'indeterminate' ? { cancelled: true, partial: true } : { cancelled: true };
+        // A cancel after the first editor call leaves the same partial artboard as a failure: say so.
+        return receipt.externalEffectDisposition === 'indeterminate'
+          ? { cancelled: true, partial: true, note: PARTIAL } : { cancelled: true };
       }
       if (receipt.status !== 'succeeded') {
         var partial = receipt.externalEffectDisposition === 'indeterminate';

@@ -11468,7 +11468,7 @@ window.updateCombinePanel=updateCombinePanel;
       if(!nativeHeld)saveAllLayerFrames();
       var fn={svg:'exportSVGSequence',png:'exportPNGSequence',tiff:'exportTIFFSequence',gif:'exportGIF',mp4:'exportMP4',prores:'exportProRes',lottie:'exportLottie',rive:'exportRive','ae-camera':'exportAECamera'}[fmtSel.value];
       var res=await window.SMExport[fn](opts);
-      if(res.cancelled){progEl.textContent=SM.t('exportCancelled');}
+      if(res.cancelled){progEl.textContent=SM.t('exportCancelled')+(res.note||'');}
       else if(res.ok){
         progEl.textContent=SM.t('exportDone');
         var aeCamMsg=SM.t('exportAeCamMsg').replace('{n}',res.keyCount)+
