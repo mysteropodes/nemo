@@ -396,18 +396,16 @@
         get projectionReady(){return typeof ports.projectionReady==='function'&&ports.projectionReady(info)===true;},
         get sceneRoot(){return sceneRoot();},
         get subscriptionActive(){return typeof ports.subscriptionActive==='function'&&ports.subscriptionActive()===true;}};}});
-    function exportFrames(destination,frames,onProgress,signal,format,options){
-      if(openingRequested||!active())return Promise.reject(new Error('Native project Open is in progress'));
-      // #2256: the frame range, fps and work area the export reads belong to the entered component, never to the scene it would render.
-      if(!sceneRoot())return Promise.reject(new Error('Export is not available inside a component; return to the Scene first'));
-      if(!Exports||typeof Exports.run!=='function')return Promise.reject(new Error('Native object export adapter is unavailable'));
-      var submitted=epoch(info);return Exports.run({
-        enqueue:function(action){return enqueue(function(){guardEpoch(submitted);return action(requireActive());});},
-        frameRequest:frameRequest,soloLayers:ports.soloLayers,invoke:function(request){return raw('nemo_native_object_export',request);}
-      },destination,frames,onProgress,signal,format,options);
-    }
-    function exportPng(destination,frames,onProgress,signal){return exportFrames(destination,frames,onProgress,signal,'png');}
-    function exportSvg(destination,frames,onProgress,signal){return exportFrames(destination,frames,onProgress,signal,'svg');}function exportLottie(destination,frames,signal,options){return exportFrames(destination,frames,undefined,signal,'lottie',options);}
+    // Every format shares the owner checks and the queue; the request shapes live in the export adapter.
+    var exporting=null;
+    function exporter(format){return function(){
+      if(!Exports||typeof Exports.bind!=='function')return Promise.reject(new Error('Native object export adapter is unavailable'));
+      exporting=exporting||Exports.bind({frameRequest:frameRequest,soloLayers:ports.soloLayers,
+        // #2256: the frame range, fps and work area the export reads belong to the entered component, never to the scene it would render.
+        refusal:function(){return openingRequested||!active()?'Native project Open is in progress':!sceneRoot()?'Export is not available inside a component; return to the Scene first':null;},
+        epoch:function(){return epoch(info);},enqueue:function(submitted,action){return enqueue(function(){guardEpoch(submitted);return action(requireActive());});},
+        invoke:function(request){return raw('nemo_native_object_export',request);},cancel:function(id){return invokeTracked('nemo_native_object_rive_cancel',{requestId:id});}});
+      return exporting[format].apply(null,arguments);};}
     return Object.freeze({openPath:openPath,newProject:newProject,activateProject:activateProject,closeProject:function(){var C=typeof module==='object'&&module.exports?require('./native-object-project-close.js'):globalThis.NemoNativeObjectProjectClose;return C?C.run(closeHooks):Promise.reject(new Error('Native project Close is unavailable'));},cancelOpen:function(){if(!openingRequested)return false;openingCancelled=true;if(openExposure)openExposure.cancel();return true;},isActive:active,isIndeterminate:function(){return phase==='indeterminate';},blocksLegacy:function(){return phase!=='idle'||openingRequested;},
       readSubscriptionGeneration:function(){return subscriptionTicket;},
       readPropertyMetadata:properties.readPropertyMetadata,readProperty:properties.readProperty,
@@ -426,7 +424,7 @@
         (typeof ports.subscriptionActive!=='function'||ports.subscriptionActive())&&sceneRoot()?importBatch:undefined;},
       get toggleLayerVisibility(){return subscription&&!synchronizing&&active()&&ports.projectionReady(info)&&
         (typeof ports.subscriptionActive!=='function'||ports.subscriptionActive())&&sceneRoot()?toggleLayerVisibility:undefined;},
-      beginViewportNavigation:function(kind,point){return active()&&!openingRequested&&!synchronizing&&presentation&&same(info,presentation)&&(!ports.projectionReady||ports.projectionReady(info))&&(!ports.subscriptionActive||ports.subscriptionActive())?view.begin(presentation,info,ports.frame(),ports.mapping(info),presentationBounds,kind,point):(openDiagnostic('navigation-begin','owner-unavailable'),null);},updateViewportNavigation:function(token,point,factor,target){try{if(!active()||openingRequested||synchronizing||!presentation||!same(info,presentation)||ports.projectionReady&&!ports.projectionReady(info)||ports.subscriptionActive&&!ports.subscriptionActive())throw new Error('Native navigation owner is unavailable');view.update(token,info,ports.frame(),ports.mapping(info),point,factor,target);openDiagnostic('navigation-update','view-updated');return renderPreview(ports.frame());}catch(error){openDiagnostic('navigation-update','rejected');return Promise.reject(error);}},presentPreview:presentPreview,renderPreview:renderPreview,exportPng:exportPng,exportSvg:exportSvg,exportLottie:exportLottie,readPresentedObjectSession:presentedSession,
+      beginViewportNavigation:function(kind,point){return active()&&!openingRequested&&!synchronizing&&presentation&&same(info,presentation)&&(!ports.projectionReady||ports.projectionReady(info))&&(!ports.subscriptionActive||ports.subscriptionActive())?view.begin(presentation,info,ports.frame(),ports.mapping(info),presentationBounds,kind,point):(openDiagnostic('navigation-begin','owner-unavailable'),null);},updateViewportNavigation:function(token,point,factor,target){try{if(!active()||openingRequested||synchronizing||!presentation||!same(info,presentation)||ports.projectionReady&&!ports.projectionReady(info)||ports.subscriptionActive&&!ports.subscriptionActive())throw new Error('Native navigation owner is unavailable');view.update(token,info,ports.frame(),ports.mapping(info),point,factor,target);openDiagnostic('navigation-update','view-updated');return renderPreview(ports.frame());}catch(error){openDiagnostic('navigation-update','rejected');return Promise.reject(error);}},presentPreview:presentPreview,renderPreview:renderPreview,exportPng:exporter('png'),exportSvg:exporter('svg'),exportLottie:exporter('lottie'),exportRive:exporter('rive'),readPresentedObjectSession:presentedSession,
       captureSaveSession:capturePresentationSession,capturePresentationSession:capturePresentationSession,acquirePin:acquirePin,savePinned:function(request){return raw('nemo_native_object_save_as',request);},
       getNativeIdentity:function(){if(phase==='idle')return null;var pin=requireActive();return {documentId:pin.documentId,generation:pin.lifecycleGeneration};},
       identity:requireActive,requestRelease:function(){return false;},releaseCurrent:function(){return false;},

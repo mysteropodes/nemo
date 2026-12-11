@@ -386,6 +386,7 @@ pub fn run() {
             native_object_bootstrap::nemo_native_object_inactive_project,
             native_object_bootstrap::nemo_native_object_reference,
             native_object_desktop_export::nemo_native_object_export,
+            native_object_desktop_export::rive::nemo_native_object_rive_cancel,
             native_object_desktop_preview::nemo_native_object_preview,
             native_object_bootstrap::nemo_native_object_save_as,
             native_object_bootstrap::nemo_native_object_recovery_write,

@@ -1,6 +1,6 @@
 //! Desktop admission and routing of a native Rive export behind a fake editor (#2357).
 //! Run with `cargo test native_object_rive`.
-use super::{converse, step, RiveRun, Stepped};
+use super::{converse, step, Registry, RiveRun, Stepped};
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::host_error;
 use crate::native_dispatch::NativeObjectHost;
@@ -9,7 +9,8 @@ use crate::native_object_desktop_export::{
 };
 use native_engine::export_job::{RiveCarry, RiveEditorPort};
 use serde_json::{json, Value};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 /// The frame count of a native New project.
 const TOTAL_FRAMES: u32 = 120;
@@ -215,4 +216,38 @@ fn native_object_rive_main_route_holds_one_conversation_over_a_range_longer_than
         Some("encoded_budget_exceeded")
     );
     assert!(!result.published && editor.calls.is_empty());
+}
+
+#[test]
+fn native_object_rive_cancel_before_the_request_claims_is_kept_for_that_request_once() {
+    let mut registry = Registry::new();
+    // The window's Cancel lands before the export command claims the conversation.
+    assert!(registry.cancel("rive-early"));
+    let other = Arc::new(AtomicBool::new(false));
+    registry.claim("rive-other", &other).unwrap();
+    assert!(
+        !other.load(Ordering::Acquire),
+        "another request is not cancelled"
+    );
+    registry.release();
+    let early = Arc::new(AtomicBool::new(false));
+    registry.claim("rive-early", &early).unwrap();
+    assert!(
+        early.load(Ordering::Acquire),
+        "the kept Cancel stops the job before its first frame"
+    );
+    registry.release();
+    // Consumed once: a later request is not cancelled by it.
+    let later = Arc::new(AtomicBool::new(false));
+    registry.claim("rive-later", &later).unwrap();
+    assert!(!later.load(Ordering::Acquire));
+    // A Cancel during the conversation raises its signal; one after it ended is refused.
+    assert!(registry.cancel("rive-later"));
+    assert!(later.load(Ordering::Acquire));
+    registry.release();
+    assert!(!registry.cancel("rive-later"));
+    assert!(
+        registry.claim("rive-later", &later).is_err(),
+        "a replay stays refused"
+    );
 }

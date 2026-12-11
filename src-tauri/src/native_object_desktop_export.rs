@@ -28,7 +28,7 @@ use port::LazyDesktopArtifactPort;
 #[path = "native_object_desktop_lottie.rs"]
 mod lottie;
 #[path = "native_object_desktop_rive.rs"]
-mod rive;
+pub(crate) mod rive;
 #[path = "native_object_desktop_sequence.rs"]
 mod sequence;
 
