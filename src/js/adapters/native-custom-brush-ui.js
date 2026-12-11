@@ -12,6 +12,8 @@
   var pinKeys = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   function has(value, key) { return Object.prototype.hasOwnProperty.call(value, key); }
   function native(root) { return !!(root.__TAURI__ && root.__TAURI__.core); }
+  // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
+  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
   function builtin(root, key) {
     return root.BRUSH_PRESETS && has(root.BRUSH_PRESETS, key) ? root.BRUSH_PRESETS[key] : null;
   }
@@ -65,8 +67,8 @@
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('Unavailable', 4, Math.max(12, canvas.height / 2));
-    canvas.title = 'Native custom brush record unavailable';
+    ctx.fillText(say(root, 'Unavailable'), 4, Math.max(12, canvas.height / 2));
+    canvas.title = say(root, 'Native custom brush record unavailable');
     return true;
   }
   function install(root) {

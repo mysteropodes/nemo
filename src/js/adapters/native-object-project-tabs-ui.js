@@ -5,6 +5,8 @@
   else root.NemoNativeObjectProjectTabsUI=api;
 }(typeof globalThis==='object'?globalThis:this,function(){
   'use strict';
+  // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
+  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
   function view(root){
     var s=root.state,indices=root._layerSel;
     if(!s||s.activeSymbolId!==null||!Array.isArray(indices)||!Number.isSafeInteger(s.currentFrame)||
@@ -19,9 +21,9 @@
   function sameView(a,b){return a.frame===b.frame&&a.activeLayerUid===b.activeLayerUid&&
     a.anchorLayerUid===b.anchorLayerUid&&a.layerUids.length===b.layerUids.length&&
     a.layerUids.every(function(uid,index){return uid===b.layerUids[index];});}
-  function confirmDiscard(root){var msg='Unsaved changes will be lost. Close the project?',tauri=root.__TAURI__;
+  function confirmDiscard(root){var msg=say(root,'Unsaved changes will be lost. Close the project?'),tauri=root.__TAURI__;
     try{
-      if(tauri&&tauri.dialog&&typeof tauri.dialog.ask==='function')return tauri.dialog.ask(msg,{title:'Unsaved changes',kind:'warning',okLabel:'Discard and close',cancelLabel:'Cancel'});
+      if(tauri&&tauri.dialog&&typeof tauri.dialog.ask==='function')return tauri.dialog.ask(msg,{title:say(root,'Unsaved changes'),kind:'warning',okLabel:say(root,'Discard and close'),cancelLabel:say(root,'btnCancel','Cancel')});
       if(typeof root.confirm==='function')return Promise.resolve(root.confirm(msg));
     }catch(_){}
     return Promise.resolve(false);}

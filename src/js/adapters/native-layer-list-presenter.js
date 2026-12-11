@@ -34,7 +34,7 @@
     effect:['Calque d’effet — appliqué à tout ce qui est en dessous',BADGE+'FX</span>'],
     'null':['Null layer','<span style="font-size:11px;line-height:1;font-weight:700">✛</span>'],
     text:['Text layer','<span style="font-size:11px;line-height:1;font-weight:700">T</span>','hsTextLayer'],montage:['Montage layer',BADGE+'MT</span>'],
-    guide:['Guide layer','<span style="font-size:11px;line-height:1;font-weight:700">┆</span>']};
+    guide:['Guide layer','<span style="font-size:11px;line-height:1;font-weight:700">┆</span>','titleGuideLayerHint']};
   function decor(doc,tag,className,title){var el=text(doc,tag,'');el.className=className;el.dataset.nativeLayerDecor='true';el.style.cursor='default';if(title)el.title=title;return el;}
   function table(info,key,id,field){var rows=info[key];if(!Array.isArray(rows))return null;for(var i=0;i<rows.length;i++)if(rows[i]&&rows[i][field]===id)return rows[i];return null;}
   function nameOf(info,uid){var l=table(info,'layers',uid,'layerUid');return l?(l.name===undefined?l.layerUid:l.name):uid;}
@@ -113,7 +113,7 @@
     pick.setAttribute('aria-pressed',String(context.selection.indexOf(i)>=0));
     pick.setAttribute('aria-label',label+' ('+layer.layerUid+')');
     pick.addEventListener('click',function(event){return context.onPick(i,layer,event,node);});
-    var eye=text(doc,'button',layer.visible===false?'Show':'Hide');eye.type='button';eye.title='Show / hide layer';
+    var eye=text(doc,'button',layer.visible===false?'Show':'Hide');eye.type='button';eye.title=word('layerEyeTitle','Show / hide layer');
     eye.setAttribute('aria-label',(layer.visible===false?'Show ':'Hide ')+label+' ('+layer.layerUid+')');
     // Availability is checked at CLICK time: this render can precede preview/ACK.
     eye.addEventListener('click',function(){return context.onVisibility(layer);});
@@ -121,7 +121,7 @@
       var on=layer[flag]===true,caption=flag==='locked'?(on?'Unlock':'Lock'):(on?'Unmark shy':'Mark shy');
       var button=text(doc,'button',caption);button.type='button';button.dataset.policyFlag=flag;
       button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label',caption+' '+(layer.name===undefined?layer.layerUid:layer.name));
-      button.disabled=!context.policyOwner;if(flag==='locked')button.title='Lock / unlock layer';
+      button.disabled=!context.policyOwner;if(flag==='locked')button.title=word('layerLockTitle','Lock / unlock layer');
       button.addEventListener('click',function(){return context.onPolicy(layer,flag,!on,node);});
       return button;
     });

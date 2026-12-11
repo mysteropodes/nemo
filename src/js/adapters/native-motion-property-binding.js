@@ -54,8 +54,10 @@
       return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),primary:primary});
     }
     function clearWait(){if(waiting){waiting.button.removeEventListener('click',cancel);if(waiting.node.parentNode===options.container)options.container.removeChild(waiting.node);waiting=null;}}
+    // The baseline Cancel button's SM.t string (i18n.js btnCancel); without a table it stays English.
+    function cancelLabel(){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t('btnCancel'):null;}catch(_){}return typeof v==='string'&&v&&v!=='btnCancel'?v:'Cancel';}
     function showWait(message,cancellable){if(waiting&&waiting.node.parentNode===options.container&&waiting.cancellable===cancellable){waiting.label.textContent=message;return;}clearWait();var node=root.document.createElement('div'),label=root.document.createElement('span'),button=root.document.createElement('button');node.className='native-motion-context-read';label.setAttribute('role','status');label.textContent=message;node.appendChild(label);
-      if(cancellable){button.type='button';button.textContent='Cancel';button.addEventListener('click',cancel);node.appendChild(button);}options.container.appendChild(node);waiting={node:node,button:button,label:label,cancellable:cancellable};}
+      if(cancellable){button.type='button';button.textContent=cancelLabel();button.addEventListener('click',cancel);node.appendChild(button);}options.container.appendChild(node);waiting={node:node,button:button,label:label,cancellable:cancellable};}
     async function yieldControl(){if(options.yieldControl)await options.yieldControl();else await new Promise(function(resolve){setTimeout(resolve,0);});}
     async function resolveContext(base,force){
       if(base.explicit)return true;if(!uniqueContextAllowed())return false;

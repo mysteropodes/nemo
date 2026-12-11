@@ -39,7 +39,9 @@
     }
     function perspectiveReadChanged(){perspectiveRefreshNeeded=true;flushPerspectiveRefresh();}
     function node(tag,text){var n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
-    var section=node('section'),title=node('div','Text'),status=node('div','Refresh to select native text in the current authored frame.'),select=node('select'),refresh=node('button','Refresh text'),prev=node('button','Previous'),next=node('button','Next'),resolve=node('button','Resolve pending text');
+    // The baseline Text panel header (i18n.js hdrText); without a table it stays English.
+    function heading(){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t('hdrText'):null;}catch(_){}return typeof v==='string'&&v&&v!=='hdrText'?v:'Text';}
+    var section=node('section'),title=node('div',heading()),status=node('div','Refresh to select native text in the current authored frame.'),select=node('select'),refresh=node('button','Refresh text'),prev=node('button','Previous'),next=node('button','Next'),resolve=node('button','Resolve pending text');
     section.id='native-text-controls';title.className='phdr';select.setAttribute('aria-label','Native text block');status.setAttribute('role','status');
     [title,status,select,refresh,prev,next,resolve].forEach(function(n){section.appendChild(n);});container.appendChild(section);
     [refresh,prev,next,resolve].forEach(function(n){n.type='button';});resolve.hidden=true;

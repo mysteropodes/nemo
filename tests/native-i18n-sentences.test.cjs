@@ -72,7 +72,7 @@ test('the toast sink translates a listed sentence and shows every other text exa
   const node={nodeType:1};assert.equal(sink('fr')(node),node,'a non-string message is not looked up');
   assert.match(fs.readFileSync(path.join(SRC,'adapters','native-shape-tree-ui.js'),'utf8'),/message\(say\('Native elements are unavailable\.', 'Native elements are unavailable\.'\)\)/);
 });
-test('index.html loads the native rows before the runtime, and the runtime right before i18n.js',()=>{
+test('index.html loads the native rows (and their i18n-native-ui.js companion) before the runtime, and the runtime right before i18n.js',()=>{
   const html=fs.readFileSync(path.join(SRC,'..','index.html'),'utf8');
-  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
+  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-native-ui\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
 });

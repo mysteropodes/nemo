@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "afe2bcd2ef97714863be5dbd9bba22e32d01b2d0",
-  "describe": "afe2bcd2e"
+  "head": "2159ac4a457461ff6aab72b8287c7b7d91aa37b4",
+  "describe": "2159ac4a4-dirty"
  },
- "inputsDigest": "0768663d3e3f8c3890343f4500d21325187af45b2731f0ae89b47fec26110f58",
+ "inputsDigest": "ce8fc7132b4f54b45208c468e8903e0e960baeca7297438ea63b62b0d1b67db8",
  "states": [
   "inventoried",
   "characterized",
@@ -3598,7 +3598,7 @@
     "functionsVisited": 2,
     "via": "variable addFillBtn",
     "references": [
-     "src/js/adapters/native-palette-ui.js:244 render()",
+     "src/js/adapters/native-palette-ui.js:246 render()",
      "src/js/palette-panel.js:22 paletteNativeUnavailable()"
     ]
    },
@@ -3640,7 +3640,7 @@
     "functionsVisited": 2,
     "via": "variable addStrokeBtn",
     "references": [
-     "src/js/adapters/native-palette-ui.js:244 render()",
+     "src/js/adapters/native-palette-ui.js:246 render()",
      "src/js/palette-panel.js:22 paletteNativeUnavailable()"
     ]
    },
@@ -3685,7 +3685,7 @@
     "functionsVisited": 75,
     "via": "variable newBtn",
     "references": [
-     "src/js/adapters/native-palette-ui.js:244 render()",
+     "src/js/adapters/native-palette-ui.js:246 render()",
      "src/js/palette-panel.js:22 paletteNativeUnavailable()"
     ]
    },
@@ -3729,7 +3729,7 @@
     "functionsVisited": 65,
     "via": "variable replaceBtn",
     "references": [
-     "src/js/adapters/native-palette-ui.js:248 render()",
+     "src/js/adapters/native-palette-ui.js:250 render()",
      "src/js/palette-panel.js:229 render()",
      "src/js/palette-panel.js:22 paletteNativeUnavailable()"
     ]
@@ -3779,7 +3779,7 @@
     "functionsVisited": 100,
     "via": "variable swapBtn",
     "references": [
-     "src/js/adapters/native-palette-ui.js:259 render()",
+     "src/js/adapters/native-palette-ui.js:261 render()",
      "src/js/palette-panel.js:22 paletteNativeUnavailable()"
     ]
    },
@@ -13320,7 +13320,7 @@
     "functionsVisited": 62,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-custom-brush-ui.js:58 select()",
+     "src/js/adapters/native-custom-brush-ui.js:60 select()",
      "src/js/brush-menu-bridge.js:201 buildVectorParams()",
      "src/js/brush-menu-bridge.js:241 buildBitmapParams()",
      "src/js/draw-bridge.js:617 onMove()",
@@ -13417,8 +13417,8 @@
     "functionsVisited": 72,
     "via": "helper el()",
     "references": [
-     "src/js/adapters/native-text-animator-desktop.js:54 draw()",
-     "src/js/adapters/native-text-animator-desktop.js:71 render()"
+     "src/js/adapters/native-text-animator-desktop.js:56 draw()",
+     "src/js/adapters/native-text-animator-desktop.js:73 render()"
     ]
    },
    "fixtures": [
@@ -14247,8 +14247,8 @@
     "functionsVisited": 14,
     "via": "variable scopeSel",
     "references": [
-     "src/js/adapters/native-palette-ui.js:154 scope()",
-     "src/js/adapters/native-palette-ui.js:248 render()",
+     "src/js/adapters/native-palette-ui.js:156 scope()",
+     "src/js/adapters/native-palette-ui.js:250 render()",
      "src/js/palette-panel.js:227 render()"
     ]
    },
@@ -14291,7 +14291,7 @@
     "container": "path-fx-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 66,
+    "functionsVisited": 67,
     "via": "variable add",
     "references": []
    },
@@ -14812,7 +14812,7 @@
     "functionsVisited": 243,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-project-tabs-ui.js:140 render()",
+     "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
      "src/js/project.js:660",
      "src/js/timeline.js:9021 action()"
     ]
@@ -22847,7 +22847,7 @@
    "capability": "Remplacer dans le calque\\u2026",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:217 colors()"
+    "src/js/adapters/native-palette-ui.js:219 colors()"
    ],
    "events": [
     "click"
@@ -22861,7 +22861,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:217",
+   "source": "src/js/adapters/native-palette-ui.js:219",
    "meta": {
     "i18n": null,
     "functionsVisited": 80
@@ -22880,7 +22880,7 @@
    "capability": "Retirer de la palette",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:219 colors()"
+    "src/js/adapters/native-palette-ui.js:221 colors()"
    ],
    "events": [
     "click"
@@ -22894,7 +22894,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:219",
+   "source": "src/js/adapters/native-palette-ui.js:221",
    "meta": {
     "i18n": null,
     "functionsVisited": 69
@@ -22913,7 +22913,7 @@
    "capability": "Utiliser comme Fill",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:214 colors()"
+    "src/js/adapters/native-palette-ui.js:216 colors()"
    ],
    "events": [
     "click"
@@ -22932,7 +22932,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:214",
+   "source": "src/js/adapters/native-palette-ui.js:216",
    "meta": {
     "i18n": null,
     "functionsVisited": 31
@@ -22951,7 +22951,7 @@
    "capability": "Utiliser comme Stroke",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:215 colors()"
+    "src/js/adapters/native-palette-ui.js:217 colors()"
    ],
    "events": [
     "click"
@@ -22970,7 +22970,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:215",
+   "source": "src/js/adapters/native-palette-ui.js:217",
    "meta": {
     "i18n": null,
     "functionsVisited": 31
@@ -22989,7 +22989,7 @@
    "capability": "Dupliquer",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:193 tabs()"
+    "src/js/adapters/native-palette-ui.js:195 tabs()"
    ],
    "events": [
     "click"
@@ -23005,7 +23005,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:193",
+   "source": "src/js/adapters/native-palette-ui.js:195",
    "meta": {
     "i18n": null,
     "functionsVisited": 47
@@ -23024,7 +23024,7 @@
    "capability": "Renommer…",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:192 tabs()"
+    "src/js/adapters/native-palette-ui.js:194 tabs()"
    ],
    "events": [
     "click"
@@ -23040,7 +23040,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:192",
+   "source": "src/js/adapters/native-palette-ui.js:194",
    "meta": {
     "i18n": null,
     "functionsVisited": 76
@@ -23059,7 +23059,7 @@
    "capability": "Supprimer",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/native-palette-ui.js:195 tabs()"
+    "src/js/adapters/native-palette-ui.js:197 tabs()"
    ],
    "events": [
     "click"
@@ -23073,7 +23073,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-palette-ui.js:195",
+   "source": "src/js/adapters/native-palette-ui.js:197",
    "meta": {
     "i18n": null,
     "functionsVisited": 1
@@ -23109,7 +23109,7 @@
    "source": "src/js/adapters/native-select-menu.js:41",
    "meta": {
     "i18n": null,
-    "functionsVisited": 53
+    "functionsVisited": 52
    },
    "fixtures": []
   },
@@ -23253,7 +23253,7 @@
    "source": "src/js/adapters/native-select-menu.js:48",
    "meta": {
     "i18n": null,
-    "functionsVisited": 14
+    "functionsVisited": 13
    },
    "fixtures": []
   },
@@ -24894,7 +24894,7 @@
    "source": "src/js/markers.js:247",
    "meta": {
     "i18n": null,
-    "functionsVisited": 41
+    "functionsVisited": 40
    },
    "fixtures": [
     "static-props",
@@ -33275,7 +33275,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:529",
    "meta": {
-    "functionsVisited": 41
+    "functionsVisited": 40
    },
    "fixtures": [
     "media",
@@ -33564,7 +33564,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 424
+    "functionsVisited": 422
    },
    "fixtures": [
     "media",
