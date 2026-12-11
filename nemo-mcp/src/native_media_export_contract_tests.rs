@@ -467,7 +467,10 @@ fn every_lottie_job_receipt_passes_the_wire_response_check() {
     .unwrap();
     let defs = &transport["$defs"];
     let names = ["Identifier", "Revision", "JobError", "JobReceipt"];
-    let defs: serde_json::Map<_, _> = names.iter().map(|n| (n.to_string(), defs[n].clone())).collect();
+    let defs: serde_json::Map<_, _> = names
+        .iter()
+        .map(|n| (n.to_string(), defs[n].clone()))
+        .collect();
     let schema = json!({"$ref":"#/$defs/JobReceipt","$defs":defs});
     let receipt_schema = jsonschema::draft202012::new(&schema).unwrap();
     let outcomes: serde_json::Map<String, Value> = serde_json::from_str(include_str!(

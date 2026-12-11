@@ -45,7 +45,11 @@ pub(super) fn retain_unproven(receipt: &mut JobReceipt, message: String) {
 /// The contract's failure code stays `frame_failed`; the reason is the stable detail a host matches.
 /// A cleanup failure replaces the error: the reason is not carried while staging debt remains.
 pub(super) fn over_budget(receipt: &mut JobReceipt) {
-    if let Some(error) = receipt.error.as_mut().filter(|error| error.code == "frame_failed") {
+    if let Some(error) = receipt
+        .error
+        .as_mut()
+        .filter(|error| error.code == "frame_failed")
+    {
         error.details = Some(serde_json::json!({ "reason": OVER_BUDGET }));
     }
 }

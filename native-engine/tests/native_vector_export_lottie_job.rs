@@ -449,7 +449,11 @@ fn producer_port_and_budget_failures_end_failed_with_staging_removed() {
         assert_eq!(receipt.cleanup.status, CleanupStatus::Failed);
         let error = receipt.error.unwrap();
         assert_eq!(error.code, "cleanup_failed");
-        assert!(error.message.contains("(publish_failed: "), "{}", error.message);
+        assert!(
+            error.message.contains("(publish_failed: "),
+            "{}",
+            error.message
+        );
         assert_eq!(
             receipt.external_effect_disposition,
             ExternalEffectDisposition::Indeterminate
