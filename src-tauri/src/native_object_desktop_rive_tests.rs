@@ -219,7 +219,7 @@ fn native_object_rive_main_route_holds_one_conversation_over_a_range_longer_than
 }
 
 #[test]
-fn a_cancel_that_reaches_the_host_before_its_request_is_kept_for_that_request_only() {
+fn native_object_rive_cancel_before_the_request_claims_is_kept_for_that_request_once() {
     let mut registry = Registry::new();
     // The window's Cancel lands before the export command claims the conversation.
     assert!(registry.cancel("rive-early"));
