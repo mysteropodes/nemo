@@ -21,5 +21,18 @@ pub(crate) mod native_vector_export_rive;
 #[path = "native_vector_export_rive_job.rs"]
 pub(crate) mod native_vector_export_rive_job;
 
+/// The public names of the vector export jobs, listed one by one; `export_job` re-exports this
+/// module at its own path, so callers keep naming `export_job::<name>`.
+pub mod exports {
+    pub use crate::export_job::native_vector_export::native_vector_export_lottie_job::{
+        export_object_lottie, export_pinned_object_lottie, LottieCarry, ObjectLottieExportRequest,
+        DEFAULT_LOTTIE_BACKGROUND, MAX_OBJECT_LOTTIE_FRAMES, OBJECT_LOTTIE_FILE_NAME,
+    };
+    pub use crate::export_job::native_vector_export::native_vector_export_rive_job::{
+        export_object_rive, ObjectRiveExportOutcome, ObjectRiveExportRequest, RiveCarry,
+        RiveEditorPort, MAX_OBJECT_RIVE_FRAMES,
+    };
+}
+
 #[path = "native_ae_camera_export.rs"]
 pub(crate) mod native_ae_camera_export;

@@ -80,6 +80,8 @@ const PLAN_REFUSED: &str = "rive_plan_refused";
 
 enum Stop {
     Cancelled,
+    /// The cancellation callback itself failed (panicked), reported as the Lottie job reports it.
+    Callback(String),
     OverBudget,
     Failed(String),
 }
@@ -102,7 +104,7 @@ impl<C: FnMut() -> bool> RiveEditor for Guarded<'_, C> {
         match invoke(|| Ok(cancelled())) {
             Ok(false) => {}
             Ok(true) => return Err(self.halt(Stop::Cancelled, refused)),
-            Err(error) => return Err(self.halt(Stop::Failed(error), refused)),
+            Err(error) => return Err(self.halt(Stop::Callback(error), refused)),
         }
         let bytes = tool.len() + serde_json::to_vec(&args).map_or(usize::MAX, |b| b.len());
         if bytes > self.budget.saturating_sub(self.sent) {
@@ -425,6 +427,9 @@ pub fn export_object_rive(
         (Err(_), Some(Stop::Cancelled)) => {
             let error = "object export cancelled".into();
             run.end(JobStatus::Cancelled, "cancelled", error, None, touched)
+        }
+        (Err(_), Some(Stop::Callback(error))) => {
+            run.end(failed, "frame_failed", error, None, touched)
         }
         (Err(_), Some(Stop::OverBudget)) => {
             let error = "RIVE editor byte budget exceeded".into();

@@ -1,20 +1,22 @@
 //! #2357 G44 job join: the Rive range job against the baseline conversation (the Rive oracle's recorded
-//! editor replies), its batches through the Motion exposure control, and its editor failure, budget and
-//! cancellation, with a fake editor behind the public port. No socket is opened.
+//! editor replies), its editor failure, budget and cancellation, with a fake editor behind the public
+//! port. No socket is opened. The Motion batch tests are in `native_vector_export_rive_job_batches.rs`.
 use super::{
     export_object_rive, ObjectRiveExportOutcome, ObjectRiveExportRequest, RiveCarry, RiveEditorPort,
 };
+use crate::export_job::native_vector_export::native_vector_export_rive::driver::{
+    export_rive, RiveEditor,
+};
+use crate::export_job::native_vector_export::native_vector_export_rive::{
+    RiveExportError, RiveSpec,
+};
 use crate::export_job::{
     CleanupStatus, ExportArtifact, ExternalEffectDisposition as Effect, JobReceipt, JobStatus,
-    ObjectHostExportRequest, MAX_OBJECT_EXPORT_FRAMES,
+    ObjectHostExportRequest,
 };
 use crate::history::NativeObjectHistory;
 use crate::object_codec::decode_storage_project;
 use crate::object_document::FrameScopeKind;
-use crate::object_expression_runtime::{
-    finalize_object_motion_frame_effects_for_owner,
-    prepare_object_motion_exposure_frame_for_control, ObjectMotionFrameControl,
-};
 use crate::object_frame_packet::{prepare_object_frame, ObjectFrameSelector};
 use crate::object_render_scene::{
     prepare_object_composition, prepare_object_paint_plan, prepare_object_render_scene,
@@ -279,6 +281,24 @@ fn a_cancel_stops_before_the_next_frame_or_editor_call() {
     let stopped = (ended(&outcome), editor.calls.len());
     assert_eq!(stopped, (cancelled(Effect::Indeterminate), 2));
     assert!(job(&outcome).artifact.is_none() && outcome.host.release.cleanup_complete);
+
+    // A cancel callback that panics between editor calls is a frame failure, as in the Lottie job.
+    let (owner, mut editor, request) = held_static();
+    let mut asks = 0;
+    let outcome = batched(&owner, &mut editor, request, 1200, || {
+        asks += 1;
+        assert!(asks != 7, "injected cancel panic");
+        false
+    });
+    let failed = (
+        JobStatus::Failed,
+        "frame_failed",
+        Value::Null,
+        Effect::Indeterminate,
+    );
+    assert_eq!((ended(&outcome), editor.calls.len()), (failed, 2));
+    let message = job(&outcome).error.unwrap().message;
+    assert_eq!(message, "export callback panicked");
 }
 
 /// The byte budget counts what is sent to the editor and is checked before each call.
@@ -316,185 +336,63 @@ fn the_budget_bounds_the_bytes_sent_to_the_editor() {
     assert_eq!(job(&outcome).status, JobStatus::Succeeded);
 }
 
-/// A bare drawing: one square keyed on frame 0 and held over 1300 frames, its layer opacity
-/// optionally driven by an expression (the Lottie batch tests' document).
-fn held(expression: Option<&str>) -> Value {
-    let cases: Value = serde_json::from_str(include_str!(
-        "../../engineering/application/examples/native-object-v1/cases.json"
-    ))
-    .unwrap();
-    let mut record = cases["records"][0].clone();
-    record["target"] = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":"L0","strokeId":"vector"});
-    let mut held = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":1300,
-        "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
-        "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
-            "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],"scopes":[{"frameScope":{"kind":"authored","frame":0},
-            "elements":[{"layerUid":"L0","strokeId":"vector","naturalPosition":0,"order":{}}]}]}],"migration":"explicit-plan-required","referencePolicy":"unresolved"}});
-    if let Some(code) = expression {
-        held["propertyHolders"] = json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
-            "properties":[{"property":"opacity","static":[40],"expression":{"enabled":true,"code":code}}]}]);
-    }
-    held
-}
-fn held_request(snapshot: &ObjectSnapshot, end: u32) -> ObjectRiveExportRequest {
-    let spec = json!({"start":0,"end":end,"width":64,"height":64,"fps":24,"background":"#ffffff",
-        "artboardName":"Nemo Export 2026-01-01 00:00"});
-    request(snapshot, &spec)
-}
-
-/// The desktop host's witness: the frame read through the Motion exposure control.
-fn exposed(
-    owner: &NativeObjectHistory,
-    snapshot: &ObjectSnapshot,
-    control: &mut ObjectMotionFrameControl,
-    frame: u32,
-) -> Result<ObjectCompositionWitness, String> {
-    let pins = selector(snapshot, frame);
-    let packet = prepare_object_motion_exposure_frame_for_control(owner, snapshot, &pins, control)?;
-    let scene = prepare_object_render_scene(&packet, &pins).unwrap();
-    let plan = prepare_object_paint_plan(&scene, &pins).unwrap();
-    Ok(prepare_object_composition(&plan, &pins).unwrap())
-}
-/// One host's state across the batches of a range.
-#[derive(Default)]
-struct Host {
-    control: ObjectMotionFrameControl,
-    scheduler: FrameScheduler,
-    editor: Editor,
-    carry: RiveCarry,
-}
-impl Host {
-    fn read(
-        &mut self,
-        owner: &NativeObjectHistory,
-        snapshot: &ObjectSnapshot,
-        mut request: ObjectRiveExportRequest,
-        through: u32,
-    ) -> ObjectRiveExportOutcome {
-        request.through = through;
-        let control = &mut self.control;
-        let witness = |frame| exposed(owner, snapshot, control, frame);
-        let (scheduler, carry) = (&mut self.scheduler, &mut self.carry);
-        export_object_rive(
-            owner,
-            scheduler,
-            &mut self.editor,
-            request,
-            carry,
-            witness,
-            || false,
-        )
+/// Records the driver's calls and answers with the recorded replies, behind the crate's own editor trait.
+struct OneShot<'a>(&'a [Value], Vec<(String, Value)>);
+impl RiveEditor for OneShot<'_> {
+    fn call(&mut self, tool: &str, args: Value) -> Result<Value, RiveExportError> {
+        let reply = self.0.get(self.1.len()).cloned().unwrap_or(Value::Null);
+        self.1.push((tool.to_owned(), args));
+        Ok(reply)
     }
 }
 
-/// Through the desktop host's Motion exposure control a range past 32 frames is refused whole, and read
-/// in batches with the owner's finalization between them it holds one conversation, whatever the batch size.
+/// Every argument of every editor call of a multi-frame range read one frame per batch equals what
+/// `plan_rive` and the driver produce from all the paint plans in one shot.
 #[test]
-fn a_range_past_the_motion_batch_bound_is_read_in_batches() {
-    let (end, batch) = (69u32, MAX_OBJECT_EXPORT_FRAMES as u32);
-    let mut owner = owner(&held(None));
+fn every_call_argument_matches_the_one_shot_plan_and_driver() {
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let case = &oracle["cases"][1];
+    assert_eq!(case["id"], "translation-and-morph");
+    let owner = owner(&case["document"]);
     let snapshot = owner.acquire_snapshot(0).unwrap();
-    let request = held_request(&snapshot, end);
-    let mut host = Host::default();
-    let error = job(&host.read(&owner, &snapshot, request.clone(), end))
-        .error
-        .unwrap();
-    let message = "Motion control exceeds the existing original frame-batch bound";
-    assert_eq!(
-        (error.code, error.message.as_str()),
-        ("frame_failed", message)
-    );
-    assert_eq!((host.editor.calls.len(), host.carry.read()), (0, 0));
-    assert_eq!(host.control.pending_frames().len(), batch as usize);
-
-    let mut conversations = vec![];
-    for size in [batch, 7] {
-        let (mut host, mut first) = (Host::default(), 0);
-        let last = loop {
-            let through = end.min(first + size - 1);
-            let outcome = host.read(&owner, &snapshot, request.clone(), through);
-            let frames: Vec<u32> = (first..=through).collect();
-            assert_eq!(host.control.pending_frames(), frames);
-            let selector = selector(&snapshot, first);
-            let control = &mut host.control;
-            let commit = finalize_object_motion_frame_effects_for_owner(
-                &mut owner, &selector, &frames, control,
-            )
-            .unwrap();
-            assert!(!commit.changed() && !host.control.has_pending());
-            assert_eq!(host.scheduler.lease_counters().live(), 0);
-            if through == end {
-                break outcome;
-            }
-            assert_eq!(job(&outcome).status, JobStatus::Running);
-            assert!(host.editor.calls.is_empty() && outcome.host.release.receipts.is_empty());
-            // A batch that does not continue the frames read is refused and the carry is kept.
-            let again = host.read(&owner, &snapshot, request.clone(), through);
-            let refusal = again.host.receipt.unwrap_err().message;
-            assert_eq!(refusal, "Rive batch does not continue the frames read");
-            assert_eq!(host.carry.read() as u32, through + 1);
-            first = through + 1;
-        };
-        assert_eq!(
-            (job(&last).status, host.carry.read()),
-            (JobStatus::Succeeded, 0)
-        );
-        conversations.push(host.editor.calls);
-    }
-    assert!(conversations[0] == conversations[1] && !conversations[0].is_empty());
-}
-
-/// A frame whose Motion effects await finalization refuses its batch before the job, as the host does
-/// by visiting the batch's frames first; the same batch is read after the finalization.
-#[test]
-fn a_batch_with_unfinalized_motion_is_read_after_finalization() {
-    let mut owner = owner(&held(Some("missing.value")));
-    let snapshot = owner.acquire_snapshot(0).unwrap();
-    let request = held_request(&snapshot, 39);
-    let visit = |owner: &NativeObjectHistory,
-                 control: &mut ObjectMotionFrameControl,
-                 frames: std::ops::RangeInclusive<u32>| {
-        let mut prepared = std::collections::BTreeMap::new();
-        let mut refusal = None;
-        for frame in frames {
-            match exposed(owner, &snapshot, control, frame) {
-                Ok(witness) => drop(prepared.insert(frame, witness)),
-                Err(error) => drop(refusal.get_or_insert(error)),
-            }
-        }
-        refusal.map_or(Ok(prepared), Err)
+    let request = request(&snapshot, &case["spec"]);
+    let replies: Vec<Value> = case["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["reply"].clone())
+        .collect();
+    let spec = RiveSpec {
+        start: request.host.pins.frame,
+        end: request.end,
+        fps: request.fps.clone(),
+        width: request.host.output.dimensions().0,
+        height: request.host.output.dimensions().1,
+        background: request.background.clone(),
+        artboard_name: request.artboard_name.clone(),
     };
-    let mut host = Host::default();
-    for (first, through) in [(0u32, 31u32), (32, 39)] {
-        let frames: Vec<u32> = (first..=through).collect();
-        let refused = visit(&owner, &mut host.control, first..=through).unwrap_err();
-        assert!(refused.contains("await owner finalization"), "{refused}");
-        let read = (host.control.pending_frames(), host.carry.read() as u32);
-        assert_eq!(read, (frames.clone(), first));
-        let (selector, control) = (selector(&snapshot, first), &mut host.control);
-        let commit =
-            finalize_object_motion_frame_effects_for_owner(&mut owner, &selector, &frames, control)
-                .unwrap();
-        assert!(!commit.changed() && commit.frame_ready());
-        let mut prepared = visit(&owner, &mut host.control, first..=through).unwrap();
-        let mut request = request.clone();
-        request.through = through;
-        let outcome = export_object_rive(
-            &owner,
-            &mut host.scheduler,
-            &mut host.editor,
-            request,
-            &mut host.carry,
-            |frame| prepared.remove(&frame).ok_or_else(|| "consumed".to_owned()),
-            || false,
-        );
-        let receipt = job(&outcome);
-        assert_eq!(
-            receipt.status == JobStatus::Succeeded,
-            through == 39,
-            "{:?}",
-            receipt.error
-        );
-        assert_eq!(host.editor.calls.is_empty(), through < 39);
+    let plans: Vec<_> = (spec.start..=spec.end)
+        .map(|frame| {
+            let pins = selector(&snapshot, frame);
+            let packet = prepare_object_frame(&snapshot, &pins).unwrap();
+            let scene = prepare_object_render_scene(&packet, &pins).unwrap();
+            prepare_object_paint_plan(&scene, &pins).unwrap()
+        })
+        .collect();
+    assert!(plans.len() > 1);
+    let mut one_shot = OneShot(&replies, vec![]);
+    let reply = export_rive(&plans, &spec, &mut one_shot).unwrap();
+    let mut editor = Editor {
+        replies: replies.clone(),
+        ..Editor::default()
+    };
+    let outcome = batched(&owner, &mut editor, request, 1, || false);
+    assert_eq!(outcome.editor_reply, Some(reply));
+    assert_eq!(editor.calls.len(), one_shot.1.len());
+    for (k, (job_call, direct)) in editor.calls.iter().zip(&one_shot.1).enumerate() {
+        assert!(job_call == direct, "call {k}: {job_call:?} != {direct:?}");
     }
 }
+
+#[path = "native_vector_export_rive_job_batches.rs"]
+mod batches;
