@@ -150,7 +150,8 @@ test('adopted nemo-desktop policy holds at HEAD: exact edges, no debt, MCP and n
       'desktop_viewport::DesktopViewportHost', 'desktop_viewport::SurfacePort',
       'desktop_viewport::ViewportMapping', 'export_job::ExportArtifact',
       'export_job::ExternalEffectDisposition', 'export_job::JobStatus', 'export_job::ObjectHostExportOutcome',
-      'export_job::StagedArtifactPort', 'export_job::LottieCarry', 'export_job::MAX_OBJECT_EXPORT_FRAMES',
+      'export_job::StagedArtifactPort', 'export_job::LottieCarry',
+      'export_job::rive_artboard_name', 'export_job::ObjectRiveExportOutcome', 'export_job::RiveCarry', 'export_job::RiveEditorPort', 'export_job::RiveMcpEditor', 'export_job::RiveMcpTransport', 'export_job::RIVE_EDITOR_MCP_HEADERS', 'export_job::RIVE_EDITOR_MCP_URL', 'export_job::ObjectRiveExportStep', 'export_job::RiveConversation', 'export_job::MAX_OBJECT_EXPORT_FRAMES',
       'history::PreparedProjectReplacement', 'object_codec::decode_storage_project',
       'object_document::FrameScopeKind', 'object_frame_packet::ObjectFrameSelector', 'object_frame_packet::solo_view::enter',
       'resource_leases::WorkId',
@@ -180,6 +181,7 @@ test('adopted nemo-desktop policy holds at HEAD: exact edges, no debt, MCP and n
       'export_job::CleanupStatus', 'export_job::ExportArtifact', 'export_job::ExportReleaseReconciliation',
       'export_job::ExternalEffectDisposition', 'export_job::JobReceipt', 'export_job::JobStatus',
       'export_job::PendingFrame', 'export_job::ReconciliationStage', 'export_job::StagedArtifactPort', 'export_job::LottieCarry',
+      'export_job::RiveCarry', 'export_job::RiveEditorPort', 'export_job::ObjectRiveExportOutcome', 'export_job::RiveMcpTransport', 'export_job::RIVE_EDITOR_MCP_URL', 'export_job::ObjectRiveExportStep',
       'history::PreparedProjectReplacement', 'object_codec::decode_project',
       'object_codec::decode_storage_project', 'object_document::FrameScopeKind',
       'object_frame_packet::ObjectFrameSelector', 'object_snapshot::ObjectSnapshot',
@@ -197,7 +199,9 @@ test('adopted nemo-desktop policy holds at HEAD: exact edges, no debt, MCP and n
       'export_job::ExternalEffectDisposition', 'export_job::JobReceipt', 'export_job::JobStatus',
       'export_job::ObjectHostExportOutcome', 'export_job::ObjectHostExportRequest', 'export_job::PendingFrame',
       'export_job::ReconciliationStage', 'export_job::StagedArtifactPort',
-      'export_job::export_object_svg_frames', 'export_job::export_pinned_object_lottie', 'export_job::MAX_OBJECT_LOTTIE_FRAMES', 'export_job::LottieCarry', 'history::InactiveProject', 'history::NativeObjectHistory',
+      'export_job::export_object_svg_frames', 'export_job::export_pinned_object_lottie', 'export_job::MAX_OBJECT_LOTTIE_FRAMES', 'export_job::LottieCarry',
+      'export_job::RiveCarry', 'export_job::MAX_OBJECT_RIVE_FRAMES', 'export_job::plan_pinned_object_rive',
+      'export_job::ObjectRiveExportStep', 'history::InactiveProject', 'history::NativeObjectHistory',
       'history::PreparedProjectReplacement', 'native_media_frame_export::NativeMediaRelease',
       'native_media_frame_export::NativeVideoDecoder', 'native_media_frame_export::NativeVideoInfo',
       'native_media_frame_export::NativeVideoPort', 'native_media_frame_export::begin_native_media_frames',
@@ -256,10 +260,10 @@ test('temporal preview and export require the precise owner-controlled exposure 
     .concat('object_frame_packet::prepare_object_frame');
   const result = R.checkRustCrate(profile, denied, { root: ROOT });
   assert.equal(result.ok, false);
-  assert.equal(result.violations.length, 3, JSON.stringify(result.violations));
+  assert.equal(result.violations.length, 4, JSON.stringify(result.violations));
   assert.ok(result.violations.every((violation) => violation.rule === 'private-port-access'
     && violation.module === moduleId && violation.detail.path === item));
   assert.deepEqual(result.violations.map((violation) => violation.file).sort(),
     ['src-tauri/src/native_object_export.rs', 'src-tauri/src/native_object_lottie_export.rs',
-      'src-tauri/src/native_object_preview_prepare.rs']);
+      'src-tauri/src/native_object_preview_prepare.rs', 'src-tauri/src/native_object_rive_export.rs']);
 });
