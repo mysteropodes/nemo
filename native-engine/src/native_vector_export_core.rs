@@ -18,5 +18,8 @@ pub(crate) mod native_vector_export_lottie_job;
 #[path = "native_vector_export_rive.rs"]
 pub(crate) mod native_vector_export_rive;
 
+#[path = "native_vector_export_rive_job.rs"]
+pub(crate) mod native_vector_export_rive_job;
+
 #[path = "native_ae_camera_export.rs"]
 pub(crate) mod native_ae_camera_export;

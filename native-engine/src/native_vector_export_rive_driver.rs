@@ -2,7 +2,7 @@
 //! (`src/js/rive-export.js` @1065e9d8) over a `RiveEditor`, in the baseline's order, binding the ids the editor returns
 //! and skipping, as the baseline does, a shape, path or placeholder the editor does not report.
 use crate::export_job::native_vector_export::native_vector_export_rive::{
-    color_hex, num, plan_rive, Body, RiveExportError, RiveSpec,
+    color_hex, num, plan_rive, Body, RiveExportError, RivePlan, RiveSpec,
 };
 use crate::object_render_scene::ObjectPaintPlan;
 use serde_json::{json, Map, Value};
@@ -40,7 +40,15 @@ pub(crate) fn export_rive(
     spec: &RiveSpec,
     editor: &mut dyn RiveEditor,
 ) -> Result<Value, RiveExportError> {
-    let plan = plan_rive(plans, spec)?;
+    drive(&plan_rive(plans, spec)?, spec, editor)
+}
+
+/// The conversation for a planned range.
+pub(crate) fn drive(
+    plan: &RivePlan,
+    spec: &RiveSpec,
+    editor: &mut dyn RiveEditor,
+) -> Result<Value, RiveExportError> {
     let (w, h) = (f64::from(spec.width), f64::from(spec.height));
     let frames = spec.end - spec.start + 1;
     let created = editor.call(

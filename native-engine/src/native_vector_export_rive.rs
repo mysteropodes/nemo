@@ -31,6 +31,8 @@ use std::collections::HashMap;
 
 #[path = "native_vector_export_rive_driver.rs"]
 pub(crate) mod driver;
+#[path = "native_vector_export_rive_frames.rs"]
+pub(crate) mod frames;
 #[path = "native_vector_export_rive_shapes.rs"]
 pub(crate) mod shapes;
 use shapes::{
@@ -325,46 +327,38 @@ pub(crate) fn plan_rive(
     if spec.start > spec.end || plans.len() as u64 != u64::from(spec.end - spec.start) + 1 {
         return Err(RiveExportError::InvalidRange);
     }
-    let pinned = plans[0].packet().snapshot().snapshot_id();
+    // Every frame and snapshot is checked before any stroke is read, as before the accumulator.
     for (index, plan) in plans.iter().enumerate() {
-        if plan.packet().frame() != spec.start + index as u32 {
-            return Err(RiveExportError::WrongFrame { index });
-        }
-        if plan.packet().snapshot().snapshot_id() != pinned {
-            return Err(RiveExportError::MixedSnapshot);
-        }
+        frames::check(&plans[0], plan, spec, index)?;
     }
-    let layers = plans[0].packet().source_layers();
-    let frames = plans
-        .iter()
-        .map(|plan| strokes_by_layer(plan, layers.len()))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut frames = frames::RiveFrames::new(spec.clone());
+    for plan in plans {
+        frames.push(plan)?;
+    }
+    frames.finish()
+}
+
+/// The lanes of the read range; `wobble` is `brush_wobble_inputs` of every texture key the range shows.
+fn plan_lanes(
+    frames: &[Vec<Vec<Stroke>>],
+    names: &[String],
+    camera: Option<Vec<[f64; 4]>>,
+    wobble: &HashMap<String, Option<frames::Wobble>>,
+    spec: &RiveSpec,
+) -> Result<RivePlan, RiveExportError> {
     let (first, last) = (spec.start, spec.end);
-    let snapshot = plans[0].packet().snapshot();
-    let poses = (first..=last)
-        .map(|f| {
-            snapshot
-                .sampled_camera_pose(f64::from(f))
-                .map(|pose| pose.map(|p| [p.x, p.y, p.w, p.rot]))
-                .map_err(|_| RiveExportError::CameraUnavailable { frame: f })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let packet = plans[0].packet();
     let mut out = RivePlan {
         containers: vec![],
         shapes: vec![],
         pending: vec![],
-        camera: poses
-            .iter()
-            .all(Option::is_some)
-            .then(|| poses.into_iter().flatten().collect()),
+        camera,
     };
     let mut lanes_by_layer = vec![];
-    for (li, layer) in layers.iter().enumerate().rev() {
+    for (li, name) in names.iter().enumerate().rev() {
         // Pass 0: a stroke keeps its lane by id across the range; a repeated id on one frame takes a further lane.
         let (mut lane_of, mut count) = (HashMap::<String, usize>::new(), 0usize);
         let mut rows: Vec<Vec<Option<&Stroke>>> = vec![];
-        for shown in &frames {
+        for shown in frames {
             let mut row: Vec<Option<&Stroke>> = vec![];
             for sd in &shown[li] {
                 let mut key = format!("id:{}", sd.id);
@@ -385,10 +379,6 @@ pub(crate) fn plan_rive(
             }
             rows.push(row);
         }
-        let name = layer
-            .name
-            .value()
-            .map_or("undefined".to_string(), |n| n.clone());
         for slot in 0..count {
             out.containers.push(format!("{name} / shape{slot} [{li}]"));
         }
@@ -428,7 +418,7 @@ pub(crate) fn plan_rive(
                     .rev()
                     .chain(start..=last)
                     .find_map(|f| at(f).and_then(|s| s.texture.clone()));
-                let brush = key.and_then(|k| packet.brush_wobble_inputs(&k));
+                let brush = key.and_then(|k| wobble.get(&k).copied().flatten());
                 let wobble = brush.map(|(nib, scatter, spacing)| {
                     let (amp, freq) = wobble_params(nib, scatter, spacing, first_sd.width);
                     (amp, freq, hash_seed(&first_sd.id))
