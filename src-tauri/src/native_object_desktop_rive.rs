@@ -11,13 +11,13 @@
 //!
 //! Cancellation: dropping the awaiting request (the window's request lifetime, as for a PNG
 //! sequence) raises the job's cancel signal, which the job asks before each frame and editor call.
-use super::{
-    receipt, with_export_consumer, AdmittedExport, ObjectExportConsumer, ObjectExportReceipt,
-    ObjectExportRequest, OUTPUT_HANDLE,
-};
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::{host_error, HostResult};
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
+use crate::native_object_desktop_export::{
+    receipt, with_export_consumer, AdmittedExport, ObjectExportConsumer, ObjectExportReceipt,
+    ObjectExportRequest, OUTPUT_HANDLE,
+};
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, SurfacePort, ViewportMapping},

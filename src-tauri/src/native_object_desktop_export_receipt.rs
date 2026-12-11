@@ -1,9 +1,9 @@
 //! The desktop object export receipt (moved out of `native_object_desktop_export.rs` unchanged,
 //! #2357): the job receipt reconciled for the save dialog's caller, plus the Rive editor's reply.
-use super::{lottie, ObjectExportRequest};
 use crate::native_application_contract::{
     host_error, reconcile_export, HostResult, HOST_API_VERSION,
 };
+use crate::native_object_desktop_export::{lottie, ObjectExportRequest};
 use native_engine::export_job::{ExternalEffectDisposition, JobStatus, ObjectHostExportOutcome};
 use serde::Serialize;
 
