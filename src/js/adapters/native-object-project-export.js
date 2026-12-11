@@ -14,18 +14,18 @@
   function run(ports, destination, frames, onProgress, signal, format, options) {
     var requested = Array.isArray(frames) ? frames.slice() : null;
     return ports.enqueue(async function (pin) {
-      if (!requested || requested.length === 0 || requested.length > 9999 ||
+      // #2357: one Lottie file covers one contiguous range up to the engine job's 1200-frame cap.
+      var lottie = format === 'lottie';
+      if (!requested || requested.length === 0 || requested.length > (lottie ? 1200 : 9999) ||
           !Array.from(requested).every(function (frame, index) {
             return integer(frame, 0) && frame < pin.totalFrames &&
               (index === 0 || requested[index - 1] < frame);
           })) throw new Error('Native object export frame range is invalid');
       var sequence = requested.length > 32;
-      // #2357: one Lottie file covers one contiguous range the host bounds like an SVG batch.
-      var lottie = format === 'lottie';
       if (lottie && !requested.every(function (frame, index) { return frame === requested[0] + index; })) {
         throw new Error('Native object export frame range is invalid');
       }
-      if (sequence && (format !== 'png' || !requested.every(function (frame, index) {
+      if (sequence && (format !== 'png' && !lottie || !requested.every(function (frame, index) {
         return frame === requested[0] + index;
       }))) throw new Error('Native object export frame range is invalid');
       if (signal && signal.aborted) return { status: 'cancelled' };
@@ -42,8 +42,13 @@
       if (format === 'svg' || lottie) request.format = format;
       if (lottie && options && options.includeShadowGuides === true) request.includeShadowGuides = true;
       request.destinationDirectory = destination;
-      request.maximumEncodedBytes = 4 * 1024 * 1024;
+      // A Lottie file holds every drawing of its range: sixteen frame budgets, the host's own bound.
+      request.maximumEncodedBytes = (lottie ? 64 : 4) * 1024 * 1024;
       var receipt = await ports.invoke(request);
+      if (lottie && receipt && receipt.status === 'failed' && receipt.published !== true &&
+          receipt.errorReason === 'encoded_budget_exceeded') {
+        throw Object.assign(new Error('Native Lottie export exceeds its byte budget'), { code: 'lottie_too_large' });
+      }
       if (!receipt || receipt.apiVersion !== 2 || receipt.requestId !== request.requestId ||
           receipt.instanceId !== request.instanceId || receipt.documentId !== request.documentId ||
           receipt.contentRevision !== request.contentRevision ||

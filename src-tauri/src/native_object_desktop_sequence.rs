@@ -20,10 +20,15 @@ pub(super) fn non_null_range<'de, D: serde::Deserializer<'de>>(
 pub(super) fn valid_range(request: &ObjectExportRequest) -> bool {
     request.frame_range.is_none_or(|range| {
         request.frames.is_none()
-            && request.format == ObjectExportFormat::Png
             && request.frame == range.start
             && range.start <= range.end
-            && u64::from(range.end) - u64::from(range.start) + 1 <= 9999
+            && u64::from(range.end) - u64::from(range.start) + 1
+                <= match request.format {
+                    ObjectExportFormat::Png => 9999,
+                    // #2357: one Lottie file for the whole range, read in bounded batches.
+                    ObjectExportFormat::Lottie => NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES as u64,
+                    ObjectExportFormat::Svg => 0,
+                }
     })
 }
 
@@ -212,6 +217,8 @@ impl SequenceExport {
             cleanup_status: "complete".into(),
             external_effect_disposition: "committed".into(),
             error_code: None,
+            error_message: None,
+            error_reason: None,
             artifact_files: self.files.clone(),
             published: true,
             cleanup_complete: true,

@@ -10,14 +10,17 @@
   'use strict';
   var PIN_FIELDS = ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId', 'lifecycleGeneration'];
   var DESKTOP_ONLY = 'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).';
-  var MAX_FRAMES = 32; // The host bounds one native Lottie job like one native SVG batch.
+  var MAX_FRAMES = 1200; // The engine job's own cap; the host admits a whole range for one file.
   var UNAVAILABLE = 'Lottie export is not available for native projects yet.';
   var TOO_LONG = 'Native Lottie export is limited to {n} frames per file; shorten the work area.';
-  function tooLong(root) {
-    var text = TOO_LONG;
-    try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t('exportLottieTooLong'); if (typeof t === 'string' && t && t !== 'exportLottieTooLong') text = t; } catch (_) { /* English */ }
-    return text.replace('{n}', String(MAX_FRAMES));
+  var TOO_LARGE = 'The Lottie file would exceed {n} MB; shorten the work area or simplify the drawing.';
+  var MAX_MEGABYTES = 64;
+  function localized(root, key, fallback, n) {
+    var text = fallback;
+    try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t(key); if (typeof t === 'string' && t && t !== key) text = t; } catch (_) { /* English */ }
+    return text.replace('{n}', String(n));
   }
+  function tooLong(root) { return localized(root, 'exportLottieTooLong', TOO_LONG, MAX_FRAMES); }
   function refusal(error) { return { ok: false, unavailable: true, error: error }; }
   function cancelled(opts) { return !!(opts && opts.signal && opts.signal.aborted); }
   function create(ports) {
@@ -43,8 +46,15 @@
     }
     async function publish(job, outPath, opts) {
       if (cancelled(opts)) return { cancelled: true };
-      var receipt = await job.authority.exportLottie(outPath, job.frames, opts && opts.signal,
-        { includeShadowGuides: ports.includeShadowGuides() === true });
+      var receipt;
+      try {
+        receipt = await job.authority.exportLottie(outPath, job.frames, opts && opts.signal,
+          { includeShadowGuides: ports.includeShadowGuides() === true });
+      } catch (error) {
+        // The job refused an over-budget file and removed its staging: nothing was published.
+        if (error && error.code === 'lottie_too_large') return refusal(localized(root, 'exportLottieTooLarge', TOO_LARGE, MAX_MEGABYTES));
+        throw error;
+      }
       // Reachable: the request adapter answers cancelled when the signal aborts while the job waits in the owner queue.
       if (receipt && receipt.status === 'cancelled') return { cancelled: true };
       if (!receipt || receipt.status !== 'succeeded' || receipt.published !== true || receipt.cleanupComplete !== true) {

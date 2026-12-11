@@ -64,7 +64,7 @@ fn the_frame_cap_admits_exactly_its_count_inside_a_longer_document() {
     // Frames 3..=cap+2 are exactly the cap and lie inside the document.
     let mut at_cap = request(&snapshot, &case);
     at_cap.host.pins.frame = 3;
-    at_cap.end = cap + 2;
+    (at_cap.end, at_cap.through) = (cap + 2, cap + 2);
     at_cap.host.maximum_encoded_bytes = usize::MAX;
     let mut over_cap = at_cap.clone();
     over_cap.end = cap + 3;
@@ -101,6 +101,7 @@ fn a_panicking_cancellation_probe_fails_the_job_and_leaves_nothing_behind() {
             &mut scheduler,
             &mut port,
             request(&snapshot, &case),
+            &mut Default::default(),
             |frame| Ok(witness(&snapshot, frame)),
             || {
                 asked += 1;
@@ -137,8 +138,9 @@ fn the_pinned_entry_takes_frame_rate_and_background_from_the_pinned_project() {
             &mut FrameScheduler::new(),
             &mut port,
             full.host,
-            full.end,
+            (full.end, full.end),
             false,
+            &mut Default::default(),
             |frame| Ok(witness(&snapshot, frame)),
             || false,
         );
@@ -179,3 +181,54 @@ fn the_pinned_entry_takes_frame_rate_and_background_from_the_pinned_project() {
         );
     }
 }
+
+#[test]
+fn the_byte_budget_is_exact_and_an_over_budget_document_stops_encoding_at_it() {
+    let case = case("brush-texture");
+    let owner = owner(&case);
+    let snapshot = owner.acquire_snapshot(0).unwrap();
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, request(&snapshot, &case), &snapshot);
+    assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
+    let exact = port.published[0].1.len();
+
+    let mut fits = request(&snapshot, &case);
+    fits.host.maximum_encoded_bytes = exact;
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, fits, &snapshot);
+    assert_eq!(outcome.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.published[0].1.len(), exact);
+
+    let mut over = request(&snapshot, &case);
+    over.host.maximum_encoded_bytes = exact - 1;
+    let mut port = Port::default();
+    let outcome = run(&owner, &mut port, over, &snapshot);
+    let error = outcome.receipt.clone().unwrap().error.unwrap();
+    assert_eq!(
+        (error.code, error.message.as_str()),
+        ("frame_failed", "LOTTIE encoded byte budget exceeded")
+    );
+    assert_eq!(
+        error.details,
+        Some(json!({"reason": "encoded_budget_exceeded"}))
+    );
+    assert_eq!(port.events, ["begin", "cleanup"]);
+    assert_contained(&port, &outcome);
+
+    // Over budget with a cleanup that keeps failing: the debt is the error, without the reason.
+    let mut over = request(&snapshot, &case);
+    over.host.maximum_encoded_bytes = exact - 1;
+    let mut port = Port {
+        failing_cleanups: usize::MAX,
+        ..Port::default()
+    };
+    let outcome = run(&owner, &mut port, over, &snapshot);
+    let receipt = outcome.receipt.clone().unwrap();
+    let error = receipt.error.unwrap();
+    assert_eq!(receipt.cleanup.status, CleanupStatus::Failed);
+    assert_eq!((error.code, error.details), ("cleanup_failed", None));
+    assert!(!outcome.release.cleanup_complete);
+}
+
+#[path = "native_vector_export_lottie_job_batches.rs"]
+mod batches;

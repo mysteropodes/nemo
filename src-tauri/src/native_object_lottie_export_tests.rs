@@ -1,7 +1,9 @@
 //! Real original-owner Lottie publication (#2357). Run with `cargo test native_object_lottie`.
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
-    export_job::{ExportArtifact, ExternalEffectDisposition, JobStatus, StagedArtifactPort},
+    export_job::{
+        ExportArtifact, ExternalEffectDisposition, JobStatus, LottieCarry, StagedArtifactPort,
+    },
     object_codec::decode_storage_project,
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
@@ -55,6 +57,10 @@ impl StagedArtifactPort for MemoryPort {
 
 /// A bare drawing: one blue square on frame 0, held over eight frames.
 fn host() -> NativeObjectHost {
+    host_with(8, None)
+}
+/// `expression` drives the layer's opacity; one that fails is a Motion effect to finalize.
+fn host_with(total_frames: u32, expression: Option<&str>) -> NativeObjectHost {
     let cases: Value = serde_json::from_str(include_str!(
         "../../engineering/application/examples/native-object-v1/cases.json"
     ))
@@ -65,11 +71,15 @@ fn host() -> NativeObjectHost {
         |[x, y]| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}})
     ));
     record["fill"] = json!({"kind":"solid","r":0,"g":0,"b":1,"a":1});
-    let document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":8,
+    let mut document = json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":total_frames,
         "layers":[{"layerUid":"L0","timing":{"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}],
         "objects":[record],"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
             "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"L0","naturalPosition":0,"order":{}}],"scopes":[{"frameScope":{"kind":"authored","frame":0},
             "elements":[{"layerUid":"L0","strokeId":"vector","naturalPosition":0,"order":{}}]}]}],"migration":"explicit-plan-required","referencePolicy":"unresolved"}});
+    if let Some(code) = expression {
+        document["propertyHolders"] = json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
+            "properties":[{"property":"opacity","static":[40],"expression":{"enabled":true,"code":code}}]}]);
+    }
     NativeObjectHost::new(
         "lottie-owner".into(),
         decode_storage_project(&serde_json::to_vec(&document).unwrap()).unwrap(),
@@ -90,6 +100,13 @@ fn selector(
         frame,
     }
 }
+/// An explicit list is its own whole range, read in one batch with nothing carried.
+fn whole(frames: &[u32]) -> (u32, u32) {
+    (
+        frames.first().copied().unwrap_or(0),
+        frames.last().copied().unwrap_or(0),
+    )
+}
 fn output() -> OutputSpec {
     OutputSpec::new("frame", "rgba8", 64, 64, "srgb", "straight").unwrap()
 }
@@ -105,6 +122,8 @@ fn native_object_lottie_range_publishes_one_file_without_document_or_history_cha
         .export_pinned_object_lottie(
             &selector(&snapshot, 2),
             &[2, 3, 4],
+            whole(&[2, 3, 4]),
+            &mut LottieCarry::default(),
             "lottie-first".into(),
             "object-output".into(),
             output(),
@@ -144,6 +163,8 @@ fn native_object_lottie_range_publishes_one_file_without_document_or_history_cha
     let replay = owner.export_pinned_object_lottie(
         &selector(&snapshot, 2),
         &[2, 3, 4],
+        whole(&[2, 3, 4]),
+        &mut LottieCarry::default(),
         "lottie-first".into(),
         "object-output".into(),
         output(),
@@ -167,6 +188,8 @@ fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget()
             $owner.export_pinned_object_lottie(
                 $expected,
                 $frames,
+                whole($frames),
+                &mut LottieCarry::default(),
                 $id.into(),
                 "object-output".into(),
                 output(),
@@ -216,4 +239,137 @@ fn native_object_lottie_refuses_gapped_frames_a_stale_owner_and_a_small_budget()
     assert_eq!(receipt.error.unwrap().code, "frame_failed");
     assert_eq!(port.events, ["begin", "cleanup"]);
     assert!(port.published.is_none() && outcome.release.cleanup_complete);
+
+    // The clean failure left no debt: the same range is exported again under a workable budget.
+    let mut port = MemoryPort::default();
+    let retried = run!(
+        owner,
+        &selector(&snapshot, 0),
+        &[0, 1],
+        "retried",
+        1 << 20,
+        &mut port,
+    )
+    .unwrap();
+    assert_eq!(retried.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
+}
+
+#[test]
+fn native_object_lottie_range_runs_to_the_engine_cap_in_motion_batches_and_not_one_frame_further() {
+    let mut owner = host_with(1400, None);
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let mut port = MemoryPort::default();
+    // A 1201-frame range, and a batch of 33 frames: refused before any witness or port effect.
+    let refusals: [((u32, u32), u32); 2] = [((0, 1200), 32), ((0, 1199), 33)];
+    for (range, batch) in refusals {
+        let frames: Vec<u32> = (0..batch).collect();
+        let refused = owner.export_pinned_object_lottie(
+            &selector(&snapshot, 0),
+            &frames,
+            range,
+            &mut LottieCarry::default(),
+            "lottie-over".into(),
+            "object-output".into(),
+            output(),
+            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,
+            false,
+            &mut port,
+        );
+        assert_eq!(
+            refused.unwrap_err(),
+            "native Lottie export frames must be one bounded contiguous range"
+        );
+    }
+    assert!(port.events.is_empty());
+
+    // Exactly the cap: 38 batches, Motion finalized by the owner after each, one file at the end.
+    let (start, end) = (100u32, 1299u32);
+    assert_eq!(
+        (end - start + 1) as usize,
+        NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES
+    );
+    let mut carry = LottieCarry::default();
+    let mut first = start;
+    let receipt = loop {
+        let frames: Vec<u32> = (first..=end.min(first + 31)).collect();
+        let outcome = owner
+            .export_pinned_object_lottie(
+                &selector(&snapshot, first),
+                &frames,
+                (start, end),
+                &mut carry,
+                "lottie-full".into(),
+                "object-output".into(),
+                output(),
+                NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,
+                false,
+                &mut port,
+            )
+            .unwrap();
+        let receipt = outcome.receipt.unwrap();
+        assert_eq!(receipt.error, None, "batch at frame {first}");
+        assert_eq!(owner.pending_object_motion_frames(), frames);
+        let commit = owner
+            .finalize_object_motion_effects(&selector(&snapshot, first), &frames)
+            .unwrap();
+        assert!(commit.is_some_and(|commit| !commit.changed()));
+        first += frames.len() as u32;
+        if first > end {
+            break receipt;
+        }
+        assert_eq!(receipt.status, JobStatus::Running);
+        assert!(outcome.release.receipts.is_empty() && outcome.release.cleanup_complete);
+        assert!(
+            port.events.is_empty(),
+            "only the last batch touches the port"
+        );
+        assert_eq!(carry.read() as u32, first - start);
+    };
+    assert_eq!(receipt.status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
+    let lottie: Value = serde_json::from_slice(port.published.as_ref().unwrap()).unwrap();
+    assert_eq!((&lottie["ip"], &lottie["op"]), (&json!(100), &json!(1300)));
+    assert_eq!(lottie["layers"].as_array().unwrap().len(), 2);
+}
+
+/// A frame whose Motion effects await the owner's finalization refuses the whole batch before the
+/// job, as the SVG branch does: every frame is pending together, nothing is staged or carried,
+/// and the same batch is exported once the owner has finalized them.
+#[test]
+fn native_object_lottie_batch_with_unfinalized_motion_is_refused_whole_then_exported() {
+    let mut owner = host_with(8, Some("missing.value"));
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let (mut port, mut carry) = (MemoryPort::default(), LottieCarry::default());
+    let frames = [0u32, 1, 2];
+    macro_rules! export {
+        () => {
+            owner.export_pinned_object_lottie(
+                &selector(&snapshot, 0),
+                &frames,
+                whole(&frames),
+                &mut carry,
+                "lottie-motion".into(),
+                "object-output".into(),
+                output(),
+                1 << 20,
+                false,
+                &mut port,
+            )
+        };
+    }
+    let refused = export!().unwrap_err();
+    assert!(
+        refused.contains("await owner finalization"),
+        "unexpected refusal: {refused}"
+    );
+    assert_eq!(owner.pending_object_motion_frames(), frames);
+    assert!(port.events.is_empty() && carry.read() == 0);
+    let commit = owner
+        .finalize_object_motion_effects(&selector(&snapshot, 0), &frames)
+        .unwrap();
+    assert!(commit.is_some_and(|commit| !commit.changed()));
+    let exported = export!().unwrap();
+    assert_eq!(exported.receipt.unwrap().status, JobStatus::Succeeded);
+    assert_eq!(port.events, ["begin", "write", "publish"]);
 }

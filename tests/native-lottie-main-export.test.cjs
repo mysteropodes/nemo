@@ -28,7 +28,7 @@ async function session(options = {}) {
   const metadata = {
     apiVersion: 2, instanceId: 'instance', documentId: 'blank-document', lifecycleGeneration: 1,
     documentSnapshotId: 'blank-snapshot', contentRevision: 0, canvasW: 64, canvasH: 64,
-    fps: 24, totalFrames: 120, waIn: 0, waOut: 119, canvasBg: '#ffffff',
+    fps: 24, totalFrames: options.totalFrames || 120, waIn: 0, waOut: 119, canvasBg: '#ffffff',
     documentDigest: 'a'.repeat(64), byteCount: 904, layers: [{ layerUid: 'layer-1' }],
     reference: null, undoDepth: 0, redoDepth: 0,
   };
@@ -50,6 +50,14 @@ async function session(options = {}) {
       if (command === 'nemo_native_object_preview') return { status: 'presented', workId: 'blank-preview', viewGeneration: 1 };
       assert.equal(command, 'nemo_native_object_export');
       requests.push(request);
+      if (options.overBudget) {
+        return { apiVersion: 2, requestId: request.requestId, instanceId: metadata.instanceId,
+          documentId: metadata.documentId, contentRevision: 0, documentSnapshotId: metadata.documentSnapshotId,
+          status: 'failed', cleanupStatus: 'complete', externalEffectDisposition: 'contained',
+          errorCode: 'frame_failed', errorMessage: options.message || 'LOTTIE encoded byte budget exceeded',
+          errorReason: options.reason === undefined ? 'encoded_budget_exceeded' : options.reason,
+          artifactFiles: [], published: false, cleanupComplete: true };
+      }
       if (options.refuse) throw new Error('object export refused: native Lottie export frames must be one bounded contiguous range');
       return { apiVersion: 2, requestId: request.requestId, instanceId: metadata.instanceId,
         documentId: metadata.documentId, contentRevision: 0, documentSnapshotId: metadata.documentSnapshotId,
@@ -118,7 +126,7 @@ test('the modal front publishes one native Lottie file for the work area and ret
   assert.equal(request.frame, 0);
   assert.equal(request.includeShadowGuides, true);
   assert.deepEqual(request.soloLayers, ['layer-1']);
-  assert.equal(request.maximumEncodedBytes, 4 * 1024 * 1024);
+  assert.equal(request.maximumEncodedBytes, 64 * 1024 * 1024);
   assert.equal(Object.hasOwn(request, 'frameRange'), false);
   assert.deepEqual([request.instanceId, request.documentId, request.contentRevision, request.documentSnapshotId,
     request.lifecycleGeneration], ['instance', 'blank-document', 0, 'blank-snapshot', 1]);
@@ -143,7 +151,7 @@ test('native refusals are typed and never reach the legacy writer, the picker or
   const cases = [
     [owner(project, { exportLottie: undefined }), {}, 'Lottie export is not available for native projects yet.'],
     [owner(project, { isActive: () => false }), {}, 'Lottie export is not available for native projects yet.'],
-    [owner(project), { start: 0, end: 32 }, 'Native Lottie export is limited to 32 frames per file; shorten the work area.'],
+    [owner(project), { start: 0, end: 1200 }, 'Native Lottie export is limited to 1200 frames per file; shorten the work area.'],
   ];
   for (const [authority, opts, error] of cases) {
     for (const front of ['exportLottie', 'exportLottieToPath']) {
@@ -197,12 +205,56 @@ test('a signal aborted while the job waits in the owner queue ends cancelled wit
   assert.deepEqual(requests, []);
 });
 
+test('a whole work area up to the 1200-frame engine cap rides one frameRange request', async () => {
+  const { project, requests } = await session({ totalFrames: 1300 });
+  const { ctx } = harness(owner(project));
+  const full = await ctx.SMExport.exportLottieToPath('/queue/full.json', { start: 100, end: 1299 });
+  assert.equal(full.ok, true);
+  assert.deepEqual(requests[0].frameRange, { start: 100, end: 1299 });
+  assert.equal(requests[0].frame, 100);
+  assert.equal(Object.hasOwn(requests[0], 'frames'), false, 'a range past one batch is never a 1200-entry list');
+  assert.equal(requests[0].format, 'lottie');
+  // One batch or less keeps the explicit list; one frame more than the cap never leaves the adapter.
+  await ctx.SMExport.exportLottieToPath('/queue/short.json', { start: 0, end: 31 });
+  assert.equal(requests[1].frames.length, 32);
+  assert.equal(Object.hasOwn(requests[1], 'frameRange'), false);
+  const over = await ctx.SMExport.exportLottieToPath('/queue/over.json', { start: 99, end: 1299 });
+  assert.equal(over.unavailable, true);
+  await assert.rejects(project.exportLottie('/queue/over.json', Array.from({ length: 1201 }, (_, i) => i)), /frame range is invalid/);
+  assert.equal(requests.length, 2);
+  // PNG and SVG keep their own bounds on the same session.
+  await assert.rejects(project.exportSvg('/out/svg', Array.from({ length: 33 }, (_, i) => i)), /frame range is invalid/);
+});
+
+test('an over-budget file is a typed, localized refusal that says how to get under it', async () => {
+  const { project, requests } = await session({ overBudget: true });
+  for (const front of ['exportLottie', 'exportLottieToPath']) {
+    const { ctx, calls } = harness(owner(project));
+    const result = await (front === 'exportLottie' ? ctx.SMExport.exportLottie({}) : ctx.SMExport.exportLottieToPath('/out/a.json', {}));
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: false, unavailable: true,
+      error: 'The Lottie file would exceed 64 MB; shorten the work area or simplify the drawing.' });
+    assert.equal(calls.some((call) => call[0] === 'read-back'), false, 'nothing was published to read back');
+  }
+  const { ctx } = harness(owner(project));
+  ctx.SM = { t: (key) => (key === 'exportLottieTooLarge' ? 'Plus de {n} Mo.' : key) };
+  assert.equal((await ctx.SMExport.exportLottie({})).error, 'Plus de 64 Mo.');
+  assert.equal(requests.length, 3);
+  assert.equal(read('src/js/i18n.js').match(/exportLottieTooLarge:'[^\n']*\{n\}[^\n']*',/g).length, 4);
+  // The stable reason decides, never the message text.
+  const worded = await session({ overBudget: true, reason: null });
+  await assert.rejects(harness(owner(worded.project)).ctx.SMExport.exportLottie({}), /publication is unconfirmed/);
+  const renamed = await session({ overBudget: true, message: 'another wording' });
+  assert.equal((await harness(owner(renamed.project)).ctx.SMExport.exportLottie({})).unavailable, true);
+  // The same failed receipt on another format stays the generic unconfirmed publication.
+  await assert.rejects(project.exportSvg('/out/svg', [0, 1]), /publication is unconfirmed/);
+});
+
 test('the frame-limit refusal is localized through SM.t in every locale block', async () => {
   const { project } = await session();
   const { ctx } = harness(owner(project));
   ctx.SM = { t: (key) => (key === 'exportLottieTooLong' ? 'Limite : {n} images.' : key) };
-  const result = await ctx.SMExport.exportLottie({ start: 0, end: 40 });
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: false, unavailable: true, error: 'Limite : 32 images.' });
+  const result = await ctx.SMExport.exportLottie({ start: 5, end: 1205 });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: false, unavailable: true, error: 'Limite : 1200 images.' });
   const blocks = read('src/js/i18n.js').match(/exportLottieTooLong:'[^\n]*\{n\}[^\n]*',/g);
   assert.equal(blocks && blocks.length, 4);
 });

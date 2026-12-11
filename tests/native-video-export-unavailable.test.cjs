@@ -27,8 +27,8 @@ function harness(options = {}) {
       mkdir: async dir => { calls.push(['mkdir', dir]); }, remove: async dir => { calls.push(['remove', dir]); },
       writeFile: async file => { calls.push(['legacy-write', file]); }, writeTextFile: async file => { calls.push(['legacy-write', file]); },
     },
-    dialog: { save: async (o) => { calls.push(['pick-file']); return '/Users/me/out/animation.' + o.filters[0].extensions[0]; },
-      open: async () => { calls.push(['pick-dir']); return '/Users/me/tiffs'; } },
+    dialog: { save: async (o) => { calls.push(['pick-file']); return '/Users/example/out/animation.' + o.filters[0].extensions[0]; },
+      open: async () => { calls.push(['pick-dir']); return '/Users/example/tiffs'; } },
     event: { listen: async () => () => {} },
     core: { invoke: async (command, args) => { calls.push([command, args.args]); if (options.ffmpegFails) throw new Error('ffmpeg exited with code 1'); return 0; } },
   };
@@ -69,11 +69,11 @@ function assertNativeRun(calls, expectedArgs) {
 }
 
 const VIDEO = [
-  ['MP4 dialog', 'exportMP4', null, '/Users/me/out/animation.mp4', 'mp4'],
+  ['MP4 dialog', 'exportMP4', null, '/Users/example/out/animation.mp4', 'mp4'],
   ['MP4 silent (Kitsu, render queue)', 'exportMP4Silent', '/q/a.mp4', '/q/a.mp4', 'mp4'],
-  ['ProRes dialog', 'exportProRes', null, '/Users/me/out/animation.mov', 'prores'],
+  ['ProRes dialog', 'exportProRes', null, '/Users/example/out/animation.mov', 'prores'],
   ['ProRes to path', 'exportProResToPath', '/q/a.mov', '/q/a.mov', 'prores'],
-  ['GIF dialog', 'exportGIF', null, '/Users/me/out/animation.gif', 'gif'],
+  ['GIF dialog', 'exportGIF', null, '/Users/example/out/animation.gif', 'gif'],
   ['GIF to path', 'exportGIFToPath', '/q/a.gif', '/q/a.gif', 'gif'],
 ];
 for (const [label, entry, given, out, kind] of VIDEO) {
@@ -86,10 +86,10 @@ for (const [label, entry, given, out, kind] of VIDEO) {
   });
 }
 test('TIFF sequence (dialog and to-dir) takes the same native route', async () => {
-  for (const run of [SM => SM.exportTIFFSequence({}), SM => SM.exportTIFFSequenceToDir('/Users/me/tiffs', {})]) {
+  for (const run of [SM => SM.exportTIFFSequence({}), SM => SM.exportTIFFSequenceToDir('/Users/example/tiffs', {})]) {
     const { SM, calls } = harness();
-    assert.deepEqual(plain(await run(SM)), { ok: true, dir: '/Users/me/tiffs' });
-    assertNativeRun(calls, ENCODE.tiff('/Users/me/tiffs'));
+    assert.deepEqual(plain(await run(SM)), { ok: true, dir: '/Users/example/tiffs' });
+    assertNativeRun(calls, ENCODE.tiff('/Users/example/tiffs'));
   }
 });
 test('MP4 quality reaches -q:v and a temp dir without a trailing separator still yields <temp>/sm-export-<ts>', async () => {

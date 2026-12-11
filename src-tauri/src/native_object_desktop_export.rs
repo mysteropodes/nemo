@@ -43,7 +43,7 @@ enum ObjectExportFormat {
     #[default]
     Png,
     Svg,
-    /// One `animation.json` for a contiguous `frames` range; the destination is that file (#2357).
+    /// One `animation.json` for a contiguous `frames` list or `frameRange`; the destination is that file (#2357).
     Lottie,
 }
 
@@ -128,7 +128,7 @@ fn admit_request(
         || request.lifecycle_generation > MAX_SAFE_INTEGER
         || request.scope_kind != FrameScopeKind::Authored
         || request.maximum_encoded_bytes == 0
-        || request.maximum_encoded_bytes > MAX_PNG_BYTES
+        || request.maximum_encoded_bytes > request.format.maximum_bytes()
         || !crate::native_object_desktop_preview::valid_solo(&request.solo_layers)
         || !sequence::valid_range(&request)
         || (request.include_shadow_guides && request.format != ObjectExportFormat::Lottie)
@@ -245,6 +245,10 @@ pub(crate) struct ObjectExportReceipt {
     cleanup_status: String,
     external_effect_disposition: String,
     error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_reason: Option<String>,
     artifact_files: Vec<String>,
     published: bool,
     cleanup_complete: bool,
@@ -275,6 +279,8 @@ fn receipt(
         cleanup_status: disposition.cleanup_status,
         external_effect_disposition: disposition.external_effect_disposition,
         error_code: disposition.error_code,
+        error_message: job.error.as_ref().map(|error| error.message.clone()),
+        error_reason: lottie::reason(job.error.as_ref().and_then(|e| e.details.as_ref())),
         artifact_files: job
             .artifact
             .as_ref()
@@ -300,12 +306,7 @@ struct ObjectExportConsumer<'a> {
 impl ObjectExportConsumer<'_> {
     fn run(self, compositor: &mut Compositor) -> Result<ObjectHostExportOutcome, String> {
         if self.format == ObjectExportFormat::Lottie {
-            let mut port = lottie::LottieFilePort::new(
-                self.staging_root.clone(),
-                OUTPUT_HANDLE.into(),
-                self.destination.clone(),
-            );
-            return self.run_with_port(compositor, &mut port);
+            return lottie::run(self);
         }
         let mut port = if self.format == ObjectExportFormat::Svg {
             LazyDesktopArtifactPort::new_svg(
@@ -327,18 +328,6 @@ impl ObjectExportConsumer<'_> {
         compositor: &mut Compositor,
         port: &mut P,
     ) -> Result<ObjectHostExportOutcome, String> {
-        if self.format == ObjectExportFormat::Lottie {
-            return self.owner.export_pinned_object_lottie(
-                &self.selector,
-                &self.frames,
-                self.request_id,
-                OUTPUT_HANDLE.into(),
-                self.output,
-                self.maximum_encoded_bytes,
-                self.include_shadow_guides,
-                port,
-            );
-        }
         if self.format == ObjectExportFormat::Svg {
             return self.owner.export_pinned_object_svg_frames(
                 &self.selector,
@@ -431,11 +420,7 @@ fn export_with_target(
     staging_root: PathBuf,
     target: impl FnOnce(ObjectExportConsumer<'_>) -> HostResult<ObjectHostExportOutcome>,
 ) -> HostResult<ObjectExportReceipt> {
-    let frames = admitted
-        .request
-        .frames
-        .clone()
-        .unwrap_or_else(|| vec![admitted.request.frame]);
+    let frames = lottie::requested_frames(&admitted.request);
     let outcome = with_export_consumer(
         state,
         admitted,
@@ -469,7 +454,10 @@ pub(crate) async fn nemo_native_object_export(
         .map_err(|_| host_error("unavailable", "native staging root unavailable"))?
         .join("native-export-staging");
     if admitted.request.frame_range.is_some() {
-        return sequence::run(&app, admitted, staging_root).await;
+        return match admitted.request.format {
+            ObjectExportFormat::Lottie => lottie::drive(&app, admitted, staging_root).await,
+            _ => sequence::run(&app, admitted, staging_root).await,
+        };
     }
     for attempt in 0..2 {
         let app_for_main = app.clone();
