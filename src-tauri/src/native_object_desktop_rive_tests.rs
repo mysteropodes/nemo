@@ -158,8 +158,12 @@ fn native_object_rive_range_past_the_pinned_document_never_reaches_the_target() 
     let refused = step(&state, &admitted, run, |_| {
         Err(host_error("internal", "unexpected target"))
     });
+    // `Stepped` holds the conversation, which has no `Debug`: match rather than `unwrap_err`.
+    let Err(refused) = refused else {
+        panic!("a range past the pinned document is refused");
+    };
     assert_eq!(
-        refused.unwrap_err().message,
+        refused.message,
         "native object sequence range exceeds the pinned document"
     );
     assert_eq!(carry.read(), 0);
