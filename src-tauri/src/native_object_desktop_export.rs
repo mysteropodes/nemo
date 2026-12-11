@@ -1,22 +1,20 @@
-//! Private main-window object PNG/SVG/Lottie route; no SDK/MCP capability activation.
+//! Private main-window object PNG/SVG/Lottie/Rive route; no SDK/MCP capability activation.
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::{
-    bounded_id, host_error, reconcile_export, require_api_instance, require_main, HostResult,
-    OutputSpecInput, ViewportInput, HOST_API_VERSION,
+    bounded_id, host_error, require_api_instance, require_main, HostResult, OutputSpecInput,
+    ViewportInput,
 };
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, SurfacePort, ViewportMapping},
-    export_job::{
-        ExternalEffectDisposition, JobStatus, ObjectHostExportOutcome, MAX_OBJECT_EXPORT_FRAMES,
-    },
+    export_job::{ObjectHostExportOutcome, MAX_OBJECT_EXPORT_FRAMES},
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
     scheduler::OutputSpec,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -29,6 +27,8 @@ mod port;
 use port::LazyDesktopArtifactPort;
 #[path = "native_object_desktop_lottie.rs"]
 mod lottie;
+#[path = "native_object_desktop_rive.rs"]
+mod rive;
 #[path = "native_object_desktop_sequence.rs"]
 mod sequence;
 
@@ -45,6 +45,8 @@ enum ObjectExportFormat {
     Svg,
     /// One `animation.json` for a contiguous `frames` list or `frameRange`; the destination is that file (#2357).
     Lottie,
+    /// One Rive animation built in the running Rive Editor for a `frameRange`; no destination (#2357).
+    Rive,
 }
 
 #[derive(Deserialize)]
@@ -149,6 +151,9 @@ fn admit_request(
     }
     let output = request.output_spec.admit_object()?;
     let mapping = request.viewport.admit_object(&output)?;
+    if request.format == ObjectExportFormat::Rive {
+        return rive::admit(request, output, mapping);
+    }
     let raw_destination = Path::new(&request.destination_directory);
     if !raw_destination.is_absolute()
         || !matches!(
@@ -232,64 +237,10 @@ fn video_intermediate(path: &Path) -> bool {
         }
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ObjectExportReceipt {
-    api_version: u32,
-    request_id: String,
-    instance_id: String,
-    document_id: String,
-    content_revision: u64,
-    document_snapshot_id: String,
-    status: String,
-    cleanup_status: String,
-    external_effect_disposition: String,
-    error_code: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    error_message: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    error_reason: Option<String>,
-    artifact_files: Vec<String>,
-    published: bool,
-    cleanup_complete: bool,
-}
-
-fn receipt(
-    request: &ObjectExportRequest,
-    outcome: ObjectHostExportOutcome,
-) -> HostResult<ObjectExportReceipt> {
-    let job = outcome.receipt.map_err(|error| {
-        let mut refused = host_error(
-            "unavailable",
-            format!("object export refused: {}", error.message),
-        );
-        refused.details =
-            Some(serde_json::json!({"cleanupComplete":outcome.release.cleanup_complete}));
-        refused
-    })?;
-    let disposition = reconcile_export(&job);
-    Ok(ObjectExportReceipt {
-        api_version: HOST_API_VERSION,
-        request_id: request.request_id.clone(),
-        instance_id: request.instance_id.clone(),
-        document_id: request.document_id.clone(),
-        content_revision: job.pinned_revision,
-        document_snapshot_id: job.document_snapshot_id,
-        status: disposition.status,
-        cleanup_status: disposition.cleanup_status,
-        external_effect_disposition: disposition.external_effect_disposition,
-        error_code: disposition.error_code,
-        error_message: job.error.as_ref().map(|error| error.message.clone()),
-        error_reason: lottie::reason(job.error.as_ref().and_then(|e| e.details.as_ref())),
-        artifact_files: job
-            .artifact
-            .as_ref()
-            .map_or_else(Vec::new, |artifact| artifact.files.clone()),
-        published: job.status == JobStatus::Succeeded
-            && job.external_effect_disposition == ExternalEffectDisposition::Committed,
-        cleanup_complete: outcome.release.cleanup_complete,
-    })
-}
+#[path = "native_object_desktop_export_receipt.rs"]
+mod receipts;
+use receipts::receipt;
+pub(crate) use receipts::ObjectExportReceipt;
 
 struct ObjectExportConsumer<'a> {
     owner: &'a mut NativeObjectHost,
@@ -305,8 +256,11 @@ struct ObjectExportConsumer<'a> {
 }
 impl ObjectExportConsumer<'_> {
     fn run(self, compositor: &mut Compositor) -> Result<ObjectHostExportOutcome, String> {
-        if self.format == ObjectExportFormat::Lottie {
-            return lottie::run(self);
+        let format = self.format;
+        match format {
+            ObjectExportFormat::Lottie => return lottie::run(self),
+            ObjectExportFormat::Rive => return Err("native Rive export needs a frameRange".into()),
+            ObjectExportFormat::Png | ObjectExportFormat::Svg => {}
         }
         let mut port = if self.format == ObjectExportFormat::Svg {
             LazyDesktopArtifactPort::new_svg(
@@ -456,6 +410,7 @@ pub(crate) async fn nemo_native_object_export(
     if admitted.request.frame_range.is_some() {
         return match admitted.request.format {
             ObjectExportFormat::Lottie => lottie::drive(&app, admitted, staging_root).await,
+            ObjectExportFormat::Rive => rive::drive(&app, admitted).await,
             _ => sequence::run(&app, admitted, staging_root).await,
         };
     }

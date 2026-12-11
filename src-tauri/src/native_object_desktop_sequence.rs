@@ -1,4 +1,5 @@
 //! Native orchestration of bounded children, with one final external publication.
+use crate::native_application_contract::HOST_API_VERSION;
 use crate::native_object_desktop_export::port::SequenceArtifactPort;
 use crate::native_object_desktop_export::*;
 use std::sync::{
@@ -27,6 +28,7 @@ pub(super) fn valid_range(request: &ObjectExportRequest) -> bool {
                     ObjectExportFormat::Png => 9999,
                     // #2357: one Lottie file for the whole range, read in bounded batches.
                     ObjectExportFormat::Lottie => NativeObjectHost::MAX_LOTTIE_EXPORT_FRAMES as u64,
+                    ObjectExportFormat::Rive => NativeObjectHost::MAX_RIVE_EXPORT_FRAMES as u64,
                     ObjectExportFormat::Svg => 0,
                 }
     })
@@ -222,6 +224,7 @@ impl SequenceExport {
             artifact_files: self.files.clone(),
             published: true,
             cleanup_complete: true,
+            rive: None,
         })
     }
     pub(super) fn cleanup(&mut self) -> Result<(), String> {

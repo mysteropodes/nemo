@@ -4,7 +4,9 @@ use super::super::{
     export_object_rive, ObjectRiveExportOutcome, ObjectRiveExportRequest, RiveCarry,
 };
 use super::{job, owner, request, selector, Editor};
-use crate::export_job::{JobStatus, MAX_OBJECT_EXPORT_FRAMES};
+use crate::export_job::{
+    plan_pinned_object_rive, JobStatus, ObjectRiveExportStep, MAX_OBJECT_EXPORT_FRAMES,
+};
 use crate::history::NativeObjectHistory;
 use crate::object_expression_runtime::{
     finalize_object_motion_frame_effects_for_owner,
@@ -199,4 +201,46 @@ fn a_batch_with_unfinalized_motion_is_read_after_finalization() {
         );
         assert_eq!(host.editor.calls.is_empty(), through < 39);
     }
+}
+
+/// The pinned entry reads the frame rate and background from the snapshot (none stored here, so the
+/// Lottie job's defaults). Its conversation holds nothing of the document or the host: the owner,
+/// snapshot, scheduler and Motion control are dropped, and it is driven on another thread, with the
+/// same calls and reply as the one-call job given those values.
+#[test]
+fn the_pinned_plan_is_driven_on_another_thread_without_the_document() {
+    let owner = owner(&held(None));
+    let snapshot = owner.acquire_snapshot(0).unwrap();
+    let request = held_request(&snapshot, 9);
+    let mut given = Host::default();
+    let expected = given.read(&owner, &snapshot, request.clone(), 9);
+    let conversation = {
+        let mut pinned = Host::default();
+        let control = &mut pinned.control;
+        let step = plan_pinned_object_rive(
+            &owner,
+            &mut pinned.scheduler,
+            request.host.clone(),
+            (9, 9),
+            request.artboard_name.clone(),
+            &mut pinned.carry,
+            |frame| exposed(&owner, &snapshot, control, frame),
+            || false,
+        );
+        assert_eq!(pinned.scheduler.lease_counters().live(), 0);
+        match step {
+            ObjectRiveExportStep::Conversation(conversation) => conversation,
+            ObjectRiveExportStep::Settled(outcome) => panic!("{:?}", job(&outcome)),
+        }
+    };
+    drop((snapshot, owner));
+    let (outcome, editor) = std::thread::spawn(move || {
+        let mut editor = Editor::default();
+        (conversation.drive(&mut editor, || false), editor)
+    })
+    .join()
+    .unwrap();
+    assert_eq!(job(&outcome).status, JobStatus::Succeeded);
+    assert_eq!(outcome.editor_reply, expected.editor_reply);
+    assert!(!editor.calls.is_empty() && editor.calls == given.editor.calls);
 }
