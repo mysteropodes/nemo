@@ -147,6 +147,7 @@
     {"src":"js/adapters/settings-preferences-ui.js"},
     {"src":"js/timeline.js"},
     {"src":"js/adapters/i18n-native.js"},
+    {"src":"js/adapters/i18n-native-ui.js"},
     {"src":"js/adapters/i18n-runtime.js"},
     {"src":"js/i18n.js"},
     {"src":"js/adapters/native-flip-preview.js"},

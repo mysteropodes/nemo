@@ -293,6 +293,7 @@
       "layer": "adapters",
       "dir": "src/js/adapters",
       "files": [
+        "i18n-native-ui.js",
         "i18n-native.js",
         "i18n-runtime.js"
       ],

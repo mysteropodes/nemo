@@ -56,9 +56,10 @@
       w.cycle.node.disabled=w.cycle.disabled;w.cycle.node.title=w.cycle.title;w.cycle=null;
     }
     if((w.capture||w.dialog)&&button){if(!w.cycle)w.cycle={node:button,disabled:button.disabled,title:button.title};
-      button.disabled=true;button.title='Finish or cancel the frame selection first';}
+      button.disabled=true;button.title=word('Finish or cancel the frame selection first');}
   }
-  function word(s){try{var sm=typeof globalThis==='object'&&globalThis.SM;return sm&&typeof sm.t==='function'?sm.t(s):s;}catch(_){return s;}} // a sentence is its own SM.t key (i18n.js)
+  // A sentence is its own SM.t key (i18n-native.js); `fallback` is the English of an i18n.js key (btnCancel).
+  function word(s,fallback){try{var sm=typeof globalThis==='object'&&globalThis.SM,v=sm&&typeof sm.t==='function'?sm.t(s):null;return typeof v==='string'&&v&&v!==s?v:(fallback||s);}catch(_){return fallback||s;}}
   function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=word(on?'Done selecting':'Select frames');w.button.setAttribute('aria-pressed',String(on));}}
   function dismiss(root,w){var d=w.dialog;if(!d)return;w.dialog=null;d.done=true;
     if(d.overlay.parentNode)d.overlay.parentNode.removeChild(d.overlay);cycle(root,w);}
@@ -87,9 +88,9 @@
     if(!Number.isFinite(fc)||fc<=0)return;
     w.highlight.hidden=!range;
     if(range){w.highlight.style.left=(range.from*fc)+'px';w.highlight.style.width=((range.to-range.from+1)*fc)+'px';}
-    var label=w.enabled?'Frame selection mode: click starts a fresh range; drag selects; Shift-click extends; Escape cancels':
-      'Normal ruler mode: click or drag scrubs. Use Select frames for frame selection';
-    if(range)label='Selected frames '+(range.from+1)+' through '+(range.to+1)+' for selected layer bounds. '+label;
+    var label=w.enabled?word('Frame selection mode: click starts a fresh range; drag selects; Shift-click extends; Escape cancels'):
+      word('Normal ruler mode: click or drag scrubs. Use Select frames for frame selection');
+    if(range)label=word('Selected frames {from} through {to} for selected layer bounds.').replace('{from}',range.from+1).replace('{to}',range.to+1)+' '+label;
     w.node.setAttribute('aria-label',label);w.node.title=label;
   }
   function paintLabels(root,w){
@@ -205,7 +206,7 @@
     var frameLabel=root.document.createElement('span');frameLabel.className='native-frame-selection-caption';frameLabel.textContent=captionText;
     node.appendChild(frameLabel);w.frameLabel=frameLabel;
     var button=root.document.createElement('button');button.type='button';button.className='native-frame-selection-mode';
-    button.title='Select frame cells for the selected layer bounds; normal ruler clicks move the playhead';
+    button.title=word('Select frame cells for the selected layer bounds; normal ruler clicks move the playhead');
     node.appendChild(button);w.button=button;mode(w,w.enabled);
     button.addEventListener('mousedown',function(e){if(works.get(root)===w&&w.node===node&&e.button===0){e.preventDefault();e.stopPropagation();}});
     button.addEventListener('click',function(e){if(works.get(root)!==w||w.node!==node)return;e.preventDefault();e.stopPropagation();
@@ -231,7 +232,7 @@
     Object.assign(form.style,{background:'var(--panel2)',color:'var(--text)',border:'1px solid var(--border2)',borderRadius:'8px',padding:'18px',display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap',maxWidth:'360px'});
     heading.textContent=word('Repeat selected frames');heading.style.width='100%';heading.style.fontSize='15px';
     label.textContent=word('Repetitions');label.setAttribute('for','native-repeat-count');input.id='native-repeat-count';input.type='text';input.inputMode='numeric';input.value='2';
-    input.setAttribute('aria-label',word('Repetitions'));input.style.width='90px';repeat.type='submit';repeat.textContent='Repeat';close.type='button';close.textContent='Cancel';
+    input.setAttribute('aria-label',word('Repetitions'));input.style.width='90px';repeat.type='submit';repeat.textContent=word('Repeat');close.type='button';close.textContent=word('btnCancel','Cancel');
     d.overlay=overlay;w.dialog=d;cycle(root,w);[heading,label,input,repeat,close].forEach(function(n){form.appendChild(n);});overlay.appendChild(form);root.document.body.appendChild(overlay);
     function commit(e){e.preventDefault();e.stopPropagation();if(d.done||works.get(root)!==w||w.dialog!==d)return;
       var valid=false;try{valid=sourceCurrent(root,w,d)&&!w.capture&&root.document.body.contains(overlay)&&isCurrent()===true;}catch(_){}

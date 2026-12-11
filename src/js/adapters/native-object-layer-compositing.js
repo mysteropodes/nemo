@@ -23,6 +23,8 @@
   const fault = (code, message, extra) => Command.fault(code, message, extra);
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const text = (v) => typeof v === 'string' && v.length > 0;
+  // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
+  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
   const framesOk = (f) => Array.isArray(f) && f.length > 0 && f.length <= 64 && f.every((v, i) => Number.isInteger(v) && v >= 0 && (i === 0 || f[i - 1] < v));
 
   function create(session) {
@@ -208,7 +210,7 @@
         const comp = live();
         if (!comp || comp.stackAvailable(at()) || !list || !host.document) return;
         const note = host.document.createElement('div');
-        note.style.cssText = 'font-size:10px;opacity:.7;padding:4px 0;'; note.textContent = 'This effect stack is too large to list or edit natively.';
+        note.style.cssText = 'font-size:10px;opacity:.7;padding:4px 0;'; note.textContent = say(host, 'This effect stack is too large to list or edit natively.');
         list.appendChild(note);
       },
       add: (type, d, after) => run((comp, i) => comp.addEffect(i, { type, enabled: true, p1: d[0], p2: d[1], p3: d[2], p4: d[3], p5: d[4], p6: d[5], p7: d[6], p8: d[7] }), after),

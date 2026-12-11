@@ -8,6 +8,8 @@
   var projections=new WeakMap();
   var settingsKeys=['canvasW','canvasH','fps','totalFrames','canvasBg','waIn','waOut'];
   function has(value,key){return Object.prototype.hasOwnProperty.call(value,key);}
+  // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
+  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
   // Parent links are opaque native UIDs. Missing and null both project as no parent.
   function parentValue(layer){return has(layer,'parentLayerUid')?layer.parentLayerUid:null;}
   function validParent(layer){return !has(layer,'parentLayerUid')||layer.parentLayerUid===null||
@@ -352,8 +354,8 @@
     var ui=create(session,{
       openDiagnostic:diagnostic,
       readUI:function(){return {handle:ports.read().tabId||'native-project-opening',generation:1};},
-      confirmReplace:function(creating){return root.__TAURI__.dialog.ask('Unsaved changes will be lost. '+(creating?'Create a new project?':'Open another project?'),
-        {title:'Unsaved changes',kind:'warning',okLabel:creating?'Discard and create':'Discard and open',cancelLabel:'Cancel'});},
+      confirmReplace:function(creating){return root.__TAURI__.dialog.ask(say(root,creating?'Unsaved changes will be lost. Create a new project?':'Unsaved changes will be lost. Open another project?'),
+        {title:say(root,'Unsaved changes'),kind:'warning',okLabel:say(root,creating?'Discard and create':'Discard and open'),cancelLabel:say(root,'btnCancel','Cancel')});},
       occlude:function(){startWasHidden=root.document.getElementById('start-screen').classList.contains('hid');ports.show();},
       restore:function(previous){if(previous&&startWasHidden)ports.hide();},
       reveal:async function(info,view){
