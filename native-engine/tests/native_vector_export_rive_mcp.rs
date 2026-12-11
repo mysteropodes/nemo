@@ -154,3 +154,17 @@ fn an_opened_session_is_not_opened_again_by_the_first_tool_call() {
         (&json!(2), &json!("tools/call"))
     );
 }
+
+#[test]
+fn a_falsy_json_rpc_error_is_no_error_as_in_the_baseline() {
+    for error in [json!(null), json!(false), json!(0), json!(0.0), json!("")] {
+        let answer = json!({"jsonrpc":"2.0","id":2,"error":error,"result":{"content":[{"text":"{\"ok\":1}"}]}});
+        let mut rive = editor(vec![initialized(), Ok(None), Ok(Some(answer))]);
+        assert_eq!(rive.call("t", json!({})), Ok(json!({"ok":1})), "{error}");
+    }
+    for error in [json!(1), json!("bad"), json!(true), json!([])] {
+        let answer = json!({"jsonrpc":"2.0","id":2,"error":error});
+        let mut rive = editor(vec![initialized(), Ok(None), Ok(Some(answer))]);
+        assert_eq!(rive.call("t", json!({})), Err(format!("Rive MCP: {error}")));
+    }
+}

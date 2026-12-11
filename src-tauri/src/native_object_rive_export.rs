@@ -1,16 +1,18 @@
 //! Rive branch of the pinned object export (#2357): the Lottie branch's owner guards, Solo view,
 //! Motion exposure and session bookkeeping (`native_object_lottie_export.rs`), with the Rive Editor
 //! in place of a staged file. Frame rate and background are read by the engine from the pinned
-//! snapshot; the caller names the artboard and lends the editor and the cancel signal.
+//! snapshot; the caller names the artboard and lends the cancel signal.
 //! The Motion control holds one 32-frame batch of unfinalized reads, so a longer range is read in
 //! batches: the caller finalizes Motion between them and keeps the engine's carry of read frames.
-//! The editor conversation happens in the batch that ends the range.
+//! The batch that ends the range returns the planned conversation, which holds nothing of the owner:
+//! the caller drives it off the main thread. The owner keeps no Rive receipt after the editor (it
+//! stages nothing); a job that ends before the editor is retained as the Lottie branch retains it.
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     application::prepare_object_motion_exposure_frame_for_control,
     export_job::{
-        export_pinned_object_rive, ObjectHostExportRequest, ObjectRiveExportOutcome, RiveCarry,
-        RiveEditorPort, MAX_OBJECT_EXPORT_FRAMES, MAX_OBJECT_RIVE_FRAMES,
+        plan_pinned_object_rive, ObjectHostExportRequest, ObjectRiveExportStep, RiveCarry,
+        MAX_OBJECT_EXPORT_FRAMES, MAX_OBJECT_RIVE_FRAMES,
     },
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
@@ -27,10 +29,10 @@ impl NativeObjectHost {
     pub(crate) const MAX_RIVE_EXPORT_BYTES: usize = 64 * 1024 * 1024;
 
     /// Reads `frames`, the batch of `range` (first and last frame) right after the frames `carry`
-    /// holds. The batch that ends the range holds the editor conversation; an earlier one leaves a
-    /// `Running` receipt. `cancelled` is asked before each frame and before each editor call.
+    /// holds. The batch that ends the range returns the conversation to drive; an earlier one leaves
+    /// a `Running` receipt. `cancelled` is asked before each frame.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn export_pinned_object_rive(
+    pub(crate) fn plan_pinned_object_rive(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
         frames: &[u32],
@@ -41,9 +43,8 @@ impl NativeObjectHost {
         output: OutputSpec,
         maximum_encoded_bytes: usize,
         artboard_name: String,
-        editor: &mut dyn RiveEditorPort,
         cancelled: impl FnMut() -> bool,
-    ) -> Result<ObjectRiveExportOutcome, String> {
+    ) -> Result<ObjectRiveExportStep, String> {
         if self.released.is_some()
             || self
                 .object_export
@@ -141,10 +142,9 @@ impl NativeObjectHost {
             let consumed = || "object export witness already consumed".to_owned();
             prepared.remove(&frame).ok_or_else(consumed)
         };
-        let outcome = export_pinned_object_rive(
+        let step = plan_pinned_object_rive(
             &self.history,
             scheduler,
-            editor,
             host,
             (through, end),
             artboard_name,
@@ -152,8 +152,10 @@ impl NativeObjectHost {
             witness_for,
             cancelled,
         );
-        self.retain_vector_export(session_request_id, &outcome.host);
-        Ok(outcome)
+        if let ObjectRiveExportStep::Settled(outcome) = &step {
+            self.retain_vector_export(session_request_id, &outcome.host);
+        }
+        Ok(step)
     }
 }
 

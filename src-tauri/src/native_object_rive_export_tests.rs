@@ -3,7 +3,7 @@ use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     export_job::{
         CleanupStatus, ExternalEffectDisposition, JobReceipt, JobStatus, ObjectRiveExportOutcome,
-        RiveCarry, RiveEditorPort,
+        ObjectRiveExportStep, RiveCarry, RiveEditorPort,
     },
     object_codec::decode_storage_project,
     object_document::FrameScopeKind,
@@ -86,8 +86,23 @@ fn export(
     budget: usize,
     cancelled: bool,
 ) -> Result<ObjectRiveExportOutcome, String> {
+    Ok(match plan(owner, id, frames, budget, cancelled)? {
+        ObjectRiveExportStep::Settled(outcome) => outcome,
+        ObjectRiveExportStep::Conversation(conversation) => {
+            conversation.drive(editor, || cancelled)
+        }
+    })
+}
+/// The owner's half alone: frames 2..=4 read and planned, the editor not yet called.
+fn plan(
+    owner: &mut NativeObjectHost,
+    id: &str,
+    frames: &[u32],
+    budget: usize,
+    cancelled: bool,
+) -> Result<ObjectRiveExportStep, String> {
     let snapshot = owner.history.acquire_snapshot(0).unwrap();
-    owner.export_pinned_object_rive(
+    owner.plan_pinned_object_rive(
         &selector(&snapshot, frames[0]),
         frames,
         (frames[0], frames[frames.len() - 1]),
@@ -97,7 +112,6 @@ fn export(
         output(),
         budget,
         ARTBOARD.into(),
-        editor,
         || cancelled,
     )
 }
@@ -155,20 +169,7 @@ fn native_object_rive_range_builds_one_artboard_without_document_or_history_chan
     );
     assert_eq!(owner.history.history_depths(), history);
 
-    // A committed Rive receipt needs no cleanup, so it does not block the next export; the same
-    // request id is still not replayed.
-    let replay = export(
-        &mut owner,
-        &mut Editor::default(),
-        "rive-first",
-        &[2, 3, 4],
-        1 << 20,
-        false,
-    );
-    assert_eq!(
-        replay.unwrap_err(),
-        "native object export session is unavailable"
-    );
+    // The owner keeps no Rive receipt after the editor, so the next export is admitted.
     let next = export(
         &mut owner,
         &mut Editor::default(),
@@ -219,8 +220,8 @@ fn native_object_rive_refuses_gapped_frames_and_settles_cancel_budget_and_editor
     assert_eq!(error.details.unwrap()["reason"], "encoded_budget_exceeded");
     assert!(editor.calls.is_empty());
 
-    // A refusal after the first call leaves a partial artboard: indeterminate, and retained, so
-    // the owner refuses another export until that debt is reconciled.
+    // A refusal after the first call leaves a partial artboard: indeterminate. The effect is in
+    // the editor, not in the owner, which keeps no Rive receipt and admits the next export.
     let mut failing = Editor {
         fail_at: Some(1),
         ..Editor::default()
@@ -251,8 +252,23 @@ fn native_object_rive_refuses_gapped_frames_and_settles_cancel_budget_and_editor
         1 << 20,
         false,
     );
-    assert_eq!(
-        after.unwrap_err(),
-        "native object export session is unavailable"
-    );
+    assert_eq!(job(&after.unwrap()).status, JobStatus::Succeeded);
+}
+
+#[test]
+fn native_object_rive_conversation_is_driven_on_another_thread_after_the_owner_is_gone() {
+    let mut owner = host();
+    let step = plan(&mut owner, "rive-thread", &[2, 3, 4], 1 << 20, false).unwrap();
+    let ObjectRiveExportStep::Conversation(conversation) = step else {
+        panic!("the batch that ends the range returns its conversation");
+    };
+    drop(owner);
+    let (outcome, editor) = std::thread::spawn(move || {
+        let mut editor = Editor::default();
+        (conversation.drive(&mut editor, || false), editor)
+    })
+    .join()
+    .unwrap();
+    assert_eq!(job(&outcome).status, JobStatus::Succeeded);
+    assert_eq!(editor.calls[0].0, "open_file_editor");
 }

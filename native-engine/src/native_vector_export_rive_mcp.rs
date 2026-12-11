@@ -8,8 +8,9 @@
 //! `notifications/initialized` before the first tool call, request ids count up from 1, and no
 //! session header is sent or read.
 use crate::export_job::native_vector_export::native_vector_export_lottie_job::DEFAULT_LOTTIE_BACKGROUND;
+use crate::export_job::native_vector_export::native_vector_export_rive_conversation::ObjectRiveExportStep;
 use crate::export_job::native_vector_export::native_vector_export_rive_job::{
-    export_object_rive, ObjectRiveExportOutcome, ObjectRiveExportRequest, RiveCarry, RiveEditorPort,
+    plan_object_rive, ObjectRiveExportRequest, RiveCarry, RiveEditorPort,
 };
 use crate::export_job::ObjectHostExportRequest;
 use crate::history::NativeObjectHistory;
@@ -67,10 +68,15 @@ impl<T: RiveMcpTransport> RiveMcpEditor<T> {
         let Some(answer) = self.transport.post(&body)? else {
             return Ok(Value::Null);
         };
-        match answer.get("error") {
-            None | Some(Value::Null) | Some(Value::Bool(false)) => {
-                Ok(answer.get("result").cloned().unwrap_or(Value::Null))
-            }
+        // `json.error` is tested for truthiness: null, false, 0 and "" are no error.
+        let falsy = |error: &Value| match error {
+            Value::Null | Value::Bool(false) => true,
+            Value::Number(number) => number.as_f64() == Some(0.0),
+            Value::String(text) => text.is_empty(),
+            _ => false,
+        };
+        match answer.get("error").filter(|error| !falsy(error)) {
+            None => Ok(answer.get("result").cloned().unwrap_or(Value::Null)),
             Some(error) => Err(format!(
                 "Rive MCP: {}",
                 error
@@ -157,21 +163,21 @@ pub fn rive_artboard_name(unix_seconds: u64) -> String {
     )
 }
 
-/// [`export_object_rive`] with the frame rate and the background the pinned snapshot's project
+/// [`plan_object_rive`] with the frame rate and the background the pinned snapshot's project
 /// stores (`state.fps`, `state.canvasBg`), read as the Lottie job reads them: the caller names the
-/// batch, the range, the artboard size (`host.output`) and the artboard name only.
+/// batch, the range, the artboard size (`host.output`) and the artboard name only. The editor is
+/// held by the returned conversation, driven wherever the host likes.
 #[allow(clippy::too_many_arguments)]
-pub fn export_pinned_object_rive(
+pub fn plan_pinned_object_rive(
     history: &NativeObjectHistory,
     scheduler: &mut FrameScheduler,
-    editor: &mut dyn RiveEditorPort,
     host: ObjectHostExportRequest,
     (through, end): (u32, u32),
     artboard_name: String,
     carry: &mut RiveCarry,
     witness_for: impl FnMut(u32) -> Result<ObjectCompositionWitness, String>,
     cancelled: impl FnMut() -> bool,
-) -> ObjectRiveExportOutcome {
+) -> ObjectRiveExportStep {
     // The same revision the job pins; an absent snapshot is refused there.
     let snapshot = history.acquire_snapshot(host.pins.content_revision);
     let settings = snapshot
@@ -198,15 +204,7 @@ pub fn export_pinned_object_rive(
         background,
         artboard_name,
     };
-    export_object_rive(
-        history,
-        scheduler,
-        editor,
-        request,
-        carry,
-        witness_for,
-        cancelled,
-    )
+    plan_object_rive(history, scheduler, request, carry, witness_for, cancelled)
 }
 
 #[cfg(test)]

@@ -923,6 +923,7 @@
         "native_vector_export_rive_shapes.rs",
         "native_vector_export_rive_frames.rs",
         "native_vector_export_rive_job.rs",
+        "native_vector_export_rive_conversation.rs",
         "native_vector_export_rive_mcp.rs",
         "native_vector_export_svg_number.rs",
         "native_vector_export_camera.rs",

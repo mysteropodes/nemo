@@ -1,6 +1,6 @@
 //! Desktop admission and routing of a native Rive export behind a fake editor (#2357).
 //! Run with `cargo test native_object_rive`.
-use super::{step, RiveRun};
+use super::{converse, step, RiveRun, Stepped};
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::host_error;
 use crate::native_dispatch::NativeObjectHost;
@@ -63,7 +63,8 @@ fn admits(state: &ApplicationMcp, raw: &Value) -> bool {
     admit_request(&raw.to_string(), state.instance_id(), |_| false).is_ok()
 }
 /// The production driver's loop without its main-thread hops: one owner borrow per batch, until
-/// the receipt is no longer `running`. Motion is sealed by the owner borrow itself.
+/// the range is planned or ends; Motion is sealed by the owner borrow itself. The conversation is
+/// then held on another thread with nothing of the application state, as production holds it.
 fn drive(
     state: &ApplicationMcp,
     admitted: &AdmittedExport,
@@ -76,19 +77,32 @@ fn drive(
         let run = RiveRun {
             carry: &mut carry,
             artboard_name: ARTBOARD,
-            editor: &mut *editor,
             cancelled,
         };
-        let receipt = step(state, admitted, run, |batch| {
+        let stepped = step(state, admitted, run, |batch| {
             batches.push(batch.consumer.frames.len());
             batch
                 .run()
                 .map_err(|message| host_error("unavailable", message))
         })
         .unwrap();
-        if receipt.status != "running" {
-            return (receipt, batches);
-        }
+        let receipt = match stepped {
+            Stepped::Conversation(conversation) => {
+                let signal = cancelled.load(std::sync::atomic::Ordering::Acquire);
+                let receipt = std::thread::scope(|scope| {
+                    scope
+                        .spawn(|| {
+                            let cancelled = AtomicBool::new(signal);
+                            converse(admitted, conversation, &mut *editor, &cancelled)
+                        })
+                        .join()
+                        .unwrap()
+                });
+                return (receipt.unwrap(), batches);
+            }
+            Stepped::Receipt(receipt) if receipt.status != "running" => return (receipt, batches),
+            Stepped::Receipt(receipt) => receipt,
+        };
         assert!(!receipt.published && receipt.cleanup_complete && receipt.rive.is_none());
         assert_eq!(receipt.external_effect_disposition, "none");
     }
@@ -134,11 +148,10 @@ fn native_object_rive_range_past_the_pinned_document_never_reaches_the_target() 
     raw["frame"] = json!(100);
     raw["frameRange"] = json!({"start":100,"end":TOTAL_FRAMES});
     let admitted = admit_request(&raw.to_string(), state.instance_id(), |_| false).unwrap();
-    let (mut carry, mut editor) = (RiveCarry::default(), Editor::default());
+    let mut carry = RiveCarry::default();
     let run = RiveRun {
         carry: &mut carry,
         artboard_name: ARTBOARD,
-        editor: &mut editor,
         cancelled: &AtomicBool::new(false),
     };
     let refused = step(&state, &admitted, run, |_| {
@@ -148,7 +161,7 @@ fn native_object_rive_range_past_the_pinned_document_never_reaches_the_target() 
         refused.unwrap_err().message,
         "native object sequence range exceeds the pinned document"
     );
-    assert!(editor.calls.is_empty());
+    assert_eq!(carry.read(), 0);
 }
 
 #[test]

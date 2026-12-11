@@ -5,12 +5,17 @@
 //!
 //! The range is read in batches of one Motion batch (32 frames), as the Lottie range is: each batch
 //! is one main-thread callback with one owner borrow, and Motion is finalized between them. The batch
-//! that ends the range holds the whole editor conversation inside that callback, each request bounded
-//! by the transport's timeouts. The editor session is opened before any frame is read, so an editor
-//! that is not running refuses the export with no job and nothing retained.
+//! that ends the range plans it and settles its frames; the editor conversation then runs on a
+//! blocking thread with no owner, document or main-thread state, as the baseline's asynchronous
+//! `riveFetch` leaves the window responsive. The editor session is opened before any frame is read,
+//! so an editor that is not running refuses the export with no job.
+//!
+//! One conversation at a time: the editor holds the only effect and has no rollback, so a second
+//! Rive export, or a replay of the last request, is refused while or after it runs. The owner keeps
+//! no Rive receipt (it stages nothing); the caller gets it, `indeterminate` once a call went out.
 //!
 //! Cancellation: dropping the awaiting request (the window's request lifetime, as for a PNG
-//! sequence) raises the job's cancel signal, which the job asks before each frame and editor call.
+//! sequence) raises the job's cancel signal, asked before each frame and each editor call.
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::{host_error, HostResult};
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
@@ -22,8 +27,8 @@ use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, SurfacePort, ViewportMapping},
     export_job::{
-        rive_artboard_name, ObjectRiveExportOutcome, RiveCarry, RiveEditorPort, RiveMcpEditor,
-        MAX_OBJECT_EXPORT_FRAMES,
+        rive_artboard_name, ObjectRiveExportOutcome, ObjectRiveExportStep, RiveCarry,
+        RiveConversation, RiveEditorPort, RiveMcpEditor, MAX_OBJECT_EXPORT_FRAMES,
     },
     scheduler::OutputSpec,
 };
@@ -60,17 +65,16 @@ pub(super) fn admit(
 }
 
 /// One owner borrow of a Rive export: the batch of `range` (first and last frame) right after the
-/// frames `carry` holds. The batch that ends the range holds the editor conversation.
+/// frames `carry` holds. The batch that ends the range returns the conversation to drive.
 pub(super) struct RiveBatch<'a> {
     consumer: ObjectExportConsumer<'a>,
     range: (u32, u32),
     carry: &'a mut RiveCarry,
     artboard_name: &'a str,
-    editor: &'a mut dyn RiveEditorPort,
     cancelled: &'a AtomicBool,
 }
 impl RiveBatch<'_> {
-    pub(super) fn run(self) -> Result<ObjectRiveExportOutcome, String> {
+    pub(super) fn run(self) -> Result<ObjectRiveExportStep, String> {
         let ObjectExportConsumer {
             owner,
             selector,
@@ -81,7 +85,7 @@ impl RiveBatch<'_> {
             ..
         } = self.consumer;
         let cancelled = self.cancelled;
-        owner.export_pinned_object_rive(
+        owner.plan_pinned_object_rive(
             &selector,
             &frames,
             self.range,
@@ -91,13 +95,12 @@ impl RiveBatch<'_> {
             output,
             maximum_encoded_bytes,
             self.artboard_name.to_owned(),
-            self.editor,
             || cancelled.load(Ordering::Acquire),
         )
     }
 }
 impl NativeViewportConsumer for RiveBatch<'_> {
-    type Output = ObjectRiveExportOutcome;
+    type Output = ObjectRiveExportStep;
     fn consume<P: SurfacePort>(
         self,
         _: &mut Compositor,
@@ -111,19 +114,24 @@ impl NativeViewportConsumer for RiveBatch<'_> {
 pub(super) struct RiveRun<'a> {
     pub(super) carry: &'a mut RiveCarry,
     pub(super) artboard_name: &'a str,
-    pub(super) editor: &'a mut dyn RiveEditorPort,
     pub(super) cancelled: &'a AtomicBool,
 }
 
+/// One batch's result: a receipt (`running` while batches remain, or the job's end before the
+/// editor), or the planned range whose conversation is still to hold.
+pub(super) enum Stepped {
+    Receipt(ObjectExportReceipt),
+    Conversation(RiveConversation),
+}
+
 /// The next batch of the admitted `frameRange`. Test and production use this same step; `target`
-/// lends one bounded original-owner borrow. A `running` receipt means more batches remain; a
-/// published one carries the editor's own receipt.
+/// lends one bounded original-owner borrow.
 pub(super) fn step(
     state: &ApplicationMcp,
     admitted: &AdmittedExport,
     run: RiveRun<'_>,
-    target: impl FnOnce(RiveBatch<'_>) -> HostResult<ObjectRiveExportOutcome>,
-) -> HostResult<ObjectExportReceipt> {
+    target: impl FnOnce(RiveBatch<'_>) -> HostResult<ObjectRiveExportStep>,
+) -> HostResult<Stepped> {
     let range = admitted
         .request
         .frame_range
@@ -132,7 +140,7 @@ pub(super) fn step(
     let last = range
         .end
         .min(first.saturating_add(MAX_OBJECT_EXPORT_FRAMES as u32 - 1));
-    let outcome = with_export_consumer(
+    let stepped = with_export_consumer(
         state,
         admitted,
         PathBuf::new(),
@@ -145,14 +153,73 @@ pub(super) fn step(
                 range: (range.start, range.end),
                 carry: run.carry,
                 artboard_name: run.artboard_name,
-                editor: run.editor,
                 cancelled: run.cancelled,
             })
         },
     )?;
+    Ok(match stepped {
+        ObjectRiveExportStep::Settled(outcome) => Stepped::Receipt(settle(admitted, outcome)?),
+        ObjectRiveExportStep::Conversation(conversation) => Stepped::Conversation(conversation),
+    })
+}
+
+/// Holds the conversation through `editor` and reconciles its receipt; it needs no owner, document
+/// or main thread. A published receipt carries the editor's own receipt.
+pub(super) fn converse(
+    admitted: &AdmittedExport,
+    conversation: RiveConversation,
+    editor: &mut dyn RiveEditorPort,
+    cancelled: &AtomicBool,
+) -> HostResult<ObjectExportReceipt> {
+    let outcome = conversation.drive(editor, || cancelled.load(Ordering::Acquire));
+    settle(admitted, outcome)
+}
+
+fn settle(
+    admitted: &AdmittedExport,
+    outcome: ObjectRiveExportOutcome,
+) -> HostResult<ObjectExportReceipt> {
     let mut settled = receipt(&admitted.request, outcome.host)?;
     settled.rive = outcome.editor_reply;
     Ok(settled)
+}
+
+/// The last Rive request and whether its conversation still runs.
+static CONVERSATION: Mutex<Option<(String, bool)>> = Mutex::new(None);
+
+/// The single conversation slot of one request, freed when dropped: by the driver when the export
+/// ends before the editor, or by the blocking thread once the conversation has returned.
+struct Slot;
+impl Slot {
+    fn claim(request_id: &str) -> HostResult<Self> {
+        let mut slot = CONVERSATION
+            .lock()
+            .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?;
+        match slot.as_ref() {
+            Some((_, true)) => Err(host_error(
+                "unavailable",
+                "another native Rive export is talking to the Rive Editor",
+            )),
+            Some((last, false)) if last == request_id => Err(host_error(
+                "unavailable",
+                "native Rive request is already terminal",
+            )),
+            _ => {
+                *slot = Some((request_id.to_owned(), true));
+                Ok(Self)
+            }
+        }
+    }
+}
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut slot = CONVERSATION
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some((_, active)) = slot.as_mut() {
+            *active = false;
+        }
+    }
 }
 
 /// Raises the cancel signal when the awaiting request is dropped before the export settles.
@@ -163,15 +230,17 @@ impl Drop for RequestLifetime {
     }
 }
 
-/// Opens the editor session, then drives the batches of the `frameRange` as the Lottie driver
-/// does: one bounded main-thread callback per batch, Motion sealed or completed after each, and one
-/// retry of a batch that was refused before the Motion values it needed were finalized.
+/// Opens the editor session, drives the batches of the `frameRange` as the Lottie driver does (one
+/// bounded main-thread callback per batch, Motion sealed or completed after each, one retry of a
+/// batch refused before the Motion values it needed were finalized), then holds the conversation
+/// on a blocking thread.
 pub(super) async fn drive(
     app: &tauri::AppHandle,
     admitted: Arc<AdmittedExport>,
 ) -> HostResult<ObjectExportReceipt> {
     let unavailable = |message: String| host_error("unavailable", message);
     let cancelled = Arc::new(AtomicBool::new(false));
+    let slot = Slot::claim(&admitted.request.request_id)?;
     let _lifetime = RequestLifetime(Arc::clone(&cancelled));
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let artboard_name: Arc<str> =
@@ -180,33 +249,28 @@ pub(super) async fn drive(
     let opened = tauri::async_runtime::spawn_blocking(move || editor.open().map(|()| editor))
         .await
         .map_err(|_| unavailable("Rive Editor session was dropped".into()))?;
-    let editor = Arc::new(Mutex::new(opened.map_err(|error| {
+    let mut editor = opened.map_err(|error| {
         let mut refused = unavailable(format!(
             "Rive Editor is not reachable on its local MCP server (127.0.0.1:9791): {error}"
         ));
         refused.details = Some(serde_json::json!({"reason":"rive_editor_unavailable"}));
         refused
-    })?));
+    })?;
     let carry = Arc::new(Mutex::new(RiveCarry::default()));
-    loop {
+    let conversation = loop {
         let mut settled = None;
         for attempt in 0..2 {
             let (app_for_main, for_main) = (app.clone(), Arc::clone(&admitted));
-            let (held, lent, signal) = (
-                Arc::clone(&carry),
-                Arc::clone(&editor),
-                Arc::clone(&cancelled),
-            );
+            let (held, signal) = (Arc::clone(&carry), Arc::clone(&cancelled));
             let artboard_name = Arc::clone(&artboard_name);
             let (result, completion, ready) = viewport_host::on_main_thread(app, move || {
                 let state = app_for_main.state::<ApplicationMcp>();
-                let poisoned = || host_error("unavailable", "native Rive range lock poisoned");
-                let mut carry = held.lock().map_err(|_| poisoned())?;
-                let mut editor = lent.lock().map_err(|_| poisoned())?;
+                let mut carry = held
+                    .lock()
+                    .map_err(|_| host_error("unavailable", "native Rive range lock poisoned"))?;
                 let run = RiveRun {
                     carry: &mut carry,
                     artboard_name: &artboard_name,
-                    editor: &mut *editor,
                     cancelled: &signal,
                 };
                 let result = step(&state, &for_main, run, |batch| {
@@ -241,13 +305,20 @@ pub(super) async fn drive(
             settled = Some(result?);
             break;
         }
-        let receipt =
-            settled.ok_or_else(|| unavailable("native Rive range fallback exhausted".into()))?;
-        if receipt.status != "running" {
-            return Ok(receipt);
+        match settled.ok_or_else(|| unavailable("native Rive range fallback exhausted".into()))? {
+            Stepped::Conversation(conversation) => break conversation,
+            Stepped::Receipt(receipt) if receipt.status != "running" => return Ok(receipt),
+            // A new await schedules the next bounded callback; no native/GPU borrow survives.
+            Stepped::Receipt(_) => {}
         }
-        // A new await schedules the next bounded callback; no native/GPU borrow survives.
-    }
+    };
+    // No owner, document or main-thread state crosses into the conversation.
+    tauri::async_runtime::spawn_blocking(move || {
+        let _slot = slot;
+        converse(&admitted, conversation, &mut editor, &cancelled)
+    })
+    .await
+    .map_err(|_| unavailable("native Rive conversation was dropped".into()))?
 }
 
 #[cfg(test)]
