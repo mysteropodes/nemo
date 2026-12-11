@@ -443,6 +443,11 @@
       "functions": 100,
       "note": "#2106 (L09-K): pinned cargo-llvm-cov 0.9.1 measured clean source 653236a0c1aa8ffd0e5b716276a25c8e8d7c5d08, MCP tree c4eebeecfa13489a1e9ef5b3356a6c9ac08008e1; 20 binaries, 266 tests passed, none failed. Artifact: reports/b8-coverage-rust/coverage.json SHA256 cc9257c8c63d051f7d241fff353eb20248f7319ba8907ddfa94e91e1cea2f8bf. Floors derived by the existing baseline builder (floorPct of the measurement). Measured 137/138 lines, 255/256 regions and 28/28 functions. Every prior file/aggregate floor, exclusion, tool and recorded provenance remains unchanged; this additive registration is not whole-crate coverage acceptance."
     },
+    "nemo-mcp/src/native_media_export_contract_rive_tests.rs": {
+      "noRegions": true,
+      "reason": "no executable regions in the coverage report",
+      "note": "#2357: new cfg(test) child of native_media_export_contract.rs, test file entry only (as native_media_export_contract_tests.rs); not measured here, no floor guessed. Every prior entry, floor, exclusion and aggregate is preserved."
+    },
     "nemo-mcp/src/native_media_export_contract_tests.rs": {
       "noRegions": true,
       "reason": "no executable regions in the coverage report",

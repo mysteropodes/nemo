@@ -1,4 +1,4 @@
-/* L09-K public v2 contract of the native SVG, Lottie and media export jobs: begin payloads, job receipt, correlation.
+/* L09-K public v2 contract of the native SVG, Lottie, Rive and media export jobs: begin payloads, job receipt, correlation.
  * Pure validation: no state, no transport. The adapters build their payloads through it and the common SDK joins it
  * through compose(); the native owner stays the only authority and repeats every rule on the pinned snapshot. */
 (function (root, factory) {
@@ -12,9 +12,15 @@
   const SVG_BEGIN = 'job.export.svg.begin', SVG_STATUS = 'job.export.svg.status', SVG_CANCEL = 'job.export.svg.cancel';
   const MEDIA_BEGIN = 'job.export.media.begin', MEDIA_STATUS = 'job.export.media.status', MEDIA_CANCEL = 'job.export.media.cancel';
   const LOTTIE_BEGIN = 'job.export.lottie.begin', LOTTIE_STATUS = 'job.export.lottie.status', LOTTIE_CANCEL = 'job.export.lottie.cancel';
-  const BEGINS = [SVG_BEGIN, MEDIA_BEGIN, LOTTIE_BEGIN];
-  const OPS = new Set([SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL, LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL]);
+  const RIVE_BEGIN = 'job.export.rive.begin', RIVE_STATUS = 'job.export.rive.status', RIVE_CANCEL = 'job.export.rive.cancel';
+  const BEGINS = [SVG_BEGIN, MEDIA_BEGIN, LOTTIE_BEGIN, RIVE_BEGIN];
+  const OPS = new Set([SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL, LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL,
+    RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL]);
   const MAX_LOTTIE_FRAMES = 1200; // MAX_OBJECT_LOTTIE_FRAMES (native_vector_export_lottie_job.rs): one file, so no receipt bound
+  const MAX_RIVE_FRAMES = 1200; // MAX_OBJECT_RIVE_FRAMES (native_vector_export_rive_job.rs): no file, so no receipt bound
+  // A Rive job's failure reasons (native_vector_export_rive_job.rs): the editor refused a call or its reply lacked what
+  // the baseline reads, the range has no Rive plan, or the bytes for the editor passed the budget.
+  const RIVE_REASONS = Object.freeze(core.REASONS.concat(['rive_editor_failed', 'rive_plan_refused', 'encoded_budget_exceeded']));
   const KINDS = ['still', 'sequence', 'video'];
   const FORMATS = ['png', 'svg'];
   // MAX_OBJECT_EXPORT_FRAMES (export_job.rs): frames of one host job. Sequences of more frames are several jobs of
@@ -61,18 +67,24 @@
     core.id(payload.outputHandle, 'outputHandle');
     copyFrames(payload.frames, MAX_JOB_FRAMES);
   }
-  // #2357: one file for the inclusive range start..end; both bounds are named. Size, frame rate and background are the pinned project's.
-  function lottieBegin(payload) {
-    core.exact(payload, ['documentSnapshotId', 'contextId', 'outputHandle', 'range'], ['includeShadowGuides'], 'Lottie begin');
+  // #2357: one inclusive range start..end of the pinned snapshot; both bounds are named.
+  function rangeBegin(payload, optional, label, max) {
+    core.exact(payload, ['documentSnapshotId', 'contextId', 'outputHandle', 'range'], optional, label);
     core.id(payload.documentSnapshotId, 'documentSnapshotId');
     if (payload.contextId !== 'scene-root') fail('contextId must be scene-root');
     core.id(payload.outputHandle, 'outputHandle');
     core.exact(payload.range, ['start', 'end'], [], 'range');
     const start = core.frame(payload.range.start, 'range.start'), end = core.frame(payload.range.end, 'range.end');
     if (end < start) fail('range.end must not precede range.start');
-    if (end - start + 1 > MAX_LOTTIE_FRAMES) fail(`a Lottie export covers at most ${MAX_LOTTIE_FRAMES} frames`);
+    if (end - start + 1 > max) fail(`a ${label.split(' ')[0]} export covers at most ${max} frames`);
+  }
+  // One file. Size, frame rate and background are the pinned project's.
+  function lottieBegin(payload) {
+    rangeBegin(payload, ['includeShadowGuides'], 'Lottie begin', MAX_LOTTIE_FRAMES);
     if (Object.prototype.hasOwnProperty.call(payload, 'includeShadowGuides') && typeof payload.includeShadowGuides !== 'boolean') fail('includeShadowGuides must be a boolean');
   }
+  // One animation built in the Rive Editor the host reaches; the wire names no endpoint, and outputHandle is opaque.
+  function riveBegin(payload) { rangeBegin(payload, [], 'Rive begin', MAX_RIVE_FRAMES); }
   // `range` members absent mean the project work area (baseline exportFrameRange: `opts.start !== undefined ? opts.start : waIn`).
   // Both present: the SVG job's invalid_range rule (start <= end). A still names its frame (start === end).
   function range(value, kind) {
@@ -122,11 +134,28 @@
     if (operation === SVG_BEGIN) return svgBegin(value);
     if (operation === MEDIA_BEGIN) return mediaBegin(value);
     if (operation === LOTTIE_BEGIN) return lottieBegin(value);
+    if (operation === RIVE_BEGIN) return riveBegin(value);
     return jobId(value, operation);
+  }
+  // #2357: a Rive job stages nothing (cleanup is never required) and its one effect is the editor, which has no
+  // rollback: success names the output handle with no file, and a failure or cancellation after the first editor call
+  // is indeterminate. Every other job keeps the shared staging invariant.
+  function riveInvariant(r) {
+    const effect = r.externalEffectDisposition, error = Object.prototype.hasOwnProperty.call(r, 'error');
+    if (r.cleanup.status !== 'not_required') throw new Error('a Rive job stages nothing, so its cleanup is not_required');
+    if (r.status === 'running') {
+      if (r.artifact !== null || effect !== 'none' || error) throw new Error('running Rive job has no artifact, error or external effect');
+    } else if (r.status === 'succeeded') {
+      if (r.progress !== 1 || r.artifact === null || r.artifact.files.length || effect !== 'committed' || error) throw new Error('successful Rive job names its output handle with no file');
+    } else if (r.artifact !== null || !['none', 'indeterminate'].includes(effect) || (r.status === 'failed') !== error) {
+      // A failure names its error; a cancellation carries none (the shared JobReceipt codes name failures only).
+      throw new Error('failed or cancelled Rive job exposes no artifact, at most an indeterminate effect, and an error only when failed');
+    }
   }
   function result(operation, value) {
     core.rejectRaw(value);
-    core.terminalInvariant(core.receipt(value));
+    if ([RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL].includes(operation)) riveInvariant(core.receipt(value, RIVE_REASONS));
+    else core.terminalInvariant(core.receipt(value));
   }
   // Responses must belong to the request owner; a job receipt pins the requested snapshot or names the requested job.
   function correlate(q, r) {
@@ -158,6 +187,6 @@
   return Object.freeze(Object.assign({
     compose, copyFrames, copySolo, KINDS, FORMATS, MAX_JOB_FRAMES, MAX_SEQUENCE_FRAMES, MAX_DIMENSION, FIXED_SPEC,
     SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL,
-    LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL, MAX_LOTTIE_FRAMES,
+    LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL, MAX_LOTTIE_FRAMES, RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL, MAX_RIVE_FRAMES, RIVE_REASONS,
   }, own));
 }));
