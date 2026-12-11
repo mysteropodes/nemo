@@ -97,3 +97,37 @@ test('the real SDK carries the three operations: revision rules, closed payloads
   const refusal = { apiVersion: 2, requestId: begin.requestId, instanceId: begin.instanceId, documentId: begin.documentId, contentRevision: 0, ok: false, error: { code: 'unavailable', message: 'host export route is not registered' } };
   assert.equal((await send(begin, refusal)).error.code, 'unavailable');
 });
+
+// Every outcome the engine job ends in, as protocol::job_receipt writes it (pinned by the native-engine test
+// every_outcome_is_pinned_as_its_wire_receipt), is a valid v2 JobReceipt and passes the wire's Lottie receipt check.
+test('every receipt the native Lottie job can produce passes the wire check', () => {
+  const outcomes = read('native-engine', 'tests', 'fixtures', 'native-vector-export-lottie', 'receipts.json');
+  assert.deepEqual(Object.keys(outcomes).sort(), ['cancel_callback_panicked', 'cancelled_before_write', 'cancelled_mid_range',
+    'foreign_manifest', 'frame_failed', 'over_budget', 'over_budget_cleanup_failed', 'publish_failed', 'publish_failed_cleanup_retried',
+    'running', 'staging_failed', 'succeeded', 'write_failed']);
+  for (const [label, receipt] of Object.entries(outcomes)) {
+    assert.ok(v.check({ $ref: '#/$defs/JobReceipt' }, receipt), label);
+    for (const operation of [BEGIN, STATUS, CANCEL]) assert.doesNotThrow(() => contract.result(operation, receipt), label);
+  }
+  // An attempted publication that did not succeed is the wire's uncontained shape: failed cleanup, indeterminate effect.
+  for (const label of ['publish_failed', 'foreign_manifest', 'publish_failed_cleanup_retried']) {
+    const { error, cleanup, externalEffectDisposition } = outcomes[label];
+    assert.deepEqual([error.code, cleanup.status, cleanup.error.code, externalEffectDisposition], ['cleanup_failed', 'failed', 'cleanup_failed', 'indeterminate'], label);
+  }
+  assert.deepEqual(outcomes.over_budget.error.details, { reason: 'encoded_budget_exceeded' });
+  // The shapes the job emitted before are refused: a cancellation with an error, a running receipt without pending
+  // cleanup, a code off the wire, and a contained failure with an indeterminate effect.
+  const { cancelled_mid_range: cancelled, running, frame_failed: failed } = outcomes;
+  for (const bad of [{ ...cancelled, error: { code: 'cancelled', message: 'object export cancelled' } },
+    { ...cancelled, error: { code: 'authority_released', message: 'object export authority released' } },
+    { ...running, cleanup: { status: 'not_required' } }, { ...failed, error: { code: 'schedule_failed', message: 'm' } },
+    { ...failed, error: { code: 'publish_failed', message: 'm' }, externalEffectDisposition: 'indeterminate' }]) {
+    assert.throws(() => contract.result(STATUS, bad), Error, JSON.stringify(bad));
+  }
+  // The Lottie reason is the Lottie receipt's alone; the Rive reasons stay the Rive receipt's.
+  assert.deepEqual(contract.LOTTIE_REASONS.slice(-1), ['encoded_budget_exceeded']);
+  assert.throws(() => contract.result(contract.SVG_STATUS, outcomes.over_budget), /not admitted/);
+  assert.throws(() => contract.result(contract.MEDIA_STATUS, outcomes.over_budget), /not admitted/);
+  const riveReason = { ...failed, error: { ...failed.error, details: { reason: 'rive_editor_failed' } } };
+  assert.throws(() => contract.result(STATUS, riveReason), /not admitted/);
+});

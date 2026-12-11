@@ -121,7 +121,8 @@ fn a_range_past_the_motion_batch_bound_is_read_in_batches_and_published_once() {
         }
         let receipt = outcome.receipt.unwrap();
         assert_eq!((receipt.status, receipt.error), (JobStatus::Running, None));
-        assert_eq!(receipt.cleanup.status, CleanupStatus::NotRequired);
+        // The wire's running receipt keeps cleanup pending: the last batch stages and settles it.
+        assert_eq!(receipt.cleanup.status, CleanupStatus::Pending);
         assert!(outcome.release.receipts.is_empty() && outcome.release.cleanup_complete);
         assert!(port.events.is_empty());
         assert_eq!(carry.read() as u32, through - start + 1);
