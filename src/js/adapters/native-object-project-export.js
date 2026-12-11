@@ -65,5 +65,81 @@
     });
   }
 
-  return Object.freeze({ run: run });
+  // #2357: one Rive animation, built by the host in the running Rive Editor, for one contiguous range of at
+  // most 1200 frames. No destination: the editor holds the result. A failed or cancelled receipt is returned
+  // for the caller to report (once an editor call went out it is `indeterminate`); only a malformed or
+  // uncorrelated receipt throws. An abort while the host holds the conversation asks the host to cancel.
+  function rive(ports, frames, onProgress, signal) {
+    var requested = Array.isArray(frames) ? frames.slice() : null;
+    return ports.enqueue(async function (pin) {
+      if (!requested || requested.length === 0 || requested.length > 1200 ||
+          !requested.every(function (frame, index) {
+            return integer(frame, 0) && frame < pin.totalFrames && frame === requested[0] + index;
+          })) throw new Error('Native object export frame range is invalid');
+      if (signal && signal.aborted) return { status: 'cancelled' };
+      var request = ports.frameRequest(requested[0], pin);
+      var solo = typeof ports.soloLayers === 'function' ? ports.soloLayers(pin) : [];
+      if (Array.isArray(solo) && solo.length) request.soloLayers = solo.slice();
+      request.frameRange = { start: requested[0], end: requested[requested.length - 1] };
+      request.format = 'rive';
+      request.destinationDirectory = '';
+      // The bytes sent to the editor: the host's own bound, the Lottie file budget.
+      request.maximumEncodedBytes = 64 * 1024 * 1024;
+      function abort() {
+        if (typeof ports.cancel !== 'function') return;
+        Promise.resolve().then(function () { return ports.cancel(request.requestId); }).catch(function () {});
+      }
+      if (signal) signal.addEventListener('abort', abort);
+      var receipt;
+      try { receipt = await ports.invoke(request); } finally { if (signal) signal.removeEventListener('abort', abort); }
+      var succeeded = receipt && receipt.status === 'succeeded';
+      if (!receipt || receipt.apiVersion !== 2 || receipt.requestId !== request.requestId ||
+          receipt.instanceId !== request.instanceId || receipt.documentId !== request.documentId ||
+          receipt.contentRevision !== request.contentRevision ||
+          receipt.documentSnapshotId !== request.documentSnapshotId ||
+          ['succeeded', 'failed', 'cancelled'].indexOf(receipt.status) < 0 ||
+          receipt.cleanupStatus !== 'not_required' || receipt.cleanupComplete !== true ||
+          !Array.isArray(receipt.artifactFiles) || receipt.artifactFiles.length !== 0 ||
+          receipt.published !== succeeded ||
+          (succeeded && (receipt.externalEffectDisposition !== 'committed' || receipt.errorCode !== null ||
+            !receipt.rive || typeof receipt.rive !== 'object'))) {
+        throw new Error('Native Rive export receipt is unconfirmed');
+      }
+      if (succeeded && onProgress) onProgress(requested.length, requested.length);
+      return receipt;
+    });
+  }
+
+  // The export surface of one project session. `session` lends its owner checks (`refusal`, `epoch`),
+  // its queue (`enqueue(epoch, action)`), the request builder and the host commands.
+  function bind(session) {
+    function frames(format, destination, requested, onProgress, signal, options) {
+      var refused = session.refusal();
+      if (refused) return Promise.reject(new Error(refused));
+      var submitted = session.epoch();
+      var ports = {
+        enqueue: function (action) { return session.enqueue(submitted, action); },
+        frameRequest: session.frameRequest, soloLayers: session.soloLayers,
+        invoke: session.invoke, cancel: session.cancel
+      };
+      return format === 'rive' ? rive(ports, requested, onProgress, signal)
+        : run(ports, destination, requested, onProgress, signal, format, options);
+    }
+    return Object.freeze({
+      png: function (destination, requested, onProgress, signal) {
+        return frames('png', destination, requested, onProgress, signal);
+      },
+      svg: function (destination, requested, onProgress, signal) {
+        return frames('svg', destination, requested, onProgress, signal);
+      },
+      lottie: function (destination, requested, signal, options) {
+        return frames('lottie', destination, requested, undefined, signal, options);
+      },
+      rive: function (requested, onProgress, signal) {
+        return frames('rive', '', requested, onProgress, signal);
+      }
+    });
+  }
+
+  return Object.freeze({ run: run, rive: rive, bind: bind });
 }));

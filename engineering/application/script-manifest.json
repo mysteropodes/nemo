@@ -98,6 +98,7 @@
     {"src":"js/adapters/export-svg-sequence.js"},
     {"src":"js/adapters/native-main-svg-export.js"},
     {"src":"js/adapters/native-main-lottie-export.js"},
+    {"src":"js/adapters/native-main-rive-export.js"},
     {"src":"js/export.js"},
     {"src":"js/render-manager.js"},
     {"src":"js/rive-export.js"},

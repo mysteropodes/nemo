@@ -3181,6 +3181,18 @@
       ]
     },
     {
+      "id": "app.native.main.rive.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-rive-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-rive-export.js"
+      ]
+    },
+    {
       "id": "app.native.opacity.preview.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

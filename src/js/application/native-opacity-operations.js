@@ -292,6 +292,7 @@
         persistenceJSON: routed('persistenceJSON',lifecycle.persistenceJSON), renderPreview: routed('renderPreview',viewport.renderPreview),
         presentPreview: routed('presentPreview',viewport.presentPreview),
         get exportSvg(){var p=objectProject();return p?p.exportSvg:undefined;},get exportLottie(){var p=objectProject();return p?p.exportLottie:undefined;},
+        get exportRive(){var p=objectProject();return p?p.exportRive:undefined;},
         exportPng: routed('exportPng',lifecycle.exportPng), releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
         historyFromUi: function (action, requestId) { var p=objectProject();return p?p.historyFromUi(action,requestId):history(action, requestId, 'ui'); }
       }), Object.freeze({ importJSON: importJSON, finishOpenAfterReveal: finishOpenAfterReveal,

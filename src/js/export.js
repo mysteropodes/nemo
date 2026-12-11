@@ -8,6 +8,8 @@ function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;ret
 // CS4/#2343: native authority is never released to the legacy writer for an export. A format with no native exporter
 // refuses (typed); the SVG and Lottie (#2357) workflows reach their legacy branch only when no native authority is present.
 function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
+// #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
+function exportNativeRive(){return window.NemoNativeMainRiveExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange});}
 // #2375: a native project's raster sequence/video frames come only from the native PNG route, which renders 1× opaque.
 function exportNativeRasterRefusal(format,scale,alpha){
   if(!exportNativeOpacity())return null;

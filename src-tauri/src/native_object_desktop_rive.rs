@@ -15,9 +15,10 @@
 //! no Rive receipt (it stages nothing); the caller gets it, `indeterminate` once a call went out.
 //!
 //! Cancellation: dropping the awaiting request (the window's request lifetime, as for a PNG
-//! sequence) raises the job's cancel signal, asked before each frame and each editor call.
+//! sequence) or the window's Cancel (`nemo_native_object_rive_cancel`) raises the job's cancel
+//! signal, asked before each frame and each editor call.
 use crate::application_mcp::ApplicationMcp;
-use crate::native_application_contract::{host_error, HostResult};
+use crate::native_application_contract::{host_error, require_main, HostResult};
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
 use crate::native_object_desktop_export::{
     receipt, with_export_consumer, AdmittedExport, ObjectExportConsumer, ObjectExportReceipt,
@@ -184,28 +185,28 @@ fn settle(
     Ok(settled)
 }
 
-/// The last Rive request and whether its conversation still runs.
-static CONVERSATION: Mutex<Option<(String, bool)>> = Mutex::new(None);
+/// The last Rive request, whether its conversation still runs, and its cancel signal.
+static CONVERSATION: Mutex<Option<(String, bool, Arc<AtomicBool>)>> = Mutex::new(None);
 
 /// The single conversation slot of one request, freed when dropped: by the driver when the export
 /// ends before the editor, or by the blocking thread once the conversation has returned.
 struct Slot;
 impl Slot {
-    fn claim(request_id: &str) -> HostResult<Self> {
+    fn claim(request_id: &str, cancelled: &Arc<AtomicBool>) -> HostResult<Self> {
         let mut slot = CONVERSATION
             .lock()
             .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?;
         match slot.as_ref() {
-            Some((_, true)) => Err(host_error(
+            Some((_, true, _)) => Err(host_error(
                 "unavailable",
                 "another native Rive export is talking to the Rive Editor",
             )),
-            Some((last, false)) if last == request_id => Err(host_error(
+            Some((last, false, _)) if last == request_id => Err(host_error(
                 "unavailable",
                 "native Rive request is already terminal",
             )),
             _ => {
-                *slot = Some((request_id.to_owned(), true));
+                *slot = Some((request_id.to_owned(), true, Arc::clone(cancelled)));
                 Ok(Self)
             }
         }
@@ -216,10 +217,30 @@ impl Drop for Slot {
         let mut slot = CONVERSATION
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        if let Some((_, active)) = slot.as_mut() {
+        if let Some((_, active, _)) = slot.as_mut() {
             *active = false;
         }
     }
+}
+
+/// Raises the cancel signal of the running Rive request `request_id`: the window's export Cancel.
+/// Answers whether that request was still running; a finished or unknown request is left alone.
+#[tauri::command]
+pub(crate) fn nemo_native_object_rive_cancel(
+    window: tauri::Window,
+    request_id: String,
+) -> HostResult<bool> {
+    require_main(&window)?;
+    let slot = CONVERSATION
+        .lock()
+        .map_err(|_| host_error("unavailable", "native Rive registry lock poisoned"))?;
+    Ok(match slot.as_ref() {
+        Some((running, true, cancelled)) if *running == request_id => {
+            cancelled.store(true, Ordering::Release);
+            true
+        }
+        _ => false,
+    })
 }
 
 /// Raises the cancel signal when the awaiting request is dropped before the export settles.
@@ -240,7 +261,7 @@ pub(super) async fn drive(
 ) -> HostResult<ObjectExportReceipt> {
     let unavailable = |message: String| host_error("unavailable", message);
     let cancelled = Arc::new(AtomicBool::new(false));
-    let slot = Slot::claim(&admitted.request.request_id)?;
+    let slot = Slot::claim(&admitted.request.request_id, &cancelled)?;
     let _lifetime = RequestLifetime(Arc::clone(&cancelled));
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let artboard_name: Arc<str> =

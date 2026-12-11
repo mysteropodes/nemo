@@ -11456,8 +11456,10 @@ window.updateCombinePanel=updateCombinePanel;
     var nativeHeld=!!(nativeAuthority&&nativeAuthority.blocksLegacy());
     var nativeExport=(fmtSel.value==='png'||fmtSel.value==='svg')&&nativeHeld;
     var nativePng=fmtSel.value==='png'&&nativeExport;
-    nativePngAbort=nativePng?new AbortController():null;if(nativePngAbort)opts.signal=nativePngAbort.signal;
-    runBtn.disabled=true;progEl.style.display='block';progEl.textContent=SM.t('exportPreparing');cancelBtn.disabled=false;cancelBtn.style.display=(nativePng||fmtSel.value==='svg'&&!nativeExport&&window.SMExport.isAvailable())?'':'none';
+    // #2357: a native Rive export can be cancelled while the host holds the Rive Editor conversation.
+    var nativeRive=fmtSel.value==='rive'&&nativeHeld;
+    nativePngAbort=nativePng||nativeRive?new AbortController():null;if(nativePngAbort)opts.signal=nativePngAbort.signal;
+    runBtn.disabled=true;progEl.style.display='block';progEl.textContent=SM.t('exportPreparing');cancelBtn.disabled=false;cancelBtn.style.display=(nativePng||nativeRive||fmtSel.value==='svg'&&!nativeExport&&window.SMExport.isAvailable())?'':'none';
     try{
       // Native PNG/SVG read a pinned Rust revision. Saving Paper frames
       // here would either be denied or create a second document writer, so
