@@ -1,0 +1,161 @@
+{
+  "cancel_callback_panicked": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "message": "export callback panicked"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "cancelled_before_editor": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.0,
+    "status": "cancelled"
+  },
+  "cancelled_mid_conversation": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "cancelled"
+  },
+  "editor_refused": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "publish_failed",
+      "details": {
+        "reason": "rive_editor_failed"
+      },
+      "message": "injected editor failure"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "editor_reply_refused": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "publish_failed",
+      "details": {
+        "reason": "rive_editor_failed"
+      },
+      "message": "Rive editor reply refused: Editor { reason: \"the editor reply names no created id\" }"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "frame_failed": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "message": "injected witness failure"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.45,
+    "status": "failed"
+  },
+  "over_budget_before_editor": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "details": {
+        "reason": "encoded_budget_exceeded"
+      },
+      "message": "RIVE editor byte budget exceeded"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "over_budget_mid_conversation": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "details": {
+        "reason": "encoded_budget_exceeded"
+      },
+      "message": "RIVE editor byte budget exceeded"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "running": {
+    "artifact": null,
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.225,
+    "status": "running"
+  },
+  "succeeded": {
+    "artifact": {
+      "files": [],
+      "target": "rive-editor/local"
+    },
+    "cleanup": {
+      "status": "not_required"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "committed",
+    "jobId": "native-object-rive-export-1",
+    "pinnedRevision": 0,
+    "progress": 1.0,
+    "status": "succeeded"
+  }
+}

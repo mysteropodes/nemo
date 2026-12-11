@@ -153,7 +153,8 @@ struct Run<'a> {
     work_active: bool,
 }
 impl Run<'_> {
-    /// Settles the live frame and ends the job; `touched` says whether an editor call went out.
+    /// Settles the live frame and ends the job; `touched` says whether an editor call went out. Every
+    /// code and reason is one the v2 wire admits for a Rive receipt.
     fn end(
         mut self,
         status: JobStatus,
@@ -176,7 +177,8 @@ impl Run<'_> {
         let mut job_error = JobError::new(code, error);
         job_error.details = reason.map(|reason| json!({ "reason": reason }));
         self.receipt.status = status;
-        self.receipt.error = Some(job_error);
+        // The wire's cancelled receipt carries no error (the shared JobReceipt codes name failures only).
+        self.receipt.error = (status == JobStatus::Failed).then_some(job_error);
         if touched {
             self.receipt.external_effect_disposition = ExternalEffectDisposition::Indeterminate;
         }
@@ -422,7 +424,8 @@ pub fn export_object_rive(
                 run.receipt.external_effect_disposition = ExternalEffectDisposition::Committed;
                 run.release(Some(reply))
             }
-            Err(error) => run.end(failed, "schedule_failed", error.to_string(), None, true),
+            // The editor holds the animation, but the last frame's work could not be settled.
+            Err(error) => run.end(failed, "frame_failed", error.to_string(), None, true),
         },
         (Err(_), Some(Stop::Cancelled)) => {
             let error = "object export cancelled".into();

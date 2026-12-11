@@ -100,10 +100,10 @@ test('the real SDK carries the three operations: revision rules, closed payloads
   const refused = { ...running, status: 'failed', error: { code: 'publish_failed', message: 'injected editor failure', details: { reason: 'rive_editor_failed' } }, externalEffectDisposition: 'indeterminate' };
   assert.ok(v.check({ $ref: '#/$defs/JobReceipt' }, refused));
   assert.deepEqual((await send(begin, { ...example.response, result: refused })).result.error.details, { reason: 'rive_editor_failed' });
-  // The Rive reasons are job-failure reasons only: a pre-staging refusal never carries them.
-  const core = require('../src/js/adapters/native-media-export-core.js');
-  assert.deepEqual([...core.JOB_REASONS], ['rive_editor_failed', 'rive_plan_refused']);
-  assert.throws(() => core.error({ code: 'unavailable', message: 'm', details: { reason: 'rive_editor_failed' } }, core.commonErrors, 'x'), /not admitted/);
+  // The Rive reasons belong to Rive receipts only: a Lottie receipt carrying one is refused, as before.
+  assert.deepEqual(contract.RIVE_REASONS.slice(-3), ['rive_editor_failed', 'rive_plan_refused', 'encoded_budget_exceeded']);
+  const lottieFailed = { ...refused, cleanup: { status: 'complete' }, externalEffectDisposition: 'none' };
+  assert.throws(() => contract.result(contract.LOTTIE_STATUS, lottieFailed), /not admitted/);
   const cancelled = { ...running, status: 'cancelled', externalEffectDisposition: 'indeterminate' };
   assert.equal((await send(status, { ...example.response, requestId: status.requestId, result: { ...cancelled, jobId: running.jobId } })).result.status, 'cancelled');
   // The staging receipt shapes of the other jobs are not Rive receipts, and a Rive success never names a file.
@@ -115,4 +115,16 @@ test('the real SDK carries the three operations: revision rules, closed payloads
   // Until the host registers the route, the typed refusal is what every caller receives.
   const refusal = { apiVersion: 2, requestId: begin.requestId, instanceId: begin.instanceId, documentId: begin.documentId, contentRevision: 0, ok: false, error: { code: 'unavailable', message: 'host export route is not registered' } };
   assert.equal((await send(begin, refusal)).error.code, 'unavailable');
+});
+
+// Every outcome the engine job ends in, as protocol::job_receipt writes it (pinned by the native-engine test
+// every_outcome_is_pinned_as_its_wire_receipt), is a valid v2 JobReceipt and passes the wire's Rive receipt check.
+test('every receipt the native Rive job can produce passes the wire check', () => {
+  const outcomes = read('native-engine', 'tests', 'fixtures', 'native-vector-export-rive', 'receipts.json');
+  assert.deepEqual(Object.keys(outcomes).sort(), ['cancel_callback_panicked', 'cancelled_before_editor', 'cancelled_mid_conversation',
+    'editor_refused', 'editor_reply_refused', 'frame_failed', 'over_budget_before_editor', 'over_budget_mid_conversation', 'running', 'succeeded']);
+  for (const [label, receipt] of Object.entries(outcomes)) {
+    assert.ok(v.check({ $ref: '#/$defs/JobReceipt' }, receipt), label);
+    for (const operation of [BEGIN, STATUS, CANCEL]) assert.doesNotThrow(() => contract.result(operation, receipt), label);
+  }
 });

@@ -164,14 +164,15 @@ fn held_static() -> (NativeObjectHistory, Editor, ObjectRiveExportRequest) {
     };
     (owner, editor, request)
 }
-/// Status, error code, error details and external effect of an ended job.
+/// Status, error code (empty when none), error details and external effect of an ended job.
 fn ended(outcome: &ObjectRiveExportOutcome) -> (JobStatus, &'static str, Value, Effect) {
     let receipt = job(outcome);
-    let error = receipt.error.unwrap();
-    let details = error.details.unwrap_or(Value::Null);
+    let (code, details) = receipt.error.map_or(("", Value::Null), |error| {
+        (error.code, error.details.unwrap_or(Value::Null))
+    });
     (
         receipt.status,
-        error.code,
+        code,
         details,
         receipt.external_effect_disposition,
     )
@@ -263,7 +264,7 @@ fn an_editor_failure_mid_run_is_a_typed_indeterminate_failure() {
 /// conversation there and, like a failure, leaves an indeterminate effect.
 #[test]
 fn a_cancel_stops_before_the_next_frame_or_editor_call() {
-    let cancelled = |effect| (JobStatus::Cancelled, "cancelled", Value::Null, effect);
+    let cancelled = |effect| (JobStatus::Cancelled, "", Value::Null, effect);
     let (owner, mut editor, request) = held_static();
     let outcome = batched(&owner, &mut editor, request, 1200, || true);
     assert_eq!(
@@ -392,6 +393,97 @@ fn every_call_argument_matches_the_one_shot_plan_and_driver() {
     for (k, (job_call, direct)) in editor.calls.iter().zip(&one_shot.1).enumerate() {
         assert!(job_call == direct, "call {k}: {job_call:?} != {direct:?}");
     }
+}
+
+/// Every outcome the job ends in, as the v2 wire carries it (`protocol::job_receipt`), pinned in
+/// `fixtures/native-vector-export-rive/receipts.json`, which the Node contract test feeds through the wire's
+/// receipt check. `NEMO_WRITE_RIVE_RECEIPTS=1` rewrites the fixture.
+#[test]
+fn every_outcome_is_pinned_as_its_wire_receipt() {
+    let sent = {
+        let (owner, mut editor, request) = held_static();
+        batched(&owner, &mut editor, request, 1200, || false);
+        editor
+            .calls
+            .iter()
+            .map(|(t, a)| t.len() + a.to_string().len())
+            .collect::<Vec<_>>()
+    };
+    let panicking = |asks: &mut u32| {
+        *asks += 1;
+        assert!(*asks != 7, "injected cancel panic");
+        false
+    };
+    let mut out = serde_json::Map::new();
+    for label in [
+        "running",
+        "succeeded",
+        "editor_refused",
+        "editor_reply_refused",
+        "over_budget_before_editor",
+        "over_budget_mid_conversation",
+        "cancelled_before_editor",
+        "cancelled_mid_conversation",
+        "cancel_callback_panicked",
+        "frame_failed",
+    ] {
+        let (owner, mut editor, mut request) = held_static();
+        let snapshot = owner.acquire_snapshot(0).unwrap();
+        let mut asks = 0;
+        let mut cancelled = |_: &mut u32| false;
+        let mut cancel: &mut dyn FnMut(&mut u32) -> bool = &mut cancelled;
+        let (mut always, mut seventh, mut panics) = (
+            |_: &mut u32| true,
+            |a: &mut u32| {
+                *a += 1;
+                *a == 7
+            },
+            panicking,
+        );
+        match label {
+            "running" => request.through = request.host.pins.frame,
+            "editor_refused" => editor.fail_at = Some(3),
+            "editor_reply_refused" => editor.replies[0] = json!({"artboards":[]}),
+            "over_budget_before_editor" => request.host.maximum_encoded_bytes = 1,
+            "over_budget_mid_conversation" => {
+                request.host.maximum_encoded_bytes = sent[0] + sent[1]
+            }
+            "cancelled_before_editor" => cancel = &mut always,
+            "cancelled_mid_conversation" => cancel = &mut seventh,
+            "cancel_callback_panicked" => cancel = &mut panics,
+            _ => {}
+        }
+        let outcome = export_object_rive(
+            &owner,
+            &mut FrameScheduler::new(),
+            &mut editor,
+            request,
+            &mut RiveCarry::default(),
+            |frame| match (label, frame) {
+                ("frame_failed", 2) => Err("injected witness failure".to_owned()),
+                _ => Ok(witness(&snapshot, frame)),
+            },
+            || cancel(&mut asks),
+        );
+        let mut receipt = crate::protocol::job_receipt(&job(&outcome));
+        // The document id is process-unique; the pinned receipt names one fixed snapshot.
+        assert_eq!(receipt["documentSnapshotId"], snapshot.snapshot_id());
+        receipt["documentSnapshotId"] = json!("native-object:native-document-1:0");
+        out.insert(label.into(), receipt);
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/native-vector-export-rive/receipts.json"
+    );
+    let written = serde_json::to_string_pretty(&Value::Object(out)).unwrap() + "\n";
+    if std::env::var_os("NEMO_WRITE_RIVE_RECEIPTS").is_some() {
+        std::fs::write(path, &written).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        written,
+        "the pinned wire receipts"
+    );
 }
 
 #[path = "native_vector_export_rive_job_batches.rs"]
