@@ -36,12 +36,13 @@ use tauri::Manager;
 const OBJECT_LOTTIE_FILE_NAME: &str = "animation.json";
 
 impl ObjectExportFormat {
-    /// A Lottie file holds every drawing of its range; a PNG or SVG budget is one frame's.
+    /// A Lottie file holds every drawing of its range, and a Rive budget bounds every byte sent to
+    /// the editor; a PNG or SVG budget is one frame's.
     pub(super) fn maximum_bytes(self) -> usize {
-        if self == Self::Lottie {
-            NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES
-        } else {
-            MAX_PNG_BYTES
+        match self {
+            Self::Lottie => NativeObjectHost::MAX_LOTTIE_EXPORT_BYTES,
+            Self::Rive => NativeObjectHost::MAX_RIVE_EXPORT_BYTES,
+            Self::Png | Self::Svg => MAX_PNG_BYTES,
         }
     }
 }

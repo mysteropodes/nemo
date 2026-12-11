@@ -33,7 +33,8 @@ impl ObjectExportSession {
             && matches!(self.reconciliation.receipts.as_slice(), [receipt]
                 if receipt.status == JobStatus::Succeeded
                 && receipt.external_effect_disposition == ExternalEffectDisposition::Committed
-                && receipt.cleanup.status == CleanupStatus::Complete
+                // A Rive export stages nothing: its committed receipt needs no cleanup (#2357).
+                && matches!(receipt.cleanup.status, CleanupStatus::Complete | CleanupStatus::NotRequired)
                 && receipt.cleanup.error.is_none()
                 && receipt.error.is_none()
                 && receipt.artifact.is_some())
@@ -164,7 +165,10 @@ impl NativeObjectHost {
         }
         // #2371: the Solo view of this export holds while its packets, joins and media preflight are built, so a layer the
         // Solo view shows is exported even when its eye is off, and a non-soloed effect, matte or mask layer does not apply.
-        let _solo_view = native_engine::object_frame_packet::solo_view::enter(expected.context_id, &self.preview.export_solo);
+        let _solo_view = native_engine::object_frame_packet::solo_view::enter(
+            expected.context_id,
+            &self.preview.export_solo,
+        );
         // T12: every drawn video is preflighted (typed MissingLink) before
         // staging; its decoded frames are released once the witnesses are gone.
         let mut decoder = crate::native_dispatch::video::video_decoder();
@@ -362,6 +366,8 @@ impl NativeObjectHost {
 
 #[path = "native_object_lottie_export.rs"]
 mod lottie;
+#[path = "native_object_rive_export.rs"]
+mod rive;
 
 #[cfg(test)]
 #[path = "native_object_svg_export_tests.rs"]

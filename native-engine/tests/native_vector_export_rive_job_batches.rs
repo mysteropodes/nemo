@@ -4,7 +4,7 @@ use super::super::{
     export_object_rive, ObjectRiveExportOutcome, ObjectRiveExportRequest, RiveCarry,
 };
 use super::{job, owner, request, selector, Editor};
-use crate::export_job::{JobStatus, MAX_OBJECT_EXPORT_FRAMES};
+use crate::export_job::{export_pinned_object_rive, JobStatus, MAX_OBJECT_EXPORT_FRAMES};
 use crate::history::NativeObjectHistory;
 use crate::object_expression_runtime::{
     finalize_object_motion_frame_effects_for_owner,
@@ -199,4 +199,31 @@ fn a_batch_with_unfinalized_motion_is_read_after_finalization() {
         );
         assert_eq!(host.editor.calls.is_empty(), through < 39);
     }
+}
+
+/// The pinned entry reads the frame rate and background from the snapshot (none stored here, so the
+/// Lottie job's defaults) and holds the same conversation as the job given them.
+#[test]
+fn the_pinned_entry_reads_the_rate_and_background_of_the_snapshot() {
+    let owner = owner(&held(None));
+    let snapshot = owner.acquire_snapshot(0).unwrap();
+    let request = held_request(&snapshot, 9);
+    let mut given = Host::default();
+    let expected = given.read(&owner, &snapshot, request.clone(), 9);
+    let mut pinned = Host::default();
+    let control = &mut pinned.control;
+    let outcome = export_pinned_object_rive(
+        &owner,
+        &mut pinned.scheduler,
+        &mut pinned.editor,
+        request.host.clone(),
+        (9, 9),
+        request.artboard_name.clone(),
+        &mut pinned.carry,
+        |frame| exposed(&owner, &snapshot, control, frame),
+        || false,
+    );
+    assert_eq!(job(&outcome).status, JobStatus::Succeeded);
+    assert_eq!(outcome.editor_reply, expected.editor_reply);
+    assert!(!pinned.editor.calls.is_empty() && pinned.editor.calls == given.editor.calls);
 }
