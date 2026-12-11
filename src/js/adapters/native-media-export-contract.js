@@ -147,8 +147,9 @@
       if (r.artifact !== null || effect !== 'none' || error) throw new Error('running Rive job has no artifact, error or external effect');
     } else if (r.status === 'succeeded') {
       if (r.progress !== 1 || r.artifact === null || r.artifact.files.length || effect !== 'committed' || error) throw new Error('successful Rive job names its output handle with no file');
-    } else if (r.artifact !== null || !['none', 'indeterminate'].includes(effect) || (r.status === 'failed' && !error)) {
-      throw new Error('failed or cancelled Rive job exposes no artifact and at most an indeterminate effect');
+    } else if (r.artifact !== null || !['none', 'indeterminate'].includes(effect) || (r.status === 'failed') !== error) {
+      // A failure names its error; a cancellation carries none (the shared JobReceipt codes name failures only).
+      throw new Error('failed or cancelled Rive job exposes no artifact, at most an indeterminate effect, and an error only when failed');
     }
   }
   function result(operation, value) {

@@ -108,7 +108,8 @@ test('the real SDK carries the three operations: revision rules, closed payloads
   assert.equal((await send(status, { ...example.response, requestId: status.requestId, result: { ...cancelled, jobId: running.jobId } })).result.status, 'cancelled');
   // The staging receipt shapes of the other jobs are not Rive receipts, and a Rive success never names a file.
   for (const bad of [{ ...running, cleanup: { status: 'pending' } }, { ...done, artifact: { target: 'output/fixture', files: ['a.riv'] } },
-    { ...done, cleanup: { status: 'complete' } }, { ...refused, error: undefined }, { ...cancelled, externalEffectDisposition: 'committed' }]) {
+    { ...done, cleanup: { status: 'complete' } }, { ...refused, error: undefined }, { ...cancelled, externalEffectDisposition: 'committed' },
+    { ...cancelled, error: { code: 'frame_failed', message: 'cancelled' } }]) {
     const result = JSON.parse(JSON.stringify(bad));
     await assert.rejects(() => send(begin, { ...example.response, result }), Error, JSON.stringify(bad));
   }
