@@ -43,9 +43,6 @@
     ]],
     ['script', 'script-', [
       'openFile', 'api'
-    ]],
-    ['plugin', 'plugin-', [
-      'openFile', 'loadArchive', 'loadFiles'
     ]]
   ]);
   var LEGACY_VISIBILITY_FALLBACK = Object.freeze(['toggleLayerVis']);

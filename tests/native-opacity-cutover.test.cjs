@@ -3357,6 +3357,7 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
     showToast(message) { toasts.push(message); },
   };
   desktop.window = desktop;
+  const pluginEntries = { ...desktop.SMPlugin };
   vm.runInNewContext(source, desktop, { filename: 'opacity-bootstrap-desktop.js' });
   assert.deepEqual(events.slice(0, 2), [['create'], ['guard-install']], 'guard installs before any authority activation');
   assert.strictEqual(desktop.SMEngineBridge.nativeEditGuard, desktop.SMNativeEditGuard);
@@ -3408,16 +3409,15 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
   // CS8-SDK (#2354): run is no longer a legacy writer; without a native object document it refuses.
   assert.deepEqual(desktop.SMScript.run('nemo.layer(0).set("opacity", [99])'), { ok: false, error: 'Scripts run on an open native document only.', log: [] });
   assert.equal(desktop.SMScript.openFile(), false);
-  assert.equal(desktop.SMPlugin.openFile(), false);
-  assert.equal(desktop.SMPlugin.loadArchive({}), false);
-  assert.equal(desktop.SMPlugin.loadFiles({}), false);
+  // CS8-SDK I34: the plugin host is no longer a legacy writer. Its entries stay unwrapped; nemo-plugin.js gates
+  // mounting on the native facade and an open native document (tests/plugin-native-entry.test.cjs).
+  for (const name of ['openFile', 'loadArchive', 'loadFiles']) assert.strictEqual(desktop.SMPlugin[name], pluginEntries[name], name);
   assert.equal(desktop.SM.setSafetyZones(99), false);
   assert.equal(desktop.SMMotion.setLayerValue(0, 'opacity', [99]), false);
   assert.equal(JSON.stringify(serializedDocument), documentBytes, 'serialized document bytes remain unchanged');
   assert.equal(JSON.stringify(paperProject), paperBytes, 'Paper project bytes remain unchanged');
   assert.equal(delayedScript, null); assert.equal(delayedPlugin, null); assert.equal(delayedArchive, null);
   assert.deepEqual(deniedEntries, ['script-api', 'script-openFile',
-    'plugin-openFile', 'plugin-loadArchive', 'plugin-loadFiles',
     'timeline-setSafetyZones', 'motion-setLayerValue']);
 
   // CS4/#2343: the desktop host admits no implicit legacy write in either phase.
@@ -3427,9 +3427,6 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
   assert.equal(desktop.SMScript.api(), false);
   assert.deepEqual(desktop.SMScript.run('retained timer setup'), { ok: false, error: 'Scripts run on an open native document only.', log: [] });
   assert.equal(desktop.SMScript.openFile(), false);
-  assert.equal(desktop.SMPlugin.openFile(), false);
-  assert.equal(desktop.SMPlugin.loadArchive({}), false);
-  assert.equal(desktop.SMPlugin.loadFiles({}), false);
   assert.equal(desktop.SM.setSafetyZones(99), false);
   assert.equal(desktop.SMMotion.setLayerValue(0, 'opacity', [99]), false);
   assert.equal(delayedScript, null); assert.equal(delayedPlugin, null); assert.equal(delayedArchive, null);

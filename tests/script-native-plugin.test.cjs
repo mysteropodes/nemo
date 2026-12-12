@@ -141,7 +141,7 @@ test('on a native host a mounted plugin gets the native facade through the bridg
   assert.deepEqual(f.sent,[['rename','a','Bridged']],'closing the panel discards the tick still open');
   assert.equal(h.ctx.SMPlugin.openCount(),0);assert.throws(()=>nemo.layerCount,/is closed/);assert.deepEqual(h.calls,[]);
   const missing=host({__TAURI__:{core:{}}});
-  assert.throws(()=>missing.ctx.SMPlugin.hostApi('p1',()=>{missing.calls.push('legacy');return {};}),/module natif/);assert.deepEqual(missing.calls,[],'a native host without the module fails closed');
+  assert.throws(()=>missing.ctx.SMPlugin.hostApi('p1',()=>{missing.calls.push('legacy');return {};}),/native script module/);assert.deepEqual(missing.calls,[],'a native host without the module fails closed');
 });
 
 test('only a host with no native model falls back to the legacy builder, with close and setTitle attached',()=>{
@@ -162,4 +162,12 @@ test('the plugin rows are bound host rows and the legacy script API is not hande
   for(const row of ['closeAll','openCount','setTitle']){const r=Api.ROUTES.find(x=>x.row==='sdk:nemo-plugin.'+row);assert.equal(r.kind,'host');assert.equal(r.bound,true,row);}
   const h=host({__TAURI__:{core:{}},NemoScriptNativeApi:Api,NemoScriptNativePlugin:Plugin});
   for(const name of ['closeAll','openCount','setTitle'])assert.equal(typeof h.ctx.SMPlugin[name],'function',name);
+});
+
+test('ready() is true only with an open, active native document: the host and the app menu ask it before mounting (I34)',()=>{
+  assert.equal(Plugin.ready(fixture().root),true);
+  const none=fixture();none.root.NemoNativeObjectProject={desktop:()=>null};assert.equal(Plugin.ready(none.root),false);
+  const idle=fixture({isActive:()=>false});assert.equal(Plugin.ready(idle.root),false);
+  assert.equal(Plugin.ready({NemoNativeObjectProject:{desktop(){throw new Error('x');}}}),false);
+  assert.equal(Plugin.ready({}),false);
 });
