@@ -1,13 +1,13 @@
 'use strict';
 // U04 (#2370): the real app menu (timeline.js initAppMenu) against its declared desktop targets (app-menu-targets.js).
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const Targets=require('../src/js/application/app-menu-targets.js');
+const Targets=require('../src/js/application/app-menu-targets.js'),Plugin=require('../src/js/application/script-native-plugin.js');
 const timeline=fs.readFileSync(path.join(__dirname,'../src/js/timeline.js'),'utf8');
 function source(name){const start=timeline.indexOf('function '+name+'(');assert.ok(start>=0,name);let at=timeline.indexOf('{',start),depth=1,end=at+1;
   while(depth){if(timeline[end]==='{')depth++;if(timeline[end]==='}')depth--;end++;}return timeline.slice(start,end);}
 
 // Builds the menu once with every target recorded; returns the items as shown and what each click reached.
-function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacade=false,documentOpen=true,frozen3d=true}={}){
+function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacade=false,documentOpen=true,documentActive=documentOpen,frozen3d=true}={}){
   const clicked=[],calls=[],notices=[],menus=[],listeners={};
   const el=(id)=>({id,click(){clicked.push(id);},addEventListener(k,f){listeners[id+':'+k]=f;},getBoundingClientRect:()=>({left:0,bottom:0}),classList:{toggle(){}}});
   const call=(name)=>()=>calls.push(name);
@@ -17,11 +17,11 @@ function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacad
     SMScript:{openFile:call('SMScript.openFile')},SMPlugin:{openFile:call('SMPlugin.openFile')},SMSecondViewer:{open:call('SMSecondViewer.open')},
     SMSvgImport:{openFile:call('SMSvgImport.openFile')},SMRenderManager:{open:call('SMRenderManager.open')},
     SMKitsu:{getCurrentShot:()=>kitsu?{projectName:'P',shotName:'S'}:null},SM_FROZEN_IN_DEV:{import3d:frozen3d},
-    NemoNativeObjectProject:{desktop:()=>({blocksLegacy:()=>documentOpen})}};
+    NemoNativeObjectProject:{desktop:()=>({blocksLegacy:()=>documentOpen,isActive:()=>documentActive})}};
   if(desktop)win.__TAURI__={core:{}};
   if(targets)win.NemoAppMenuTargets=Targets;
   if(scriptApi)win.NemoScriptNativeApi={};
-  if(pluginFacade){win.NemoScriptNativeApi={};win.NemoScriptNativePlugin={};}
+  if(pluginFacade){win.NemoScriptNativeApi={};win.NemoScriptNativePlugin=Plugin;}
   win.window=win;
   win.document={readyState:'complete',getElementById:el,querySelector:()=>null,addEventListener(){}};
   const ctx=vm.createContext(win);
@@ -68,13 +68,16 @@ test('the Plugins entry is native with the plugin facade and an open native docu
   const ready=menu({pluginFacade:true}),p=actions(ready.items).find((i)=>i.id==='ctx-nemo-plugin');
   p.action();assert.deepEqual(ready.calls,['SMPlugin.openFile'],'the plugin host mounts; the panel reaches the document through the facade');
   assert.deepEqual(ready.notices,[]);
-  assert.deepEqual(Targets.target({NemoScriptNativeApi:{},NemoScriptNativePlugin:{},NemoNativeObjectProject:{desktop:()=>({blocksLegacy:()=>true})}},'ctx-nemo-plugin'),{kind:'native'});
+  assert.deepEqual(Targets.target({NemoScriptNativeApi:{},NemoScriptNativePlugin:Plugin,NemoNativeObjectProject:{desktop:()=>({blocksLegacy:()=>true,isActive:()=>true})}},'ctx-nemo-plugin'),{kind:'native'});
+  // The host's own predicate: a document that blocks legacy writes but is not active yet cannot mount a plugin, so the menu refuses too.
+  const inactive=menu({pluginFacade:true,documentActive:false}),i=actions(inactive.items).find((x)=>x.id==='ctx-nemo-plugin');
+  i.action();assert.deepEqual(inactive.calls,[]);assert.deepEqual(inactive.notices,['Open or create a native project first.']);
   const closed=menu({pluginFacade:true,documentOpen:false}),c=actions(closed.items).find((i)=>i.id==='ctx-nemo-plugin');
   c.action();assert.deepEqual(closed.calls,[]);assert.deepEqual(closed.notices,['Open or create a native project first.']);
   const apiOnly=menu({scriptApi:true}),a=actions(apiOnly.items).find((i)=>i.id==='ctx-nemo-plugin');
   a.action();assert.deepEqual(apiOnly.calls,[],'the script API without the plugin facade is not enough');
   assert.deepEqual(apiOnly.notices,['Plugins are unavailable in native Nemo.']);
-  for(const root of [{},{NemoScriptNativePlugin:{}},{NemoScriptNativePlugin:{},NemoScriptNativeApi:{},NemoNativeObjectProject:{desktop(){throw new Error('x');}}}])
+  for(const root of [{},{NemoScriptNativePlugin:Plugin},{NemoScriptNativePlugin:{},NemoScriptNativeApi:{}},{NemoScriptNativePlugin:Plugin,NemoScriptNativeApi:{},NemoNativeObjectProject:{desktop(){throw new Error('x');}}}])
     assert.equal(Targets.target(root,'ctx-nemo-plugin').kind,'unavailable');
 });
 

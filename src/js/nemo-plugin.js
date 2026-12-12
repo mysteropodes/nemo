@@ -122,6 +122,14 @@
     ].join('\n');
   }
 
+  // A sentence is its own SM.t key (rows in adapters/i18n-native-ui.js); without the tables it stays the English given here.
+  var NO_MODULE = 'Plugins require the native script module (not loaded).';
+  var NO_DOCUMENT = 'Plugins run on an open native document only.';
+  function translate(sentence) {
+    try { return typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t(sentence) : sentence; }
+    catch (_) { return sentence; }
+  }
+
   function isOpen(id) { return _open.some(function (p) { return p.id === id; }); }
   function setTitle(id, t) { _open.forEach(function (p) { if (p.id === id) p.title.textContent = t; }); }
   // The `nemo` object of one plugin panel. A native host (a Tauri shell or an open native document) never reaches state.layers: it gets the
@@ -130,7 +138,7 @@
     var control = { close: function () { closeById(id); }, setTitle: function (t) { setTitle(id, t); } };
     var Api = window.NemoScriptNativeApi, Plug = window.NemoScriptNativePlugin;
     if (window.__TAURI__ || (Api && Api.owns(window))) {
-      if (!Plug) throw new Error('Les plugins exigent le module natif des scripts (non chargé).');
+      if (!Plug) throw new Error(translate(NO_MODULE));
       return Plug.create(window, { isOpen: isOpen }).api(id, control);
     }
     if (typeof legacyApi !== 'function') throw new Error('Pas d\'API de script pour ce plugin.');
@@ -144,8 +152,8 @@
   function nativeRefusal() {
     var Api = window.NemoScriptNativeApi, Plug = window.NemoScriptNativePlugin;
     if (!(window.__TAURI__ || (Api && Api.owns(window)))) return null;
-    if (!Plug || !Api) return 'Les plugins exigent le module natif des scripts (non chargé).';
-    if (typeof Plug.ready !== 'function' || !Plug.ready(window)) return 'Plugins run on an open native document only.';
+    if (!Plug || !Api) return translate(NO_MODULE);
+    if (typeof Plug.ready !== 'function' || !Plug.ready(window)) return translate(NO_DOCUMENT);
     return null;
   }
 

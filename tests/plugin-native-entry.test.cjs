@@ -4,7 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const Api=require('../src/js/application/script-native-api.js'),Plugin=require('../src/js/application/script-native-plugin.js');
 const Operations=require('../src/js/application/native-opacity-operations.js'),Viewport=require('../src/js/application/native-opacity-viewport.js');
-const Surface=require('../src/js/adapters/native-opacity-legacy-surface.js');
+const Surface=require('../src/js/adapters/native-opacity-legacy-surface.js'),Controls=require('../src/js/adapters/i18n-native-ui.js');
 const PLUGIN_SOURCE=fs.readFileSync(path.join(__dirname,'../src/js/nemo-plugin.js'),'utf8');
 const turn=()=>new Promise(r=>setImmediate(r));
 const enc=s=>new TextEncoder().encode(s);
@@ -95,13 +95,13 @@ test('openFile shows the package picker on an open native document and refuses b
   assert.equal(none.ctx.SMPlugin.openFile(),false);assert.equal(none.dom.inputs.length,0);
   assert.deepEqual(none.toasts,['Plugins run on an open native document only.']);
   const noFacade=desktop({facade:false});
-  assert.equal(noFacade.ctx.SMPlugin.openFile(),false);assert.equal(noFacade.dom.inputs.length,0);assert.match(noFacade.toasts[0],/module natif/);
+  assert.equal(noFacade.ctx.SMPlugin.openFile(),false);assert.equal(noFacade.dom.inputs.length,0);assert.match(noFacade.toasts[0],/native script module/);
 });
 
 test('without an open native document or the facade, nothing mounts and nothing is written',async()=>{
   for(const opts of [{documentOpen:false},{facade:false}]){
     const d=desktop(opts);
-    assert.throws(()=>d.ctx.SMPlugin.loadFiles(PACKAGE),opts.facade===false?/module natif/:/open native document only/);
+    assert.throws(()=>d.ctx.SMPlugin.loadFiles(PACKAGE),opts.facade===false?/native script module/:/open native document only/);
     await assert.rejects(d.ctx.SMPlugin.loadArchive(storedZip(PACKAGE)));
     assert.equal(d.ctx.SMPlugin.openCount(),0);assert.equal(d.dom.frames.length,0);assert.deepEqual(d.sent,[]);assert.deepEqual(d.legacy,[]);
   }
@@ -122,4 +122,13 @@ test('a plugin calling a member with no native operation gets a typed unavailabl
   assert.deepEqual(d.sent,[]);assert.deepEqual(d.legacy,[],'no fallback to the legacy builder');
   nemo.layer('B').name='Still works';await turn();
   assert.deepEqual(d.sent,[['rename','b','Still works']]);
+});
+
+test('the refusals go through SM.t: the English sentence is the key and stays the fallback',()=>{
+  const fr=desktop({documentOpen:false});fr.ctx.SM.t=k=>Controls.fr[k]||k;
+  assert.equal(fr.ctx.SMPlugin.openFile(),false);assert.deepEqual(fr.toasts,['Les plugins ne fonctionnent que sur un document natif ouvert.']);
+  const mod=desktop({facade:false});mod.ctx.SM.t=k=>Controls.fr[k]||k;
+  assert.throws(()=>mod.ctx.SMPlugin.loadFiles(PACKAGE),/module natif des scripts/);
+  const bare=desktop({documentOpen:false});delete bare.ctx.SM.t;
+  assert.throws(()=>bare.ctx.SMPlugin.loadFiles(PACKAGE),/^Error: Plugins run on an open native document only\.$/);
 });

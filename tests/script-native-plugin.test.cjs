@@ -141,7 +141,7 @@ test('on a native host a mounted plugin gets the native facade through the bridg
   assert.deepEqual(f.sent,[['rename','a','Bridged']],'closing the panel discards the tick still open');
   assert.equal(h.ctx.SMPlugin.openCount(),0);assert.throws(()=>nemo.layerCount,/is closed/);assert.deepEqual(h.calls,[]);
   const missing=host({__TAURI__:{core:{}}});
-  assert.throws(()=>missing.ctx.SMPlugin.hostApi('p1',()=>{missing.calls.push('legacy');return {};}),/module natif/);assert.deepEqual(missing.calls,[],'a native host without the module fails closed');
+  assert.throws(()=>missing.ctx.SMPlugin.hostApi('p1',()=>{missing.calls.push('legacy');return {};}),/native script module/);assert.deepEqual(missing.calls,[],'a native host without the module fails closed');
 });
 
 test('only a host with no native model falls back to the legacy builder, with close and setTitle attached',()=>{

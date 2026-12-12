@@ -30,9 +30,11 @@
     'ctx-nemo-script':function(root){return root.NemoScriptNativeApi?NATIVE:off('Scripts are unavailable in native Nemo.');},
     // The plugin bridge is the native facade over the script API on a native host (script-native-plugin.js, #2354 I34): the panel reaches the
     // document only through it, and nemo-plugin.js refuses to mount without it or without an open native document.
+    // Same predicate as the host (NemoScriptNativePlugin.ready: an open and active native document), so the menu and nemo-plugin.js agree.
     'ctx-nemo-plugin':function(root){
-      if(!root.NemoScriptNativePlugin||!root.NemoScriptNativeApi)return off('Plugins are unavailable in native Nemo.');
-      return nativeDocument(root)?NATIVE:off(NO_DOCUMENT);
+      var plug=root.NemoScriptNativePlugin;
+      if(!plug||!root.NemoScriptNativeApi||typeof plug.ready!=='function')return off('Plugins are unavailable in native Nemo.');
+      try{return plug.ready(root)?NATIVE:off(NO_DOCUMENT);}catch(_){return off(NO_DOCUMENT);}
     },
     // second-viewer.js renders SMEngineBridge.buildSceneJsonForFrame, the JavaScript scene evaluator.
     'ctx-new-view':off('A second viewer is unavailable in native Nemo.'),
