@@ -364,15 +364,10 @@
         "script": [
           "openFile",
           "api"
-        ],
-        "plugin": [
-          "openFile",
-          "loadArchive",
-          "loadFiles"
         ]
       },
       "kinds": [],
-      "note": "SMScript.run is not a legacy writer since CS8-SDK (#2354): on a native document it runs through NemoScriptNativeApi, and on desktop without one it refuses; openFile, api and the plugin host stay refused until bound."
+      "note": "SMScript.run is not a legacy writer since CS8-SDK (#2354): on a native document it runs through NemoScriptNativeApi, and on desktop without one it refuses; SMScript.openFile and api stay refused until bound. SMPlugin.openFile/loadArchive/loadFiles are not legacy writers since CS8-SDK I34: they only mount a panel, the panel reaches the document through the native facade (script-native-plugin.js), and nemo-plugin.js refuses to mount on a native host without the facade or an open native document. The panel is a same-origin iframe with the page's own access, not a sandbox (script-native-plugin.js header); no sandbox acceptance is claimed."
     }
   ],
   "guardFunctions": [

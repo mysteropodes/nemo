@@ -122,6 +122,14 @@
     ].join('\n');
   }
 
+  // A sentence is its own SM.t key (rows in adapters/i18n-native-ui.js); without the tables it stays the English given here.
+  var NO_MODULE = 'Plugins require the native script module (not loaded).';
+  var NO_DOCUMENT = 'Plugins run on an open native document only.';
+  function translate(sentence) {
+    try { return typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t(sentence) : sentence; }
+    catch (_) { return sentence; }
+  }
+
   function isOpen(id) { return _open.some(function (p) { return p.id === id; }); }
   function setTitle(id, t) { _open.forEach(function (p) { if (p.id === id) p.title.textContent = t; }); }
   // The `nemo` object of one plugin panel. A native host (a Tauri shell or an open native document) never reaches state.layers: it gets the
@@ -130,12 +138,23 @@
     var control = { close: function () { closeById(id); }, setTitle: function (t) { setTitle(id, t); } };
     var Api = window.NemoScriptNativeApi, Plug = window.NemoScriptNativePlugin;
     if (window.__TAURI__ || (Api && Api.owns(window))) {
-      if (!Plug) throw new Error('Les plugins exigent le module natif des scripts (non chargé).');
+      if (!Plug) throw new Error(translate(NO_MODULE));
       return Plug.create(window, { isOpen: isOpen }).api(id, control);
     }
     if (typeof legacyApi !== 'function') throw new Error('Pas d\'API de script pour ce plugin.');
     var legacy = legacyApi(); legacy.close = control.close; legacy.setTitle = control.setTitle;
     return legacy;
+  }
+
+  // Why a native host may not mount a plugin now, or null when it may (or when the host has no native model at all,
+  // the browser build, which keeps the legacy builder). Mounting writes nothing; the panel reaches the document only
+  // through the native facade, so the gate is the facade module and an open native document (CS8-SDK I34).
+  function nativeRefusal() {
+    var Api = window.NemoScriptNativeApi, Plug = window.NemoScriptNativePlugin;
+    if (!(window.__TAURI__ || (Api && Api.owns(window)))) return null;
+    if (!Plug || !Api) return translate(NO_MODULE);
+    if (typeof Plug.ready !== 'function' || !Plug.ready(window)) return translate(NO_DOCUMENT);
+    return null;
   }
 
   function mount(manifest, doc) {
@@ -188,6 +207,8 @@
   }
 
   function loadFiles(files) {
+    var refusal = nativeRefusal();
+    if (refusal) throw new Error(refusal);
     var manPath = findManifest(files);
     if (!manPath) throw new Error('Pas de nemo-plugin.json — ce n\'est pas un plugin Nemo');
     var man;
@@ -202,9 +223,18 @@
     return { manifest: man, files: Object.keys(files).length, entry: entry };
   }
 
-  async function loadArchive(buf) { return loadFiles(await readZip(buf)); }
+  async function loadArchive(buf) {
+    var refusal = nativeRefusal();
+    if (refusal) throw new Error(refusal);
+    return loadFiles(await readZip(buf));
+  }
 
   function openFile() {
+    var refusal = nativeRefusal();
+    if (refusal) {
+      if (window.showToast) showToast(refusal);
+      return false;
+    }
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = '.zip,.nemoplug'; inp.style.display = 'none';
     document.body.appendChild(inp);
