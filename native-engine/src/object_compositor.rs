@@ -158,6 +158,12 @@ impl Compositor {
         stack: &GpuLayerStack<'_>,
     ) -> Result<ObjectCompositionResult, CompositorError> {
         let plan = prepared.plan();
+        // #2375: the layered stack paints effects in target pixels; a scaled layered export is not claimed.
+        if output.is_scaled() {
+            return Err(CompositorError::new(
+                "scaled export of a layered composition is unavailable",
+            ));
+        }
         output_budget(
             output.width,
             output.height,
@@ -176,12 +182,6 @@ impl Compositor {
         // a prior native image that could fill Vello's private atlas.
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         self.retire_object_reference_for(plan, (output.width, output.height))?;
-        // #2375: the layered stack paints effects in target pixels; a scaled layered export is not claimed.
-        if output.is_scaled() {
-            return Err(CompositorError::new(
-                "scaled export of a layered composition is unavailable",
-            ));
-        }
         let background = output.background_rgba8(|| prepared.canvas_background_rgba8());
         let target = self
             .compose_layered_stack_in(
