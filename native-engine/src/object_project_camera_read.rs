@@ -115,7 +115,13 @@ impl ObjectSnapshot {
                 if cursor > 9_007_199_254_740_991 {
                     return Err(Error::InvalidRequest);
                 }
-                self.camera_ae_script_page(cursor, budget)?
+                self.ae_camera_script_page(
+                    cursor,
+                    budget,
+                    |page| encoded(&self.camera_response(page.clone())),
+                    Error::InvalidRequest,
+                    Error::Unavailable,
+                )?
             }
             #[cfg(not(feature = "export_job"))]
             Selector::AeScriptPage { .. } => return Err(Error::Unavailable),
@@ -193,10 +199,6 @@ impl ObjectSnapshot {
         }
     }
 }
-
-#[cfg(feature = "export_job")]
-#[path = "object_project_camera_ae_script_read.rs"]
-mod ae_script;
 
 #[cfg(all(test, feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_camera_read.rs"]
