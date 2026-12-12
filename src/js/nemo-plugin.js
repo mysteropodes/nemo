@@ -138,6 +138,17 @@
     return legacy;
   }
 
+  // Why a native host may not mount a plugin now, or null when it may (or when the host has no native model at all,
+  // the browser build, which keeps the legacy builder). Mounting writes nothing; the panel reaches the document only
+  // through the native facade, so the gate is the facade module and an open native document (CS8-SDK I34).
+  function nativeRefusal() {
+    var Api = window.NemoScriptNativeApi, Plug = window.NemoScriptNativePlugin;
+    if (!(window.__TAURI__ || (Api && Api.owns(window)))) return null;
+    if (!Plug || !Api) return 'Les plugins exigent le module natif des scripts (non chargé).';
+    if (typeof Plug.ready !== 'function' || !Plug.ready(window)) return 'Plugins run on an open native document only.';
+    return null;
+  }
+
   function mount(manifest, doc) {
     var id = manifest.id;
     var win = document.createElement('div'); win.className = 'npanel nplugin';
@@ -188,6 +199,8 @@
   }
 
   function loadFiles(files) {
+    var refusal = nativeRefusal();
+    if (refusal) throw new Error(refusal);
     var manPath = findManifest(files);
     if (!manPath) throw new Error('Pas de nemo-plugin.json — ce n\'est pas un plugin Nemo');
     var man;
@@ -202,9 +215,18 @@
     return { manifest: man, files: Object.keys(files).length, entry: entry };
   }
 
-  async function loadArchive(buf) { return loadFiles(await readZip(buf)); }
+  async function loadArchive(buf) {
+    var refusal = nativeRefusal();
+    if (refusal) throw new Error(refusal);
+    return loadFiles(await readZip(buf));
+  }
 
   function openFile() {
+    var refusal = nativeRefusal();
+    if (refusal) {
+      if (window.showToast) showToast(refusal);
+      return false;
+    }
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = '.zip,.nemoplug'; inp.style.display = 'none';
     document.body.appendChild(inp);

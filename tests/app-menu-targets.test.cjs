@@ -7,7 +7,7 @@ function source(name){const start=timeline.indexOf('function '+name+'(');assert.
   while(depth){if(timeline[end]==='{')depth++;if(timeline[end]==='}')depth--;end++;}return timeline.slice(start,end);}
 
 // Builds the menu once with every target recorded; returns the items as shown and what each click reached.
-function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,documentOpen=true,frozen3d=true}={}){
+function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacade=false,documentOpen=true,frozen3d=true}={}){
   const clicked=[],calls=[],notices=[],menus=[],listeners={};
   const el=(id)=>({id,click(){clicked.push(id);},addEventListener(k,f){listeners[id+':'+k]=f;},getBoundingClientRect:()=>({left:0,bottom:0}),classList:{toggle(){}}});
   const call=(name)=>()=>calls.push(name);
@@ -21,6 +21,7 @@ function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,documentOpe
   if(desktop)win.__TAURI__={core:{}};
   if(targets)win.NemoAppMenuTargets=Targets;
   if(scriptApi)win.NemoScriptNativeApi={};
+  if(pluginFacade){win.NemoScriptNativeApi={};win.NemoScriptNativePlugin={};}
   win.window=win;
   win.document={readyState:'complete',getElementById:el,querySelector:()=>null,addEventListener(){}};
   const ctx=vm.createContext(win);
@@ -61,6 +62,20 @@ test('conditional targets: scripts follow the native script API, media imports n
   byId['ctx-import-img'].action();byId['ctx-import-video'].action();byId['ctx-import-psd'].action();
   assert.deepEqual(none.clicked,['btn-import-psd']);
   assert.deepEqual(none.notices,['Open or create a native project first.','Open or create a native project first.']);
+});
+
+test('the Plugins entry is native with the plugin facade and an open native document, off otherwise (#2354 I34)',()=>{
+  const ready=menu({pluginFacade:true}),p=actions(ready.items).find((i)=>i.id==='ctx-nemo-plugin');
+  p.action();assert.deepEqual(ready.calls,['SMPlugin.openFile'],'the plugin host mounts; the panel reaches the document through the facade');
+  assert.deepEqual(ready.notices,[]);
+  assert.deepEqual(Targets.target({NemoScriptNativeApi:{},NemoScriptNativePlugin:{},NemoNativeObjectProject:{desktop:()=>({blocksLegacy:()=>true})}},'ctx-nemo-plugin'),{kind:'native'});
+  const closed=menu({pluginFacade:true,documentOpen:false}),c=actions(closed.items).find((i)=>i.id==='ctx-nemo-plugin');
+  c.action();assert.deepEqual(closed.calls,[]);assert.deepEqual(closed.notices,['Open or create a native project first.']);
+  const apiOnly=menu({scriptApi:true}),a=actions(apiOnly.items).find((i)=>i.id==='ctx-nemo-plugin');
+  a.action();assert.deepEqual(apiOnly.calls,[],'the script API without the plugin facade is not enough');
+  assert.deepEqual(apiOnly.notices,['Plugins are unavailable in native Nemo.']);
+  for(const root of [{},{NemoScriptNativePlugin:{}},{NemoScriptNativePlugin:{},NemoScriptNativeApi:{},NemoNativeObjectProject:{desktop(){throw new Error('x');}}}])
+    assert.equal(Targets.target(root,'ctx-nemo-plugin').kind,'unavailable');
 });
 
 test('without the target table the desktop menu refuses to open; the browser menu is unchanged',()=>{

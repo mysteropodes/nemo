@@ -163,3 +163,11 @@ test('the plugin rows are bound host rows and the legacy script API is not hande
   const h=host({__TAURI__:{core:{}},NemoScriptNativeApi:Api,NemoScriptNativePlugin:Plugin});
   for(const name of ['closeAll','openCount','setTitle'])assert.equal(typeof h.ctx.SMPlugin[name],'function',name);
 });
+
+test('ready() is true only with an open, active native document: the host and the app menu ask it before mounting (I34)',()=>{
+  assert.equal(Plugin.ready(fixture().root),true);
+  const none=fixture();none.root.NemoNativeObjectProject={desktop:()=>null};assert.equal(Plugin.ready(none.root),false);
+  const idle=fixture({isActive:()=>false});assert.equal(Plugin.ready(idle.root),false);
+  assert.equal(Plugin.ready({NemoNativeObjectProject:{desktop(){throw new Error('x');}}}),false);
+  assert.equal(Plugin.ready({}),false);
+});
