@@ -165,6 +165,8 @@
         "src/native_shadow_contract_tests.rs",
         "src/native_camera_contract.rs",
         "src/native_camera_contract_tests.rs",
+        "src/native_camera_ae_script_contract.rs",
+        "src/native_camera_ae_script_contract_tests.rs",
         "src/native_symmetry_contract.rs",
         "src/native_symmetry_contract_tests.rs",
         "src/native_perspective_contract.rs",
