@@ -53,6 +53,12 @@
           receipt.errorReason === 'encoded_budget_exceeded') {
         throw Object.assign(new Error('Native Lottie export exceeds its byte budget'), { code: 'lottie_too_large' });
       }
+      // #2375: a correlated, unpublished failed receipt says why the host could not render a frame (a scaled
+      // layered composition, the per-frame byte budget ...): that reason reaches the user, not a generic one.
+      if (receipt && receipt.status === 'failed' && receipt.published !== true &&
+          receipt.requestId === request.requestId && typeof receipt.errorMessage === 'string' && receipt.errorMessage) {
+        throw Object.assign(new Error('Native export failed: ' + receipt.errorMessage), { code: receipt.errorCode || 'failed' });
+      }
       if (!receipt || receipt.apiVersion !== 2 || receipt.requestId !== request.requestId ||
           receipt.instanceId !== request.instanceId || receipt.documentId !== request.documentId ||
           receipt.contentRevision !== request.contentRevision ||

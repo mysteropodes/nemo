@@ -58,7 +58,7 @@ impl OutputSpec {
             height,
             color_interpretation: color_interpretation.into(),
             alpha_mode: alpha_mode.into(),
-            scale: OutputScale::One,
+            scale: OutputScale::ONE,
             transparent_background: false,
         };
         output.validate()?;

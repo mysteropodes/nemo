@@ -1418,6 +1418,9 @@ test('#2375 the N12 opacity PNG job refuses a scaled or transparent request befo
   const first = await h.published().project.importJSON(JSON.stringify(staticSource()), true, true);
   await h.published().project.finishOpenAfterReveal(first);
   const cutover = h.published().cutover;
+  assert.equal(cutover.pngRefusal(1, false), null);
+  assert.match(cutover.pngRefusal(1.5, false), /supports only 1×/);
+  assert.match(cutover.pngRefusal(1, true), /supports only 1×/);
   for (const options of [{ scale: 2 }, { transparentBackground: true }]) {
     await assert.rejects(cutover.exportPng('n12-output', [0], undefined, undefined, options),
       /supports only 1× with an opaque background/);

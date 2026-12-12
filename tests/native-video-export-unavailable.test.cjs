@@ -37,7 +37,7 @@ function harness(options = {}) {
   const window = { NemoNativeOpacityCutover: native };
   if (options.tauri !== false) window.__TAURI__ = tauri;
   const legacy = name => () => { throw new Error('legacy renderer reached: ' + name); };
-  const ctx = { window, state: { fps: 24, waIn: 2, waOut: 4 }, console, setTimeout, atob,
+  const ctx = { window, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
     Date: Object.assign(function () {}, { now: () => 1700000000000 }), Math, Promise, JSON, Array, Object, String, Error, Uint8Array,
     document: { getElementById: () => null, createElement: legacy('document.createElement'), addEventListener() {} },
     paper: new Proxy({}, { get: (_t, key) => legacy('paper.' + String(key)) }),
@@ -130,6 +130,19 @@ test('#2375 the modal scale and transparent background reach the native PNG job 
     assert.equal(plain(await run(SM)).ok, true);
     assert.deepEqual(plain(calls.options), expected);
     assert.ok(!calls.some(call => call[0] === 'legacy-write'));
+  }
+});
+test('#2375 a scale the host would refuse is refused before any picker, typed and readable', async () => {
+  const refused = [
+    [SM => SM.exportMP4({ scale: 13 }), 'MP4 video export of a native project is limited to 4096 px per side (4160x2340 requested).'],
+    [SM => SM.exportGIFToPath('/q/a.gif', { scale: -2 }), 'GIF export of a native project needs a finite scale above 0.'],
+    [SM => SM.exportProRes({ scale: Infinity }), 'ProRes video export of a native project needs a finite scale above 0.'],
+    [SM => SM.exportTIFFSequenceToDir('/d', { scale: 20 }), 'TIFF sequence export of a native project is limited to 4096 px per side (6400x3600 requested).'],
+  ];
+  for (const [run, error] of refused) {
+    const { SM, calls } = harness({ canvas: [320, 180] });
+    assert.deepEqual(plain(await run(SM)), { ok: false, unavailable: true, error });
+    assert.deepEqual(calls, []);
   }
 });
 test('ProRes with a transparent background encodes the native frames as ProRes 4444 with alpha, as the base app does', async () => {

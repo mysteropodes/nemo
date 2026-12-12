@@ -8,23 +8,26 @@ fn project(width: u32, height: u32) -> OutputSpec {
 }
 
 #[test]
-fn render_output_is_the_project_spec_scaled_by_an_allow_listed_factor() {
+fn render_output_is_the_project_spec_scaled_by_any_finite_positive_factor() {
     let full_hd = project(1920, 1080);
     assert_eq!(render_output(None, false, true, &full_hd).unwrap(), full_hd);
     assert_eq!(render_output(Some(1.), false, true, &full_hd).unwrap(), full_hd);
     let two = render_output(Some(2.), true, true, &full_hd).unwrap();
     assert_eq!(two.dimensions(), (3840, 2160));
-    assert_eq!(two.scale(), OutputScale::Two);
+    assert_eq!(two.scale(), OutputScale::from_factor(2.).unwrap());
     assert!(two.transparent_background());
     assert_eq!((two.format(), two.alpha_mode()), ("rgba8", "straight"));
-    let half = render_output(Some(0.5), false, true, &project(1921, 1)).unwrap();
-    assert_eq!(half.dimensions(), (961, 1));
-    for factor in [0., 0.25, 1.5, 5., 7., -2.] {
+    // The modal's 1.5x, a Custom width (1280 px of 1920) and a render-queue 37 %.
+    assert_eq!(render_output(Some(1.5), false, true, &full_hd).unwrap().dimensions(), (2880, 1620));
+    assert_eq!(render_output(Some(1280. / 1920.), false, true, &full_hd).unwrap().dimensions(), (1280, 720));
+    assert_eq!(render_output(Some(0.37), false, true, &full_hd).unwrap().dimensions(), (710, 400));
+    assert_eq!(render_output(Some(0.5), false, true, &project(1921, 1)).unwrap().dimensions(), (961, 1));
+    for factor in [0., -0., -2., f64::NAN, f64::INFINITY] {
         let error = render_output(Some(factor), false, true, &full_hd).unwrap_err();
         assert_eq!(error.code, "invalid_request", "{factor}");
     }
     // 3x and 4x of Full HD pass the compositor's 4096 px bound: refused, never cropped or downscaled.
-    for factor in [3., 4.] {
+    for factor in [2.14, 3., 4.] {
         let error = render_output(Some(factor), false, true, &full_hd).unwrap_err();
         assert_eq!(error.code, "unavailable");
         assert!(error.message.contains("4096"), "{}", error.message);
@@ -76,14 +79,15 @@ fn a_scaled_transparent_request_keeps_the_1x_owner_proof_and_renders_into_the_sc
     .err()
     .unwrap();
     assert_eq!(error.message, "options-controlled-export-target");
-    assert_eq!(seen.get(), Some(((3840, 2160), OutputScale::Three, true)));
+    assert_eq!(seen.get(), Some(((3840, 2160), OutputScale::from_factor(3.).unwrap(), true)));
     assert!(!scratch.destination().exists());
 }
 
 #[test]
 fn off_list_null_oversized_or_non_png_options_refuse_at_admission() {
     for (options, code, reason) in [
-        (json!({"scale":7}), "invalid_request", "0.5, 1, 2, 3 or 4"),
+        (json!({"scale":0}), "invalid_request", "finite number above 0"),
+        (json!({"scale":-1.5}), "invalid_request", "finite number above 0"),
         (json!({"scale":null}), "invalid_request", ""),
         (json!({"scale":"2"}), "invalid_request", ""),
         (json!({"transparentBackground":"yes"}), "invalid_request", ""),
