@@ -20,7 +20,14 @@ pub(super) fn page(v: &Value, selector: &Value) -> bool {
     }
     if exact(
         v,
-        &["kind", "keyCount", "byteLength", "cursor", "text", "nextCursor"],
+        &[
+            "kind",
+            "keyCount",
+            "byteLength",
+            "cursor",
+            "text",
+            "nextCursor",
+        ],
         &[],
     )
     .is_none()
@@ -29,9 +36,11 @@ pub(super) fn page(v: &Value, selector: &Value) -> bool {
     {
         return false;
     }
-    let (Some(keys), Some(total), Some(text)) =
-        (count(v, "keyCount"), count(v, "byteLength"), v["text"].as_str())
-    else {
+    let (Some(keys), Some(total), Some(text)) = (
+        count(v, "keyCount"),
+        count(v, "byteLength"),
+        v["text"].as_str(),
+    ) else {
         return false;
     };
     let Some(end) = cursor.checked_add(text.len() as u64) else {

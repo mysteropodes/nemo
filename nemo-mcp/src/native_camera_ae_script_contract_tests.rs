@@ -25,7 +25,10 @@ fn the_script_selector_is_a_closed_cursor_on_the_camera_read() {
         READ,
         &query(json!({"kind":"aeScriptPage","cursor":0})).payload
     ));
-    assert!(request(READ, &query(json!({"kind":"aeScriptPage","cursor":1200})).payload));
+    assert!(request(
+        READ,
+        &query(json!({"kind":"aeScriptPage","cursor":1200})).payload
+    ));
     for bad in [
         json!({"kind":"aeScriptPage"}),
         json!({"kind":"aeScriptPage","cursor":-1}),
@@ -62,8 +65,14 @@ fn script_pages_chain_by_utf8_byte_cursor_to_byte_length() {
 #[test]
 fn only_the_first_page_may_answer_the_baseline_refusal() {
     let refused = json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"});
-    assert!(wire(&query(json!({"kind":"aeScriptPage","cursor":0})), refused.clone()));
-    assert!(!wire(&query(json!({"kind":"aeScriptPage","cursor":3})), refused));
+    assert!(wire(
+        &query(json!({"kind":"aeScriptPage","cursor":0})),
+        refused.clone()
+    ));
+    assert!(!wire(
+        &query(json!({"kind":"aeScriptPage","cursor":3})),
+        refused
+    ));
     assert!(!wire(
         &query(json!({"kind":"aeScriptPage","cursor":0})),
         json!({"kind":"aeCameraScriptRefused","reason":"other"})

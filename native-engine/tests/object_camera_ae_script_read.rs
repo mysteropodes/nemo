@@ -20,7 +20,10 @@ fn owner(project: Value) -> NativeObjectHistory {
 }
 fn camera(extra: Value) -> NativeObjectHistory {
     let mut project = json!({"canvasW":320,"canvasH":180,"fps":24});
-    project.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    project
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
     owner(project)
 }
 fn pin(o: &NativeObjectHistory) -> ObjectSnapshot {
@@ -83,8 +86,10 @@ fn reassembled_pages_are_byte_identical_to_the_baseline_oracle() {
     let mut paged = 0;
     for case in cases {
         let id = case["id"].as_str().unwrap();
-        let o = owner(json!({"canvasW":case["canvasW"],"canvasH":180,"fps":case["fps"],
-            "cameraKeys":case["keys"],"cameraLayerOn":case["layerOn"]}));
+        let o = owner(
+            json!({"canvasW":case["canvasW"],"canvasH":180,"fps":case["fps"],
+            "cameraKeys":case["keys"],"cameraLayerOn":case["layerOn"]}),
+        );
         let p = pin(&o);
         let expected = &case["expected"];
         if expected["ok"] == true {
@@ -97,7 +102,11 @@ fn reassembled_pages_are_byte_identical_to_the_baseline_oracle() {
         } else {
             assert_eq!(expected["error"], NO_ACTIVE_CAMERA, "{id}");
             let body = &query(&p, json!({"kind":"aeScriptPage","cursor":0}))["result"]["result"];
-            assert_eq!(body, &json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"}), "{id}");
+            assert_eq!(
+                body,
+                &json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"}),
+                "{id}"
+            );
         }
     }
     assert!(paged >= 1, "the many-keys script spans more than one page");
@@ -123,8 +132,14 @@ fn a_long_camera_pages_to_the_kernel_output_and_nothing_mutates() {
 fn a_project_without_camera_state_refuses_like_the_baseline() {
     let p = pin(&camera(json!({})));
     let body = &query(&p, json!({"kind":"aeScriptPage","cursor":0}))["result"]["result"];
-    assert_eq!(body, &json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"}));
-    assert_eq!(code(&p, request(&p, json!({"kind":"aeScriptPage","cursor":1}))), "invalid_request");
+    assert_eq!(
+        body,
+        &json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"})
+    );
+    assert_eq!(
+        code(&p, request(&p, json!({"kind":"aeScriptPage","cursor":1}))),
+        "invalid_request"
+    );
 }
 
 #[test]
@@ -140,7 +155,11 @@ fn bad_cursors_stale_pins_and_other_contexts_are_typed_refusals() {
         json!({"kind":"aeScriptPage","cursor":0,"limit":1}),
         json!({"kind":"aeScriptPage"}),
     ] {
-        assert_eq!(code(&p, request(&p, selector.clone())), "invalid_request", "{selector}");
+        assert_eq!(
+            code(&p, request(&p, selector.clone())),
+            "invalid_request",
+            "{selector}"
+        );
     }
     let mut stale = request(&p, json!({"kind":"aeScriptPage","cursor":0}));
     stale.payload["atRevision"] = json!(o.content_revision() + 1);
