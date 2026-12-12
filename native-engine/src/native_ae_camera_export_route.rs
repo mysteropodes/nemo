@@ -2,7 +2,9 @@
 //! page: the pinned stored camera goes through the finished kernel (native_ae_camera_export, byte-identical to the
 //! baseline writer) and the script comes back as UTF-8 byte pages that each fit the caller's complete read budget,
 //! so the desktop saves it exactly as the baseline did. The caller measures and types errors; nothing is written here.
-use super::native_ae_camera_export::{build_ae_camera_script_for, AeCameraExportError};
+use crate::export_job::native_vector_export::native_ae_camera_export::{
+    build_ae_camera_script_for, AeCameraExportError,
+};
 use crate::revision::ObjectSnapshot;
 use serde_json::{json, Value};
 
