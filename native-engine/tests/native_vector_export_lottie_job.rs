@@ -368,7 +368,8 @@ fn cancellation_at_any_point_removes_staging_and_publishes_nothing() {
         );
         let receipt = outcome.receipt.clone().unwrap();
         assert_eq!(receipt.status, JobStatus::Cancelled, "{cancel_at}");
-        assert_eq!(receipt.error.unwrap().code, "cancelled");
+        // The wire's job error codes name failures only: a cancellation carries none.
+        assert_eq!(receipt.error, None);
         assert_eq!(
             receipt.external_effect_disposition,
             ExternalEffectDisposition::None
@@ -434,7 +435,8 @@ fn producer_port_and_budget_failures_end_failed_with_staging_removed() {
     }
 
     // A refused publish, or a manifest naming another target, cannot prove that nothing
-    // was published: the effect is indeterminate and release is not clean.
+    // was published: the effect is indeterminate and release is not clean. The wire carries that
+    // as a failed cleanup; the publish error stays in its message.
     for foreign_manifest in [false, true] {
         let mut port = Port {
             fail: (!foreign_manifest).then_some("publish"),
@@ -444,7 +446,14 @@ fn producer_port_and_budget_failures_end_failed_with_staging_removed() {
         let outcome = run(&owner, &mut port, request(&snapshot, &case), &snapshot);
         let receipt = outcome.receipt.unwrap();
         assert_eq!(receipt.status, JobStatus::Failed);
-        assert_eq!(receipt.error.unwrap().code, "publish_failed");
+        assert_eq!(receipt.cleanup.status, CleanupStatus::Failed);
+        let error = receipt.error.unwrap();
+        assert_eq!(error.code, "cleanup_failed");
+        assert!(
+            error.message.contains("(publish_failed: "),
+            "{}",
+            error.message
+        );
         assert_eq!(
             receipt.external_effect_disposition,
             ExternalEffectDisposition::Indeterminate

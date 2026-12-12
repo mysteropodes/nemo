@@ -17,8 +17,8 @@ use crate::export_job::native_vector_export::native_vector_export_lottie::{
 };
 use crate::export_job::{
     CleanupReceipt, CleanupStatus, ExportJobError, ExportJobErrorKind, ExportReleaseReconciliation,
-    ExternalEffectDisposition, JobError, JobReceipt, JobStatus, ObjectExportBegin,
-    ObjectHostExportOutcome, ObjectHostExportRequest, StagedArtifactPort,
+    ExternalEffectDisposition, JobReceipt, JobStatus, ObjectExportBegin, ObjectHostExportOutcome,
+    ObjectHostExportRequest, StagedArtifactPort,
 };
 use crate::export_job_lifecycle::{
     cleanup_allows_release, invoke, retain_cleanup_failure, retry_failed_cleanup, terminalize,
@@ -31,6 +31,7 @@ use crate::object_render_scene::{
 use crate::scheduler::{
     EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, ScheduledFrame,
 };
+use lottie_wire_receipt::OVER_BUDGET;
 use serde_json::Number;
 
 /// The one file a Lottie export stages and publishes.
@@ -67,7 +68,8 @@ struct Run<'a, P: StagedArtifactPort> {
 }
 
 impl<P: StagedArtifactPort> Run<'_, P> {
-    /// Same settlement order as `ObjectExportJob::terminate`.
+    /// Same settlement order as `ObjectExportJob::terminate`. Every code is one the v2 wire admits
+    /// (`lottie_wire_receipt`).
     fn terminate(&mut self, status: JobStatus, code: &'static str, error: String) {
         let settlement = if !self.work_active {
             Ok(())
@@ -82,9 +84,11 @@ impl<P: StagedArtifactPort> Run<'_, P> {
         if settlement.is_ok() {
             self.work_active = false;
         }
+        let unproven = lottie_wire_receipt::unproven_publication(code, &error);
+        let job_error = lottie_wire_receipt::job_error(status, code, error);
         let (port, receipt) = (&mut *self.port, &mut self.receipt);
         if invoke(|| {
-            terminalize(port, receipt, status, Some(JobError::new(code, error)));
+            terminalize(port, receipt, status, job_error);
             Ok(())
         })
         .is_err()
@@ -96,7 +100,7 @@ impl<P: StagedArtifactPort> Run<'_, P> {
         }
         // A publish error or a foreign manifest cannot prove that nothing was published.
         if self.publication_attempted {
-            self.receipt.external_effect_disposition = ExternalEffectDisposition::Indeterminate;
+            lottie_wire_receipt::retain_unproven(&mut self.receipt, unproven);
         }
     }
 
@@ -108,6 +112,7 @@ impl<P: StagedArtifactPort> Run<'_, P> {
                 "object export authority released".into(),
             );
         } else {
+            let unproven = lottie_wire_receipt::retained_message(&self.receipt);
             let (port, receipt) = (&mut *self.port, &mut self.receipt);
             if invoke(|| {
                 retry_failed_cleanup(port, receipt);
@@ -119,7 +124,7 @@ impl<P: StagedArtifactPort> Run<'_, P> {
             }
             // A cleanup retry only covers private staging, never an attempted publish.
             if self.publication_attempted && self.receipt.status != JobStatus::Succeeded {
-                self.receipt.external_effect_disposition = ExternalEffectDisposition::Indeterminate;
+                lottie_wire_receipt::retain_unproven(&mut self.receipt, unproven);
             }
         }
         let cleanup_complete = cleanup_allows_release(&self.receipt) && !self.work_active;
@@ -292,12 +297,12 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
         publication_attempted: false,
     };
     let (job_id, target) = (run.receipt.job_id.clone(), begin.target.clone());
-    if through < end {
-        run.receipt.cleanup.status = CleanupStatus::NotRequired; // Only reads: the port is untouched.
-    } else if let Err(error) = invoke(|| run.port.begin_staging(&job_id, &target)) {
-        run.terminate(JobStatus::Failed, "staging_failed", error);
-        return run.release();
-    } else {
+    // A batch that only reads leaves cleanup pending: the batch that ends the range stages and settles it.
+    if through == end {
+        if let Err(error) = invoke(|| run.port.begin_staging(&job_id, &target)) {
+            run.terminate(JobStatus::Failed, "staging_failed", error);
+            return run.release();
+        }
         run.receipt.external_effect_disposition = ExternalEffectDisposition::Contained;
     }
     // Each frame's plan is read into the writer and dropped with its render scene: the job holds
@@ -411,26 +416,18 @@ pub fn export_object_lottie<P: StagedArtifactPort>(
                 run.receipt.cleanup.status = CleanupStatus::Complete;
                 run.receipt.external_effect_disposition = ExternalEffectDisposition::Committed;
             }
-            Err(error) => run.terminate(JobStatus::Failed, "schedule_failed", error.to_string()),
+            // The file is published, but the last frame's work could not be settled (as the Rive job).
+            Err(error) => run.terminate(JobStatus::Failed, "frame_failed", error.to_string()),
         },
         Err(("cancelled", error)) => run.terminate(JobStatus::Cancelled, "cancelled", error),
-        // The contract's failure code stays `frame_failed`; the reason is the stable detail a host matches.
-        // A cleanup failure replaces the error: the reason is not carried while staging debt remains.
         Err((OVER_BUDGET, error)) => {
             run.terminate(JobStatus::Failed, "frame_failed", error);
-            if let Some(error) = run.receipt.error.as_mut() {
-                if error.code == "frame_failed" {
-                    error.details = Some(serde_json::json!({ "reason": OVER_BUDGET }));
-                }
-            }
+            lottie_wire_receipt::over_budget(&mut run.receipt);
         }
         Err((code, error)) => run.terminate(JobStatus::Failed, code, error),
     }
     run.release()
 }
-
-/// `error.details.reason` of a job whose document is larger than its byte budget.
-const OVER_BUDGET: &str = "encoded_budget_exceeded";
 
 /// A byte sink that refuses the write that would pass its budget.
 struct Budgeted(Vec<u8>, usize);
@@ -503,6 +500,9 @@ pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
         cancelled,
     )
 }
+
+#[path = "native_vector_export_lottie_wire_receipt.rs"]
+mod lottie_wire_receipt;
 
 #[cfg(test)]
 #[path = "../tests/native_vector_export_lottie_job_controls.rs"]

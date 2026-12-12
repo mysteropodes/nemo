@@ -21,6 +21,9 @@
   // A Rive job's failure reasons (native_vector_export_rive_job.rs): the editor refused a call or its reply lacked what
   // the baseline reads, the range has no Rive plan, or the bytes for the editor passed the budget.
   const RIVE_REASONS = Object.freeze(core.REASONS.concat(['rive_editor_failed', 'rive_plan_refused', 'encoded_budget_exceeded']));
+  // A Lottie job's one failure reason (native_vector_export_lottie_wire_receipt.rs): the document passed its byte budget.
+  // Its receipts otherwise keep the shared staging invariant.
+  const LOTTIE_REASONS = Object.freeze(core.REASONS.concat(['encoded_budget_exceeded']));
   const KINDS = ['still', 'sequence', 'video'];
   const FORMATS = ['png', 'svg'];
   // MAX_OBJECT_EXPORT_FRAMES (export_job.rs): frames of one host job. Sequences of more frames are several jobs of
@@ -155,6 +158,7 @@
   function result(operation, value) {
     core.rejectRaw(value);
     if ([RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL].includes(operation)) riveInvariant(core.receipt(value, RIVE_REASONS));
+    else if ([LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL].includes(operation)) core.terminalInvariant(core.receipt(value, LOTTIE_REASONS));
     else core.terminalInvariant(core.receipt(value));
   }
   // Responses must belong to the request owner; a job receipt pins the requested snapshot or names the requested job.
@@ -187,6 +191,7 @@
   return Object.freeze(Object.assign({
     compose, copyFrames, copySolo, KINDS, FORMATS, MAX_JOB_FRAMES, MAX_SEQUENCE_FRAMES, MAX_DIMENSION, FIXED_SPEC,
     SVG_BEGIN, SVG_STATUS, SVG_CANCEL, MEDIA_BEGIN, MEDIA_STATUS, MEDIA_CANCEL,
-    LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL, MAX_LOTTIE_FRAMES, RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL, MAX_RIVE_FRAMES, RIVE_REASONS,
+    LOTTIE_BEGIN, LOTTIE_STATUS, LOTTIE_CANCEL, MAX_LOTTIE_FRAMES, LOTTIE_REASONS, RIVE_BEGIN, RIVE_STATUS, RIVE_CANCEL, MAX_RIVE_FRAMES,
+    RIVE_REASONS,
   }, own));
 }));

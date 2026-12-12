@@ -1,0 +1,218 @@
+{
+  "cancel_callback_panicked": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "message": "export callback panicked"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.0,
+    "status": "failed"
+  },
+  "cancelled_before_write": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "cancelled"
+  },
+  "cancelled_mid_range": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.225,
+    "status": "cancelled"
+  },
+  "foreign_manifest": {
+    "artifact": null,
+    "cleanup": {
+      "error": {
+        "code": "cleanup_failed",
+        "message": "the attempted publication cannot be proven absent (publish_failed: artifact manifest does not match pinned target/file)"
+      },
+      "status": "failed"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "cleanup_failed",
+      "message": "the attempted publication cannot be proven absent (publish_failed: artifact manifest does not match pinned target/file)"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "frame_failed": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "message": "injected witness failure"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.45,
+    "status": "failed"
+  },
+  "over_budget": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "frame_failed",
+      "details": {
+        "reason": "encoded_budget_exceeded"
+      },
+      "message": "LOTTIE encoded byte budget exceeded"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "over_budget_cleanup_failed": {
+    "artifact": null,
+    "cleanup": {
+      "error": {
+        "code": "cleanup_failed",
+        "message": "injected cleanup failure"
+      },
+      "status": "failed"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "cleanup_failed",
+      "message": "injected cleanup failure"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "publish_failed": {
+    "artifact": null,
+    "cleanup": {
+      "error": {
+        "code": "cleanup_failed",
+        "message": "the attempted publication cannot be proven absent (publish_failed: injected callback failure)"
+      },
+      "status": "failed"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "cleanup_failed",
+      "message": "the attempted publication cannot be proven absent (publish_failed: injected callback failure)"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "publish_failed_cleanup_retried": {
+    "artifact": null,
+    "cleanup": {
+      "error": {
+        "code": "cleanup_failed",
+        "message": "injected cleanup failure"
+      },
+      "status": "failed"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "cleanup_failed",
+      "message": "injected cleanup failure"
+    },
+    "externalEffectDisposition": "indeterminate",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  },
+  "running": {
+    "artifact": null,
+    "cleanup": {
+      "status": "pending"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.225,
+    "status": "running"
+  },
+  "staging_failed": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "staging_failed",
+      "message": "injected callback failure"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.0,
+    "status": "failed"
+  },
+  "succeeded": {
+    "artifact": {
+      "files": [
+        "animation.json"
+      ],
+      "target": "output/lottie"
+    },
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "externalEffectDisposition": "committed",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 1.0,
+    "status": "succeeded"
+  },
+  "write_failed": {
+    "artifact": null,
+    "cleanup": {
+      "status": "complete"
+    },
+    "documentSnapshotId": "native-object:native-document-1:0",
+    "error": {
+      "code": "write_failed",
+      "message": "injected callback failure"
+    },
+    "externalEffectDisposition": "none",
+    "jobId": "native-object-lottie-export-1",
+    "pinnedRevision": 0,
+    "progress": 0.9,
+    "status": "failed"
+  }
+}
