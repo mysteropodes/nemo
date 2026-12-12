@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "4b9d8e6cc8f2130a546638634e268aeab8b70422",
-  "describe": "4b9d8e6cc-dirty"
+  "head": "b0b753f5c0f814707b0d7d4f1e8f78fa79a47f2b",
+  "describe": "b0b753f5c"
  },
- "inputsDigest": "1ed52e8d1f1782ff2b72e9fa952e53cda4bdeb74d64a1f1939cd8139ddcc2b05",
+ "inputsDigest": "0f9a8cd84caf1527f5b8176d429820f596f369901f8941c95ed0bc1fb4709ef1",
  "states": [
   "inventoried",
   "characterized",
@@ -251,7 +251,7 @@
   },
   "SMPlugin": {
    "file": "src/js/nemo-plugin.js",
-   "line": 255,
+   "line": 225,
    "members": 3
   },
   "SMScript": {
@@ -32963,7 +32963,7 @@
    "capability": "closeAll",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/nemo-plugin.js:260 closeAll"
+    "src/js/nemo-plugin.js:230 closeAll"
    ],
    "events": [],
    "exposure": [
@@ -32975,7 +32975,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R14: expose through the MCP adapter with the same handler",
-   "source": "src/js/nemo-plugin.js:260",
+   "source": "src/js/nemo-plugin.js:230",
    "meta": {
     "functionsVisited": 8
    },
@@ -32991,7 +32991,7 @@
    "capability": "openCount",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/nemo-plugin.js:261 openCount"
+    "src/js/nemo-plugin.js:231 openCount"
    ],
    "events": [],
    "exposure": [
@@ -33003,7 +33003,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R14: expose through the MCP adapter with the same handler",
-   "source": "src/js/nemo-plugin.js:261",
+   "source": "src/js/nemo-plugin.js:231",
    "meta": {
     "functionsVisited": 0
    },
@@ -33019,7 +33019,7 @@
    "capability": "setTitle",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/nemo-plugin.js:262 setTitle"
+    "src/js/nemo-plugin.js:232 setTitle"
    ],
    "events": [],
    "exposure": [
@@ -33031,7 +33031,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R14: expose through the MCP adapter with the same handler",
-   "source": "src/js/nemo-plugin.js:262",
+   "source": "src/js/nemo-plugin.js:232",
    "meta": {
     "functionsVisited": 2
    },
