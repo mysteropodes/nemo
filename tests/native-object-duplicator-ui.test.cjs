@@ -90,7 +90,7 @@ test('every native row carries the baseline Duplicator cell: motion-col-duplicat
   assert.ok(cells.every(Boolean), 'one cell per row');
   assert.deepEqual(cells.map((c) => c.className), ['lico motion-col-duplicator', 'lico motion-col-duplicator off', 'lico motion-col-duplicator', 'lico motion-col-duplicator off']);
   assert.equal(cells[0].title, 'DUP-TITLE');
-  assert.equal(cells[0].style.order, '1');
+  assert.equal(cells[0].style.order, undefined, 'the column order is CSS on .motion-col-duplicator (style.css), not inline');
   assert.equal(cells[2].dataset.dupSourceMode, 'objects');
   assert.equal(cells[0].dataset.dupSourceMode, undefined);
   assert.equal(rows[0].children[0].type, 'button', 'the four controls stay first');

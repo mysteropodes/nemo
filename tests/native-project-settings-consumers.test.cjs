@@ -99,9 +99,24 @@ test('F04 audio redraw failure is reported after native commit and playback rema
 test('F05 the view-only Rulers toggle is reachable in the native Document box, unguarded, and released back (#2378)',()=>{const p=h.panel(),hidden=h.element(),rulers=h.element();
  hidden.hidden=true;rulers.id='btn-rulers';hidden.appendChild(rulers);p.canvas.appendChild(hidden);p.root.document.nodes.set('btn-rulers',rulers);let clicks=0;rulers.addEventListener('click',()=>clicks++);
  h.nativeRender(p);let node=rulers,inBox=false;while(node){assert.notEqual(node.hidden,true);inBox=inBox||node.id==='native-project-settings';node=node.parentNode;}
- assert.equal(inBox,true);assert.deepEqual(rulers.parentNode.children.map(c=>c.textContent),['Rulers','']);rulers.dispatch('click');assert.equal(clicks,1,'its own toggle still runs');
+ assert.equal(inBox,true);assert.deepEqual(rulers.parentNode.children.map(c=>c.textContent),['',''],'an icon button with no caption, as in the baseline panel');rulers.dispatch('click');assert.equal(clicks,1,'its own toggle still runs');
  for(const type of ['pointerdown','focus','input','change'])rulers.dispatch(type);assert.equal(p.root.NemoNativeProjectSettingsController.edits,undefined,'no settings edit is attempted');
  h.UI.restoreInspector(p.root);assert.strictEqual(rulers.parentNode,hidden);});
+// 2026-12-10 UI conformance batch C: the native section is the baseline "Document" section, labelled through SM.t and tagged data-i18n.
+test('the native Document section and its Reference row carry the baseline SM.t labels; the canvas counters say nothing they do not know',()=>{
+ const run=(sm)=>{const p=h.panel();if(sm)p.root.SM=Object.assign(p.root.SM||{},sm);h.nativeRender(p);
+  const flat=n=>[n].concat(...Array.from(n.children||[]).map(flat)),all=flat(p.root.document.getElementById('props-panel')||p.panel||p.root.document.nodes.get('props-panel'));
+  const section=all.find(n=>n.id==='native-object-inspector'),tagged=flat(section).filter(n=>n.dataset&&n.dataset.i18n);
+  const out={labels:tagged.map(n=>[n.dataset.i18n,n.textContent,n.className]),info:['info-strokes','info-sel'].map(id=>{const n=p.root.document.getElementById(id);return n?n.textContent:null;})};
+  h.UI.restoreInspector(p.root);return out;};
+ const en=run(null);
+ assert.ok(en.labels.some(l=>l[0]==='hdrDocument'&&l[1]==='Document'&&l[2]==='phdr'),JSON.stringify(en.labels));
+ assert.ok(!en.labels.some(l=>/Native document/.test(l[1])));
+ assert.ok(en.info.every(t=>t===null||t==='\u2014'||t===''),'no English "Unavailable" in the canvas counters: '+JSON.stringify(en.info));
+ const fr=run({t:k=>({hdrDocument:'Document FR',fieldReference:'R\u00e9f\u00e9rence',fieldW:'L',fieldH:'Ht'})[k]||k});
+ assert.ok(fr.labels.some(l=>l[0]==='hdrDocument'&&l[1]==='Document FR'),JSON.stringify(fr.labels));
+ for(const l of fr.labels)assert.notEqual(l[1],l[0],'a missing key never prints its own name');
+});
 test('F04 inspector release restores original control nodes and listeners',()=>{const p=h.panel(),field=p.root.document.nodes.get('p-cw'),parent=field.parentNode;let calls=0;field.addEventListener('input',()=>calls++);h.nativeRender(p);assert.notStrictEqual(field.parentNode,parent);h.UI.restoreInspector(p.root);assert.strictEqual(field.parentNode,parent);field.dispatch('input');assert.equal(calls,1);});
 test('F04 replacement blocks a gesture begun in the old document until fresh focus',()=>{const p=h.panel(),field=p.root.document.nodes.get('p-cw');let calls=0;field.addEventListener('input',()=>calls++);h.nativeRender(p);field.dispatch('pointerdown');const next={...h.metadata(),documentId:'replacement',lifecycleGeneration:2,documentSnapshotId:'replacement-snapshot-0',canvasW:640};h.Files.projectView(p.root,next);p.root.state.currentFrame=7;h.UI.render(p.root,next,false,{...h.fixturePorts(p.root),projectSettings:()=>p.root.NemoNativeProjectSettingsController});field.dispatch('input');assert.equal(calls,0);field.dispatch('focus');field.dispatch('input');assert.equal(calls,1);});
 test('F04 dirty numeric blur/change cannot write into a replacement document before fresh focus',()=>{

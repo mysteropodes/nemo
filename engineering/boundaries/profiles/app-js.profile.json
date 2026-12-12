@@ -293,6 +293,8 @@
       "layer": "adapters",
       "dir": "src/js/adapters",
       "files": [
+        "i18n-native-ui.js",
+        "i18n-native.js",
         "i18n-runtime.js"
       ],
       "sizeProfile": "Platform/engine adapter",
@@ -3165,6 +3167,54 @@
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-main-svg-export.js"
+      ]
+    },
+    {
+      "id": "app.native.main.lottie.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-lottie-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-lottie-export.js"
+      ]
+    },
+    {
+      "id": "app.native.main.rive.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-rive-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-rive-export.js"
+      ]
+    },
+    {
+      "id": "app.native.camera.contract",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-camera-contract.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-camera-contract.js"
+      ]
+    },
+    {
+      "id": "app.native.main.ae.camera.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-ae-camera-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-ae-camera-export.js"
       ]
     },
     {

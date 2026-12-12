@@ -71,7 +71,7 @@ test('every row carries the baseline S cell after eye and lock, the folder row t
     assert.equal(cell.className, 'lico solo-btn off');
     assert.equal(cell.textContent, 'S');
     assert.equal(cell.title, 'Solo layer (hide all others)');
-    assert.equal(cell.style.order, '2', 'after the eye (order 2, earlier in the row) and the lock');
+    assert.equal(cell.style.order, undefined, 'placed after the eye and the lock by CSS order on .solo-btn (style.css), not inline');
     assert.ok(Array.from(row.children).indexOf(cell) >= 4, 'the pick, eye and two policy buttons keep the first four positions');
   });
   assert.equal(rows[1].dataset.layerUid, 'F', 'the folder layer is a row like any other');

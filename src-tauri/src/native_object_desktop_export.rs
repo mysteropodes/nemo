@@ -1,22 +1,20 @@
-//! Private main-window object PNG/SVG route; no SDK/MCP capability activation.
+//! Private main-window object PNG/SVG/Lottie/Rive route; no SDK/MCP capability activation.
 use crate::application_mcp::ApplicationMcp;
 use crate::native_application_contract::{
-    bounded_id, host_error, reconcile_export, require_api_instance, require_main, HostResult,
-    OutputSpecInput, ViewportInput, HOST_API_VERSION,
+    bounded_id, host_error, require_api_instance, require_main, HostResult, OutputSpecInput,
+    ViewportInput,
 };
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, SurfacePort, ViewportMapping},
-    export_job::{
-        ExternalEffectDisposition, JobStatus, ObjectHostExportOutcome, MAX_OBJECT_EXPORT_FRAMES,
-    },
+    export_job::{ObjectHostExportOutcome, MAX_OBJECT_EXPORT_FRAMES},
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
     scheduler::OutputSpec,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -27,6 +25,10 @@ use tauri_plugin_fs::FsExt;
 #[path = "native_object_desktop_export_port.rs"]
 mod port;
 use port::LazyDesktopArtifactPort;
+#[path = "native_object_desktop_lottie.rs"]
+mod lottie;
+#[path = "native_object_desktop_rive.rs"]
+pub(crate) mod rive;
 #[path = "native_object_desktop_sequence.rs"]
 mod sequence;
 
@@ -41,6 +43,10 @@ enum ObjectExportFormat {
     #[default]
     Png,
     Svg,
+    /// One `animation.json` for a contiguous `frames` list or `frameRange`; the destination is that file (#2357).
+    Lottie,
+    /// One Rive animation built in the running Rive Editor for a `frameRange`; no destination (#2357).
+    Rive,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +75,8 @@ struct ObjectExportRequest {
     /// The Solo view of the layers (#2371): the baseline export paints only the soloed layers. Sorted, unique, bounded.
     #[serde(default)]
     solo_layers: Vec<String>,
+    #[serde(default)]
+    include_shadow_guides: bool,
     #[serde(default)]
     cancelled_before_dispatch: bool,
 }
@@ -122,9 +130,10 @@ fn admit_request(
         || request.lifecycle_generation > MAX_SAFE_INTEGER
         || request.scope_kind != FrameScopeKind::Authored
         || request.maximum_encoded_bytes == 0
-        || request.maximum_encoded_bytes > MAX_PNG_BYTES
+        || request.maximum_encoded_bytes > request.format.maximum_bytes()
         || !crate::native_object_desktop_preview::valid_solo(&request.solo_layers)
         || !sequence::valid_range(&request)
+        || (request.include_shadow_guides && request.format != ObjectExportFormat::Lottie)
         || request.frames.as_ref().is_some_and(|frames| {
             frames.is_empty()
                 || frames.len() > MAX_OBJECT_EXPORT_FRAMES
@@ -142,6 +151,9 @@ fn admit_request(
     }
     let output = request.output_spec.admit_object()?;
     let mapping = request.viewport.admit_object(&output)?;
+    if request.format == ObjectExportFormat::Rive {
+        return rive::admit(request, output, mapping);
+    }
     let raw_destination = Path::new(&request.destination_directory);
     if !raw_destination.is_absolute()
         || !matches!(
@@ -168,6 +180,8 @@ fn admit_request(
         ));
     }
     match fs::symlink_metadata(&destination) {
+        // A Lottie export replaces the regular file the save dialog already confirmed.
+        Ok(found) if request.format == ObjectExportFormat::Lottie && found.is_file() => {}
         Ok(_) => {
             return Err(host_error(
                 "unavailable",
@@ -190,58 +204,43 @@ fn admit_request(
     })
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ObjectExportReceipt {
-    api_version: u32,
-    request_id: String,
-    instance_id: String,
-    document_id: String,
-    content_revision: u64,
-    document_snapshot_id: String,
-    status: String,
-    cleanup_status: String,
-    external_effect_disposition: String,
-    error_code: Option<String>,
-    artifact_files: Vec<String>,
-    published: bool,
-    cleanup_complete: bool,
+/// The video exporters' private frame directory: `<system temp>/sm-export-<digits>/<new directory>`. No dialog
+/// grants it, so the dynamic fs scope never holds it; this admits exactly that shape and nothing else under temp.
+fn video_intermediate(path: &Path) -> bool {
+    let work = match path.parent() {
+        Some(work)
+            if path.is_absolute()
+                && path
+                    .components()
+                    .all(|part| !matches!(part, Component::ParentDir | Component::CurDir))
+                && matches!(path.components().next_back(), Some(Component::Normal(_))) =>
+        {
+            work
+        }
+        _ => return false,
+    };
+    let stamped = work
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix("sm-export-"))
+        .is_some_and(|stamp| {
+            !stamp.is_empty() && stamp.len() <= 20 && stamp.bytes().all(|b| b.is_ascii_digit())
+        });
+    stamped
+        && fs::symlink_metadata(work).is_ok_and(|meta| meta.file_type().is_dir())
+        && match (
+            work.parent().map(Path::canonicalize),
+            std::env::temp_dir().canonicalize(),
+        ) {
+            (Some(Ok(root)), Ok(temp)) => root == temp,
+            _ => false,
+        }
 }
 
-fn receipt(
-    request: &ObjectExportRequest,
-    outcome: ObjectHostExportOutcome,
-) -> HostResult<ObjectExportReceipt> {
-    let job = outcome.receipt.map_err(|error| {
-        let mut refused = host_error(
-            "unavailable",
-            format!("object export refused: {}", error.message),
-        );
-        refused.details =
-            Some(serde_json::json!({"cleanupComplete":outcome.release.cleanup_complete}));
-        refused
-    })?;
-    let disposition = reconcile_export(&job);
-    Ok(ObjectExportReceipt {
-        api_version: HOST_API_VERSION,
-        request_id: request.request_id.clone(),
-        instance_id: request.instance_id.clone(),
-        document_id: request.document_id.clone(),
-        content_revision: job.pinned_revision,
-        document_snapshot_id: job.document_snapshot_id,
-        status: disposition.status,
-        cleanup_status: disposition.cleanup_status,
-        external_effect_disposition: disposition.external_effect_disposition,
-        error_code: disposition.error_code,
-        artifact_files: job
-            .artifact
-            .as_ref()
-            .map_or_else(Vec::new, |artifact| artifact.files.clone()),
-        published: job.status == JobStatus::Succeeded
-            && job.external_effect_disposition == ExternalEffectDisposition::Committed,
-        cleanup_complete: outcome.release.cleanup_complete,
-    })
-}
+#[path = "native_object_desktop_export_receipt.rs"]
+mod receipts;
+use receipts::receipt;
+pub(crate) use receipts::ObjectExportReceipt;
 
 struct ObjectExportConsumer<'a> {
     owner: &'a mut NativeObjectHost,
@@ -251,11 +250,18 @@ struct ObjectExportConsumer<'a> {
     output: OutputSpec,
     maximum_encoded_bytes: usize,
     format: ObjectExportFormat,
+    include_shadow_guides: bool,
     destination: PathBuf,
     staging_root: PathBuf,
 }
 impl ObjectExportConsumer<'_> {
     fn run(self, compositor: &mut Compositor) -> Result<ObjectHostExportOutcome, String> {
+        let format = self.format;
+        match format {
+            ObjectExportFormat::Lottie => return lottie::run(self),
+            ObjectExportFormat::Rive => return Err("native Rive export needs a frameRange".into()),
+            ObjectExportFormat::Png | ObjectExportFormat::Svg => {}
+        }
         let mut port = if self.format == ObjectExportFormat::Svg {
             LazyDesktopArtifactPort::new_svg(
                 self.staging_root.clone(),
@@ -354,6 +360,7 @@ fn with_export_consumer<T>(
                     output: admitted.output.clone(),
                     maximum_encoded_bytes: admitted.request.maximum_encoded_bytes,
                     format: admitted.request.format,
+                    include_shadow_guides: admitted.request.include_shadow_guides,
                     destination: admitted.destination.clone(),
                     staging_root,
                 }))
@@ -367,11 +374,7 @@ fn export_with_target(
     staging_root: PathBuf,
     target: impl FnOnce(ObjectExportConsumer<'_>) -> HostResult<ObjectHostExportOutcome>,
 ) -> HostResult<ObjectExportReceipt> {
-    let frames = admitted
-        .request
-        .frames
-        .clone()
-        .unwrap_or_else(|| vec![admitted.request.frame]);
+    let frames = lottie::requested_frames(&admitted.request);
     let outcome = with_export_consumer(
         state,
         admitted,
@@ -397,6 +400,7 @@ pub(crate) async fn nemo_native_object_export(
             window
                 .try_fs_scope()
                 .is_some_and(|scope| scope.is_allowed(path))
+                || video_intermediate(path)
         })?);
     let staging_root = app
         .path()
@@ -404,7 +408,11 @@ pub(crate) async fn nemo_native_object_export(
         .map_err(|_| host_error("unavailable", "native staging root unavailable"))?
         .join("native-export-staging");
     if admitted.request.frame_range.is_some() {
-        return sequence::run(&app, admitted, staging_root).await;
+        return match admitted.request.format {
+            ObjectExportFormat::Lottie => lottie::drive(&app, admitted, staging_root).await,
+            ObjectExportFormat::Rive => rive::drive(&app, admitted).await,
+            _ => sequence::run(&app, admitted, staging_root).await,
+        };
     }
     for attempt in 0..2 {
         let app_for_main = app.clone();

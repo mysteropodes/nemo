@@ -266,7 +266,7 @@
     function refresh(frameOnly) {
       if (!section || !list) return;
       const k = keyOf();
-      if (!k) { message('Native elements are unavailable.'); view = null; return; }
+      if (!k) { message(say('Native elements are unavailable.', 'Native elements are unavailable.')); view = null; return; }
       if (view && !k.none && view.key === k.key) { if (frameOnly !== true) paintSelection(); return; }
       request();
     }

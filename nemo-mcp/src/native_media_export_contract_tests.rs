@@ -1,4 +1,4 @@
-//! L09-K: closed payloads of the native SVG and media export jobs and their unavailable registration.
+//! L09-K: closed payloads of the native SVG, Lottie and media export jobs and their unavailable registration.
 use super::*;
 use crate::contract::NativeApplicationRequest;
 use serde_json::json;
@@ -12,6 +12,10 @@ fn spec() -> Value {
 fn svg() -> Value {
     json!({"documentSnapshotId":SNAPSHOT,"contextId":"scene-root",
         "outputHandle":"output/a","frames":[0,5,4294967295u32]})
+}
+fn lottie(start: u64, end: u64) -> Value {
+    json!({"documentSnapshotId":SNAPSHOT,"contextId":"scene-root",
+        "outputHandle":"output/a","range":{"start":start,"end":end}})
 }
 fn media(kind: &str, format: &str, range: Value, extra: Value) -> Value {
     let mut payload = json!({"documentSnapshotId":SNAPSHOT,"contextId":"scene-root",
@@ -297,7 +301,7 @@ fn status_and_cancel_name_only_the_job() {
             assert!(!request(operation, &payload), "{operation} {payload}");
         }
     }
-    assert!(owns(SVG_BEGIN) && owns(MEDIA_BEGIN));
+    assert!(owns(SVG_BEGIN) && owns(MEDIA_BEGIN) && owns(LOTTIE_BEGIN));
     assert!(CONTROLS.iter().all(|operation| owns(operation)));
     assert!(!owns("job.export.png.begin") && !owns("job.export.png.status"));
 }
@@ -308,6 +312,9 @@ fn both_capabilities_are_registered_unavailable_and_still_admit_input() {
         (SVG_BEGIN, "native.vector.export"),
         ("job.export.svg.status", "native.vector.export"),
         ("job.export.svg.cancel", "native.vector.export"),
+        (LOTTIE_BEGIN, "native.vector.export"),
+        ("job.export.lottie.status", "native.vector.export"),
+        ("job.export.lottie.cancel", "native.vector.export"),
         (MEDIA_BEGIN, "native.media.export"),
         ("job.export.media.status", "native.media.export"),
         ("job.export.media.cancel", "native.media.export"),
@@ -324,6 +331,8 @@ fn both_capabilities_are_registered_unavailable_and_still_admit_input() {
         (SVG_BEGIN, svg(), Some(0)),
         (MEDIA_BEGIN, png_sequence(), Some(0)),
         ("job.export.svg.status", json!({"jobId":"job"}), None),
+        (LOTTIE_BEGIN, lottie(0, 3), Some(0)),
+        ("job.export.lottie.cancel", json!({"jobId":"job"}), None),
         ("job.export.media.cancel", json!({"jobId":"job"}), None),
     ] {
         let admitted = envelope(operation, payload, revision);
@@ -399,4 +408,51 @@ fn the_solo_layers_member_is_optional_bounded_and_strictly_ascending() {
         assert!(!request(SVG_BEGIN, &with(svg(), bad.clone())), "{bad}");
         assert!(!request(MEDIA_BEGIN, &with(png_sequence(), bad.clone())), "{bad}");
     }
+}
+
+/// #2357: a Lottie job names one inclusive range of at most 1200 frames and nothing about the output but its handle.
+#[test]
+fn lottie_begin_is_a_closed_bounded_range_and_routes_through_the_shared_gate() {
+    let last = u64::from(u32::MAX);
+    let mut guides = lottie(2, 2);
+    guides["includeShadowGuides"] = json!(true);
+    for payload in [lottie(0, 0), lottie(5, 1204), lottie(last - 1199, last), guides] {
+        assert!(request(LOTTIE_BEGIN, &payload), "{payload}");
+        assert!(crate::native_contract::validate_request(LOTTIE_BEGIN, &payload));
+    }
+    let with = |key: &str, value: Value| {
+        let mut payload = lottie(0, 3);
+        payload[key] = value;
+        payload
+    };
+    let mut no_handle = lottie(0, 3);
+    no_handle.as_object_mut().unwrap().remove("outputHandle");
+    for payload in [
+        lottie(3, 2),
+        lottie(5, 1205),
+        lottie(0, last + 1),
+        no_handle,
+        with("range", json!({"start":0})),
+        with("range", json!({"start":0,"end":3,"step":1})),
+        with("range", json!({"start":0.5,"end":3})),
+        with("range", json!([0, 3])),
+        with("contextId", json!("other")),
+        with("outputHandle", json!("")),
+        with("includeShadowGuides", json!(1)),
+        with("frames", json!([0, 1])),
+        with("soloLayers", json!([])),
+        with("outputSpec", spec()),
+        svg(),
+    ] {
+        assert!(!request(LOTTIE_BEGIN, &payload), "{payload}");
+        assert!(!crate::native_contract::validate_request(LOTTIE_BEGIN, &payload));
+    }
+    assert!(!request(SVG_BEGIN, &lottie(0, 3)) && !request(MEDIA_BEGIN, &lottie(0, 3)));
+    for control in ["job.export.lottie.status", "job.export.lottie.cancel"] {
+        assert!(request(control, &json!({"jobId":"job"})));
+        assert!(!request(control, &json!({})) && !request(control, &lottie(0, 3)));
+    }
+    let refused = envelope(LOTTIE_BEGIN, lottie(3, 2), Some(0));
+    assert_eq!(refused.validate_input().unwrap_err().code(), "invalid_request");
+    assert!(envelope(LOTTIE_BEGIN, lottie(0, 3), None).validate_input().is_err());
 }

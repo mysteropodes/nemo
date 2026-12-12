@@ -185,7 +185,7 @@ pub(crate) fn failure(
     }
 }
 
-fn job_receipt(receipt: &JobReceipt) -> Value {
+pub(crate) fn job_receipt(receipt: &JobReceipt) -> Value {
     let mut value = json!({
         "jobId": receipt.job_id,
         "status": status(receipt.status),

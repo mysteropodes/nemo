@@ -14,6 +14,8 @@
     var identityKeys = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
     var document = root.document;
     function native() { return !!(root.__TAURI__ && root.__TAURI__.core); }
+    // A user-visible sentence is its own SM.t key (i18n-native-ui.js). No table: English.
+    function say(s){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:s;}
     function current() { return root.NemoNativeObjectProject && root.NemoNativeObjectProject.desktop(root); }
     function available(session, info) {
       return native() && !retired && session === current() && !!root.NemoNativeObjectProjectFile &&
@@ -199,7 +201,7 @@
     }
     function colors(parent, origin) {
       var active = origin.palette.active;
-      if (!active) { parent.textContent = 'Select a palette, or create one.'; return; }
+      if (!active) { parent.textContent = say('Select a palette, or create one.'); return; }
       active.colors.forEach(function (item) {
         var selected = typeof highlight === 'string' && highlight.toLowerCase() === item.color.toLowerCase();
         var node = button(parent, 'palette-swatch' + (armed && source === item.color ? ' armed' : '') + (selected ? ' sel-match' : ''), item.color);

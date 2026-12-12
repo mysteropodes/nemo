@@ -33,7 +33,7 @@
     var VERTEX_PAGES=16,maxPages=ports.pageBudget===undefined?Infinity:ports.pageBudget;
     if(maxPages!==Infinity&&(!Number.isSafeInteger(maxPages)||maxPages<1))throw new TypeError('Invalid explicit native Motion read budget');
     var section=make('section',''),toolbar=make('div',''),status=make('div',''),body=make('div',''),controls=[];
-    section.className='native-motion-property-panel';section.setAttribute('aria-label','Motion properties');
+    section.className='native-motion-property-panel';section.setAttribute('aria-label',tr('Motion properties','Motion properties'));
     // Baseline sidebar chrome is only the layer name + Transform group. The toolbar holds Cancel while a read is in flight;
     // status is a dim line for loading/unavailable states and stays hidden in steady state.
     toolbar.className='native-motion-toolbar';toolbar.hidden=true;toolbar.setAttribute('role','toolbar');
@@ -242,7 +242,7 @@
       if(!contentOnly||collapsed)return false;
       var footer=make('div','');footer.className='lrow motion-group-row native-motion-unavailable-groups';footer.setAttribute('role','note');footer.dataset.completeness='partial';
       [['discreteTiming','Parent, blend and time remapping'],['textAnimators','Text animators'],['conditionalGeometry','Conditional and geometry properties'],['folderAncestors','Folder reveal']].forEach(function(entry){
-        var item=make('span',entry[1]);item.className='native-motion-unavailable-group';item.dataset.family=entry[0];footer.appendChild(item);
+        var item=make('span',tr(entry[1],entry[1]));item.className='native-motion-unavailable-group';item.dataset.family=entry[0];footer.appendChild(item);
       });
       fragment.appendChild(footer);return true;
     }
@@ -266,7 +266,7 @@
         var evaluation=result.evaluation,diagnostic=evaluation.state==='evaluated'?evaluation.diagnostic:null;
         if(!result.expression.present){item.node.hidden=true;return;}
         item.node.hidden=false;item.node.textContent='';item.node.dataset.errorLine='-1';
-        if(evaluation.state!=='evaluated'){item.node.textContent='Expression has not been evaluated for this frame.';return;}
+        if(evaluation.state!=='evaluated'){item.node.textContent=tr('Expression has not been evaluated for this frame.','Expression has not been evaluated for this frame.');return;}
         if(diagnostic===null){item.node.hidden=true;return;}
         item.isError=true;
         var translations={mustReturnNumber:'exprErrorMustReturnNumber',mustReturnNumberOrXY:'exprErrorMustReturnNumberOrXY',tooDeep:'exprErrorTooDeep',timeout:'exprErrorTimeout'};
@@ -277,7 +277,7 @@
           item.node.textContent=diagnostic.message;
           if(Number.isInteger(diagnostic.line)&&diagnostic.line>0)item.node.dataset.errorLine=String(diagnostic.line);
         }else throw Error('Invalid expression diagnostic');
-      }catch(_){if(valid()){item.isError=false;item.node.hidden=false;item.node.textContent='Expression diagnostics are unavailable.';item.node.dataset.errorLine='-1';}}
+      }catch(_){if(valid()){item.isError=false;item.node.hidden=false;item.node.textContent=tr('Expression diagnostics are unavailable.','Expression diagnostics are unavailable.');item.node.dataset.errorLine='-1';}}
     }
     function paintFx(item){
       var bad=item.err===true,text=bad?item.text:'';

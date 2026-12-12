@@ -146,22 +146,23 @@
     return freeze(projected);
   }
   // details: a closed record. reason names a typed refusal; frame is the first exported frame that cannot be produced.
-  function details(value) {
+  function details(value, reasons = REASONS) {
     exact(value, [], ['reason', 'frame'], 'response.error.details');
-    if (has(value, 'reason') && !REASONS.includes(value.reason)) throw new TypeError('response.error.details.reason is not admitted');
+    if (has(value, 'reason') && !reasons.includes(value.reason)) throw new TypeError('response.error.details.reason is not admitted');
     return freeze({
       ...(has(value, 'reason') ? { reason: value.reason } : {}),
       ...(has(value, 'frame') ? { frame: frame(value.frame, 'response.error.details.frame') } : {}),
     });
   }
-  function error(value, codes, label) {
+  function error(value, codes, label, reasons) {
     exact(value, ['code', 'message'], ['details'], 'response.error');
     if (typeof value.message !== 'string') throw new TypeError('response.error.message must be a string');
     const code = id(value.code, 'response.error.code');
     if (!codes.has(code)) throw new TypeError(`${label} code is not admitted`);
-    return freeze({ code, message: value.message, ...(has(value, 'details') ? { details: details(value.details) } : {}) });
+    return freeze({ code, message: value.message, ...(has(value, 'details') ? { details: details(value.details, reasons) } : {}) });
   }
-  function receipt(value) {
+  // `reasons`: the details.reason words a job's error may carry; a job contract may admit more than the refusals.
+  function receipt(value, reasons = REASONS) {
     exact(value, ['jobId', 'status', 'pinnedRevision', 'documentSnapshotId', 'progress', 'artifact', 'cleanup', 'externalEffectDisposition'], ['error'], 'job receipt');
     if (!statuses.has(value.status) || typeof value.progress !== 'number' || !Number.isFinite(value.progress) || value.progress < 0 || value.progress > 1 || !external.has(value.externalEffectDisposition)) throw new TypeError('job receipt is invalid');
     exact(value.cleanup, ['status'], ['error'], 'job receipt.cleanup');
@@ -177,7 +178,7 @@
       return freeze({ target: id(value.artifact.target, 'job receipt.artifact.target'), files: freeze([...value.artifact.files]) });
     })();
     const cleanup = freeze({ status: value.cleanup.status, ...(has(value.cleanup, 'error') ? { error: error(value.cleanup.error, jobErrors, 'job cleanup error') } : {}) });
-    return freeze({ jobId: id(value.jobId, 'job receipt.jobId'), status: value.status, pinnedRevision: revision(value.pinnedRevision, 'job receipt.pinnedRevision'), documentSnapshotId: id(value.documentSnapshotId, 'job receipt.documentSnapshotId'), progress: value.progress, artifact, cleanup, externalEffectDisposition: value.externalEffectDisposition, ...(has(value, 'error') ? { error: error(value.error, jobErrors, 'job error') } : {}) });
+    return freeze({ jobId: id(value.jobId, 'job receipt.jobId'), status: value.status, pinnedRevision: revision(value.pinnedRevision, 'job receipt.pinnedRevision'), documentSnapshotId: id(value.documentSnapshotId, 'job receipt.documentSnapshotId'), progress: value.progress, artifact, cleanup, externalEffectDisposition: value.externalEffectDisposition, ...(has(value, 'error') ? { error: error(value.error, jobErrors, 'job error', reasons) } : {}) });
   }
   function terminalInvariant(value) {
     const cleanupFailed = value.cleanup.status === 'failed';

@@ -10832,6 +10832,80 @@
               }
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "job.export.lottie.begin"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ExportLottieBeginPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ForbiddenRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "job.export.lottie.status",
+                    "job.export.lottie.cancel"
+                  ]
+                },
+                "payload": {
+                  "$ref": "#/$defs/JobIdPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "job.export.rive.begin"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ExportRiveBeginPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ForbiddenRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "job.export.rive.status",
+                    "job.export.rive.cancel"
+                  ]
+                },
+                "payload": {
+                  "$ref": "#/$defs/JobIdPayload"
+                }
+              }
+            }
+          ]
         }
       ],
       "examples": [
@@ -17923,11 +17997,27 @@
                   "maximum": 16
                 }
               }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "cursor"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "aeScriptPage"
+                },
+                "cursor": {
+                  "$ref": "#/$defs/Revision"
+                }
+              }
             }
           ]
         }
       },
-      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned."
+      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor."
     },
     "ObjectProjectCameraSettingsValue": {
       "type": "object",
@@ -18100,6 +18190,12 @@
             },
             {
               "$ref": "#/$defs/ObjectProjectCameraKeyPageValue"
+            },
+            {
+              "$ref": "#/$defs/ObjectProjectCameraAeScriptPageValue"
+            },
+            {
+              "$ref": "#/$defs/ObjectProjectCameraAeScriptRefusedValue"
             }
           ]
         }
@@ -27269,6 +27365,143 @@
           ]
         }
       ]
+    },
+    "ExportLottieBeginPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentSnapshotId",
+        "contextId",
+        "outputHandle",
+        "range"
+      ],
+      "properties": {
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "contextId": {
+          "const": "scene-root"
+        },
+        "outputHandle": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/ObjectFrame"
+            },
+            "end": {
+              "$ref": "#/$defs/ObjectFrame"
+            }
+          }
+        },
+        "includeShadowGuides": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ExportRiveBeginPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentSnapshotId",
+        "contextId",
+        "outputHandle",
+        "range"
+      ],
+      "properties": {
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "contextId": {
+          "const": "scene-root"
+        },
+        "outputHandle": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/ObjectFrame"
+            },
+            "end": {
+              "$ref": "#/$defs/ObjectFrame"
+            }
+          }
+        }
+      }
+    },
+    "ObjectProjectCameraAeScriptPageValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "keyCount",
+        "byteLength",
+        "cursor",
+        "text",
+        "nextCursor"
+      ],
+      "properties": {
+        "kind": {
+          "const": "aeCameraScriptPage"
+        },
+        "keyCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "byteLength": {
+          "$ref": "#/$defs/Revision"
+        },
+        "cursor": {
+          "$ref": "#/$defs/Revision"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nextCursor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "description": "One non-empty UTF-8 slice of the baseline After Effects camera script starting at cursor (bytes); nextCursor is cursor plus the slice's byte length, or null at byteLength."
+    },
+    "ObjectProjectCameraAeScriptRefusedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "const": "aeCameraScriptRefused"
+        },
+        "reason": {
+          "const": "noActiveCamera"
+        }
+      },
+      "description": "The baseline refusal: the camera layer is off, there are no keys, or the project stores no camera. Only the cursor-0 page may answer it."
     }
   }
 }

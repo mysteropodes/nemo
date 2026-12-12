@@ -102,5 +102,10 @@
     }
     return Object.freeze({ api: facade, isOpen: isOpen, pending: function (id) { return !!ticks[id]; } });
   }
-  return Object.freeze({ create: create });
+  // Whether a plugin may mount now: an open native document whose ports a tick can use. The host (nemo-plugin.js) and the
+  // app menu (app-menu-targets.js) ask this before mounting, so a native host never mounts a panel that could only refuse.
+  function ready(root) {
+    try { return !!Run.portsOf(root); } catch (_) { return false; }
+  }
+  return Object.freeze({ create: create, ready: ready });
 }));

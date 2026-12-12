@@ -443,6 +443,11 @@
       "functions": 100,
       "note": "#2106 (L09-K): pinned cargo-llvm-cov 0.9.1 measured clean source 653236a0c1aa8ffd0e5b716276a25c8e8d7c5d08, MCP tree c4eebeecfa13489a1e9ef5b3356a6c9ac08008e1; 20 binaries, 266 tests passed, none failed. Artifact: reports/b8-coverage-rust/coverage.json SHA256 cc9257c8c63d051f7d241fff353eb20248f7319ba8907ddfa94e91e1cea2f8bf. Floors derived by the existing baseline builder (floorPct of the measurement). Measured 137/138 lines, 255/256 regions and 28/28 functions. Every prior file/aggregate floor, exclusion, tool and recorded provenance remains unchanged; this additive registration is not whole-crate coverage acceptance."
     },
+    "nemo-mcp/src/native_media_export_contract_rive_tests.rs": {
+      "noRegions": true,
+      "reason": "no executable regions in the coverage report",
+      "note": "#2357: new cfg(test) child of native_media_export_contract.rs, test file entry only (as native_media_export_contract_tests.rs); not measured here, no floor guessed. Every prior entry, floor, exclusion and aggregate is preserved."
+    },
     "nemo-mcp/src/native_media_export_contract_tests.rs": {
       "noRegions": true,
       "reason": "no executable regions in the coverage report",
@@ -933,6 +938,17 @@
       "noRegions": true,
       "reason": "no executable regions in the coverage report",
       "note": "Measured on the #2255 candidate with normal cargo-llvm-cov 0.9.1 (unfiltered nemo-mcp suite); new file entry only, every prior entry, floor, exclusion and aggregate is preserved. Source measurement is not installed acceptance."
+    },
+    "nemo-mcp/src/native_camera_ae_script_contract.rs": {
+      "lines": 93.02,
+      "regions": 94.64,
+      "functions": 100,
+      "note": "G44/#2357: camera read aeScriptPage selector measured with cargo-llvm-cov 0.9.1 on the #2357 AE camera candidate (unfiltered nemo-mcp suite, 0 failed). Only the two new entries are added; every pre-existing file/aggregate floor, exclusion, tool and recorded provenance is unchanged."
+    },
+    "nemo-mcp/src/native_camera_ae_script_contract_tests.rs": {
+      "noRegions": true,
+      "reason": "no executable regions in the coverage report",
+      "note": "G44/#2357: camera read aeScriptPage selector measured with cargo-llvm-cov 0.9.1 on the #2357 AE camera candidate (unfiltered nemo-mcp suite, 0 failed). Only the two new entries are added; every pre-existing file/aggregate floor, exclusion, tool and recorded provenance is unchanged."
     },
     "nemo-mcp/src/native_camera_contract.rs": {
       "lines": 97.97,

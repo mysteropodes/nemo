@@ -163,14 +163,52 @@ test('frameOnly reuse at 2000 layers does O(1) serialisation and builds no node 
  assert.ok(created>=2000,'a rebuild creates at least one node per layer ('+created+'), so the counter would catch a regression');
 });
 
-test('the four controls stay the first four children; flex order places the decorations around them',()=>{
+test('the four controls stay the first four children; the column order is CSS on the baseline classes, not inline',()=>{
  const r=rootFor(),list=r.document.getElementById('layer-list');
  paint(r,info(ROWS),false);
  const row=list.children[1],kids=row.children;
  assert.deepEqual(kids.slice(0,4).map(c=>c.dataset.nativeLayerDecor),[undefined,undefined,undefined,undefined]);
- assert.equal(kids[0].textContent,'Open \u2014 Visible');
+ assert.equal(kids[0].textContent,'Open — Visible');
  const decor=kids.slice(4);assert.ok(decor.length>=3&&decor.every(c=>c.dataset.nativeLayerDecor==='true'));
- assert.ok(decor.slice(0,3).every(c=>Number(c.style.order)<0),'arrow, dot and kind icon sit before the name');
- assert.equal(kids[0].style.order,'0');assert.ok(kids.slice(1,4).every(c=>c.style.order==='2'),'eye, lock and shy follow the badges');
- const plain=rowsFor([{layerUid:'x'}])[0];assert.equal(plain.children[0].style.order,undefined,'an undecorated row sets no order');
+ assert.ok(kids.every(c=>c.style.order===undefined),'no child carries an inline order: Animation 2D and Motion order the same DOM differently');
+ assert.deepEqual(kids.slice(1,4).map(c=>c.dataset.policyFlag),[undefined,'locked','shy'],'eye, lock, shy by position');
+});
+// 2026-12-10 UI conformance, batch A: a native row is the baseline .lrow with a .lnm name, and style.css carries its layout.
+const CSS=fs.readFileSync(path.join(__dirname,'..','src','css','style.css'),'utf8');
+function rule(selector){const at=CSS.indexOf('\n'+selector+'{');assert.ok(at>=0,'style.css rule '+selector);return CSS.slice(at+selector.length+2,CSS.indexOf('}',at));}
+function order(selector){return Number(/order:(-?\d+)/.exec(rule(selector))[1]);}
+test('a native row is the baseline .lrow: .lnm name, .act/.sel highlight, baseline tooltips',()=>{
+ const doc=H.fakeDocument(),layers=[{layerUid:'a',name:'A',kind:'draw',color:'#aa3333'},{layerUid:'b',name:'B',kind:'text'},{layerUid:'c',name:'C',kind:'draw'}];
+ const ctx={document:doc,info:{layers,layerFolders:[]},selection:[0,1],active:1,shyMode:false,policyOwner:null,onPick(){},onVisibility(){},onPolicy(){},layerKind:kindsFor({})};
+ const rows=Presenter.render({},ctx).rows,classes=row=>row.className.split(/\s+/).sort().join(' ');
+ assert.deepEqual(rows.map(classes),['lrow native-object-layer sel','act lrow native-object-layer sel','lrow native-object-layer']);
+ rows.forEach(row=>{const pick=row.children[0];assert.equal(pick.type,'button');assert.equal(pick.className,'lnm');
+  assert.equal(row.children[1].title,'Show / hide layer');assert.equal(row.children[2].title,'Lock / unlock layer');});
+ assert.equal(Presenter.render({},{...ctx,active:undefined,selection:[2]}).rows[2].className,'native-object-layer lrow act sel','without an active index the first selected row is the active one');
+ // Tooltips go through SM.t where the baseline has a key; a missing table keeps the English text.
+ const dot=()=>Presenter.render({},ctx).rows[0].children.find(c=>/layer-color-dot/.test(c.className)).title;
+ const badge=()=>Presenter.render({},ctx).rows[1].children.find(c=>/comp-badge/.test(c.className)).title;
+ assert.deepEqual([dot(),badge()],['Layer colour','Text layer']);
+ globalThis.SM={t:k=>({hsLayerColour:'Couleur du calque',hsTextLayer:'Calque de texte'})[k]||k};
+ try{assert.deepEqual([dot(),badge()],['Couleur du calque','Calque de texte']);}finally{delete globalThis.SM;}
+});
+test('style.css lays the native row out like the baseline: 34px on both panels, baseline column order, no SHY pill',()=>{
+ assert.match(rule('.lrow'),/height:34px/);assert.match(rule('.frow'),/height:34px/);
+ assert.match(rule('body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-layer-range-row.frow'),/^height:34px!important;$/,
+  'outside Motion the baseline height beats the adapters’ 22px inline height on the list row AND its grid row');
+ assert.match(rule('body.mode-motion .lrow'),/height:22px/);assert.match(rule('body.mode-motion .frow'),/height:22px/);
+ assert.doesNotMatch(CSS,/\.native-object-layer\{[^}]*margin:1px/,'no row margin: it made a list row taller than its grid row');
+ const R='.native-object-layer>',base=[R+'.larrow,'+R+'.larrow-spacer',R+'.layer-color-dot',R+'.lkind',R+'button:not(.lnm)',R+'.solo-btn',
+  R+'.motion-col-3d,'+R+'.motion-col-duplicator',R+'.comp-badge',R+'button.lnm',R+'.lparent'].map(order);
+ assert.deepEqual(base,base.slice().sort((a,b)=>a-b),'arrow, dot, kind, eye+lock, S, 3D+duplicator, badges, name, parent');
+ assert.equal(new Set(base).size,base.length);
+ assert.equal(rule(R+'button[data-policy-flag="shy"]'),'display:none;');assert.doesNotMatch(CSS,/content:'SHY'/);
+ assert.match(rule('.native-object-layer'),/overflow:hidden/);assert.match(rule(R+'button.lnm'),/flex:1 1 0;min-width:0/);
+ assert.match(rule(R+'button.lnm'),/background:none/);
+ // Motion: grouped columns, [dot eye lock S] | [arrow kind name badges] | [3D duplicator] | [parent], with dividers and a fixed parent width.
+ const M='body.mode-motion .native-object-layer>',motion=[M+'.layer-color-dot',M+'button:not(.lnm)',M+'.solo-btn',M+'.larrow,'+M+'.larrow-spacer',M+'.lkind',
+  M+'button.lnm',M+'.comp-badge',M+'.motion-col-3d,'+M+'.motion-col-duplicator',M+'.lparent'].map(order);
+ assert.deepEqual(motion,motion.slice().sort((a,b)=>a-b));assert.equal(new Set(motion).size,motion.length);
+ assert.match(rule(M+'.lparent'),/width:84px/);assert.match(rule(M+'.motion-col-3d'),/border-left:1px solid/);
+ assert.match(CSS,/body\.mode-motion \.native-object-layer>\.motion-col-duplicator\{[^}]*border-right:1px solid/);
 });
