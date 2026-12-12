@@ -27,7 +27,7 @@
     "adapterOwnsWritableMirror": false,
     "fallback": "none"
   },
-  "readPolicy": "Read-only, pinned view of the stored camera of the project (scene-root only): the keys (frame, x, y, w, optional rot, hOut, hIn, ease) and the camera layer flag, exactly as stored. selector settings answers keysPresent (a missing key set is not an empty one), keyCount and, when stored, layerOn; selector keyPage answers up to 16 keys in stored order with one-based ordinals, a zero-based cursor and nextCursor, inside a complete 4096-byte response or a typed refusal. The pins atRevision and documentSnapshotId must match exactly (stale_revision otherwise); any other context is unavailable. cameraView is session state and is never stored or returned. Evaluation stays in the camera kernel; the native After Effects camera export kernel (native_ae_camera_export) reads this same pinned state, and its job route rides the EXPORT-A job route. No document mutation, no revision publication, no history entry.",
+  "readPolicy": "Read-only, pinned view of the stored camera of the project (scene-root only): the keys (frame, x, y, w, optional rot, hOut, hIn, ease) and the camera layer flag, exactly as stored. selector settings answers keysPresent (a missing key set is not an empty one), keyCount and, when stored, layerOn; selector keyPage answers up to 16 keys in stored order with one-based ordinals, a zero-based cursor and nextCursor, inside a complete 4096-byte response or a typed refusal. The pins atRevision and documentSnapshotId must match exactly (stale_revision otherwise); any other context is unavailable. cameraView is session state and is never stored or returned. Evaluation stays in the camera kernel. Selector aeScriptPage answers the After Effects camera script (.jsx) that the native kernel (native_ae_camera_export, byte-identical to the baseline writer) builds from this same pinned state: one non-empty UTF-8 slice from a byte cursor with keyCount, byteLength and nextCursor (null at the end), each page a complete 4096-byte response; when the camera layer is off, there are no keys or no camera is stored, the cursor-0 page answers the closed refusal aeCameraScriptRefused/noActiveCamera. The desktop saves the reassembled text itself. No document mutation, no revision publication, no history entry.",
   "resourceBoundary": {
     "maxRequestBytes": 4096,
     "maxReadResponseBytes": 4096,
@@ -153,6 +153,44 @@
               }
             ],
             "nextCursor": null
+          }
+        }
+      }
+    },
+    {
+      "label": "The After Effects camera script refused: no active camera",
+      "request": {
+        "apiVersion": 2,
+        "requestId": "camera-read-8",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "operation": "query.document.object.project.camera.read",
+        "payload": {
+          "atRevision": 8,
+          "documentSnapshotId": "snapshot-8",
+          "contextId": "scene-root",
+          "selector": {
+            "kind": "aeScriptPage",
+            "cursor": 0
+          }
+        }
+      },
+      "response": {
+        "apiVersion": 2,
+        "requestId": "camera-read-8",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "contentRevision": 8,
+        "ok": true,
+        "result": {
+          "instanceId": "instance-A",
+          "documentId": "document-A",
+          "atRevision": 8,
+          "documentSnapshotId": "snapshot-8",
+          "contextId": "scene-root",
+          "result": {
+            "kind": "aeCameraScriptRefused",
+            "reason": "noActiveCamera"
           }
         }
       }

@@ -26,6 +26,9 @@ fn selector(v: &Value) -> bool {
                 && integer(v.get("cursor"), 0, SAFE)
                 && integer(v.get("limit"), 1, 16)
         }
+        Some("aeScriptPage") => {
+            exact(v, &["kind", "cursor"], &[]).is_some() && integer(v.get("cursor"), 0, SAFE)
+        }
         _ => false,
     }
 }
@@ -152,9 +155,12 @@ pub(crate) fn result(op: &str, document: &str, payload: &Value, value: &Value) -
     match payload["selector"]["kind"].as_str() {
         Some("settings") => settings(&value["result"]),
         Some("keyPage") => page(&value["result"], &payload["selector"]),
+        Some("aeScriptPage") => ae_script::page(&value["result"], &payload["selector"]),
         _ => false,
     }
 }
+#[path = "native_camera_ae_script_contract.rs"]
+mod ae_script;
 #[cfg(test)]
 #[path = "native_camera_contract_tests.rs"]
 mod tests;

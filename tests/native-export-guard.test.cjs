@@ -1,9 +1,11 @@
 'use strict';
 // E-export-guard-rive-ae (#2357/#2375): on a native object project
 // state.layers and state.cameraKeys are projections, so the legacy Rive and
-// After Effects camera exporters must never run: AE camera refuses typed, and
-// Rive goes to the native desktop job (tests/native-rive-main-export.test.cjs),
-// as Lottie does (tests/native-lottie-main-export.test.cjs).
+// After Effects camera exporters must never run: AE camera reads the native
+// script (tests/native-ae-camera-main-export.test.cjs) and refuses typed when
+// that adapter is absent; Rive goes to the native desktop job
+// (tests/native-rive-main-export.test.cjs), as Lottie does
+// (tests/native-lottie-main-export.test.cjs).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -57,7 +59,7 @@ test('Rive export on a native project runs the native desktop job, never the leg
   assert.deepEqual(effects, ['range'], 'only the range is read; no fetch reaches the editor from the page');
 });
 
-test('AE camera export refuses typed on a native project and writes nothing', async () => {
+test('AE camera export refuses typed on a native project without its native adapter and writes nothing', async () => {
   const { exporters, effects } = sandbox(true, 'src/js/ae-camera-export.js');
   const result = await exporters.exportAECamera({});
   assert.deepEqual({ ok: result.ok, unavailable: result.unavailable }, { ok: false, unavailable: true });

@@ -49,3 +49,6 @@ pub mod exports {
 
 #[path = "native_ae_camera_export.rs"]
 pub(crate) mod native_ae_camera_export;
+
+#[path = "native_ae_camera_export_route.rs"]
+pub(crate) mod native_ae_camera_export_route;

@@ -58,11 +58,27 @@
                     "maximum": 16
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "cursor"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "aeScriptPage"
+                  },
+                  "cursor": {
+                    "$ref": "#/$defs/Revision"
+                  }
+                }
               }
             ]
           }
         },
-        "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned."
+        "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor."
       }
     },
     "ObjectProjectCameraSettingsValue": {
@@ -247,10 +263,80 @@
               },
               {
                 "$ref": "#/$defs/ObjectProjectCameraKeyPageValue"
+              },
+              {
+                "$ref": "#/$defs/ObjectProjectCameraAeScriptPageValue"
+              },
+              {
+                "$ref": "#/$defs/ObjectProjectCameraAeScriptRefusedValue"
               }
             ]
           }
         }
+      }
+    },
+    "ObjectProjectCameraAeScriptPageValue": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "keyCount",
+          "byteLength",
+          "cursor",
+          "text",
+          "nextCursor"
+        ],
+        "properties": {
+          "kind": {
+            "const": "aeCameraScriptPage"
+          },
+          "keyCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "byteLength": {
+            "$ref": "#/$defs/Revision"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Revision"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Revision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "One non-empty UTF-8 slice of the baseline After Effects camera script starting at cursor (bytes); nextCursor is cursor plus the slice's byte length, or null at byteLength."
+      }
+    },
+    "ObjectProjectCameraAeScriptRefusedValue": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "properties": {
+          "kind": {
+            "const": "aeCameraScriptRefused"
+          },
+          "reason": {
+            "const": "noActiveCamera"
+          }
+        },
+        "description": "The baseline refusal: the camera layer is off, there are no keys, or the project stores no camera. Only the cursor-0 page may answer it."
       }
     }
   },
