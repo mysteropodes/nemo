@@ -41,6 +41,10 @@
       });
       if (format === 'svg' || lottie) request.format = format;
       if (lottie && options && options.includeShadowGuides === true) request.includeShadowGuides = true;
+      // #2375: the export modal's scale and transparent background ride a PNG request only when they differ from
+      // 1x opaque; the host admits the closed scale list and its 4096 px frame bound.
+      if (format === 'png' && options && options.scale !== undefined && options.scale !== 1) request.scale = options.scale;
+      if (format === 'png' && options && options.transparentBackground === true) request.transparentBackground = true;
       request.destinationDirectory = destination;
       // A Lottie file holds every drawing of its range: sixteen frame budgets, the host's own bound.
       request.maximumEncodedBytes = (lottie ? 64 : 4) * 1024 * 1024;
@@ -126,8 +130,8 @@
         : run(ports, destination, requested, onProgress, signal, format, options);
     }
     return Object.freeze({
-      png: function (destination, requested, onProgress, signal) {
-        return frames('png', destination, requested, onProgress, signal);
+      png: function (destination, requested, onProgress, signal, options) {
+        return frames('png', destination, requested, onProgress, signal, options);
       },
       svg: function (destination, requested, onProgress, signal) {
         return frames('svg', destination, requested, onProgress, signal);

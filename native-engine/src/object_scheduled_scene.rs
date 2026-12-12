@@ -34,6 +34,10 @@ impl ScheduledObjectComposition {
     pub(crate) fn dimensions(&self) -> (u32, u32) {
         self.work.key().output_spec().dimensions()
     }
+    /// #2375: the scheduled output, whose export options (scale, transparent background) the compositor obeys.
+    pub(crate) fn output_spec(&self) -> &crate::scheduler::OutputSpec {
+        self.work.key().output_spec()
+    }
 }
 
 /// Borrow the real scheduler throughout each compose/readback/byte-access call.

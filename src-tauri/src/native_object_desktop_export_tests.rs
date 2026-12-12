@@ -15,6 +15,8 @@ use std::{cell::Cell, fs, path::PathBuf};
 mod extent_tests;
 #[path = "native_object_desktop_export_video_tests.rs"]
 mod video_tests;
+#[path = "native_object_desktop_export_options_tests.rs"]
+mod options_tests;
 
 struct Scratch(PathBuf);
 impl Scratch {

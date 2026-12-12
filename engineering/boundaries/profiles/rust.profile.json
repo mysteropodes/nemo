@@ -764,7 +764,8 @@
       "dir": "native-engine/src",
       "files": [
         "scheduler.rs",
-        "scheduler_object.rs"
+        "scheduler_object.rs",
+        "scheduler_output_scale.rs"
       ],
       "publicApi": [
         "scheduler.rs"
@@ -869,7 +870,8 @@
         "object_raster_compositor.rs",
         "object_layered_content.rs",
         "scene_effect_gpu_blend_fx.rs",
-        "scene_effect_gpu_blend_items.rs"
+        "scene_effect_gpu_blend_items.rs",
+        "object_output_spec.rs"
       ],
       "publicApi": [
         "compositor.rs"
@@ -2187,7 +2189,9 @@
         "legacy_project_import_animation.rs",
         "legacy_project_import_families.rs",
         "legacy_project_import_fields.rs",
-        "legacy_project_import_media.rs"
+        "legacy_project_import_media.rs",
+        "object_output_spec.rs",
+        "scheduler_output_scale.rs"
       ],
       "publicApi": [],
       "sizeProfile": "Rust production module"
@@ -2606,7 +2610,8 @@
         "native_object_recovery_list.rs",
         "native_object_inactive_project.rs",
         "native_object_retained_activation.rs",
-        "native_object_retained_activation_callback.rs"
+        "native_object_retained_activation_callback.rs",
+        "native_object_desktop_export_options.rs"
       ],
       "publicApi": [
         "native_application_commands.rs",
@@ -2743,7 +2748,8 @@
         "native_rig_read_public_tests.rs",
         "native_object_legacy_import_tests.rs",
         "native_discovery_availability_tests.rs",
-        "native_discovery_opacity_tests.rs"
+        "native_discovery_opacity_tests.rs",
+        "native_object_desktop_export_options_tests.rs"
       ],
       "publicApi": [],
       "sizeProfile": "Rust production module"

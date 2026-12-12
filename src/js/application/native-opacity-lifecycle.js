@@ -350,8 +350,12 @@
       busy: function () { return cacheFences || cycle.synchronizing; },
       requireAdmission: requireAdmission, requireAdmitted: requireAdmitted, enqueue: enqueue, fail: failLifecycle,
     });
-    function exportPng(destination, frames, onProgress, signal) {
+    function exportPng(destination, frames, onProgress, signal, options) {
       requireReadable();
+      // #2375: this N12 job renders 1x over the project background only; a scaled or transparent request is refused.
+      if (options && (options.scale !== undefined && options.scale !== 1 || options.transparentBackground)) {
+        return Promise.reject(new Error('Native opacity PNG export supports only 1× with an opaque background'));
+      }
       var target = cycle;
       cacheFences++;
       return enqueue(async function () {
