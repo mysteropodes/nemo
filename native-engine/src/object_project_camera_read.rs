@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 enum Selector {
     Settings {},
     KeyPage { cursor: u64, limit: u64 },
+    AeScriptPage { cursor: u64 },
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -109,6 +110,15 @@ impl ObjectSnapshot {
                 }
                 page
             }
+            #[cfg(feature = "export_job")]
+            Selector::AeScriptPage { cursor } => {
+                if cursor > 9_007_199_254_740_991 {
+                    return Err(Error::InvalidRequest);
+                }
+                self.camera_ae_script_page(cursor, budget)?
+            }
+            #[cfg(not(feature = "export_job"))]
+            Selector::AeScriptPage { .. } => return Err(Error::Unavailable),
         };
         let response = self.camera_response(result);
         if encoded(&response)? > budget {
@@ -183,6 +193,10 @@ impl ObjectSnapshot {
         }
     }
 }
+
+#[cfg(feature = "export_job")]
+#[path = "object_project_camera_ae_script_read.rs"]
+mod ae_script;
 
 #[cfg(all(test, feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_camera_read.rs"]

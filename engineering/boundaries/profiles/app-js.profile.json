@@ -3194,6 +3194,30 @@
       ]
     },
     {
+      "id": "app.native.camera.contract",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-camera-contract.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-camera-contract.js"
+      ]
+    },
+    {
+      "id": "app.native.main.ae.camera.export.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-main-ae-camera-export.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-main-ae-camera-export.js"
+      ]
+    },
+    {
       "id": "app.native.opacity.preview.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

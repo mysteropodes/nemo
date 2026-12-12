@@ -110,26 +110,38 @@
     }
   }
 
+  // #2357 G44: a native project's script comes from the Rust kernel over the pinned stored camera
+  // (adapters/native-main-ae-camera-export.js); it answers null on a legacy project, which keeps this writer.
+  function nativeAECamera(){
+    return window.NemoNativeMainAeCameraExport.create({authority:exportNativeOpacity,
+      currentSession:function(){return window.NemoNativeObjectProject&&window.NemoNativeObjectProject.desktop(window);}});
+  }
+
   async function exportAECamera(opts){
-    // E-export-guard-rive-ae: no native camera route yet; state.cameraKeys is only a projection on a native project.
-    var blocked=exportNativeUnavailable('After Effects camera');if(blocked)return blocked;
-    var camActive=!!(window.SMCamera&&state.cameraLayerOn&&state.cameraKeys&&state.cameraKeys.length);
-    if(!camActive)return{ok:false,error:'Aucun calque caméra actif — rien à exporter.'};
-    var script=buildCameraScript();
-    if(!script)return{ok:false,error:'Aucune image-clé de caméra à exporter.'};
+    var native=window.NemoNativeMainAeCameraExport?await nativeAECamera().read():exportNativeUnavailable('After Effects camera');
+    if(native&&!native.ok)return native;
+    var script,keyCount;
+    if(native){script=native.script;keyCount=native.keyCount;}
+    else{
+      var camActive=!!(window.SMCamera&&state.cameraLayerOn&&state.cameraKeys&&state.cameraKeys.length);
+      if(!camActive)return{ok:false,error:'Aucun calque caméra actif — rien à exporter.'};
+      script=buildCameraScript();
+      if(!script)return{ok:false,error:'Aucune image-clé de caméra à exporter.'};
+      keyCount=state.cameraKeys.length;
+    }
 
     if(exportTauriAvailable()){
       var outPath=await exportPickSaveFile('Exporter la caméra vers After Effects','nemo-camera.jsx',[{name:'ExtendScript',extensions:['jsx']}]);
       if(!outPath)return{cancelled:true};
       await exportWriteText(outPath,script);
       var kitsuRes=await pushToKitsuIfOpen(script);
-      return{ok:true,path:outPath,keyCount:state.cameraKeys.length,kitsu:kitsuRes};
+      return{ok:true,path:outPath,keyCount:keyCount,kitsu:kitsuRes};
     }else{
       var blob=new Blob([script],{type:'text/plain'});
       var u=URL.createObjectURL(blob);var a=document.createElement('a');
       a.href=u;a.download='nemo-camera.jsx';a.click();URL.revokeObjectURL(u);
       var kitsuRes2=await pushToKitsuIfOpen(script);
-      return{ok:true,browserFallback:true,keyCount:state.cameraKeys.length,kitsu:kitsuRes2};
+      return{ok:true,browserFallback:true,keyCount:keyCount,kitsu:kitsuRes2};
     }
   }
 
