@@ -278,6 +278,11 @@ fn a_component_camera_keeps_the_baseline_refusals_and_typed_errors() {
     let p = pin(&with_component(json!({"cameraKeys":keys}), true));
     let unknown = in_context(&p, "sym_missing", json!({"kind":"aeScriptPage","cursor":0}));
     assert_eq!(code(&p, unknown), "not_found");
+    use crate::export_job::native_vector_export::native_ae_camera_export as kernel;
+    assert_eq!(
+        kernel::build_ae_camera_script_in(&p, Some("sym_missing")),
+        Err(kernel::AeCameraExportError::UnknownComponent)
+    );
     // Settings and key pages stay the scene camera's: a component context is unavailable there.
     for selector in [json!({"kind":"settings"}), json!({"kind":"keyPage","cursor":0,"limit":4})] {
         assert_eq!(code(&p, in_context(&p, "sym_a", selector)), "unavailable");

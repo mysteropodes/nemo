@@ -5,18 +5,17 @@
 use crate::export_job::native_vector_export::native_ae_camera_export::{
     build_ae_camera_script_in, AeCameraExportError,
 };
-use crate::object_document::object_component_record_kernels::object_component_records::ComponentRecord;
 use crate::revision::ObjectSnapshot;
 use serde_json::{json, Value};
 
 impl ObjectSnapshot {
     /// One page from `cursor` (a UTF-8 byte offset on a character boundary). `size` is the encoded size of the complete
     /// response that would carry the page. The baseline refusal (camera layer off, no keys or no camera state at all)
-    /// is a successful closed answer, never a partial script; only the first page may give it. `component` is the entered
-    /// component whose own camera the baseline exports (`None` for the scene).
+    /// is a successful closed answer, never a partial script; only the first page may give it. `component` is the symbol id
+    /// of the entered component whose own camera the baseline exports (`None` for the scene).
     pub(crate) fn ae_camera_script_page<E: Copy>(
         &self,
-        component: Option<&ComponentRecord>,
+        component: Option<&str>,
         cursor: u64,
         budget: usize,
         size: impl Fn(&Value) -> Result<usize, E>,
@@ -31,7 +30,9 @@ impl ObjectSnapshot {
                 }
                 return Ok(json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"}));
             }
-            Err(AeCameraExportError::NotFinite) => return Err(unavailable),
+            Err(AeCameraExportError::NotFinite | AeCameraExportError::UnknownComponent) => {
+                return Err(unavailable)
+            }
         };
         let text = script.script.as_str();
         let total = text.len();

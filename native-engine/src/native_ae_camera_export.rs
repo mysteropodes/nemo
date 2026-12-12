@@ -2,7 +2,6 @@
 //! Port of baseline `src/js/ae-camera-export.js` @1065e9d8: the same keyframe times (frame / fps), the same
 //! Point of Interest / Position / Z Rotation values and the same ExtendScript text. Linear interpolation only, as in
 //! the baseline (AE re-eases natively). The job route that writes the file rides the EXPORT-A lane.
-use crate::object_document::object_component_record_kernels::object_component_records::ComponentRecord;
 use crate::revision::ObjectSnapshot;
 use serde::Deserialize;
 
@@ -33,6 +32,8 @@ pub(crate) enum AeCameraExportError {
     Refused(&'static str),
     /// A time or coordinate is not a finite number.
     NotFinite,
+    /// The named component is not declared in the snapshot (the read resolves the context first).
+    UnknownComponent,
 }
 
 /// JavaScript `String(x)` for a finite number (exponent forms included; -0 is `0`).
@@ -144,17 +145,27 @@ pub(crate) fn build_ae_camera_script_for(
     build_ae_camera_script_in(snapshot, None)
 }
 
-/// The script of the scene (`None`) or of one entered component. Inside a component the baseline `enterSymbol` swaps
-/// `state.cameraKeys` to `sym.cameraKeys` and `state.fps` to `sym.fps || state.fps`; the camera layer flag and the canvas
-/// width stay the project's. So the component's own keys and fps go through the same kernel.
+/// The script of the scene (`None`) or of one entered component, named by its symbol id. Inside a component the baseline
+/// `enterSymbol` swaps `state.cameraKeys` to `sym.cameraKeys` and `state.fps` to `sym.fps || state.fps`; the camera layer
+/// flag and the canvas width stay the project's. So the component's own keys and fps go through the same kernel.
 pub(crate) fn build_ae_camera_script_in(
     snapshot: &ObjectSnapshot,
-    component: Option<&ComponentRecord>,
+    component_id: Option<&str>,
 ) -> Result<AeCameraScript, AeCameraExportError> {
     let project = snapshot
         .project()
         .ok_or(AeCameraExportError::Unavailable)?
         .project();
+    let component = match component_id {
+        None => None,
+        Some(id) => Some(
+            snapshot
+                .document()
+                .component_set()
+                .and_then(|set| set.components.iter().find(|c| c.symbol_id() == id))
+                .ok_or(AeCameraExportError::UnknownComponent)?,
+        ),
+    };
     let stored = match component {
         Some(component) => component.camera_keys(),
         None => project.camera_keys(),

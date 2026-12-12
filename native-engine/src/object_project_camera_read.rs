@@ -64,7 +64,7 @@ impl ObjectSnapshot {
             let context = ContextSource::of_document(self.document())
                 .context(&query.context_id)
                 .map_err(|_| Error::NotFound)?;
-            Some(context.component().ok_or(Error::Unavailable)?)
+            Some(context.component().ok_or(Error::Unavailable)?.symbol_id())
         } else {
             return Err(Error::Unavailable);
         };
