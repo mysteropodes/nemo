@@ -2,6 +2,7 @@
 //! Port of baseline `src/js/ae-camera-export.js` @1065e9d8: the same keyframe times (frame / fps), the same
 //! Point of Interest / Position / Z Rotation values and the same ExtendScript text. Linear interpolation only, as in
 //! the baseline (AE re-eases natively). The job route that writes the file rides the EXPORT-A lane.
+use crate::object_document::object_component_record_kernels::object_component_records::ComponentRecord;
 use crate::revision::ObjectSnapshot;
 use serde::Deserialize;
 
@@ -140,11 +141,25 @@ pub(crate) fn build_ae_camera_script(
 pub(crate) fn build_ae_camera_script_for(
     snapshot: &ObjectSnapshot,
 ) -> Result<AeCameraScript, AeCameraExportError> {
+    build_ae_camera_script_in(snapshot, None)
+}
+
+/// The script of the scene (`None`) or of one entered component. Inside a component the baseline `enterSymbol` swaps
+/// `state.cameraKeys` to `sym.cameraKeys` and `state.fps` to `sym.fps || state.fps`; the camera layer flag and the canvas
+/// width stay the project's. So the component's own keys and fps go through the same kernel.
+pub(crate) fn build_ae_camera_script_in(
+    snapshot: &ObjectSnapshot,
+    component: Option<&ComponentRecord>,
+) -> Result<AeCameraScript, AeCameraExportError> {
     let project = snapshot
         .project()
         .ok_or(AeCameraExportError::Unavailable)?
         .project();
-    let keys: Option<Vec<AeCameraKey>> = project.camera_keys().map(|stored| {
+    let stored = match component {
+        Some(component) => component.camera_keys(),
+        None => project.camera_keys(),
+    };
+    let keys: Option<Vec<AeCameraKey>> = stored.map(|stored| {
         stored
             .iter()
             .map(|k| AeCameraKey {
@@ -156,10 +171,14 @@ pub(crate) fn build_ae_camera_script_for(
             })
             .collect()
     });
+    let fps = component
+        .and_then(|component| component.fps.value())
+        .and_then(serde_json::Number::as_f64)
+        .unwrap_or_else(|| project.fps());
     build_ae_camera_script(
         keys.as_deref(),
         project.camera_layer_on(),
-        project.fps(),
+        fps,
         project.canvas_dimensions().0,
     )
 }

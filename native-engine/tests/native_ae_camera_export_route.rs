@@ -166,5 +166,120 @@ fn bad_cursors_stale_pins_and_other_contexts_are_typed_refusals() {
     assert_eq!(code(&p, stale), "stale_revision");
     let mut ctx = request(&p, json!({"kind":"aeScriptPage","cursor":0}));
     ctx.payload["contextId"] = json!("native-component:1:0");
-    assert_eq!(code(&p, ctx), "unavailable");
+    assert_eq!(code(&p, ctx), "not_found");
+}
+
+/// A project whose scene camera differs from the one component `sym_a` stores (`component` extends that record).
+fn with_component(component: Value, layer_on: bool) -> NativeObjectHistory {
+    let mut record = json!({"symbolId":"sym_a","totalFrames":12,"layers":[{"layerUid":"ai"}],"objects":[]});
+    record
+        .as_object_mut()
+        .unwrap()
+        .extend(component.as_object().unwrap().clone());
+    let components = json!({"format":"nemo.native-component-set","formatVersion":1,
+        "components":[record],"instances":[]});
+    let wire = json!({
+        "format":"nemo.native-project-document","formatVersion":1,
+        "project":{"canvasW":320,"canvasH":180,"fps":24,"cameraLayerOn":layer_on,
+            "cameraKeys":[{"frame":0,"x":1,"y":2,"w":3},{"frame":3,"x":4,"y":5,"w":6},{"frame":9,"x":7,"y":8,"w":9}]},
+        "viewportReference":null,"assets":[],
+        "drawing":{"format":"nemo.native-object-document","formatVersion":2,
+            "totalFrames":40,"layers":[{"layerUid":"L"}],"objects":[],
+            "compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,
+                "documentFormatVersion":2,"migration":"explicit-plan-required",
+                "referencePolicy":"unresolved","contexts":[{"contextId":"scene-root",
+                "layers":[{"layerUid":"L","naturalPosition":0,"order":{}}],
+                "scopes":[{"frameScope":{"kind":"authored","frame":0},"elements":[]}]}]},
+            "componentTables":{"components":components}}
+    });
+    NativeObjectHistory::from_project_file("ae-camera-read", wire.to_string().as_bytes()).unwrap()
+}
+fn in_context(p: &ObjectSnapshot, context: &str, selector: Value) -> OpacityRequest {
+    let mut q = request(p, selector);
+    q.payload["contextId"] = json!(context);
+    q
+}
+/// Every page of the entered component's script, each answered for that context.
+fn component_script(p: &ObjectSnapshot) -> (String, u64) {
+    let (mut text, mut cursor) = (String::new(), 0u64);
+    loop {
+        let q = in_context(p, "sym_a", json!({"kind":"aeScriptPage","cursor":cursor}));
+        let v = serde_json::to_value(p.dispatch(q).unwrap()).unwrap();
+        assert!(serde_json::to_vec(&v).unwrap().len() <= 4096);
+        assert_eq!(v["ok"], true, "{v}");
+        assert_eq!(v["result"]["contextId"], "sym_a");
+        let body = &v["result"]["result"];
+        assert_eq!(body["kind"], "aeCameraScriptPage", "{body}");
+        text.push_str(body["text"].as_str().unwrap());
+        match body["nextCursor"].as_u64() {
+            Some(next) => cursor = next,
+            None => return (text, body["keyCount"].as_u64().unwrap()),
+        }
+    }
+}
+const COMPONENT_KEYS: &str =
+    r#"[{"frame":6,"x":10.5,"y":-4,"w":640,"rot":15},{"frame":0,"x":160,"y":90,"w":320}]"#;
+
+#[test]
+fn an_entered_component_exports_its_own_camera_like_the_baseline() {
+    let keys: Value = serde_json::from_str(COMPONENT_KEYS).unwrap();
+    let o = with_component(json!({"fps":12,"cameraKeys":keys}), true);
+    let before = o.content_revision();
+    let p = pin(&o);
+    let (text, count) = component_script(&p);
+    // Lines of the baseline writer run after `enterSymbol` (state.cameraKeys = sym.cameraKeys, state.fps = sym.fps):
+    // the component's two keys sorted by frame, times at the component's 12 fps, Zoom at the project canvas width.
+    assert_eq!(count, 2);
+    assert!(text.contains("property(\"Zoom\").setValue(320);"), "{text}");
+    assert!(text.contains("    var times = [0,0.5];\n"), "{text}");
+    assert!(text.contains("poi.setValuesAtTimes(times, [[160,90,0],[10.5,-4,0]]);"));
+    assert!(text.contains("pos.setValuesAtTimes(times, [[160,90,-320],[10.5,-4,-640]]);"));
+    assert!(text.contains("rotZ.setValuesAtTimes(times, [0,15]);"));
+    let parsed: Vec<crate::export_job::native_vector_export::native_ae_camera_export::AeCameraKey> =
+        serde_json::from_str(COMPONENT_KEYS).unwrap();
+    let kernel = crate::export_job::native_vector_export::native_ae_camera_export::build_ae_camera_script(
+        Some(&parsed), Some(true), 12.0, 320,
+    )
+    .unwrap();
+    assert_eq!(text, kernel.script);
+    // The scene keeps its own three-key camera.
+    let (scene, scene_count, _) = script(&p);
+    assert_eq!(scene_count, 3);
+    assert_ne!(scene, text);
+    assert_eq!(o.content_revision(), before);
+}
+
+#[test]
+fn a_component_without_fps_uses_the_project_fps() {
+    let keys: Value = serde_json::from_str(COMPONENT_KEYS).unwrap();
+    let p = pin(&with_component(json!({"cameraKeys":keys}), true));
+    let (text, count) = component_script(&p);
+    assert_eq!(count, 2);
+    assert!(text.contains("    var times = [0,0.25];\n"), "{text}");
+}
+
+#[test]
+fn a_component_camera_keeps_the_baseline_refusals_and_typed_errors() {
+    let keys: Value = serde_json::from_str(COMPONENT_KEYS).unwrap();
+    let refused = json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"});
+    for o in [
+        with_component(json!({"fps":12}), true),                    // never stored a camera
+        with_component(json!({"cameraKeys":[]}), true),             // cleared camera
+        with_component(json!({"cameraKeys":keys.clone()}), false),  // project camera layer off
+    ] {
+        let p = pin(&o);
+        let q = in_context(&p, "sym_a", json!({"kind":"aeScriptPage","cursor":0}));
+        let v = serde_json::to_value(p.dispatch(q).unwrap()).unwrap();
+        assert_eq!(v["result"]["contextId"], "sym_a", "{v}");
+        assert_eq!(v["result"]["result"], refused, "{v}");
+        let next = in_context(&p, "sym_a", json!({"kind":"aeScriptPage","cursor":1}));
+        assert_eq!(code(&p, next), "invalid_request");
+    }
+    let p = pin(&with_component(json!({"cameraKeys":keys}), true));
+    let unknown = in_context(&p, "sym_missing", json!({"kind":"aeScriptPage","cursor":0}));
+    assert_eq!(code(&p, unknown), "not_found");
+    // Settings and key pages stay the scene camera's: a component context is unavailable there.
+    for selector in [json!({"kind":"settings"}), json!({"kind":"keyPage","cursor":0,"limit":4})] {
+        assert_eq!(code(&p, in_context(&p, "sym_a", selector)), "unavailable");
+    }
 }

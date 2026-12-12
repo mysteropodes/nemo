@@ -87,13 +87,36 @@ test('no active camera answers the baseline refusal; an engine refusal or a move
   assert.ok(bad instanceof TypeError);
 });
 
-test('legacy projects get null; a missing session or an entered component is a typed refusal', async () => {
+test('legacy projects get null; a missing session is a typed refusal', async () => {
   assert.equal(await adapter(owner(), null).read(), null);
   const none = Adapter.create({ authority: () => ({}), currentSession: () => null });
   assert.deepEqual(await none.read(), { ok: false, unavailable: true, error: 'After Effects camera export is not available for native projects yet.' });
-  const inside = await adapter(owner({ contextId: 'native-component:1:0' })).read();
-  assert.equal(inside.unavailable, true);
-  assert.match(inside.error, /component camera/);
+});
+
+test('inside an entered component the read names that component, so its own camera is exported like the baseline', async () => {
+  const f = owner({ contextId: 'native-component:1:0' });
+  assert.deepEqual(await adapter(f).read(), { ok: true, script: SCRIPT, keyCount: 40 });
+  assert.ok(f.sent.length > 1);
+  assert.ok(f.sent.every((r) => r.payload.contextId === 'native-component:1:0'));
+  // Legacy-imported component ids keep their own spelling; the baseline refusal is unchanged inside a component.
+  const legacy = owner({ contextId: 'sym_a', refused: true });
+  assert.deepEqual(await adapter(legacy).read(), { ok: false, error: NO_ACTIVE_CAMERA });
+  assert.equal(legacy.sent[0].payload.contextId, 'sym_a');
+  // An unknown component is the engine's typed refusal, never a partial script.
+  assert.equal((await adapter(owner({ contextId: 'sym_gone', error: 'not_found' })).read().catch((e) => e)).code, 'not_found');
+  // An answer for another context than the one asked is refused by the contract; a context id follows the stored-id rule.
+  const request = { apiVersion: 2, requestId: 'r1', instanceId: 'i', documentId: 'd', operation: READ,
+    payload: { atRevision: 7, documentSnapshotId: 's7', contextId: 'sym_a', selector: { kind: 'aeScriptPage', cursor: 0 } } };
+  assert.doesNotThrow(() => Application.validateRequest(request));
+  const reply = (contextId) => ({ apiVersion: 2, requestId: 'r1', instanceId: 'i', documentId: 'd', contentRevision: 7, ok: true,
+    result: { instanceId: 'i', documentId: 'd', atRevision: 7, documentSnapshotId: 's7', contextId, result: { kind: 'aeCameraScriptRefused', reason: 'noActiveCamera' } } });
+  assert.doesNotThrow(() => Contract.correlate(request, reply('sym_a')));
+  assert.throws(() => Contract.correlate(request, reply('scene-root')), TypeError);
+  for (const contextId of ['', '   ', 'a\0b', 'x'.repeat(256), 7, null]) {
+    assert.throws(() => Contract.payload(READ, Object.assign({}, request.payload, { contextId })), TypeError, String(contextId));
+  }
+  assert.doesNotThrow(() => Contract.payload(READ, Object.assign({}, request.payload, { contextId: 'é'.repeat(127) })));
+  assert.throws(() => Contract.payload(READ, Object.assign({}, request.payload, { contextId: 'é'.repeat(128) })), TypeError);
 });
 
 test('the JS lane admits only the aeScriptPage selector and checks every answer against its request', () => {

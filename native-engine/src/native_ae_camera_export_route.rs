@@ -3,24 +3,27 @@
 //! baseline writer) and the script comes back as UTF-8 byte pages that each fit the caller's complete read budget,
 //! so the desktop saves it exactly as the baseline did. The caller measures and types errors; nothing is written here.
 use crate::export_job::native_vector_export::native_ae_camera_export::{
-    build_ae_camera_script_for, AeCameraExportError,
+    build_ae_camera_script_in, AeCameraExportError,
 };
+use crate::object_document::object_component_record_kernels::object_component_records::ComponentRecord;
 use crate::revision::ObjectSnapshot;
 use serde_json::{json, Value};
 
 impl ObjectSnapshot {
     /// One page from `cursor` (a UTF-8 byte offset on a character boundary). `size` is the encoded size of the complete
     /// response that would carry the page. The baseline refusal (camera layer off, no keys or no camera state at all)
-    /// is a successful closed answer, never a partial script; only the first page may give it.
+    /// is a successful closed answer, never a partial script; only the first page may give it. `component` is the entered
+    /// component whose own camera the baseline exports (`None` for the scene).
     pub(crate) fn ae_camera_script_page<E: Copy>(
         &self,
+        component: Option<&ComponentRecord>,
         cursor: u64,
         budget: usize,
         size: impl Fn(&Value) -> Result<usize, E>,
         invalid: E,
         unavailable: E,
     ) -> Result<Value, E> {
-        let script = match build_ae_camera_script_for(self) {
+        let script = match build_ae_camera_script_in(self, component) {
             Ok(script) => script,
             Err(AeCameraExportError::Unavailable | AeCameraExportError::Refused(_)) => {
                 if cursor != 0 {

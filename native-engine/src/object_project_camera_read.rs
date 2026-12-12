@@ -1,4 +1,6 @@
-//! Pinned stored camera (keys, layerOn) read; the camera kernel evaluates, session cameraView is not stored.
+//! Pinned stored camera (keys, layerOn) read; the camera kernel evaluates, session cameraView is not stored. The aeScriptPage
+//! selector also reads one entered component's own camera (contextId = its symbol id), as the baseline export does.
+use crate::evaluation::object_component_kernels::object_context_resolver::ContextSource;
 use crate::object_snapshot::ObjectSnapshot;
 use crate::request_receipts::{DispatchErrorCode as Error, OpacityRequest, ResponseEnvelope};
 use serde::Deserialize;
@@ -54,9 +56,19 @@ impl ObjectSnapshot {
         {
             return Err(Error::StaleRevision);
         }
-        if query.context_id != "scene-root" {
+        // The stored camera of the scene, or (After Effects script only) the own camera of one entered component, which
+        // the baseline exports after `enterSymbol` swapped `state.cameraKeys` to `sym.cameraKeys`.
+        let component = if query.context_id == "scene-root" {
+            None
+        } else if matches!(query.selector, Selector::AeScriptPage { .. }) {
+            let context = ContextSource::of_document(self.document())
+                .context(&query.context_id)
+                .map_err(|_| Error::NotFound)?;
+            Some(context.component().ok_or(Error::Unavailable)?)
+        } else {
             return Err(Error::Unavailable);
-        }
+        };
+        let context_id = query.context_id.as_str();
         let metadata = self.project().ok_or(Error::Unavailable)?.project();
         let keys = metadata.camera_keys();
         let all = keys.unwrap_or(&[]);
@@ -98,7 +110,7 @@ impl ObjectSnapshot {
                     } else {
                         Value::Null
                     };
-                    if encoded(&self.camera_response(page.clone()))? > budget {
+                    if encoded(&self.camera_response(context_id, page.clone()))? > budget {
                         items.pop();
                         if items.is_empty() {
                             return Err(Error::Unavailable);
@@ -116,29 +128,33 @@ impl ObjectSnapshot {
                     return Err(Error::InvalidRequest);
                 }
                 self.ae_camera_script_page(
+                    component,
                     cursor,
                     budget,
-                    |page| encoded(&self.camera_response(page.clone())),
+                    |page| encoded(&self.camera_response(context_id, page.clone())),
                     Error::InvalidRequest,
                     Error::Unavailable,
                 )?
             }
             #[cfg(not(feature = "export_job"))]
-            Selector::AeScriptPage { .. } => return Err(Error::Unavailable),
+            Selector::AeScriptPage { .. } => {
+                let _ = component;
+                return Err(Error::Unavailable);
+            }
         };
-        let response = self.camera_response(result);
+        let response = self.camera_response(context_id, result);
         if encoded(&response)? > budget {
             return Err(Error::Unavailable);
         }
         Ok(response)
     }
-    fn camera_response(&self, result: Value) -> Value {
+    fn camera_response(&self, context_id: &str, result: Value) -> Value {
         json!({
             "instanceId": self.instance_id(),
             "documentId": self.document_id(),
             "atRevision": self.content_revision(),
             "documentSnapshotId": self.snapshot_id(),
-            "contextId": "scene-root",
+            "contextId": context_id,
             "result": result
         })
     }

@@ -1,5 +1,6 @@
 /* G44 (#2357): the JS lane of query.document.object.project.camera.read. The desktop admits only the aeScriptPage
  * selector it uses (the After Effects camera script, paged by UTF-8 byte cursor); settings and keyPage stay MCP-only.
+ * contextId is scene-root or an entered component's id (that component's own camera, as the baseline exports it).
  * Pure validation: native owns the stored camera and builds the script. */
 (function (root, factory) {
   var api = factory();
@@ -19,6 +20,8 @@
   }
   function integer(value, min, max) { if (!Number.isSafeInteger(value) || value < min || value > max) fail(); }
   function identifier(value) { if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value)) fail(); }
+  // A context is scene-root or a component symbol id (the engine's stored-id rule: non-blank, at most 255 bytes, no NUL).
+  function context(value) { if (typeof value !== 'string' || !value.trim() || utf8(value) > 255 || value.indexOf('\0') >= 0) fail(); }
   function utf8(text) {
     var bytes = 0;
     for (var i = 0; i < text.length; i++) {
@@ -35,8 +38,7 @@
   function payload(operation, value) {
     if (operation !== READ) fail();
     exact(value, ['atRevision', 'documentSnapshotId', 'contextId', 'selector']);
-    integer(value.atRevision, 0, SAFE); identifier(value.documentSnapshotId);
-    if (value.contextId !== 'scene-root') fail();
+    integer(value.atRevision, 0, SAFE); identifier(value.documentSnapshotId); context(value.contextId);
     exact(value.selector, ['kind', 'cursor']);
     if (value.selector.kind !== 'aeScriptPage') fail();
     integer(value.selector.cursor, 0, SAFE);
@@ -58,8 +60,7 @@
     if (operation !== READ) fail();
     exact(value, ['instanceId', 'documentId', 'atRevision', 'documentSnapshotId', 'contextId', 'result']);
     ['instanceId', 'documentId', 'documentSnapshotId'].forEach(function (key) { identifier(value[key]); });
-    integer(value.atRevision, 0, SAFE);
-    if (value.contextId !== 'scene-root') fail();
+    integer(value.atRevision, 0, SAFE); context(value.contextId);
     page(value.result);
   }
   function correlate(request, response) {
