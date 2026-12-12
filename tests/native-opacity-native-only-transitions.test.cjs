@@ -1412,3 +1412,18 @@ test('retained actual raw and published Motion writers remain denied after owner
     await Promise.resolve();
   }
 });
+
+test('#2375 the N12 opacity PNG job refuses a scaled or transparent request before any job', async () => {
+  const h = surfaceHarness(staticSource());
+  const first = await h.published().project.importJSON(JSON.stringify(staticSource()), true, true);
+  await h.published().project.finishOpenAfterReveal(first);
+  const cutover = h.published().cutover;
+  for (const options of [{ scale: 2 }, { transparentBackground: true }]) {
+    await assert.rejects(cutover.exportPng('n12-output', [0], undefined, undefined, options),
+      /supports only 1× with an opaque background/);
+  }
+  assert.equal(h.state.outputs.length, 0);
+  const receipt = await cutover.exportPng('n12-output', [0], undefined, undefined, { scale: 1, transparentBackground: false });
+  assert.equal(receipt.status, 'succeeded');
+  assert.equal(h.state.outputs.length, 1);
+});

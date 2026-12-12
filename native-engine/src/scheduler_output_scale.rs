@@ -1,6 +1,6 @@
 //! #2375: the export modal's closed scale list (0.5/1/2/3/4) as a typed output property. The value is part of
 //! the output spec, so a scaled frame is a different scheduled output than the 1x frame of the same snapshot.
-use super::OutputSpec;
+use crate::scheduler::OutputSpec;
 
 /// The baseline export modal's scale options; anything else is refused where the request is admitted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

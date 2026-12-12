@@ -2,7 +2,6 @@
 //! the modal's scale (#2375). Moved out of `object_compositor.rs` unchanged apart from those two export options.
 use crate::compositor::{align_to, CompositorError};
 use crate::object_render_scene::ScheduledObjectComposition;
-use crate::scheduler::OutputScale;
 use vello::kurbo::Affine;
 
 const MAX_DIMENSION: u32 = 4096;
@@ -23,7 +22,8 @@ pub(crate) struct ObjectOutputSpec {
     pub(super) width: u32,
     pub(super) height: u32,
     under: Under,
-    scale: OutputScale,
+    /// Canvas units to target pixels; only a scheduled export (the closed 0.5/1/2/3/4 list) sets it.
+    scale: f64,
 }
 
 impl ObjectOutputSpec {
@@ -39,29 +39,32 @@ impl ObjectOutputSpec {
             width,
             height,
             under,
-            scale: OutputScale::One,
+            scale: 1.,
         })
     }
 
     /// The scheduled frame's own output: its size, its scale and whether the project background is omitted.
     pub(super) fn scheduled(prepared: &ScheduledObjectComposition) -> Result<Self, CompositorError> {
-        let spec = prepared.output_spec();
-        let (width, height) = spec.dimensions();
-        let mode = if spec.transparent_background() {
+        let (width, height) = prepared.dimensions();
+        let (scale, transparent) = prepared.export_options();
+        let mode = if transparent {
             "transparent-srgb-normal-rgba8-area"
         } else {
             "project-srgb-normal-rgba8-area"
         };
-        Ok(Self::new(width, height, mode)?.with_scale(spec.scale()))
+        Self::new(width, height, mode)?.with_scale(scale)
     }
 
-    pub(crate) fn with_scale(mut self, scale: OutputScale) -> Self {
+    pub(crate) fn with_scale(mut self, scale: f64) -> Result<Self, CompositorError> {
+        if !(scale.is_finite() && scale > 0.) {
+            return Err(CompositorError::new("object output scale must be positive"));
+        }
         self.scale = scale;
-        self
+        Ok(self)
     }
 
-    pub(crate) fn scale(&self) -> OutputScale {
-        self.scale
+    pub(crate) fn is_scaled(&self) -> bool {
+        self.scale != 1.
     }
 
     /// The straight RGBA the target is cleared to; `project` is read only in project mode.
@@ -76,11 +79,11 @@ impl ObjectOutputSpec {
     /// The whole canvas-space scene drawn at the export scale: one uniform affine over every family, exactly as
     /// the baseline renders `canvas * scale` natively. At 1x the scene is left untouched (no re-encoding).
     pub(crate) fn scale_scene(&self, scene: &mut vello::Scene) {
-        if self.scale == OutputScale::One {
+        if !self.is_scaled() {
             return;
         }
         let canvas = std::mem::take(scene);
-        scene.append(&canvas, Some(Affine::scale(self.scale.factor())));
+        scene.append(&canvas, Some(Affine::scale(self.scale)));
     }
 }
 

@@ -177,7 +177,7 @@ impl Compositor {
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         self.retire_object_reference_for(plan, (output.width, output.height))?;
         // #2375: the layered stack paints effects in target pixels; a scaled layered export is not claimed.
-        if output.scale() != crate::scheduler::OutputScale::One {
+        if output.is_scaled() {
             return Err(CompositorError::new(
                 "scaled export of a layered composition is unavailable",
             ));

@@ -4,7 +4,6 @@ use super::ObjectOutputSpec;
 use crate::compositor::Compositor;
 use crate::object_render_scene::prepare_object_composition;
 use crate::revision::ObjectSnapshot;
-use crate::scheduler::OutputScale;
 use serde_json::json;
 use vello::kurbo::{Affine, Rect};
 use vello::peniko::{Color, Fill};
@@ -21,7 +20,10 @@ fn modes_choose_what_sits_under_the_artwork() {
     assert_eq!(spec("project-srgb-normal-rgba8-area").background_rgba8(project), project());
     assert_eq!(spec("transparent-srgb-normal-rgba8-area").background_rgba8(project), [0; 4]);
     assert!(ObjectOutputSpec::new(8, 8, "transparent").is_err());
-    assert_eq!(spec("white-srgb-normal-rgba8-area").scale(), OutputScale::One);
+    assert!(!spec("white-srgb-normal-rgba8-area").is_scaled());
+    for bad in [0., -2., f64::NAN, f64::INFINITY] {
+        assert!(spec("project-srgb-normal-rgba8-area").with_scale(bad).is_err(), "{bad}");
+    }
 }
 
 #[test]
@@ -33,7 +35,7 @@ fn only_a_scaled_spec_rewrites_the_scene_and_then_by_one_uniform_affine() {
     let one = ObjectOutputSpec::new(64, 64, "project-srgb-normal-rgba8-area").unwrap();
     one.scale_scene(&mut scene);
     assert_eq!(scene.encoding().transforms, before, "1x leaves the scene untouched");
-    let two = one.with_scale(OutputScale::Two);
+    let two = one.with_scale(2.).unwrap();
     two.scale_scene(&mut scene);
     let scaled = &scene.encoding().transforms;
     assert!(!scaled.is_empty() && scaled != &before);
@@ -85,7 +87,7 @@ fn gpu_scale_two_doubles_the_target_and_redraws_the_same_geometry() {
     let two = render(
         &mut gpu,
         &snap,
-        ObjectOutputSpec::new(128, 128, mode).unwrap().with_scale(OutputScale::Two),
+        ObjectOutputSpec::new(128, 128, mode).unwrap().with_scale(2.).unwrap(),
     );
     assert_eq!(at(&two, 128, 8, 8), [255; 4]);
     assert_eq!(at(&two, 128, 64, 64), [255, 0, 0, 255]);

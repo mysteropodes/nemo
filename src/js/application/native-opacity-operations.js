@@ -67,6 +67,13 @@
     var v1 = v1Module.create(lifecycle, ports, contract);
     function objectProject(){var p=ports.objectProject&&ports.objectProject();return p&&p.blocksLegacy()?p:null;}
     function routed(name,original){return function(){var p=objectProject();return p?p[name].apply(p,arguments):original.apply(null,arguments);};}
+    // #2375: the N12 opacity job renders 1x over the project background only; a scaled or transparent request is refused.
+    function opaquePng(destination, frames, onProgress, signal, options) {
+      if (options && (options.scale !== undefined && options.scale !== 1 || options.transparentBackground)) {
+        return Promise.reject(new Error('Native opacity PNG export supports only 1× with an opaque background'));
+      }
+      return lifecycle.exportPng(destination, frames, onProgress, signal);
+    }
 
     function ensureActive() {
       if (!lifecycle.isActive()) throw new Error('native opacity authority is not active');
@@ -290,7 +297,7 @@
         presentPreview: routed('presentPreview',viewport.presentPreview),
         get exportSvg(){var p=objectProject();return p?p.exportSvg:undefined;},get exportLottie(){var p=objectProject();return p?p.exportLottie:undefined;},
         get exportRive(){var p=objectProject();return p?p.exportRive:undefined;},
-        exportPng: routed('exportPng',lifecycle.exportPng), releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
+        exportPng: routed('exportPng',opaquePng), releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
         historyFromUi: function (action, requestId) { var p=objectProject();return p?p.historyFromUi(action,requestId):history(action, requestId, 'ui'); }
       }), Object.freeze({ importJSON: importJSON, finishOpenAfterReveal: finishOpenAfterReveal,
         release: function (kind) { return lifecycle.releaseCurrent(kind || 'document-replacement'); }

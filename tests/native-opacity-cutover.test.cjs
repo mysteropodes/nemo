@@ -1429,14 +1429,7 @@ test('native controller atomically owns evaluation, mutation, history, preview, 
   const selection = harness.controller.projectSelection({ activeLayerUid: 'r08_curve_layer',
     selected: [{ layerUid: 'r08_curve_layer', opacityMode: 'static' }] }, 10);
   assert.equal(selection.selected[0].value, 40);
-  // #2375: this N12 job renders 1x opaque only; a scaled or transparent request is refused before any job.
-  for (const options of [{ scale: 2 }, { transparentBackground: true }]) {
-    await assert.rejects(harness.controller.exportPng('/tmp/n20-output', [0], undefined, undefined, options),
-      /supports only 1× with an opaque background/);
-  }
-  assert.equal(harness.state.outputs.length, 0);
-  const artifact = await harness.controller.exportPng('/tmp/n20-output', [0, 10, 20], undefined, undefined,
-    { scale: 1, transparentBackground: false });
+  const artifact = await harness.controller.exportPng('/tmp/n20-output', [0, 10, 20]);
   assert.equal(artifact.status, 'succeeded');
   assert.equal(harness.state.outputs.length, 1);
 
