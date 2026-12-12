@@ -10,11 +10,19 @@ function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;ret
 function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
 // #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
 function exportNativeRive(){return window.NemoNativeMainRiveExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange});}
-// #2375: a native project's raster sequence/video frames come only from the native PNG route, which renders 1× opaque.
+// #2375: a native project's raster sequence/video frames come only from the native PNG route (desktop), which honours
+// the export scale and transparent background. What its host would refuse anyway is refused here, before any picker.
 function exportNativeRasterRefusal(format,scale,alpha){
-  if(!exportNativeOpacity())return null;
-  var why=!exportTauriAvailable()?'is only available in the Nemo desktop app':scale!==1?'supports only 1× scale':alpha?'does not support a transparent background yet':null;
+  var native=exportNativeOpacity();if(!native)return null;
+  var why=!exportTauriAvailable()?'is only available in the Nemo desktop app':exportNativeScaleRefusal(native,scale,alpha);
   return why?{ok:false,unavailable:true,error:format+' export of a native project '+why+'.'}:null;
+}
+function exportNativeScaleRefusal(native,scale,alpha){
+  if(!(typeof scale==='number'&&isFinite(scale)&&scale>0))return 'needs a finite scale above 0';
+  var w=Math.max(1,Math.round(state.canvasW*scale)),h=Math.max(1,Math.round(state.canvasH*scale));
+  if(w>4096||h>4096)return 'is limited to 4096 px per side ('+w+'x'+h+' requested)';
+  var n12=typeof native.pngRefusal==='function'?native.pngRefusal(scale,!!alpha):null;
+  return n12?'needs 1× with an opaque background for this project':null;
 }
 // Renders the range to PNG frames in a private work directory, hands them to `encode`, and always removes the
 // directory. Native frames land in `<temp>/sm-export-<ts>/<new dir>` — the only unpicked place the host admits.
@@ -594,9 +602,9 @@ function exportNeedsEngine(){return exportHasActiveEffects()||exportHasLayerComp
 // ---- PNG sequence rendering to a working directory (shared by raster exports) ----
 async function exportRenderPNGsToDir(dir,start,end,scale,onProgress,alpha,signal){
   var nativeOpacity=exportNativeOpacity();if(nativeOpacity){
-    if(!nativeOpacity.isActive())throw new Error('Native opacity export authority is indeterminate');if((scale&&scale!==1)||alpha)throw new Error('Native opacity PNG export supports only 1× with an opaque background');
+    if(!nativeOpacity.isActive())throw new Error('Native opacity export authority is indeterminate');
     var destination=dir.replace(/[\\/]+$/,'')+'/nemo-native-opacity-'+Date.now()+'-'+Math.floor(Math.random()*1000000);var frames=[];for(var nativeFrame=start;nativeFrame<=end;nativeFrame++)frames.push(nativeFrame);
-    var receipt=await nativeOpacity.exportPng(destination,frames,onProgress,signal);return receipt&&receipt.status==='cancelled'?null:destination;
+    var receipt=await nativeOpacity.exportPng(destination,frames,onProgress,signal,{scale:scale||1,transparentBackground:!!alpha});return receipt&&receipt.status==='cancelled'?null:destination;
   }
   // Effects (blur/vignette/glow/ground shadow/...) only ever rendered in
   // the live GPU preview — exportFrameDataURL rasterizes straight from
@@ -1300,7 +1308,8 @@ window.SMExport={
 
   exportPNGSequence:async function(opts){
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var nativeOpacity=exportNativeOpacity();if(nativeOpacity&&((scale!==1)||(opts&&opts.alpha)))return{ok:false,error:'Native opacity PNG export supports only 1× with an opaque background'};
+    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;
+    var blockedPng=exportNativeRasterRefusal('PNG sequence',scale,opts&&opts.alpha);if(blockedPng)return blockedPng;
     if(opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};
     var dir=await exportPickDir('Dossier de séquence PNG');
     if(!dir||opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};

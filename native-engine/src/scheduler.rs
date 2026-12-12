@@ -11,6 +11,9 @@ use crate::revision::{DocumentSnapshot, ObjectSnapshot};
 mod object;
 use object::{FrameKey, FrameLeases, FrameOwner};
 pub use object::{ObjectSchedulePins, ObjectScheduleScope};
+#[path = "scheduler_output_scale.rs"]
+mod output_scale;
+pub use output_scale::OutputScale;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
@@ -34,6 +37,9 @@ pub struct OutputSpec {
     height: u32,
     color_interpretation: String,
     alpha_mode: String,
+    /// #2375: the export modal's scale and "transparent background"; 1x over the project background by default.
+    scale: OutputScale,
+    transparent_background: bool,
 }
 
 impl OutputSpec {
@@ -52,6 +58,8 @@ impl OutputSpec {
             height,
             color_interpretation: color_interpretation.into(),
             alpha_mode: alpha_mode.into(),
+            scale: OutputScale::ONE,
+            transparent_background: false,
         };
         output.validate()?;
         Ok(output)
@@ -89,6 +97,18 @@ impl OutputSpec {
     }
     pub fn alpha_mode(&self) -> &str {
         &self.alpha_mode
+    }
+    /// The admitting host sizes the spec (`OutputScale::scaled_extent`); these only say how to paint into it.
+    pub fn with_export_options(mut self, scale: OutputScale, transparent_background: bool) -> Self {
+        self.scale = scale;
+        self.transparent_background = transparent_background;
+        self
+    }
+    pub fn scale(&self) -> OutputScale {
+        self.scale
+    }
+    pub fn transparent_background(&self) -> bool {
+        self.transparent_background
     }
 }
 

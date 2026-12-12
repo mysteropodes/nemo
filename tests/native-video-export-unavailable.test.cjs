@@ -3,7 +3,8 @@
 // request" because the frame directory in the system temp dir was outside the host's dynamic fs scope. The host now
 // admits exactly `<temp>/sm-export-<digits>/<new dir>` (video_intermediate, Rust), and the raster exporters render
 // their frames through the native PNG route there, then run the same ffmpeg invocation as the base app and clean up.
-// What native PNG cannot render (scale other than 1x, transparent background) is refused up front, readable and typed.
+// The export modal's scale and transparent background ride the native PNG job (the host bounds them); ProRes alpha
+// switches to the base app's 4444 profile over transparent native frames.
 // The whole real export.js runs here; only the Tauri boundary and the native authority are mocked.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), test = require('node:test'), vm = require('node:vm');
 const src = fs.readFileSync(path.join(__dirname, '../src/js/export.js'), 'utf8');
@@ -13,8 +14,9 @@ function harness(options = {}) {
   const calls = [];
   const native = options.native === false ? null : {
     blocksLegacy: () => true, isActive: () => true,
-    exportPng: async (destination, frames, onProgress, signal) => {
+    exportPng: async (destination, frames, onProgress, signal, requested) => {
       calls.push(['native-png', destination, Array.from(frames)]);
+      calls.options = requested;
       if (options.nativeFails) throw new Error('native job failed');
       if (signal && signal.aborted) return { status: 'cancelled' };
       if (onProgress) onProgress(frames.length, frames.length);
@@ -35,7 +37,7 @@ function harness(options = {}) {
   const window = { NemoNativeOpacityCutover: native };
   if (options.tauri !== false) window.__TAURI__ = tauri;
   const legacy = name => () => { throw new Error('legacy renderer reached: ' + name); };
-  const ctx = { window, state: { fps: 24, waIn: 2, waOut: 4 }, console, setTimeout, atob,
+  const ctx = { window, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
     Date: Object.assign(function () {}, { now: () => 1700000000000 }), Math, Promise, JSON, Array, Object, String, Error, Uint8Array,
     document: { getElementById: () => null, createElement: legacy('document.createElement'), addEventListener() {} },
     paper: new Proxy({}, { get: (_t, key) => legacy('paper.' + String(key)) }),
@@ -113,23 +115,41 @@ test('a cancelled native render encodes nothing, cleans up and reports cancelled
   assert.deepEqual(plain(await SM.exportProResToPath('/q/a.mov', { signal: { aborted: true } })), { cancelled: true });
   assert.deepEqual(calls.map(call => call[0]), ['mkdir', 'native-png', 'remove']);
 });
-test('what the native PNG route cannot render is refused up front: typed, readable, nothing touched', async () => {
+test('#2375 the modal scale and transparent background reach the native PNG job of every raster exporter', async () => {
+  const cases = [
+    [SM => SM.exportMP4({ scale: 2 }), { scale: 2, transparentBackground: false }],
+    [SM => SM.exportMP4Silent('/q/a.mp4', { scale: 0.5 }), { scale: 0.5, transparentBackground: false }],
+    [SM => SM.exportGIFToPath('/q/a.gif', { scale: 3 }), { scale: 3, transparentBackground: false }],
+    [SM => SM.exportTIFFSequenceToDir('/d', { scale: 4 }), { scale: 4, transparentBackground: false }],
+    [SM => SM.exportProRes({ scale: 2, alpha: true }), { scale: 2, transparentBackground: true }],
+    [SM => SM.exportProResToPath('/q/a.mov', { alpha: true }), { scale: 1, transparentBackground: true }],
+    [SM => SM.exportProResToPath('/q/a.mov', {}), { scale: 1, transparentBackground: false }],
+  ];
+  for (const [run, expected] of cases) {
+    const { SM, calls } = harness();
+    assert.equal(plain(await run(SM)).ok, true);
+    assert.deepEqual(plain(calls.options), expected);
+    assert.ok(!calls.some(call => call[0] === 'legacy-write'));
+  }
+});
+test('#2375 a scale the host would refuse is refused before any picker, typed and readable', async () => {
   const refused = [
-    [SM => SM.exportMP4({ scale: 2 }), 'MP4 video export of a native project supports only 1× scale.'],
-    [SM => SM.exportMP4Silent('/q/a.mp4', { scale: 0.5 }), 'MP4 video export of a native project supports only 1× scale.'],
-    [SM => SM.exportGIF({ scale: 2 }), 'GIF export of a native project supports only 1× scale.'],
-    [SM => SM.exportGIFToPath('/q/a.gif', { scale: 2 }), 'GIF export of a native project supports only 1× scale.'],
-    [SM => SM.exportProRes({ scale: 2 }), 'ProRes video export of a native project supports only 1× scale.'],
-    [SM => SM.exportProRes({ alpha: true }), 'ProRes video export of a native project does not support a transparent background yet.'],
-    [SM => SM.exportProResToPath('/q/a.mov', { alpha: true }), 'ProRes video export of a native project does not support a transparent background yet.'],
-    [SM => SM.exportTIFFSequence({ scale: 2 }), 'TIFF sequence export of a native project supports only 1× scale.'],
-    [SM => SM.exportTIFFSequenceToDir('/d', { scale: 2 }), 'TIFF sequence export of a native project supports only 1× scale.'],
+    [SM => SM.exportMP4({ scale: 13 }), 'MP4 video export of a native project is limited to 4096 px per side (4160x2340 requested).'],
+    [SM => SM.exportGIFToPath('/q/a.gif', { scale: -2 }), 'GIF export of a native project needs a finite scale above 0.'],
+    [SM => SM.exportProRes({ scale: Infinity }), 'ProRes video export of a native project needs a finite scale above 0.'],
+    [SM => SM.exportTIFFSequenceToDir('/d', { scale: 20 }), 'TIFF sequence export of a native project is limited to 4096 px per side (6400x3600 requested).'],
   ];
   for (const [run, error] of refused) {
-    const { SM, calls } = harness();
+    const { SM, calls } = harness({ canvas: [320, 180] });
     assert.deepEqual(plain(await run(SM)), { ok: false, unavailable: true, error });
     assert.deepEqual(calls, []);
   }
+});
+test('ProRes with a transparent background encodes the native frames as ProRes 4444 with alpha, as the base app does', async () => {
+  const { SM, calls } = harness();
+  await SM.exportProResToPath('/q/a.mov', { alpha: true });
+  const args = plain(calls.find(call => call[0] === 'run_ffmpeg')[1]);
+  assert.deepEqual(args.slice(args.indexOf('-c:v'), -1), ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le']);
 });
 test('a native project outside the desktop app never reaches the browser (Paper) video or GIF recorders', async () => {
   for (const [entry, label] of [['exportMP4', 'MP4 video'], ['exportGIF', 'GIF']]) {

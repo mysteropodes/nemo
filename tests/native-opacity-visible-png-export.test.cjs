@@ -21,6 +21,7 @@ function between(source, first, last) {
 
 function harness(native, options = {}) {
   const calls = [];
+  const pngOptions = [];
   const elements = { 'exp-alpha': { checked: !!options.alpha },
     'exp-include-shadow': { checked: false } };
   const ctx = {
@@ -58,8 +59,10 @@ function harness(native, options = {}) {
       if (onProgress) onProgress(frames.length, frames.length);
       return options.svgReceipt || { status: 'succeeded', published: true, cleanupComplete: true };
     },
-    exportPng: async (_destination, frames, onProgress, signal) => {
+    pngRefusal: options.n12 ? (scale, transparent) => (scale !== 1 || transparent ? 'n12' : null) : undefined,
+    exportPng: async (_destination, frames, onProgress, signal, requested) => {
       calls.push(['native-export', Array.from(frames)]);
+      pngOptions.push(requested);
       if (options.fail) throw new Error('native job failed');
       if (options.pending) return new Promise((resolve) => signal.addEventListener('abort',
         () => resolve({ status: 'cancelled' }), { once: true }));
@@ -79,7 +82,7 @@ function harness(native, options = {}) {
     ctx, { filename: 'visible-export.js' });
   vm.runInContext(between(timelineSource, "  var cancelBtn=document.getElementById('exp-cancel')", '\n})();'),
     ctx, { filename: 'visible-export-dialog.js' });
-  return { ctx, calls };
+  return { ctx, calls, pngOptions };
 }
 
 test('visible native PNG command exports all 21 frames without a Paper save or release', async () => {
@@ -89,6 +92,100 @@ test('visible native PNG command exports all 21 frames without a Paper save or r
     ['picker', ['native-export', 21]]);
   assert.deepEqual(calls[1][1], Array.from({ length: 21 }, (_, i) => i));
   assert.equal(ctx.progEl.textContent, 'exportDone');
+});
+
+async function objectProjectExport(options, answer, expectText = 'exportDone') {
+  const Project = require('../src/js/adapters/native-object-project.js');
+  let installed = false;
+  const exports = [];
+  const metadata = {
+    apiVersion: 2, instanceId: 'instance', documentId: 'blank-document', lifecycleGeneration: 1,
+    documentSnapshotId: 'blank-snapshot', contentRevision: 0, canvasW: 64, canvasH: 64,
+    fps: 24, totalFrames: 120, waIn: 0, waOut: 119, canvasBg: '#ffffff',
+    documentDigest: 'a'.repeat(64), byteCount: 904, layers: [{ layerUid: 'layer-1' }],
+    reference: null, undoDepth: 0, redoDepth: 0,
+  };
+  const manifest = Array.from({ length: 120 }, (_, i) => `frame_${String(i + 1).padStart(4, '0')}.png`);
+  const project = Project.create({
+    mapping: () => ({ cssBounds: { x: 0, y: 0, width: 64, height: 64 },
+      physicalExtent: { width: 64, height: 64 }, compositionExtent: { width: 64, height: 64 }, reportedDpr: 1 }),
+    frame: () => 0,
+    invoke: async (command, args) => {
+      const request = args && JSON.parse(args.requestJson);
+      if (command === 'nemo_native_object_client_status') return { ...metadata, available: installed };
+      if (command === 'nemo_native_object_bootstrap') {
+        installed = true;
+        return { ...metadata, requestId: request.requestId, resourceCount: 0, viewportAvailable: false };
+      }
+      if (command === 'nemo_native_object_reference' && request.action.kind === 'inspect') {
+        return { ...metadata, requestId: request.requestId };
+      }
+      if (command === 'nemo_native_object_preview') return { status: 'presented', workId: 'blank-preview', viewGeneration: 1 };
+      assert.equal(command, 'nemo_native_object_export');
+      exports.push(request);
+      if (answer) return answer(request, metadata);
+      return { apiVersion: 2, requestId: request.requestId, instanceId: metadata.instanceId,
+        documentId: metadata.documentId, contentRevision: 0, documentSnapshotId: metadata.documentSnapshotId,
+        status: 'succeeded', cleanupStatus: 'complete', externalEffectDisposition: 'committed',
+        errorCode: null, artifactFiles: manifest, published: true, cleanupComplete: true };
+    },
+  });
+  await project.openPath('/blank-120.json');
+  const { ctx, calls } = harness(true, { totalFrames: 120, range: 'work', nativeAuthority: project, ...options });
+  await ctx.click();
+  if (expectText instanceof RegExp) assert.match(ctx.progEl.textContent, expectText);
+  else assert.equal(ctx.progEl.textContent, expectText);
+  assert.deepEqual(calls, ['picker']);
+  assert.equal(exports.length, 1);
+  return exports[0];
+}
+
+test('#2375 a failed native receipt shows its own reason, not a generic unconfirmed publication', async () => {
+  const reason = 'scaled export of a layered composition is unavailable';
+  await objectProjectExport({ scale: 2 }, (request, metadata) => ({ apiVersion: 2, requestId: request.requestId,
+    instanceId: metadata.instanceId, documentId: metadata.documentId, contentRevision: 0,
+    documentSnapshotId: metadata.documentSnapshotId, status: 'failed', cleanupStatus: 'complete',
+    externalEffectDisposition: 'none', errorCode: 'frame_failed', errorMessage: reason, errorReason: null,
+    artifactFiles: [], published: false, cleanupComplete: true }), new RegExp('exportError: Native export failed: ' + reason));
+  // An uncorrelated failed receipt stays unconfirmed: its reason is not trusted.
+  await objectProjectExport({}, () => ({ apiVersion: 2, requestId: 'other', status: 'failed', published: false,
+    errorMessage: 'foreign reason' }), /exportError: Native export publication is unconfirmed/);
+});
+
+test('#2375 a request the host rejects shows the host reason', async () => {
+  await objectProjectExport({ scale: 1.5, alpha: true }, () => {
+    throw { code: 'unavailable', message: 'object export destination exists' };
+  }, /exportError: object export destination exists/);
+});
+
+test('#2375 what the host would refuse is refused before the folder picker', async () => {
+  // 320 x 13 = 4160 px, a negative scale, and options on the N12 job (no object project).
+  for (const [options, message] of [[{ scale: 13 }, /limited to 4096 px per side \(4160x2340 requested\)/],
+    [{ scale: -1 }, /needs a finite scale above 0/],
+    [{ alpha: true, n12: true }, /needs 1× with an opaque background/], [{ scale: 2, n12: true }, /needs 1× with an opaque background/]]) {
+    const { ctx, calls } = harness(true, options);
+    await ctx.click();
+    assert.deepEqual(calls, [], JSON.stringify(options));
+    assert.match(ctx.progEl.textContent, message);
+  }
+  const allowed = harness(true, { scale: 12.8 }); // 4096 x 2304: exactly the bound
+  await allowed.ctx.click();
+  assert.equal(allowed.ctx.progEl.textContent, 'exportDone');
+});
+
+test('#2375 the modal scale and transparent background reach the native PNG request; 1x opaque adds nothing', async () => {
+  const plain = await objectProjectExport({});
+  for (const key of ['scale', 'transparentBackground']) assert.equal(Object.hasOwn(plain, key), false, key);
+  for (const [options, scale, transparent] of [[{ scale: 2 }, 2, undefined], [{ alpha: true }, undefined, true],
+    [{ scale: 0.5, alpha: true }, 0.5, true], [{ scale: 4 }, 4, undefined], [{ scale: 1.5 }, 1.5, undefined],
+    [{ scale: 1280 / 1920 }, 1280 / 1920, undefined]]) {
+    const request = await objectProjectExport(options);
+    assert.equal(request.scale, scale, JSON.stringify(options));
+    assert.equal(request.transparentBackground, transparent, JSON.stringify(options));
+    // The owner still proves the 1x project extent; the host sizes the scaled target.
+    assert.deepEqual([request.outputSpec.width, request.outputSpec.height], [64, 64]);
+    assert.deepEqual(request.frameRange, { start: 0, end: 119 });
+  }
 });
 
 test('ordinary 120-frame Work area PNG command reaches the actual object session and full manifest', async () => {
@@ -142,12 +239,14 @@ test('ordinary 120-frame Work area PNG command reaches the actual object session
   assert.deepEqual(calls, ['picker']);
 });
 
-test('native scaled and transparent PNG requests reject before picker or legacy release', async () => {
-  for (const options of [{ scale: 2 }, { alpha: true }]) {
-    const { ctx, calls } = harness(true, options);
+test('#2375 native scaled and transparent PNG requests reach the native job, never a picker-less refusal or legacy release', async () => {
+  for (const [options, expected] of [[{ scale: 2 }, { scale: 2, transparentBackground: false }],
+    [{ alpha: true }, { scale: 1, transparentBackground: true }], [{}, { scale: 1, transparentBackground: false }]]) {
+    const { ctx, calls, pngOptions } = harness(true, options);
     await ctx.click();
-    assert.deepEqual(calls, []);
-    assert.match(ctx.progEl.textContent, /supports only 1×/);
+    assert.deepEqual(calls.map((call) => Array.isArray(call) ? call[0] : call), ['picker', 'native-export']);
+    assert.deepEqual({ ...pngOptions[0] }, expected);
+    assert.equal(ctx.progEl.textContent, 'exportDone');
   }
 });
 

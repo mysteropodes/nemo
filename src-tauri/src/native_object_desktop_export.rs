@@ -31,6 +31,8 @@ mod lottie;
 pub(crate) mod rive;
 #[path = "native_object_desktop_sequence.rs"]
 mod sequence;
+#[path = "native_object_desktop_export_options.rs"]
+mod options;
 
 const MAX_REQUEST_BYTES: usize = 8192;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
@@ -77,6 +79,11 @@ struct ObjectExportRequest {
     solo_layers: Vec<String>,
     #[serde(default)]
     include_shadow_guides: bool,
+    /// #2375: the export modal's scale and transparent background (PNG only; see `options`).
+    #[serde(default, deserialize_with = "options::non_null_scale")]
+    scale: Option<f64>,
+    #[serde(default)]
+    transparent_background: bool,
     #[serde(default)]
     cancelled_before_dispatch: bool,
 }
@@ -84,6 +91,10 @@ fn non_null_frames<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<
     Vec::<u32>::deserialize(d).map(Some)
 }
 impl ObjectExportRequest {
+    fn render_output(&self, project: &OutputSpec) -> HostResult<OutputSpec> {
+        let png = self.format == ObjectExportFormat::Png;
+        options::render_output(self.scale, self.transparent_background, png, project)
+    }
     fn selector(&self) -> ObjectFrameSelector<'_> {
         ObjectFrameSelector {
             instance_id: &self.instance_id,
@@ -151,6 +162,7 @@ fn admit_request(
     }
     let output = request.output_spec.admit_object()?;
     let mapping = request.viewport.admit_object(&output)?;
+    request.render_output(&output)?;
     if request.format == ObjectExportFormat::Rive {
         return rive::admit(request, output, mapping);
     }
@@ -357,7 +369,10 @@ fn with_export_consumer<T>(
                     selector: selector.clone(),
                     frames,
                     request_id,
-                    output: admitted.output.clone(),
+                    output: admitted
+                        .request
+                        .render_output(&admitted.output)
+                        .map_err(|error| error.message)?,
                     maximum_encoded_bytes: admitted.request.maximum_encoded_bytes,
                     format: admitted.request.format,
                     include_shadow_guides: admitted.request.include_shadow_guides,
