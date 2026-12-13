@@ -4,8 +4,8 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock or time-link step whose layer holds another value
- * than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
+ * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock, time-link or link-offset step whose layer holds
+ * another value or link than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
  */
 (function (root, factory) {
@@ -163,6 +163,16 @@
           var row = locate(after, it.uid);
           return samePin(after) && row && (row.row.timeLinkUid || null) === to ? confirm(after, r) : 'write-unconfirmed';
         });
+      },
+      // A link offset (linkTime's explicit offsets, an edge assigned on a linked layer): ONE property edit, refused when the layer no
+      // longer follows the source the value was computed against.
+      linkOffset: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        if ((at.row.timeLinkUid || null) !== real(it.source)) return 'target-changed';
+        return perform(function () {
+          return ops.property({ layerUid: at.row.layerUid, property: it.property, frame: it.frame, action: { kind: 'setValue', values: [it.value] } });
+        }, revised(now));
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));

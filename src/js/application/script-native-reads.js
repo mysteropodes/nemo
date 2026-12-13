@@ -9,7 +9,7 @@
  *   sample  query.document.object.property.read  rawSample at (layerUid, property, frame)  -> [numbers]
  *   keys    query.document.object.property.read  authoredKeys, every page                  -> [{frame,value,hold}]
  *   cells   query.document.object.layer.timing   whole-row cells                            -> [[start,count,kind,source,content,manual]]
- *   range   query.document.object.layer.timing   view 'range' at (layerUid, frame)          -> {inPoint, outPoint}
+ *   range   query.document.object.layer.timing   view 'range' at (layerUid, frame)          -> {inPoint, outPoint, rawInPoint, rawOutPoint}
  *   rows    query.document.object.property.metadata  the layer's listed Motion rows, every page -> [property names]
  * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
  * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>.
@@ -65,8 +65,9 @@
     }
     if (desc.kind === 'range') {
       var got = await reads.range(desc.uid, desc.frame), edges = got && got.range;
-      if (!edges || !isFinite(edges.inPoint) || !isFinite(edges.outPoint)) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
-      return { inPoint: edges.inPoint, outPoint: edges.outPoint };
+      var keys = ['inPoint', 'outPoint', 'rawInPoint', 'rawOutPoint'];
+      if (!edges || !keys.every(function (k) { return typeof edges[k] === 'number' && isFinite(edges[k]); })) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
+      return { inPoint: edges.inPoint, outPoint: edges.outPoint, rawInPoint: edges.rawInPoint, rawOutPoint: edges.rawOutPoint };
     }
     if (desc.kind === 'rows') {
       var names = [], at = 0;

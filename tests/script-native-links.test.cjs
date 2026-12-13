@@ -118,7 +118,11 @@ function owner(options = {}) {
       const v = selector.view, l = hidden.link[v.target.layerUid];
       return { kind: 'rawSample', frame: v.frame, value: [l ? (v.property === 'timeLinkInOffset' ? l.in : l.out) : 0] };
     },
-    async readHistory() { return { info: plain(pin), undoDepth: depth }; },
+    async readHistory() {
+      // options.beforeDrain: an edit made elsewhere between the script's return and its drain (the first history read brackets the drain).
+      if (options.beforeDrain) { const f = options.beforeDrain; options.beforeDrain = null; f(publish); }
+      return { info: plain(pin), undoDepth: depth };
+    },
   };
   const root = { NemoNativeObjectProject: { desktop: () => session }, NemoScriptNativeWrites: Writes, NemoScriptNativeGroups: { shared: { record: (before, g) => groups.push(g.steps) } },
     state: { get currentFrame() { return frame; } }, goToFrame: (f) => { frame = f; }, _layerSel: [0], showToast() {} };
@@ -256,6 +260,64 @@ test('inFrame/outFrame read the resolved range at the playhead; assigning one is
   typed(() => { run.nemo.layer('A').outFrame = 3; }, 'Layer.outFrame', 'no-native-layer-range-write');
   typed(() => run.nemo.layer('A').inFrame, 'Layer.inFrame', 'not-prefetched'); // a direct createRun has no read cache
   assert.deepEqual(await run.commit(), { ok: true, applied: 0, pending: 0 });
+});
+
+test('the range and link read back replay this run\'s own link writes, as the baseline read them (base values in the comments)', async () => {
+  let o = owner();
+  // base: [5, 7] - the In offset given, the Out offset seeded from the current gap.
+  assert.deepEqual((await script(o, `var b = nemo.layer('B'); b.linkTime(nemo.layer('A'), { inOffset: 5 }); [b.inFrame, b.outFrame]`)).value, [5, 7]);
+  assert.deepEqual((await script(o, `[nemo.layer('B').inFrame, nemo.layer('B').outFrame]`)).value, [5, 7], 'the owner stored the same range');
+  o = owner();
+  // base: [-4, -4, 2, 7] - the seed reads the source's range as the earlier write in the same run left it.
+  let r = await script(o, `nemo.layer('C').inFrame = 6; var b = nemo.layer('B'); b.linkTime(nemo.layer('C')); var t = b.timeLink; [t.inOffset, t.outOffset, b.inFrame, b.outFrame]`);
+  assert.deepEqual(r.value, [-4, -4, 2, 7]);
+  assert.deepEqual(r.committed, { ok: true, applied: 2, pending: 0 });
+  assert.deepEqual(o.hidden.link.b, { mode: 'both', in: -4, out: -4 }, 'the owner seeded the same offsets');
+  o = owner();
+  // base: [7, 7] - a layer linked in this run follows its source's later edge write.
+  r = await script(o, `var b = nemo.layer('B'); b.linkTime(nemo.layer('C')); nemo.layer('C').inFrame = 8; [b.inFrame, b.outFrame]`);
+  assert.deepEqual(r.value, [7, 7]);
+  assert.deepEqual((await script(o, `[nemo.layer('B').inFrame, nemo.layer('B').outFrame]`)).value, [7, 7]);
+  o = owner();
+  r = await script(o, `var c = nemo.layer('C'); c.unlinkTime(); [c.inFrame, c.outFrame, c.timeLink]`);
+  assert.deepEqual(r.value, [3, 11, null], 'an unlink in this run keeps the resolved range, as the owner does');
+  o = owner();
+  r = await script(o, `var b = nemo.layer('B'); b.linkTime(nemo.layer('A')); b.linkTime(nemo.layer('A')); [b.timeLink.inOffset, b.timeLink.outOffset]`);
+  assert.deepEqual(r.value, [2, -2], 'linking again to the stored source and mode keeps the offsets, as the owner does');
+});
+
+test('assigning an edge of a linked layer is ONE property edit of the driven offset; the undriven edge and an unlinked layer as before', async () => {
+  let o = owner();
+  // base: [6, 6, 11] - C follows A on its in point, so inFrame = 6 writes the In offset 6 - 0.
+  let r = await script(o, `var c = nemo.layer('C'); c.inFrame = 6.9; c.outFrame = 5; [c.inFrame, c.timeLink.inOffset, c.outFrame, c.timeLink.outOffset]`);
+  assert.deepEqual(r.value, [6, 6, 11, 1], 'whole frames (| 0); the Out edge is not driven by mode in, so it is left as is (base: [11, 1])');
+  assert.deepEqual(r.committed, { ok: true, applied: 1, pending: 0 });
+  assert.deepEqual(o.payloads(), [{ command: 'object.property.edit', target: { contextId: 'scene-root', layerUid: 'c' }, property: 'timeLinkInOffset', action: { frame: 2, kind: 'setValue', values: [6] } }]);
+  assert.deepEqual(o.hidden.link.c, { mode: 'in', in: 6, out: 1 });
+  assert.deepEqual(o.groups, [1]);
+  // An unlinked layer keeps the typed refusal, even after the script unlinks it.
+  const run = Api.createRun(o.ports), n = run.nemo;
+  typed(() => { n.layer('A').inFrame = 1; }, 'Layer.inFrame', 'no-native-layer-range-write');
+  n.layer('C').unlinkTime();
+  typed(() => { n.layer('C').outFrame = 1; }, 'Layer.outFrame', 'no-native-layer-range-write');
+  // A linked layer needs its link read first: a run with no read cache refuses at the call and queues nothing.
+  const bare = Api.createRun(owner().ports);
+  typed(() => { bare.nemo.layer('C').inFrame = 5; }, 'Layer.inFrame', 'not-prefetched');
+  assert.deepEqual(await bare.commit(), { ok: true, applied: 0, pending: 0 });
+  // Without the property entry the write is unavailable at the call.
+  o = owner();
+  delete o.ports.ops.property;
+  typed(() => { Api.createRun(o.ports).nemo.layer('C').inFrame = 5; }, 'Layer.inFrame', 'native-entry-absent');
+});
+
+test('an offset step whose layer follows another source by the time it runs is refused, nothing half applied', async () => {
+  const o = owner({ beforeDrain: (publish) => publish((ls) => { ls[2].timeLinkUid = 'b'; }) }), before = plain(o.hidden.link);
+  const r = await Api.execute(o.ports, `nemo.layer('C').inFrame = 6;`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(await r.committed, { ok: false, applied: 0, pending: 1, error: 'target-changed' });
+  assert.deepEqual(o.sent, []);
+  assert.deepEqual(o.hidden.link, before);
+  assert.equal(row(o, 'c').timeLinkUid, 'b', 'the newer link elsewhere is kept');
 });
 
 test('the native lists the call checks against are the adapters\' own exports, and a playhead before frame 0 is refused', () => {
