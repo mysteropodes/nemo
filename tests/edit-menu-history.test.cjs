@@ -54,9 +54,10 @@ test('the menu items, events and accelerators are the ones the Rust menu builds'
   const lib = read('src-tauri/src/lib.rs');
   assert.equal(Menu.UNDO_EVENT, 'menu-undo'); assert.equal(Menu.REDO_EVENT, 'menu-redo');
   assert.match(lib, /UNDO_MENU_ID => Some\("menu-undo"\)/); assert.match(lib, /REDO_MENU_ID => Some\("menu-redo"\)/);
-  assert.match(lib, /Some\("Undo"\) => edits\.push\(\(index, UNDO_MENU_ID, "Undo", "CmdOrCtrl\+Z"\)\)/);
-  assert.match(lib, /Some\("Redo"\) => edits\.push\(\(index, REDO_MENU_ID, "Redo", "CmdOrCtrl\+Shift\+Z"\)\)/);
-  assert.match(lib, /add_project_save_items\(app\.handle\(\), &menu\)\?;\s*route_edit_history_to_app\(app\.handle\(\), &menu\)\?;/);
+  assert.match(lib, /\(UNDO_MENU_ID, "Undo", "CmdOrCtrl\+Z"\),\s*\(REDO_MENU_ID, "Redo", "CmdOrCtrl\+Shift\+Z"\),/);
+  // Applied inside route_close_window_to_project, which the macOS setup already calls on the default menu.
+  assert.match(lib, /edit_history_edits\(&submenu\.text\(\)\?, &texts\)/);
+  assert.match(lib, /route_close_window_to_project\(app\.handle\(\), &menu\)\?;/);
   // SM.undo / SM.redo are the tweens.js functions the page Cmd+Z already runs.
   assert.match(read('src/js/timeline.js'), /undo:undo,redo:redo,/);
   assert.match(read('src/js/timeline.js'), /case'undo':undo\(\);return;\s*case'redo':redo\(\);return;/);

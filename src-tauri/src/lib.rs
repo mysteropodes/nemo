@@ -74,54 +74,23 @@ fn add_project_save_items<R: tauri::Runtime>(
     Ok(())
 }
 
-/// Which predefined Undo / Redo items of the Edit submenu become the app's own items (highest index first), as
-/// (index, menu id, text, accelerator). `predefined_text[i]` is the text of item `i` when it is predefined, else `None`.
-fn edit_history_edits(
-    submenu_text: &str,
-    predefined_text: &[Option<String>],
-) -> Vec<(usize, &'static str, &'static str, &'static str)> {
-    let mut edits = Vec::new();
-    if submenu_text.replace('&', "") != "Edit" {
-        return edits;
-    }
-    for (index, text) in predefined_text.iter().enumerate().rev() {
-        match text.as_deref().map(|t| t.replace('&', "")).as_deref() {
-            Some("Undo") => edits.push((index, UNDO_MENU_ID, "Undo", "CmdOrCtrl+Z")),
-            Some("Redo") => edits.push((index, REDO_MENU_ID, "Redo", "CmdOrCtrl+Shift+Z")),
-            _ => {}
-        }
-    }
-    edits
-}
+/// The predefined Edit > Undo / Redo ran the webview's text undo even on a field already left; the page runs the app's own
+/// history instead, or the focused field's text undo (src/js/adapters/edit-menu-history.js). (id, text, accelerator).
+const APP_HISTORY_ITEMS: [(&str, &str, &str); 2] = [
+    (UNDO_MENU_ID, "Undo", "CmdOrCtrl+Z"),
+    (REDO_MENU_ID, "Redo", "CmdOrCtrl+Shift+Z"),
+];
 
-/// The predefined Edit > Undo / Redo send the webview's text undo, which reverted a field the user had already left and
-/// pushed the stale value into the document. Replace them with items the page turns into its own undo / redo (and into
-/// the field's text undo while a field has focus; src/js/adapters/edit-menu-history.js). Same accelerators.
-#[cfg(target_os = "macos")]
-fn route_edit_history_to_app<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    menu: &tauri::menu::Menu<R>,
-) -> tauri::Result<()> {
-    use tauri::menu::{MenuItem, MenuItemKind};
-    for top in menu.items()? {
-        let MenuItemKind::Submenu(submenu) = top else {
-            continue;
-        };
-        let texts = submenu
-            .items()?
-            .iter()
-            .map(|item| match item {
-                MenuItemKind::Predefined(p) => p.text().map(Some),
-                _ => Ok(None),
-            })
-            .collect::<tauri::Result<Vec<_>>>()?;
-        for (index, id, text, accelerator) in edit_history_edits(&submenu.text()?, &texts) {
-            submenu.remove_at(index)?;
-            let item = MenuItem::with_id(app, id, text, true, Some(accelerator))?;
-            submenu.insert(&item, index)?;
-        }
+/// Which predefined items of the Edit submenu become APP_HISTORY_ITEMS (highest index first), by their text.
+fn edit_history_edits(submenu_text: &str, predefined_text: &[Option<String>]) -> Vec<(usize, (&'static str, &'static str, &'static str))> {
+    if submenu_text.replace('&', "") != "Edit" {
+        return Vec::new();
     }
-    Ok(())
+    let item = |text: &Option<String>| {
+        let text = text.as_deref()?.replace('&', "");
+        APP_HISTORY_ITEMS.iter().find(|(_, label, _)| *label == text).copied()
+    };
+    predefined_text.iter().enumerate().rev().filter_map(|(i, t)| item(t).map(|it| (i, it))).collect()
 }
 
 #[derive(Debug, PartialEq)]
@@ -151,7 +120,8 @@ fn close_window_edits(submenu_text: &str, predefined_text: &[Option<String>]) ->
 
 /// Tauri's default menu binds Cmd+W to the predefined "Close Window" item, which closes the
 /// only window and quits the app. Replace it (File menu: a "Close Project" item carrying the
-/// accelerator that the page turns into the tab bar's own close; elsewhere: removed).
+/// accelerator that the page turns into the tab bar's own close; elsewhere: removed). Edit > Undo / Redo become
+/// APP_HISTORY_ITEMS at the same place.
 #[cfg(target_os = "macos")]
 fn route_close_window_to_project<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -188,13 +158,17 @@ fn route_close_window_to_project<R: tauri::Runtime>(
                 }
             }
         }
+        for (index, (id, text, accelerator)) in edit_history_edits(&submenu.text()?, &texts) {
+            submenu.remove_at(index)?;
+            submenu.insert(&MenuItem::with_id(app, id, text, true, Some(accelerator))?, index)?;
+        }
     }
     Ok(())
 }
 
 #[cfg(test)]
 mod close_window_menu_tests {
-    use super::{close_window_edits, edit_history_edits, project_menu_event, CloseWindowEdit};
+    use super::{close_window_edits, edit_history_edits, project_menu_event, CloseWindowEdit, APP_HISTORY_ITEMS};
 
     #[test]
     fn project_menu_items_map_to_their_page_events() {
@@ -256,16 +230,11 @@ mod close_window_menu_tests {
     #[test]
     fn edit_menu_undo_and_redo_become_the_app_items_with_their_accelerators() {
         let items = predefined(&["Undo", "Redo", "", "Cut", "Copy", "Paste", "Select All"]);
-        assert_eq!(
-            edit_history_edits("Edit", &items),
-            vec![
-                (1, "app_redo", "Redo", "CmdOrCtrl+Shift+Z"),
-                (0, "app_undo", "Undo", "CmdOrCtrl+Z"),
-            ]
-        );
+        let edits = edit_history_edits("Edit", &items);
+        assert_eq!(edits, vec![(1, APP_HISTORY_ITEMS[1]), (0, APP_HISTORY_ITEMS[0])]);
+        assert_eq!(APP_HISTORY_ITEMS, [("app_undo", "Undo", "CmdOrCtrl+Z"), ("app_redo", "Redo", "CmdOrCtrl+Shift+Z")]);
         assert_eq!(edit_history_edits("&Edit", &predefined(&["&Undo"])).len(), 1);
-        assert!(edit_history_edits("File", &items).is_empty());
-        assert!(edit_history_edits("Edit", &[None, None]).is_empty());
+        assert!(edit_history_edits("File", &items).is_empty() && edit_history_edits("Edit", &[None]).is_empty());
     }
 }
 
@@ -531,7 +500,6 @@ pub fn run() {
                 let menu = Menu::default(app.handle())?;
                 route_close_window_to_project(app.handle(), &menu)?;
                 add_project_save_items(app.handle(), &menu)?;
-                route_edit_history_to_app(app.handle(), &menu)?;
                 if let Some(MenuItemKind::Submenu(app_submenu)) = menu.items()?.first() {
                     let check_update_item = MenuItem::with_id(
                         app.handle(),
