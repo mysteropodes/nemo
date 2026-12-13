@@ -39,12 +39,13 @@
     var doc = ports && ports.document;
     if (!container || !doc || typeof ports.readInfo !== 'function' || typeof ports.resources !== 'function')
       throw new TypeError('Native font panel ports are unavailable');
-    // A sentence is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled from `vars`. Without the optional
-    // translate port, or without a row, the English sentence stays.
+    // A sentence is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled from `vars`. Without a translate
+    // port or a window table, or without a row, the English sentence stays.
     function say(sentence, vars) {
       var out = sentence;
       try {
-        var v = typeof ports.translate === 'function' ? ports.translate(sentence) : null;
+        var host = doc.defaultView, table = host && host.SM;
+        var v = typeof ports.translate === 'function' ? ports.translate(sentence) : table && typeof table.t === 'function' ? table.t(sentence) : null;
         if (typeof v === 'string' && v) out = v;
       } catch (_) { out = sentence; }
       Object.keys(vars || {}).forEach(function (k) { out = out.split('{' + k + '}').join(vars[k]); });

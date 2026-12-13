@@ -189,8 +189,7 @@
     }
     settingsInspector(root,prior,ports,info);
     if(!prior.fonts&&root.NemoNativeFontPanel&&typeof ports.fontResources==='function')prior.fonts=root.NemoNativeFontPanel.create(prior.section,{
-      document:root.document,resources:ports.fontResources,readInfo:function(){var session=ports.currentSession();return session&&session.isActive()?session.info():null;},
-      translate:function(sentence){return root.SM&&typeof root.SM.t==='function'?root.SM.t(sentence):sentence;}
+      document:root.document,resources:ports.fontResources,readInfo:function(){var session=ports.currentSession();return session&&session.isActive()?session.info():null;}
     });
     if(prior.fonts)prior.fonts.refresh();
     if(root.NemoNativeTextToolDesktop)prior.text=root.NemoNativeTextToolDesktop.mount(root,prior.section,{currentSession:ports.currentSession,fontResources:ports.fontResources});
