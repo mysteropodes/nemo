@@ -150,7 +150,7 @@ pub(crate) fn null_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    motion_only_layer(document, target, true)
+    motion_only_kind(document, target, true) && holds_nothing(document, target)
 }
 
 /// A drawing layer with nothing on it (no record, item, component instance or duplicator in any frame) may supply an
@@ -160,10 +160,27 @@ pub(crate) fn empty_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    motion_only_layer(document, target, false)
+    empty_drawing_kind(document, target) && holds_nothing(document, target)
 }
 
-fn motion_only_layer(document: &ObjectDocument, target: &PropertyHolderTarget, null: bool) -> bool {
+/// An ordinary drawing layer whose only content is its own records and items: not a Null, folder, guide, effect or widget
+/// layer, no component instance, duplicator, rig or blend. When nothing of it is held at a frame, its baseline pivot is the
+/// origin (empty Paper bounds); any other kind keeps its own pivot rule.
+pub(crate) fn empty_drawing_kind(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    motion_only_kind(document, target, false)
+}
+
+fn holds_nothing(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    !document.objects().iter().any(|r| {
+        r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
+    }) && document.item_records().is_none_or(|items| {
+        !items.targets().any(|t| {
+            t.context_id() == target.context_id() && t.layer_uid() == target.layer_uid()
+        })
+    })
+}
+
+fn motion_only_kind(document: &ObjectDocument, target: &PropertyHolderTarget, null: bool) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
         || target.stroke_id().is_some()
@@ -192,9 +209,9 @@ fn motion_only_layer(document: &ObjectDocument, target: &PropertyHolderTarget, n
         && layer.rig.value().is_none()
         && !layer.folder_id.value().is_some_and(Option::is_some)
         && !layer.follow_path.value().is_some_and(Option::is_some)
-        // #2257: a FOLDER carries its own effect stack (`sceneEffectsOf`, the borrowed one included), which the layered
-        // join applies to the flattened group; the baseline ignores a folder's blend and matte, so they are inert.
-        && (layer.is_folder_layer()
+        // #2257: a FOLDER (a Null kind) carries its own effect stack (`sceneEffectsOf`, the borrowed one included), which the
+        // layered join applies to the flattened group; the baseline ignores a folder's blend and matte, so they are inert.
+        && ((null && layer.is_folder_layer())
             || (!layer.blend_mode().is_some_and(|v| v != "normal")
                 && layer.blend_keys.value().is_none()
                 && !layer.matte_mode().is_some_and(|v| v != "none")
@@ -212,14 +229,6 @@ fn motion_only_layer(document: &ObjectDocument, target: &PropertyHolderTarget, n
         && !crate::evaluation::object_vector_kernels::render_vector_eval::has_unjoined_parent_blend(
             document, target,
         )
-        && !document.objects().iter().any(|r| {
-            r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
-        })
-        && document.item_records().is_none_or(|items| {
-            !items.targets().any(|t| {
-                t.context_id() == target.context_id() && t.layer_uid() == target.layer_uid()
-            })
-        })
 }
 
 /// True when every property holder of the document is one this join consumes: an element holder of a stroke whose every

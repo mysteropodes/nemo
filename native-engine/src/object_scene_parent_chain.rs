@@ -309,11 +309,18 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
-    /// No record and no item of `layer` is held at this packet's frame (an empty drawing ancestor).
+    /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
+    /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin.
     fn empty_at_frame(&self, layer: usize) -> bool {
         let uid = self.packet.source_layers()[layer].layer_uid();
         let document = self.packet.snapshot().document();
-        !document
+        let target = PropertyHolderTarget {
+            context_id: self.packet.context_id().to_owned(),
+            layer_uid: uid.to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_kind(document, &target)
+            && !document
             .objects()
             .iter()
             .any(|r| r.target().layer_uid() == uid && self.matches(layer, r.target()))
