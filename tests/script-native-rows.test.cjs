@@ -101,6 +101,7 @@ function owner(options = {}) {
   root.NemoNativeObjectProject = { desktop: () => session };
   if (!options.noSelect) root.NemoNativeObjectProject.selectLayerUI = (host, index, mode, uid, info) => {
     if (info.layers[index].layerUid !== uid) return false;
+    if (options.refuseSelect) return true; // consumed but not shown, as an unconfirmed native selection is
     sent.push({ operation: 'select', index, mode: mode ? mode.mode : null });
     if (mode && mode.mode === 'toggle') {
       const sel = host._layerSel.slice();
@@ -222,37 +223,38 @@ test('addPivot refuses a name the kind contract refuses, at the call, and is una
   return run.commit().then((c) => assert.deepEqual(c, { ok: true, applied: 0, pending: 0 }));
 });
 
-test('select and setLayers are the row click (and Ctrl+click), drained in order after the layer they name exists', async () => {
+test('select and setLayers are the row click, drained in order after the layer they name exists; setLayers keeps the first, as the baseline', async () => {
   const o = owner();
   o.root._layerSel = [];
   const { value, committed } = await script(o, [
     'var made = nemo.addPivot("P");',
     'nemo.layer("B").select();',
     'var one = nemo.selection.layers().map(function (l) { return l.name; });',
-    'nemo.selection.setLayers([made, nemo.layer("A"), made]);',
+    'nemo.selection.setLayers([made, nemo.layer("A")]);',
     '[one, nemo.selection.layers().map(function (l) { return l.name; })]',
   ].join('\n'));
-  assert.deepEqual(value, [['B'], ['P', 'A']], 'the script reads its own pick back, duplicates dropped');
+  // The baseline setLayers stored [P, A], then setActiveLayer(P) reset _layerSel to [P] (nemo-script.js + timeline.js @origin/main).
+  assert.deepEqual(value, [['B'], ['P']], 'the script reads its own pick back');
   assert.deepEqual(committed, { ok: true, applied: 4, pending: 0 });
   assert.deepEqual(o.writes().map((r) => r.payload ? r.payload.command : [r.operation, r.index, r.mode]), [
-    'object.layer.kind.create', ['select', 3, null], ['select', 1, null], ['select', 0, null], ['select', 3, 'toggle'],
+    'object.layer.kind.create', ['select', 3, null], ['select', 1, null], ['select', 3, null],
   ], 'the pick of the new Null waits for the owner to mint it');
-  assert.equal(o.root.state.activeLayerIdx, 3); assert.deepEqual(o.root._layerSel.slice().sort(), [0, 3]);
+  assert.equal(o.root.state.activeLayerIdx, 3); assert.deepEqual(o.root._layerSel, [3]);
   assert.deepEqual(o.groups, [1], 'a selection adds no history entry');
   const o2 = owner();
   o2.root._layerSel = [1]; o2.root.state.activeLayerIdx = 1;
   const r2 = await script(o2, 'nemo.layer("B").select(); nemo.selection.layers().length');
   assert.deepEqual([r2.value, r2.committed], [1, { ok: true, applied: 0, pending: 0 }], 'a pick the editor already shows is not sent again');
   assert.deepEqual(o2.writes(), []);
-  const o3 = owner();
-  const r3 = await script(o3, 'nemo.selection.setLayers([nemo.layer("B"), nemo.layer("Layer 1"), nemo.layer("A")]); 0');
-  assert.deepEqual(r3.committed, { ok: true, applied: 1, pending: 0 });
-  assert.deepEqual(o3.writes().map((r) => [r.index, r.mode]), [[0, null], [2, 'toggle'], [1, 'toggle']], 'the first layer is Ctrl+clicked last so it ends active');
-  assert.equal(o3.root.state.activeLayerIdx, 1); assert.deepEqual(o3.root._layerSel.slice().sort(), [0, 1, 2]);
+  const o3 = owner({ refuseSelect: true });
+  const r3 = await script(o3, 'nemo.layer("B").select(); nemo.layer("A").setExpression("scale", "1");');
+  assert.deepEqual(r3.committed, { ok: false, applied: 0, pending: 3, error: 'write-unconfirmed' }, 'a click the editor did not show stops the drain');
 });
 
 test('selection: an empty pick, a non-layer and clear are refused; without the row click the writes are unavailable', () => {
   const o = owner(), n = Api.createRun(o.ports).nemo;
+  o.root._layerSel = []; o.root.state.activeLayerIdx = 2;
+  assert.deepEqual(Api.createRun(o.ports).nemo.selection.layers().map((l) => l.name), ['Layer 1'], 'an empty selection reads the active layer, as the baseline');
   typed(() => n.selection.setLayers([]), 'selection.setLayers', 'no-native-selection-clear');
   refused(() => n.selection.setLayers(['A']), /setLayers takes layers of this document/);
   refused(() => n.selection.setLayers('A'), /takes an array of layers/);

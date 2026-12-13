@@ -113,16 +113,13 @@
       };
     }
     var project = root.NemoNativeObjectProject;
-    // uids: the layers to select, the first one active, no document write. A Ctrl+click also makes its row active, so the last
-    // row is clicked, the middle ones Ctrl+clicked and the first one Ctrl+clicked last.
+    // The row click on one layer: it becomes the active layer and the whole selection; no document write.
     if (session && project && typeof project.selectLayerUI === 'function') {
-      ops.select = function (uids) {
+      ops.select = function (layerUid) {
         return guarded(function () {
-          var info = session.info(), ids = (info.layers || []).map(function (l) { return l.layerUid; }), ok = true;
-          if (uids.some(function (u) { return ids.indexOf(u) < 0; })) return refused({ code: 'layer-gone' });
-          var order = uids.length > 1 ? [uids[uids.length - 1]].concat(uids.slice(1, -1), [uids[0]]) : uids;
-          order.forEach(function (u, k) { ok = ok && project.selectLayerUI(root, ids.indexOf(u), k ? { mode: 'toggle' } : false, u, info) === true; });
-          return ok ? { ok: true, applied: true } : refused({ code: 'select-refused' });
+          var info = session.info(), at = (info.layers || []).map(function (l) { return l.layerUid; }).indexOf(layerUid);
+          if (at < 0) return refused({ code: 'layer-gone' });
+          return project.selectLayerUI(root, at, false, layerUid, info) === true ? { ok: true, applied: true } : refused({ code: 'select-refused' });
         });
       };
     }

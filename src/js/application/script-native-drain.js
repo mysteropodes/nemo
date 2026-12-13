@@ -191,14 +191,13 @@
           return kids.every(function (u) { var c = locate(after, u); return c && c.row.parentLayerUid === real(it.uid); }) ? undefined : 'write-unconfirmed';
         });
       },
-      // A layer selection (the row click, then Ctrl+click): no revision; confirmed by the editor's active layer and selection.
+      // A layer row click: no revision; confirmed by the editor's active layer and selection (that layer alone).
       select: function (it, now) {
-        var idx = it.uids.map(function (u) { var at = locate(now, u); return at ? at.index : -1; });
-        if (idx.indexOf(-1) >= 0) return 'layer-gone';
-        var want = idx.slice().sort().join();
-        function shown() { return ports.activeIndex() === idx[0] && ports.selection().slice().sort().join() === want; }
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        function shown() { var sel = ports.selection(); return ports.activeIndex() === at.index && sel.length === 1 && sel[0] === at.index; }
         if (shown()) return SKIP;
-        return perform(function () { return ops.select(it.uids.map(real)); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
+        return perform(function () { return ops.select(at.row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));

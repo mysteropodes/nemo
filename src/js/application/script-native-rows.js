@@ -10,7 +10,8 @@
  *                          native expression starts disabled, the baseline stored enabled !== false), or removeExpression for ''/null
  *   markers()              query.document.object.layer.timing view 'range' (the layer's stored markers, as the range bar snaps to them)
  *   addPivot(name)         object.layer.kind.create kind null (the + menu's Null layer): it adopts the selected layers at the playhead
- *   select(), setLayers()  NemoNativeObjectProject.selectLayerUI, the layer row click (and Ctrl+click for each further layer)
+ *   select(), setLayers()  NemoNativeObjectProject.selectLayerUI, the layer row click. The baseline setLayers stored the list, then
+ *                          called setActiveLayer(first), which reset _layerSel to that one layer: only the first layer ends selected
  * Refused at the call, local model and queue untouched: an unknown property, an expression the native request cannot carry
  * (ops.expression.check, the transport adapter's own request validation) and a Null name or adoption list the kind contract refuses
  * (ops.kind.check). An empty layer selection has no native entry (the native list always keeps its active layer selected).
@@ -107,33 +108,34 @@
       return ctx.pull(row, { kind: 'layerMarkers', uid: real, frame: playhead() }).map(function (m) { return { frame: m.frame, name: m.name || '', color: null }; });
     };
 
-    function pick(row, uids) {
-      ctx.queue.push({ kind: 'select', uids: uids.slice() });
-      picked = uids.slice();
+    function pick(uid) {
+      ctx.queue.push({ kind: 'select', uid: uid });
+      picked = [uid];
     }
     Layer.prototype.select = function () {
       var row = S + 'Layer.select'; ctx.entry(row, 'select');
-      pick(row, [ctx.find(this.layerUid).layer.layerUid]);
+      pick(ctx.find(this.layerUid).layer.layerUid);
       return this;
     };
     var selection = ctx.guard({
-      // The script's own pick once it set one, else the editor's selection when the run started.
+      // The script's own pick once it set one, else the editor's selection (the active layer when it is empty, as the baseline read it).
       layers: function () {
         ctx.need(S + 'selection.layers');
         if (picked) return picked.filter(exists).map(function (uid) { return new Layer(uid); });
-        return ports.selection().map(function (i) { return ctx.handle(i); });
+        var sel = ports.selection();
+        if (!sel.length && typeof ports.activeIndex === 'function') sel = [ports.activeIndex()];
+        return sel.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < ctx.layers().length; }).map(function (i) { return ctx.handle(i); });
       },
       setLayers: function (list) {
         var row = S + 'selection.setLayers'; ctx.entry(row, 'select');
         if (list !== null && list !== undefined && !Array.isArray(list)) throw fail('setLayers takes an array of layers');
-        var uids = [];
-        (list || []).forEach(function (l) {
+        var uids = (list || []).map(function (l) {
           if (!(l instanceof Layer)) throw fail('setLayers takes layers of this document');
-          var uid = ctx.find(l.layerUid).layer.layerUid;
-          if (uids.indexOf(uid) < 0) uids.push(uid);
+          return ctx.find(l.layerUid).layer.layerUid;
         });
+        // The baseline emptied _layerSel for []; the native list always keeps its active layer selected.
         if (!uids.length) throw ctx.unavailable(row, 'no-native-selection-clear');
-        pick(row, uids);
+        pick(uids[0]);
         return selection;
       },
       clear: function () { throw ctx.unavailable(S + 'selection.clear'); },
@@ -160,7 +162,7 @@
       // The baseline then selected the new Null alone (activateUL, _layerSel = [idx]); without the row-click entry the selection stays.
       var canPick = true;
       try { ctx.entry(S + 'Layer.select', 'select'); } catch (_) { canPick = false; }
-      if (canPick) pick(row, [id]);
+      if (canPick) pick(id);
       return new Layer(id);
     }
     return { selection: selection, addPivot: addPivot };
