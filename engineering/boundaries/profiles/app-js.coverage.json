@@ -19,31 +19,31 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "9f844ddbcb4fce614eed31d1e2fe0a767fa78996",
-    "sourceRootTree": "f4d4739bc8b7bc3186c66fdf614990cf72d0597d",
+    "candidateCommit": "82214b37ede234c9131e7004fd8dc8dc5803aabd",
+    "sourceRootTree": "4ed9b9d58a5401552ba2474958e51120bea305d0",
     "applicationTree": {
       "path": "src/js",
-      "gitTree": "129262e989f9649414bb01dc37781db06e10ea68",
-      "lastChangedCommit": "9f844ddbcb4fce614eed31d1e2fe0a767fa78996"
+      "gitTree": "7c25e589059f5a4d3a73b9a78f64cfcd2f5fc81c",
+      "lastChangedCommit": "82214b37ede234c9131e7004fd8dc8dc5803aabd"
     },
     "bootstrap": {
       "path": "src/index.html",
-      "gitBlob": "548d01cce878d8d5c731e29669efc99ca20d02ab",
-      "sha256": "08da0569688670aa015abf9e239dbab359c8b6c498b1742c53723502fc71dd12",
+      "gitBlob": "f60190ff861d0d9a02a5f4313fb91cb341244d81",
+      "sha256": "2adcf818edca9c3cd001433bbdcb9fc2879cfcd0a315a433f358e9736673011f",
       "lastChangedCommit": "f606f3b2ea60c6bf5cdb7d031b8c54b3b60d291a"
     },
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
-      "value": "610b22aa1f191df5b4ce249be5cf8841c9a4b8499f45bae7fbc7d2d8c6fc1a92"
+      "value": "3f251c0bd863e34d1210a794b870de2841776a6228adb2381c8424031da7380c"
     },
     "profiles": [
       {
         "path": "engineering/boundaries/profiles/app-js.profile.json",
-        "gitBlob": "ac966d14972062b25e98085ae4b40f21d5dc1819",
-        "sha256": "22bacdfb03952c1a5987f3dd437639397a3fdf99a5f4af1550f8354fee720afa",
+        "gitBlob": "2c10fa64ca817ce8e01194b8ea9ad297670c0ad1",
+        "sha256": "4f0f69a2fea22a6987e8a14814411a9ad6d741aa845b488f170e4230de20706f",
         "moduleCount": 307,
-        "basedOnCommit": "9f844ddbcb4fce614eed31d1e2fe0a767fa78996"
+        "basedOnCommit": "82214b37ede234c9131e7004fd8dc8dc5803aabd"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -121,13 +121,13 @@
   "bootstrapObservations": {
     "path": "src/index.html",
     "scriptOrdinalConvention": "One-based order of all script start tags, including inline and excluded vendor tags.",
-    "totalScriptTags": 456,
-    "externalClassicTags": 453,
+    "totalScriptTags": 457,
+    "externalClassicTags": 454,
     "externalModuleTags": 2,
     "inlineClassicTags": 1,
-    "retainedClassicTags": 449,
+    "retainedClassicTags": 450,
     "retainedModuleTags": 2,
-    "classicTagsUnderSrcJsIncludingVendors": 452,
+    "classicTagsUnderSrcJsIncludingVendors": 453,
     "inlineScripts": [
       {
         "path": "src/index.html",
