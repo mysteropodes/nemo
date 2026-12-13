@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "d57d6ccbbabc908a1e6663657a31660fa072e4fd",
-  "describe": "d57d6ccbb"
+  "head": "fd9e47f0629a5b1affaadc2a38019887b0f65616",
+  "describe": "fd9e47f06-dirty"
  },
- "inputsDigest": "9936f882229220a2ae34f0c1d46d93462e3fbf3aa44040d3eadb5565a297f18c",
+ "inputsDigest": "f37c4a6f74a1ab4724b395733e9f6a975a26e91243a1ed8d15410d37566cd085",
  "states": [
   "inventoried",
   "characterized",
@@ -497,7 +497,7 @@
     "container": "assets-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 81,
+    "functionsVisited": 74,
     "via": "variable btn",
     "references": [
      "src/js/assets-panel.js:16 select()",
@@ -542,7 +542,7 @@
     "container": "assets-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 81,
+    "functionsVisited": 74,
     "via": "variable btn",
     "references": [
      "src/js/assets-panel.js:16 select()",
@@ -1832,7 +1832,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 249,
+    "functionsVisited": 242,
     "via": "chain",
     "references": []
    },
@@ -2015,7 +2015,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 143,
+    "functionsVisited": 137,
     "via": "chain",
     "references": []
    },
@@ -4279,7 +4279,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 225,
+    "functionsVisited": 223,
     "via": "chain",
     "references": []
    },
@@ -5051,7 +5051,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 149,
+    "functionsVisited": 144,
     "via": "variable trigger",
     "references": []
    },
@@ -5548,7 +5548,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 455,
+    "functionsVisited": 451,
     "via": "variable delBtn",
     "references": [
      "src/js/timeline.js:7750 openCommentPopover()"
@@ -5780,7 +5780,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 485,
+    "functionsVisited": 481,
     "via": "variable saveBtn",
     "references": []
    },
@@ -7280,7 +7280,7 @@
     "container": "export-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 21,
+    "functionsVisited": 13,
     "via": "variable fmtSel",
     "references": [
      "src/js/tutorial.js:1157 measure()"
@@ -7447,7 +7447,7 @@
     "container": "export-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 88,
+    "functionsVisited": 80,
     "via": "variable runBtn",
     "references": []
    },
@@ -8095,7 +8095,7 @@
     "container": "footage-blend-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 36,
+    "functionsVisited": 35,
     "via": "variable sel",
     "references": []
    },
@@ -14134,7 +14134,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 87,
+    "functionsVisited": 80,
     "via": "variable copyBtn",
     "references": []
    },
@@ -16270,7 +16270,7 @@
     "container": "text-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 538,
+    "functionsVisited": 533,
     "via": "variable save",
     "references": []
    },
@@ -18119,7 +18119,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 44,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18158,7 +18158,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 44,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18197,7 +18197,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 44,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18236,7 +18236,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 44,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -23109,7 +23109,7 @@
    "source": "src/js/adapters/native-select-menu.js:41",
    "meta": {
     "i18n": null,
-    "functionsVisited": 52
+    "functionsVisited": 44
    },
    "fixtures": []
   },
@@ -25125,7 +25125,7 @@
    "source": "src/js/media-library.js:543",
    "meta": {
     "i18n": "ctxRelinkReplaceFile",
-    "functionsVisited": 125
+    "functionsVisited": 118
    },
    "fixtures": [
     "mesh",
@@ -26787,7 +26787,7 @@
    "source": "src/js/motion.js:9877",
    "meta": {
     "i18n": "elementsDelete",
-    "functionsVisited": 595
+    "functionsVisited": 587
    },
    "fixtures": [
     "static-props",
@@ -27779,7 +27779,7 @@
    "source": "src/js/motion.js:10965",
    "meta": {
     "i18n": "ctxDeleteThisKey",
-    "functionsVisited": 293
+    "functionsVisited": 286
    },
    "fixtures": [
     "static-props",
@@ -29761,7 +29761,7 @@
    "source": "src/js/storyboard.js:1214",
    "meta": {
     "i18n": null,
-    "functionsVisited": 48
+    "functionsVisited": 39
    },
    "fixtures": [
     "components"
@@ -30050,7 +30050,7 @@
    "source": "src/js/storyboard.js:990",
    "meta": {
     "i18n": null,
-    "functionsVisited": 48
+    "functionsVisited": 39
    },
    "fixtures": [
     "components"
@@ -32132,7 +32132,7 @@
    "source": "src/js/timeline.js:5536",
    "meta": {
     "i18n": "fxDelete",
-    "functionsVisited": 595
+    "functionsVisited": 587
    },
    "fixtures": [
     "keyed-props",
@@ -33564,7 +33564,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 422
+    "functionsVisited": 419
    },
    "fixtures": [
     "media",
@@ -33653,7 +33653,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:239",
    "meta": {
-    "functionsVisited": 144
+    "functionsVisited": 137
    },
    "fixtures": [
     "media",
@@ -34089,7 +34089,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:299",
    "meta": {
-    "functionsVisited": 140
+    "functionsVisited": 131
    },
    "fixtures": [
     "media",

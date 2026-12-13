@@ -83,3 +83,29 @@ fn only_the_first_page_may_answer_the_baseline_refusal() {
         json!({"keysPresent":true,"keyCount":1,"layerOn":true})
     ));
 }
+
+#[test]
+fn an_entered_component_answers_its_script_in_its_own_context() {
+    let mut q = query(json!({"kind":"aeScriptPage","cursor":0}));
+    q.payload["contextId"] = json!("sym_a");
+    assert!(request(READ, &q.payload));
+    let answer = |context: &str, selector: Value, body: Value| {
+        let mut q = query(selector);
+        q.payload["contextId"] = json!(context);
+        let r: NativeApplicationResponse = serde_json::from_value(
+            json!({"apiVersion":2,"requestId":q.request_id,"instanceId":"i","documentId":"d",
+            "contentRevision":7,"ok":true,"result":{"instanceId":"i","documentId":"d","atRevision":7,
+            "documentSnapshotId":"s7","contextId":context,"result":body}}),
+        )
+        .unwrap();
+        crate::wire::validate_native_response(&r, &q).is_ok()
+    };
+    let script = json!({"kind":"aeScriptPage","cursor":0});
+    assert!(answer("sym_a", script.clone(), page(0, "// é", 5, Value::Null)));
+    let refused = json!({"kind":"aeCameraScriptRefused","reason":"noActiveCamera"});
+    assert!(answer("sym_a", script.clone(), refused));
+    // The answer must name the asked context, and settings stay the scene camera's.
+    assert!(!wire(&q, page(0, "// é", 5, Value::Null)));
+    let settings = json!({"keysPresent":true,"keyCount":1,"layerOn":true});
+    assert!(!answer("sym_a", json!({"kind":"settings"}), settings));
+}

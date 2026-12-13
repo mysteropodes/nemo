@@ -32,6 +32,8 @@ pub(crate) enum AeCameraExportError {
     Refused(&'static str),
     /// A time or coordinate is not a finite number.
     NotFinite,
+    /// The named component is not declared in the snapshot (the read resolves the context first).
+    UnknownComponent,
 }
 
 /// JavaScript `String(x)` for a finite number (exponent forms included; -0 is `0`).
@@ -140,11 +142,35 @@ pub(crate) fn build_ae_camera_script(
 pub(crate) fn build_ae_camera_script_for(
     snapshot: &ObjectSnapshot,
 ) -> Result<AeCameraScript, AeCameraExportError> {
+    build_ae_camera_script_in(snapshot, None)
+}
+
+/// The script of the scene (`None`) or of one entered component, named by its symbol id. Inside a component the baseline
+/// `enterSymbol` swaps `state.cameraKeys` to `sym.cameraKeys` and `state.fps` to `sym.fps || state.fps`; the camera layer
+/// flag and the canvas width stay the project's. So the component's own keys and fps go through the same kernel.
+pub(crate) fn build_ae_camera_script_in(
+    snapshot: &ObjectSnapshot,
+    component_id: Option<&str>,
+) -> Result<AeCameraScript, AeCameraExportError> {
     let project = snapshot
         .project()
         .ok_or(AeCameraExportError::Unavailable)?
         .project();
-    let keys: Option<Vec<AeCameraKey>> = project.camera_keys().map(|stored| {
+    let component = match component_id {
+        None => None,
+        Some(id) => Some(
+            snapshot
+                .document()
+                .component_set()
+                .and_then(|set| set.components.iter().find(|c| c.symbol_id() == id))
+                .ok_or(AeCameraExportError::UnknownComponent)?,
+        ),
+    };
+    let stored = match component {
+        Some(component) => component.camera_keys(),
+        None => project.camera_keys(),
+    };
+    let keys: Option<Vec<AeCameraKey>> = stored.map(|stored| {
         stored
             .iter()
             .map(|k| AeCameraKey {
@@ -156,10 +182,14 @@ pub(crate) fn build_ae_camera_script_for(
             })
             .collect()
     });
+    let fps = component
+        .and_then(|component| component.fps.value())
+        .and_then(serde_json::Number::as_f64)
+        .unwrap_or_else(|| project.fps());
     build_ae_camera_script(
         keys.as_deref(),
         project.camera_layer_on(),
-        project.fps(),
+        fps,
         project.canvas_dimensions().0,
     )
 }

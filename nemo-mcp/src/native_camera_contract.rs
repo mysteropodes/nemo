@@ -1,5 +1,6 @@
 //! Closed stored-camera read contract (G44, #2357). Native owns the persistent camera keys and layer flag;
-//! the read is pinned and paged, and cameraView stays session state that is never stored or returned.
+//! the read is pinned and paged, and cameraView stays session state that is never stored or returned. The
+//! aeScriptPage selector may name an entered component (contextId = its symbol id) for that component's own camera.
 use crate::native_contract::{exact, revision};
 use crate::contract::bounded_identifier;
 use serde_json::Value;
@@ -148,7 +149,8 @@ pub(crate) fn result(op: &str, document: &str, payload: &Value, value: &Value) -
         || ["atRevision", "documentSnapshotId", "contextId"]
             .iter()
             .any(|k| value.get(*k) != payload.get(*k))
-        || value["contextId"] != "scene-root"
+        // Settings and key pages are the scene camera's; the After Effects script also reads an entered component's own.
+        || (value["contextId"] != "scene-root" && payload["selector"]["kind"] != "aeScriptPage")
     {
         return false;
     }

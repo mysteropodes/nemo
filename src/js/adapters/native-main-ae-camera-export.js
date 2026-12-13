@@ -1,7 +1,8 @@
 /* After Effects camera (.jsx) script of a native project (#2357 G44). The stored camera and the script belong to
  * Project/Rust: the camera read's aeScriptPage selector answers the text the native kernel builds (byte-identical to
  * the baseline writer) for one pinned revision. This adapter only pages it in; the caller saves it exactly as the
- * baseline did. read() answers null while no native owner blocks, so the legacy writer runs exactly as before. */
+ * baseline did. read() answers null while no native owner blocks, so the legacy writer runs exactly as before. Inside an
+ * entered component the read names that component's context: the baseline exports the component's own camera there. */
 (function (root, factory) {
   var api = factory(typeof module === 'object' && module.exports ? require('./native-camera-contract.js') : root.NemoNativeCameraContract);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -10,7 +11,6 @@
   'use strict';
   var PIN_FIELDS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   var UNAVAILABLE = 'After Effects camera export is not available for native projects yet.';
-  var IN_COMPONENT = 'After Effects camera export of a component camera is not available for native projects yet.';
   var NO_ACTIVE_CAMERA = 'Aucun calque caméra actif — rien à exporter.'; // The baseline refusal, unchanged.
   function refusal(error) { return { ok: false, unavailable: true, error: error }; }
   function fault(code) { var e = new Error('Native After Effects camera script is unavailable or unconfirmed'); e.code = code || 'unavailable'; return e; }
@@ -21,12 +21,12 @@
     ['authority', 'currentSession'].forEach(function (key) {
       if (!ports || typeof ports[key] !== 'function') throw new TypeError('Native AE camera export requires ' + key);
     });
-    async function pages(session, context, info) {
+    async function pages(session, context, info, contextId) {
       var text = '', cursor = 0, keyCount = null, byteLength = null;
       for (;;) {
         var request = { apiVersion: 2, requestId: session.requestId('ae-camera-read'), instanceId: info.instanceId,
           documentId: info.documentId, operation: Contract.READ, payload: { atRevision: info.contentRevision,
-            documentSnapshotId: info.documentSnapshotId, contextId: 'scene-root', selector: { kind: 'aeScriptPage', cursor: cursor } } };
+            documentSnapshotId: info.documentSnapshotId, contextId: contextId, selector: { kind: 'aeScriptPage', cursor: cursor } } };
         Contract.payload(request.operation, request.payload);
         var reply = await context.dispatch(request);
         if (!reply || reply.apiVersion !== 2) throw fault();
@@ -49,9 +49,10 @@
       var answer = await session.runResourceQuery(async function (context) {
         var shown = context.readPresentedObjectSession();
         if (!shown || !shown.presentation || !same(shown.presentation, pinned)) return refusal(UNAVAILABLE);
-        // The baseline exports the entered component's own camera; native stores only the project camera so far.
-        if (shown.presentation.contextId !== 'scene-root') return refusal(IN_COMPONENT);
-        return pages(session, context, pinned);
+        // The presented context: the scene (an unnamed context is the scene), or the entered component whose own camera
+        // the baseline exports (enterSymbol swaps state.cameraKeys to sym.cameraKeys). The engine resolves the id.
+        var contextId = shown.presentation.contextId === undefined ? 'scene-root' : shown.presentation.contextId;
+        return pages(session, context, pinned, contextId);
       });
       if (ports.currentSession() !== session || !session.isActive() || !same(session.info(), pinned)) throw fault('stale_revision');
       return answer;

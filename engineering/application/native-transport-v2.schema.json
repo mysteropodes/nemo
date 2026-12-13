@@ -18017,7 +18017,7 @@
           ]
         }
       },
-      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor."
+      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor; for it contextId may also name a declared component, whose own stored camera (and fps) the script then uses, as the baseline exports it inside an entered component."
     },
     "ObjectProjectCameraSettingsValue": {
       "type": "object",
@@ -18181,7 +18181,8 @@
           "$ref": "#/$defs/Identifier"
         },
         "contextId": {
-          "const": "scene-root"
+          "type": "string",
+          "minLength": 1
         },
         "result": {
           "oneOf": [
