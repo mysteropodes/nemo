@@ -122,7 +122,20 @@ fn at(keys: &[ProjectCameraKey], frame: u32) -> Option<usize> {
 /// The camera evaluated on `frame` (`cameraAtFrame`), through the one camera kernel (a read-queries adapter).
 #[cfg(feature = "evaluation")]
 fn evaluated(keys: &[ProjectCameraKey], frame: u32) -> Result<Option<(f64, f64, f64, f64)>, Error> {
-    let pose = camera_pose::pose_at(keys, f64::from(frame));
+    let stored: Vec<camera_pose::StoredKey> = keys
+        .iter()
+        .map(|k| camera_pose::StoredKey {
+            frame: k.frame,
+            x: k.x,
+            y: k.y,
+            w: k.w,
+            rot: k.rot.value().copied(),
+            h_out: k.h_out.value().copied(),
+            h_in: k.h_in.value().copied(),
+            ease: k.ease.value().copied(),
+        })
+        .collect();
+    let pose = camera_pose::pose_at(&stored, f64::from(frame));
     if pose.is_some_and(|(x, y, w, rot)| ![x, y, w, rot].iter().all(|v| v.is_finite())) {
         return Err(Error::Unavailable);
     }
