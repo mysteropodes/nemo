@@ -1,5 +1,5 @@
 'use strict';
-// #2372 UNAVAIL-NOTICES: inspector controls with no native owner (propagate-across-frames, multi-frame ghost selection, stroke-gradient-along-path, custom
+// #2372 UNAVAIL-NOTICES: inspector controls with no native owner (propagate-across-frames, stroke-gradient-along-path, custom
 // shader library) are shown unavailable on a native object project and, if still activated, say ONE stable sentence before any writer: no pushUndo, no
 // saveActiveLayerFrame, no Paper write. The real fill-bridge.js, effects-panel.js and the real timeline.js functions run in a vm; legacy projects are untouched.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -8,7 +8,7 @@ const Unavailable = require('../src/js/adapters/native-inspector-unavailable.js'
 
 const ROOT = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, 'src/js', file), 'utf8');
-const IDS = ['btn-fill-propagate', 'btn-ghost-select', 'p-strokegrad-along', 'p-strokegrad-from', 'p-strokegrad-from-c', 'p-strokegrad-to', 'p-strokegrad-to-c', 'new-custom-shader'];
+const IDS = ['btn-fill-propagate', 'p-strokegrad-along', 'p-strokegrad-from', 'p-strokegrad-from-c', 'p-strokegrad-to', 'p-strokegrad-to-c', 'new-custom-shader'];
 
 class El {
   constructor(id) { this.id = id; this.listeners = {}; this.dataset = {}; this.style = {}; this.attrs = {}; this.title = ''; this.checked = false; this.value = '#ff0000'; this.children = []; this.className = ''; }
@@ -53,14 +53,15 @@ test('the table covers every control without a native owner, one stable sentence
     assert.ok(Unavailable.TABLE[id].reason, id);
   }
   assert.equal(Unavailable.noticeFor('btn-grad-add-stop'), null);
-  assert.equal(new Set(['btn-fill-propagate', 'btn-ghost-select', 'p-strokegrad-along', 'new-custom-shader'].map(Unavailable.noticeFor)).size, 4);
+  assert.equal(new Set(['btn-fill-propagate', 'p-strokegrad-along', 'new-custom-shader'].map(Unavailable.noticeFor)).size, 3);
+  assert.equal(Unavailable.noticeFor('btn-ghost-select'), null, 'Select all keys has a native owner (native-ghost-select.js)');
   assert.equal(new Set(IDS.filter((id) => id.startsWith('p-strokegrad')).map(Unavailable.noticeFor)).size, 1);
   assert.throws(() => { Unavailable.TABLE.x = 1; });
 });
 
 test('sync marks every listed control unavailable on a native project (aria-disabled + a title naming why) and restores it on a legacy one', () => {
   const root = rootFor({ native: true });
-  root.document.nodes.get('btn-ghost-select').title = 'Select all keyframes content';
+  root.document.nodes.get('btn-fill-propagate').title = 'Propagate fill';
   assert.equal(Unavailable.sync(root), true);
   for (const id of IDS.filter((x) => x !== 'new-custom-shader')) {
     const el = root.document.nodes.get(id);
@@ -69,7 +70,7 @@ test('sync marks every listed control unavailable on a native project (aria-disa
     assert.equal(el.dataset.nativeUnavailable, '1', id);
   }
   Unavailable.sync(root); // idempotent: the base title is remembered once
-  assert.equal(root.document.nodes.get('btn-ghost-select').dataset.nativeBaseTitle, 'Select all keyframes content');
+  assert.equal(root.document.nodes.get('btn-fill-propagate').dataset.nativeBaseTitle, 'Propagate fill');
   root.NemoNativeSelectionStyle.native = () => false;
   assert.equal(Unavailable.sync(root), false);
   for (const id of IDS.filter((x) => x !== 'new-custom-shader')) {
@@ -77,8 +78,8 @@ test('sync marks every listed control unavailable on a native project (aria-disa
     assert.equal(el.attrs['aria-disabled'], undefined, id);
     assert.equal(el.dataset.nativeUnavailable, undefined, id);
   }
-  assert.equal(root.document.nodes.get('btn-ghost-select').title, 'Select all keyframes content');
-  assert.equal(root.document.nodes.get('btn-fill-propagate').title, '');
+  assert.equal(root.document.nodes.get('btn-fill-propagate').title, 'Propagate fill');
+  assert.equal(root.document.nodes.get('p-strokegrad-along').title, '');
 });
 
 test('an activation of a marked control says why and goes no further; on a legacy project nothing is intercepted', () => {
@@ -92,7 +93,7 @@ test('an activation of a marked control says why and goes no further; on a legac
     assert.equal(event.stopped, true, id);
   }
   assert.equal(ran, 0);
-  assert.equal(root.toasts.length, 7);
+  assert.equal(root.toasts.length, 6);
   assert.equal(root.toasts[0], Unavailable.noticeFor('btn-fill-propagate'));
   // The swatch wrapper of a colour input is reached through its child: the closest marked ancestor answers.
   const child = new El(null); child.doc = root.document; child.parentElement = root.document.nodes.get('p-strokegrad-from');
@@ -102,7 +103,7 @@ test('an activation of a marked control says why and goes no further; on a legac
   root.NemoNativeSelectionStyle.native = () => false;
   Unavailable.sync(root);
   const before = root.toasts.length;
-  const legacy = root.document.nodes.get('btn-ghost-select').click();
+  const legacy = root.document.nodes.get('btn-fill-propagate').click();
   assert.equal(legacy.prevented, false);
   assert.equal(ran, 1);
   assert.equal(root.toasts.length, before);
@@ -110,13 +111,13 @@ test('an activation of a marked control says why and goes no further; on a legac
 
 test('refuse is the guard: a stable sentence on native, false for an unknown id or a legacy project, never a throw', () => {
   const native = rootFor({ native: true }), legacy = rootFor({ native: false });
-  assert.equal(Unavailable.refuse(native, 'btn-ghost-select'), true);
-  assert.equal(Unavailable.refuse(native, 'btn-ghost-select'), true);
-  assert.deepEqual(native.toasts, [Unavailable.noticeFor('btn-ghost-select'), Unavailable.noticeFor('btn-ghost-select')]);
+  assert.equal(Unavailable.refuse(native, 'btn-fill-propagate'), true);
+  assert.equal(Unavailable.refuse(native, 'btn-fill-propagate'), true);
+  assert.deepEqual(native.toasts, [Unavailable.noticeFor('btn-fill-propagate'), Unavailable.noticeFor('btn-fill-propagate')]);
   assert.equal(Unavailable.refuse(native, 'btn-grad-add-stop'), false);
-  assert.equal(Unavailable.refuse(legacy, 'btn-ghost-select'), false);
-  assert.equal(Unavailable.refuse({}, 'btn-ghost-select'), false);
-  assert.equal(Unavailable.refuse({ NemoNativeSelectionStyle: { native() { throw new Error('x'); } } }, 'btn-ghost-select'), false);
+  assert.equal(Unavailable.refuse(legacy, 'btn-fill-propagate'), false);
+  assert.equal(Unavailable.refuse({}, 'btn-fill-propagate'), false);
+  assert.equal(Unavailable.refuse({ NemoNativeSelectionStyle: { native() { throw new Error('x'); } } }, 'btn-fill-propagate'), false);
   assert.deepEqual(legacy.toasts, []);
   const entry = { label: 'x', action() { throw new Error('legacy writer'); } };
   assert.equal(Unavailable.menuItem(legacy, 'new-custom-shader', entry), entry, 'a legacy project keeps the baseline entry');
@@ -173,20 +174,7 @@ function timelineRoot(native) {
   return root;
 }
 
-test('selectGhostAll (the real function) on native: one notice, no pushUndo, no Paper write; legacy keeps the baseline entry', () => {
-  const src = timelineSlice('function selectGhostAll(){', 'function clearGhostSelection(){');
-  const native = timelineRoot(true);
-  vm.runInContext(src + '\nthis.selectGhostAll = selectGhostAll;', native);
-  native.selectGhostAll();
-  assert.deepEqual(native.toasts, [Unavailable.noticeFor('btn-ghost-select')]);
-  assert.deepEqual(native.calls, []);
-  assert.equal(native.state.ghostAllFrames, false);
-  const legacy = timelineRoot(false);
-  vm.runInContext(src + '\nthis.selectGhostAll = selectGhostAll;', legacy);
-  assert.throws(() => legacy.selectGhostAll(), /renderOS reached/, 'the baseline path starts (Ghost All self-enables, then the Paper writers run)');
-  assert.equal(legacy.state.ghostAllFrames, true);
-  assert.deepEqual(legacy.toasts, []);
-});
+// selectGhostAll on a native project now belongs to native-ghost-select.js: tests/native-ghost-select.test.cjs runs the real function.
 
 test('the stroke-gradient-along-path handlers (the real code) on native: notice only, no pushUndo / saveActiveLayerFrame, the stored gradient untouched', () => {
   const src = timelineSlice('function applyStrokeGradAlongToSelection(mutate', '// Figma-style color row');
