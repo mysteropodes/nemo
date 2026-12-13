@@ -1,0 +1,1884 @@
+{
+  "schema": "nemo.parity-issue-scope/1",
+  "snapshotAt": "2026-12-13",
+  "note": "Per contributing issue: title, live open/closed state, source file names and parity surface ids its text mentions. Input of lib/parity-owner-rules.cjs; regenerate with parity-owners.cjs --refresh-scope.",
+  "issues": {
+    "1044": {
+      "title": "[NEMO:D01] Specify document identity, time and coordinate compatibility",
+      "state": "closed",
+      "files": [],
+      "surfaces": []
+    },
+    "1049": {
+      "title": "[NEMO:F03] Accept the installed Codex opacity workflow",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "1584": {
+      "title": "[NEMO:F03A] Make native v2 MCP writes constructible in Codex",
+      "state": "closed",
+      "files": [
+        "server.rs",
+        "stdio_contract.rs"
+      ],
+      "surfaces": [
+        "shortcut:comment"
+      ]
+    },
+    "1587": {
+      "title": "[NEMO:F03B] Flatten native MCP command advertisement for real clients",
+      "state": "closed",
+      "files": [
+        "server.rs",
+        "stdio.rs",
+        "stdio_contract.rs"
+      ],
+      "surfaces": []
+    },
+    "1647": {
+      "title": "[NEMO:P37A] Present native desktop version History in an uncovered UI column",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "engine-bridge.js",
+        "index.html",
+        "project.js",
+        "style.css",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2014": {
+      "title": "[NEMO:W12-START-BIND] Extract remaining desktop start-screen bindings into project entry",
+      "state": "closed",
+      "files": [
+        "project-entry.js",
+        "project-start-screen-bindings.test.cjs",
+        "project.js",
+        "start-open-native-control.test.cjs"
+      ],
+      "surfaces": []
+    },
+    "2062": {
+      "title": "[NEMO:D01-G41A] Extract retained font byte loading and asset lifecycle seam",
+      "state": "closed",
+      "files": [
+        "font-assets.js",
+        "font-assets.test.cjs",
+        "lib.rs",
+        "vector-text-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2063": {
+      "title": "[NEMO:F06-DRAWING-DEFAULTS] Preserve native New/Add layer lock, color and null-parent fields",
+      "state": "closed",
+      "files": [
+        "native-object-project-file.js",
+        "native-object-project.js",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_fill_owner.rs",
+        "object_layer_create.rs",
+        "object_project_history.rs",
+        "object_project_replacement.rs"
+      ],
+      "surfaces": []
+    },
+    "2065": {
+      "title": "[NEMO:D01-FONT-ASSETS] Extract retained font byte, cache and parse lifetime boundary",
+      "state": "closed",
+      "files": [
+        "font-assets.js",
+        "font-assets.test.cjs",
+        "lib.rs",
+        "vector-text-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2069": {
+      "title": "[NEMO:D01-G27A] Define immutable native asset inventory and retention contract",
+      "state": "closed",
+      "files": [
+        "project_asset_inventory.rs",
+        "project_media_envelope.rs"
+      ],
+      "surfaces": []
+    },
+    "2076": {
+      "title": "[NEMO:FIZZ-V1] Immutable native expression context provider",
+      "state": "closed",
+      "files": [
+        "property_expression_views.rs"
+      ],
+      "surfaces": []
+    },
+    "2077": {
+      "title": "[NEMO:C01-PROPERTY-EDITS] Native raw sampling and reversible property edits",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "motion.js",
+        "object_codec.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_frame_packet.rs",
+        "object_history.rs",
+        "object_property_edit.rs",
+        "object_property_read.rs",
+        "object_property_sampling.rs",
+        "object_snapshot.rs",
+        "opacity.js"
+      ],
+      "surfaces": []
+    },
+    "2079": {
+      "title": "[NEMO:D01-G27B] Join native asset catalog to project retention and wire admission",
+      "state": "closed",
+      "files": [
+        "object_codec.rs",
+        "object_document.rs",
+        "object_project_wire_admission.rs",
+        "object_revision.rs",
+        "object_snapshot.rs",
+        "project_asset_admission.rs",
+        "project_asset_join.rs",
+        "project_asset_wire.rs",
+        "project_envelope_value.rs",
+        "project_media_codec.rs",
+        "project_media_envelope.rs",
+        "project_media_output.rs"
+      ],
+      "surfaces": []
+    },
+    "2083": {
+      "title": "[NEMO:F06-DRAWING-ADD-CALLER] Route ordinary Drawing Add through the native create owner",
+      "state": "closed",
+      "files": [
+        "native-drawing-add.js",
+        "native-object-drawing-add.test.cjs",
+        "native-object-project.js",
+        "timeline.js"
+      ],
+      "surfaces": [
+        "shortcut:select"
+      ]
+    },
+    "2086": {
+      "title": "[NEMO:F04-SETTINGS-CALLER] Project native settings metadata and route ordinary controls without legacy writers",
+      "state": "closed",
+      "files": [
+        "native-application.js",
+        "native-object-project-file.js",
+        "native-object-project-settings.test.cjs",
+        "native-object-project.js",
+        "native-project-settings-callers.test.cjs",
+        "native-project-settings-desktop.js",
+        "native-project-settings-intent.js",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2090": {
+      "title": "[NEMO:D01-G41B] Admit validated retained font bytes for native persistence",
+      "state": "closed",
+      "files": [
+        "font_asset_admission.rs"
+      ],
+      "surfaces": []
+    },
+    "2094": {
+      "title": "[NEMO:D12] Native editable curve and influence transactions on generic tracks",
+      "state": "closed",
+      "files": [
+        "object_command_dispatch.rs",
+        "object_history.rs",
+        "object_property_curve_edits.rs",
+        "object_property_edit.rs",
+        "object_property_track_edit.rs"
+      ],
+      "surfaces": []
+    },
+    "2095": {
+      "title": "[NEMO:D25-KCAM] Private camera pose and matrix kernel",
+      "state": "closed",
+      "files": [
+        "Paper.js",
+        "camera.js",
+        "property_camera_eval.rs"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2097": {
+      "title": "[NEMO:G41-WIRE] Pair native retained-font codec and resource ownership",
+      "state": "closed",
+      "files": [
+        "font_asset_admission.rs",
+        "font_asset_project.rs",
+        "font_asset_wire.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_project_admission.rs",
+        "object_project_wire_admission.rs",
+        "project_asset_admission.rs",
+        "project_asset_inventory.rs",
+        "project_asset_join.rs",
+        "project_asset_payload.rs",
+        "project_asset_wire.rs",
+        "project_media_codec.rs",
+        "project_media_output.rs"
+      ],
+      "surfaces": []
+    },
+    "2117": {
+      "title": "[NEMO:L02-A] Group hierarchy kernel: group/ungroup/dissolve/detach/remove-member/rename/combine-mode over the per-layer group table, with nesting caps and cycle guards (G24)",
+      "state": "closed",
+      "files": [
+        "group-bridge.js",
+        "native-engine-enforcement.test.cjs",
+        "object_document.rs",
+        "object_group_hierarchy.rs",
+        "object_group_hierarchy_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2118": {
+      "title": "[NEMO:L02-B] Combine operand-plan kernel: nested combined child = ONE operand, suppression set, style-source and Flatten plan (boolean fold behind a typed port) (G24, G19)",
+      "state": "closed",
+      "files": [
+        "group-bridge.js",
+        "native-engine-enforcement.test.cjs",
+        "object_document.rs",
+        "object_group_combine_plan.rs",
+        "object_group_combine_plan_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2119": {
+      "title": "[NEMO:L02-C] Clipboard/duplicate remap kernel: atomic fresh-identity remap of strokes, combine groups, brush groups, linked fills, mesh/rig/component references (F15, F08)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_clipboard_remap.rs",
+        "object_clipboard_remap_controls.rs",
+        "object_document.rs"
+      ],
+      "surfaces": []
+    },
+    "2120": {
+      "title": "[NEMO:L04-A] Component playback frame kernel: resolveSymbolFrameIdx (componentFrame held key, optional timeRemap input, single/once/pingpong/loop, speed, placement, trimIn/trimOut) plus blankOverride held-key suppression (I15, D33)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_component_playback.rs",
+        "object_component_playback_controls.rs",
+        "reference.cjs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2121": {
+      "title": "[NEMO:L04-B] Duplicator count caps, grid/radial/path base offsets and the seededRng (mulberry32-style) stream with 7919 per-index decorrelation (I07)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "duplicator_placement_modes.rs",
+        "duplicator_placement_rng.rs",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "tools.js"
+      ],
+      "surfaces": []
+    },
+    "2122": {
+      "title": "[NEMO:L04-C] Per-clone placement and effector math: _duplicatorClonePlacement, effector falloff (radial/linear/step), strength, legacy effectorChannels migration, and resolved-effector-layer channel summation as a pure typed shape (I07, I08, I09)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "duplicator_placement_clone.rs",
+        "effector-layer.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_effector_falloff.rs"
+      ],
+      "surfaces": []
+    },
+    "2123": {
+      "title": "[NEMO:L10-A] Montage timing kernel: chain retime, total, source-frame map, looping montage-layer frame, montage-view segment specs (I18, I19, I20, I36)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_montage_timing.rs",
+        "object_montage_timing_controls.rs",
+        "storyboard.js"
+      ],
+      "surfaces": []
+    },
+    "2124": {
+      "title": "[NEMO:L10-B] Shot chain edit kernel: split chain member, split sound, auto instance grid position, montage naming, retime defaults (I17, I18, I42)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_history.rs",
+        "object_shot_chain.rs",
+        "object_shot_chain_controls.rs",
+        "storyboard.js"
+      ],
+      "surfaces": []
+    },
+    "2126": {
+      "title": "[NEMO:L09-A] Video source-frame mapping kernel (nativeVideo handle -> exact/rounded source frame, interp mode, blend weight) with baseline oracle (G28)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "native-video-bridge.js",
+        "object_document.rs",
+        "object_media_timing_core.rs",
+        "object_media_timing_video.rs"
+      ],
+      "surfaces": []
+    },
+    "2127": {
+      "title": "[NEMO:L09-B] Audio track timing kernel (offsetFrames/trim -> playFrom, playDuration, delay, volume-curve sample plan, scrub blip) with baseline oracle (G30)",
+      "state": "closed",
+      "files": [
+        "audio-bridge.js",
+        "native-engine-enforcement.test.cjs",
+        "object_media_timing_audio.rs",
+        "object_media_timing_core.rs"
+      ],
+      "surfaces": []
+    },
+    "2128": {
+      "title": "[NEMO:L09-C] Linked-media reference/disposition kernel (reference key spelling, missing|permission classification, cooldown, broken-flag transitions, opaque locator preservation) (G32)",
+      "state": "closed",
+      "files": [
+        "linked-media.js",
+        "native-video-bridge.js",
+        "object_media_link_state.rs",
+        "object_media_timing_core.rs",
+        "project_asset_inventory.rs"
+      ],
+      "surfaces": []
+    },
+    "2129": {
+      "title": "[NEMO:L01-A] Path-effect kernel: zigzag/roughen/walk/roundCorners/activeStack/apply against the path-fx.js oracle (G13)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "object_path_effects_kernel.rs",
+        "object_path_effects_kernel_controls.rs",
+        "path-fx.js"
+      ],
+      "surfaces": []
+    },
+    "2130": {
+      "title": "[NEMO:L01-B] Parametric shape kernel: round-rect, arc/donut ellipse, star/polygon, line/rect/ellipse shapeGeom, box translate/scale sync, animated parameter rebuild (G22)",
+      "state": "closed",
+      "files": [
+        "Paper.js",
+        "evaluation.rs",
+        "motion.js",
+        "object_parametric_geometry.rs",
+        "object_parametric_geometry_controls.rs",
+        "shape-bridge.js",
+        "tools.js"
+      ],
+      "surfaces": [
+        "shortcut:ellipse",
+        "shortcut:rotate",
+        "shortcut:speechbubble"
+      ]
+    },
+    "2131": {
+      "title": "[NEMO:L01-C] Characterization fixture: baseline serP/desP normalization (open/closed/pressure/paramShape/pathFx round trips) executed over real Paper (G14, G22, G13)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "object_vector_oracle.rs",
+        "paper-full.min.js"
+      ],
+      "surfaces": []
+    },
+    "2132": {
+      "title": "[NEMO:L05-A] Sparse timing frame-edit kernel + shared baseline characterization fixture (insert gap, remove span, promote cell to key, clear cell to hold, demote tween samples) on LayerTiming (F09, F10)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "native-engine-enforcement.test.cjs",
+        "object_frame_edit_sparse.rs",
+        "object_frame_edit_sparse_controls.rs",
+        "object_layer_timing.rs",
+        "reference.cjs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2133": {
+      "title": "[NEMO:L05-F] Range and time-link shift kernel: pure integer arithmetic for inPoint/outPoint/marker/timeLink offsets under insert, remove, split-cut; typed consumer port, no document field yet (F11)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "object_fill_owner.rs",
+        "object_frame_edit_ranges.rs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2134": {
+      "title": "[NEMO:L05-H] Frame clipboard packet kernel: detached immutable copy of a layer x frame cell rectangle from a pinned ObjectSnapshot (key/sample/held cells, tween normalised to full key), bounded (F12)",
+      "state": "closed",
+      "files": [
+        "object_fill_owner.rs",
+        "object_frame_clipboard_packet.rs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2135": {
+      "title": "[NEMO:L06-A] Text layout kernel with font-advance port (case, wrap, align, area overflow, decoration, glyph identity) (G38a)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_text_layout_kernel.rs",
+        "object_text_layout_kernel_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2136": {
+      "title": "[NEMO:L06-B] Glyph contour kernel (outline commands to cubic contours, hole classification, baseline slit merge) (G38b)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "probe_slit.js",
+        "text_glyph_contours.rs",
+        "text_glyph_contours_controls.rs",
+        "tools.js",
+        "vector-text-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2138": {
+      "title": "[NEMO:L03-A] Image-mesh normalized-space geometry kernel (worldOf/normalizedOf/worldVerts/scenePayloadFor/pointInPoly/densify/resampleOffsets) (F17, F18)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "image-mesh.js",
+        "native-engine-enforcement.test.cjs",
+        "object_image_mesh_geometry.rs",
+        "object_image_mesh_geometry_controls.rs",
+        "reference.cjs",
+        "sandbox.cjs"
+      ],
+      "surfaces": []
+    },
+    "2139": {
+      "title": "[NEMO:L03-B] Widget geometry and value-mapping kernel (puck/rest/value mapping, local<->world, size clamp, missing control) (F19)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_widget_geometry.rs",
+        "rig-widget.js"
+      ],
+      "surfaces": []
+    },
+    "2140": {
+      "title": "[NEMO:L03-C] Two-bone IK solve and chain discovery (rigSetIK, rigAnchorPoint, rigDragIKEnd, findIKChain) (I12)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "rig-bridge.js",
+        "rig_ik_solve.rs"
+      ],
+      "surfaces": []
+    },
+    "2141": {
+      "title": "[NEMO:L07-A] Typed scene paint kernel: solid/gradient fill, color+opacity quantization, gradient validity, paint order tag (F16)",
+      "state": "closed",
+      "files": [
+        "engine-bridge.js",
+        "engine.rs",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_compositor.rs",
+        "object_scene_style_paint.rs",
+        "object_scene_style_paint_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2142": {
+      "title": "[NEMO:L07-B] Typed scene stroke kernel: width default, cap/join/miter, dash phase normalization, scene stroke-width scale rule (F16)",
+      "state": "closed",
+      "files": [
+        "engine-bridge.js",
+        "engine.rs",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_scene_style_stroke.rs",
+        "object_scene_style_stroke_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2144": {
+      "title": "[NEMO:L08-A] Layer-stack composition order planner (blend vocabulary, track mattes, masks, folders, canvas background, slow-path predicate) (G04, G07, G03b)",
+      "state": "closed",
+      "files": [
+        "engine-bridge.js",
+        "engine.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_render_scene.rs",
+        "scene_effect_order.rs",
+        "scene_effect_order_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2145": {
+      "title": "[NEMO:L08-B] CPU reference compositor for blend modes, track-matte multiply and mask boolean combine (independent pixel oracle for GPU leaves) (G04, G07)",
+      "state": "closed",
+      "files": [
+        "engine.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_render_scene.rs",
+        "scene_effect_blend_ref.rs",
+        "scene_effect_blend_ref_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2147": {
+      "title": "[NEMO:F06-LAYER-POLICY] Admit native locked/shy editing and ordinary desktop consumers",
+      "state": "closed",
+      "files": [
+        "capabilities.rs",
+        "commands.rs",
+        "native-application.js",
+        "native-layer-policy-public.test.cjs",
+        "native_contract.rs",
+        "native_diagnostics_contract.rs",
+        "native_layer_policy_contract.rs",
+        "native_layer_policy_dispatch_tests.rs",
+        "native_layer_policy_wire_tests.rs",
+        "native_object_client.rs",
+        "native_request_input.rs",
+        "native_revision_dispatch.rs",
+        "object_codec.rs",
+        "object_command_dispatch.rs",
+        "object_document.rs",
+        "object_fill.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_layer_create.rs",
+        "object_layer_lock_policy.rs",
+        "object_layer_lock_project.rs",
+        "object_layer_organization.rs",
+        "object_layer_policy.rs",
+        "object_layer_policy_edit.rs",
+        "object_layer_policy_history.rs",
+        "object_order_codec.rs",
+        "object_order_document.rs",
+        "object_project_history.rs",
+        "object_revision.rs",
+        "project_media_envelope.rs",
+        "wire.rs"
+      ],
+      "surfaces": []
+    },
+    "2150": {
+      "title": "[NEMO:L01-D] Record extension: new family editable-vector-path with open/closed cubic geometry, nullable fill/stroke with alpha, stroke style, paintOrder, opacity (legacy family unchanged) (G14)",
+      "state": "closed",
+      "files": [
+        "object_codec.rs",
+        "object_document.rs",
+        "object_fill.rs",
+        "object_paint_plan.rs",
+        "object_render_scene.rs",
+        "object_vector_codec.rs",
+        "object_vector_record.rs"
+      ],
+      "surfaces": []
+    },
+    "2151": {
+      "title": "[NEMO:L02-D] Boolean result topology + eraser/fill admission kernel: islands/holes classification, exterior-hole pairing, insert order, data carry, fill-merge-same-color predicate (G19, G18)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_boolean_topology.rs",
+        "object_boolean_topology_controls.rs",
+        "object_document.rs",
+        "tools.js"
+      ],
+      "surfaces": [
+        "shortcut:eraser"
+      ]
+    },
+    "2152": {
+      "title": "[NEMO:L03-D] Rig weights and anchors kernel (control-point weights, softness, chord angle, angle normalize) (I12)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "rig_pose_weights.rs"
+      ],
+      "surfaces": []
+    },
+    "2154": {
+      "title": "[NEMO:L06-D] Raster/media asset admission policy: sniff, limits, content digest, dedup decision (G01, G02, G27)",
+      "state": "closed",
+      "files": [
+        "lib.rs",
+        "media-library.js",
+        "native-engine-enforcement.test.cjs",
+        "object_document.rs",
+        "object_project_admission.rs",
+        "object_raster_asset_admission.rs",
+        "object_raster_asset_admission_controls.rs",
+        "object_snapshot.rs",
+        "project_asset_wire.rs",
+        "request_receipts.rs"
+      ],
+      "surfaces": []
+    },
+    "2156": {
+      "title": "[NEMO:L08-D] Scene resource declaration port: immutable ObjectSceneResourceSet bound to EvaluationKey.declared_resource_versions with retention tokens (G08, G11, G49)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_render_scene.rs",
+        "object_resource_leases.rs",
+        "object_scene_resource_set.rs",
+        "object_scene_resource_set_controls.rs",
+        "object_scheduled_scene.rs",
+        "object_scheduled_scene_witness.rs",
+        "object_scheduler.rs",
+        "scheduler.rs",
+        "scheduler_object.rs"
+      ],
+      "surfaces": []
+    },
+    "2160": {
+      "title": "[NEMO:L05-B] Document-level frame remap kernel: apply sparse edits to ObjectDocument (objects authored scopes, composition-order scopes, total_frames) with held-source content copy for F6 and Reference scope untouched (F09, F10)",
+      "state": "closed",
+      "files": [
+        "object_fill_owner.rs",
+        "object_frame_edit_document.rs",
+        "object_frame_edit_document_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2161": {
+      "title": "[NEMO:L07-F] Contour producer + typed solid paint joined through the pin registry into ObjectPaintPlan and the compositor (first real producer-to-consumer wiring) (F16, D32, G03a)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_compositor.rs",
+        "object_paint_plan.rs",
+        "object_render_scene.rs",
+        "object_scene_producer_contour.rs",
+        "object_scene_producer_contour_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2164": {
+      "title": "[NEMO:L08-F] Viewport-only overlay gate: typed overlay disposition so editor overlays and the reference image can never enter export/readback witnesses (G09, G48)",
+      "state": "closed",
+      "files": [
+        "desktop_viewport.rs",
+        "engine-bridge.js",
+        "native-engine-enforcement.test.cjs",
+        "object_render_scene.rs",
+        "viewport_scene_overlay.rs",
+        "viewport_scene_overlay_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2168": {
+      "title": "[NEMO:L02-E] Layer lifecycle plan kernel: delete, duplicate, rename, batch reorder, selection-follows, order-plan renumbering over the existing ObjectDocument/OrderPlan (F07, F08)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_fill_owner.rs",
+        "object_layer_lifecycle_plan.rs",
+        "object_layer_lifecycle_plan_controls.rs",
+        "object_order_document.rs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2169": {
+      "title": "[NEMO:L02-F] Layer lifecycle transactions: delete / duplicate / rename / reorder through ObjectFillOwner + NativeObjectHistory + dispatch + request replay (F07)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_layer_create.rs",
+        "object_layer_lifecycle.rs",
+        "object_layer_lifecycle_controls.rs",
+        "object_layer_lifecycle_ops.rs"
+      ],
+      "surfaces": []
+    },
+    "2171": {
+      "title": "[NEMO:L03-J] Native image-mesh store record: admission, byte-exact codec round trip, id sequence (F17)",
+      "state": "closed",
+      "files": [
+        "corpus.cjs",
+        "image-mesh.js",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_image_mesh_record.rs",
+        "object_layer_timing.rs"
+      ],
+      "surfaces": []
+    },
+    "2172": {
+      "title": "[NEMO:U02-SETTINGS-UI] Extract ordinary settings, profile and sync-folder presentation",
+      "state": "open",
+      "files": [
+        "settings-preferences-ui.js",
+        "settings-preferences-ui.test.cjs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2173": {
+      "title": "[NEMO:L03-K] Native widget layer record: kind, pos, size, axes bound to layer controls, screenSpace round trip (F19)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_properties.rs",
+        "object_widget_record.rs",
+        "rig-widget.js",
+        "transplant.js"
+      ],
+      "surfaces": []
+    },
+    "2174": {
+      "title": "[NEMO:L04-G] Typed native records and strict validation for components (symbol table, instance placement fields, exposedProps, nested-component refusal), StoryBoard (modules, chain, retime) and duplicator/effector descriptors (I14, I35, I07)",
+      "state": "closed",
+      "files": [
+        "object_component_records.rs",
+        "object_document.rs",
+        "object_duplicator_records.rs",
+        "object_layer_timing.rs",
+        "object_storyboard_records.rs"
+      ],
+      "surfaces": []
+    },
+    "2175": {
+      "title": "[NEMO:L06-F] Text block persistent record (strict codec, presence-aware) and glyph identity pins (G38a)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_text_layout_record.rs",
+        "project_asset_inventory.rs",
+        "vector-text-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2176": {
+      "title": "[NEMO:L10-G] Import remap kernel: deterministic stable native id allocation and source-reference/asset remapping with no silent loss (G35, G36, G37, I17, I18, I46)",
+      "state": "closed",
+      "files": [
+        "native-drawing-add.js",
+        "native-engine-enforcement.test.cjs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_import_remap_ids.rs",
+        "object_import_remap_ids_controls.rs",
+        "project_asset_inventory.rs"
+      ],
+      "surfaces": []
+    },
+    "2182": {
+      "title": "[NEMO:L01-E] Record extension: pressure fields, paramShape record, and per-layer ordered pathFx stack record (G14, G22, G13)",
+      "state": "closed",
+      "files": [
+        "object_codec.rs",
+        "object_document.rs",
+        "object_parametric_record.rs",
+        "object_path_effects_record.rs",
+        "object_vector_extensions.rs",
+        "object_vector_pressure.rs"
+      ],
+      "surfaces": [
+        "shortcut:ellipse"
+      ]
+    },
+    "2183": {
+      "title": "[NEMO:L01-F] Transactions: sealed vector create / replace / delete (stable native strokeId, order-plan element maintenance, exact revision/history/replay/no-op) (G14)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_vector_edit.rs",
+        "object_vector_edit_controls.rs",
+        "object_vector_edit_limits.rs",
+        "object_vector_edit_lock.rs",
+        "object_vector_edit_order.rs",
+        "object_vector_edit_support.rs",
+        "transaction.rs"
+      ],
+      "surfaces": []
+    },
+    "2188": {
+      "title": "[NEMO:L03-E] Rig deform kernel (path binds incl. restHandles rotation, mesh binds as normalized offsets, rotate mode, offset-model anchors) (I12)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "paper-full.min.js",
+        "rig_pose_deform.rs",
+        "rig_pose_deform_controls.rs",
+        "timeline.js"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2190": {
+      "title": "[NEMO:L05-C] Sealed transaction: insert frame (F5), extend exposure (+n), duplicate key (shifts all layers), remove frame / remove span with one history entry, replay-safe (F09)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_frame_edit_structure.rs",
+        "object_frame_edit_structure_history.rs",
+        "object_history.rs"
+      ],
+      "surfaces": []
+    },
+    "2191": {
+      "title": "[NEMO:L06-E] Immutable per-asset decoded-pixel resource handle with shared-budget lifetime (G27)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_raster_asset_resources.rs",
+        "object_raster_asset_resources_controls.rs",
+        "object_snapshot.rs",
+        "reference_image_resources.rs"
+      ],
+      "surfaces": []
+    },
+    "2194": {
+      "title": "[NEMO:L09-G] Media binding plan: AssetInventory placements + L09-A/B/C kernels -> per-frame pinned binding list (video source frames, audio spans, typed missing links) (G42)",
+      "state": "closed",
+      "files": [
+        "object_media_link_plan.rs",
+        "object_media_link_plan_controls.rs",
+        "object_media_timing_core.rs",
+        "project_asset_inventory.rs"
+      ],
+      "surfaces": []
+    },
+    "2195": {
+      "title": "[NEMO:L10-E] Figma node-walk kernel: frame selection, absolute/inverse matrices, paint resolution, geometry->SVG tags, text/image/skipped collection (G36)",
+      "state": "closed",
+      "files": [
+        "figma-import.js",
+        "native-engine-enforcement.test.cjs",
+        "native_import_figma_walk.rs",
+        "native_import_figma_walk_controls.rs",
+        "object_history.rs"
+      ],
+      "surfaces": []
+    },
+    "2196": {
+      "title": "[NEMO:L10-F] PSD import plan kernel: per-layer eligibility, placement rect, opacity, naming, canvas-resize rule, explicit skip report (G36, G37)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "native_import_psd_plan.rs",
+        "object_history.rs",
+        "psd-import-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2197": {
+      "title": "[NEMO:L05-D] Sealed key transactions: F6 insert/promote key (single cell, span-end insertKeyframeAt, multi-layer selection, convert-to-keyframes range), clear key, delete cells, remove tween span (F09, F10)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "object_command_dispatch.rs",
+        "object_exposure_edit_key.rs",
+        "object_exposure_edit_key_history.rs",
+        "object_fill_owner.rs",
+        "object_history.rs"
+      ],
+      "surfaces": []
+    },
+    "2198": {
+      "title": "[NEMO:L09-I] Vector export through the existing export job: generalize the object export encoder seam so SVG shares lifecycle/cancel/cleanup/release with PNG (G43, I41)",
+      "state": "closed",
+      "files": [
+        "native_vector_export_job.rs",
+        "object_export_host.rs",
+        "object_export_job.rs",
+        "object_export_job_lifecycle.rs",
+        "png_output.rs"
+      ],
+      "surfaces": []
+    },
+    "2199": {
+      "title": "[NEMO:L03-F] Delaunator 5.0.1 port with robust orient2d (triangles/halfedges bit-compatible with the vendored JS) (F17)",
+      "state": "closed",
+      "files": [
+        "delaunator.vendor.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_image_mesh_delaunay.rs",
+        "object_image_mesh_orient.rs"
+      ],
+      "surfaces": []
+    },
+    "2200": {
+      "title": "[NEMO:L06-G] Text range-selector weight kernel (consumer of glyph char/word/line indices) (G38b)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "text-animator.js",
+        "text-selector.js",
+        "text-selector.test.cjs",
+        "text_glyph_selector.rs"
+      ],
+      "surfaces": []
+    },
+    "2202": {
+      "title": "[NEMO:L05-E] Exposure retime kernel + transaction: move key with ripple of later keys (moveKeyframe), shorten/extend hold by key move, clamp at last frame (F10)",
+      "state": "closed",
+      "files": [
+        "object_exposure_edit_retime.rs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2203": {
+      "title": "[NEMO:L06-H] Asset attach/remove transaction: prepare, sealed owner commit, history, request replay, save/reopen with real bytes (G02, G27, G01)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_font_asset_history.rs",
+        "object_history.rs",
+        "object_project_admission.rs",
+        "object_project_history.rs",
+        "object_raster_asset_attach.rs",
+        "object_raster_asset_attach_controls.rs",
+        "object_raster_asset_dispatch.rs",
+        "object_reference_revision.rs",
+        "object_revision.rs",
+        "project_asset_admission.rs",
+        "project_asset_inventory.rs",
+        "project_asset_wire.rs",
+        "project_media_codec.rs",
+        "project_media_output.rs",
+        "transaction.rs"
+      ],
+      "surfaces": []
+    },
+    "2205": {
+      "title": "[NEMO:L01-H] Consumer join (evaluation): evaluated vector at a pinned snapshot+frame = paramShape rebuild from D11 raw samples then pathFx stack, immutable (G22, G13)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "engine-bridge.js",
+        "export.js",
+        "object_render_scene.rs",
+        "render_vector_eval.rs",
+        "render_vector_eval_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2206": {
+      "title": "[NEMO:L06-K] Scene join: glyph contours and raster items consumed by the single native scene/export path (G01, G38b)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "motion_parent_chain.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_compositor.rs",
+        "object_frame_packet.rs",
+        "object_paint_plan.rs",
+        "object_raster_asset_scene.rs",
+        "object_reference_scene.rs",
+        "object_render_scene.rs",
+        "render_geometry.rs",
+        "text_glyph_scene.rs"
+      ],
+      "surfaces": []
+    },
+    "2207": {
+      "title": "[NEMO:L09-H] Placement persistence + owner join: lift the typed placement refusal for Video/Audio placements (wire read/write, owner admission, save/reopen/undo) (G42, I16b)",
+      "state": "closed",
+      "files": [
+        "object_document.rs",
+        "object_media_link_track.rs",
+        "project_asset_admission.rs",
+        "project_asset_join.rs",
+        "project_asset_wire.rs",
+        "project_media_output.rs"
+      ],
+      "surfaces": []
+    },
+    "2208": {
+      "title": "[NEMO:L02-G] Group record extension + group/ungroup/reorder/combine-mode/rename transactions (non-destructive) (G24)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_command_dispatch.rs",
+        "object_document.rs",
+        "object_fill_owner.rs",
+        "object_group_ops.rs",
+        "object_group_record.rs",
+        "object_history.rs"
+      ],
+      "surfaces": []
+    },
+    "2209": {
+      "title": "[NEMO:L03-M] Widget transactions: create layer with controls, write-from-local through property edits, widget settings (F19)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_widget_edit.rs",
+        "object_widget_edit_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2210": {
+      "title": "[NEMO:L02-H] Selection edit + clipboard transactions: atomic delete selection, split layer into elements, duplicate selection, copy/cut/paste with full reference remap (F08, F15)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_clipboard_ops.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_selection_edit.rs",
+        "object_selection_edit_ops.rs"
+      ],
+      "surfaces": []
+    },
+    "2211": {
+      "title": "[NEMO:L03-G] Mesh topology: triangulate-with-centroid-filter, rebuild, createMesh, setOutline (F17)",
+      "state": "closed",
+      "files": [
+        "corpus.cjs",
+        "evaluation.rs",
+        "image-mesh.js",
+        "native-engine-enforcement.test.cjs",
+        "object_image_mesh_topology.rs"
+      ],
+      "surfaces": []
+    },
+    "2212": {
+      "title": "[NEMO:L03-H] render_image_mesh draw plan: per-triangle affine, seam dilation, outline clip (pure, no vello) (F17, F18)",
+      "state": "closed",
+      "files": [
+        "engine.rs",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "render_image_mesh_plan.rs"
+      ],
+      "surfaces": []
+    },
+    "2213": {
+      "title": "[NEMO:L03-I] Paper nearest-location kernel (Path.getNearestLocation) for auto-assign radius and legacy offset weights (I12)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "paper-full.min.js",
+        "property_follow_path_sample.rs",
+        "rig_pose_nearest.rs"
+      ],
+      "surfaces": []
+    },
+    "2214": {
+      "title": "[NEMO:L04-I] Admit component/StoryBoard/duplicator records in ObjectDocument: optional document fields, v1/v2 codec decode/encode, project-structure read, history/undo image, ObjectSnapshot pins, save/reopen preserving presence (I14, I35)",
+      "state": "closed",
+      "files": [
+        "object_codec.rs",
+        "object_component_document.rs",
+        "object_component_document_controls.rs",
+        "object_document.rs",
+        "object_order_document.rs",
+        "object_revision.rs",
+        "object_snapshot.rs",
+        "project_media_codec.rs",
+        "project_structure.rs",
+        "property_expression_views.rs"
+      ],
+      "surfaces": []
+    },
+    "2216": {
+      "title": "[NEMO:L05-I] Sealed transaction: paste (across layers and frames, atomic), cut, delete selection, duplicate selection; locked layers skipped as baseline; one Undo (F12)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "object_frame_clipboard_paste.rs",
+        "object_frame_clipboard_paste_history.rs"
+      ],
+      "surfaces": []
+    },
+    "2217": {
+      "title": "[NEMO:L06-L] Document/codec join and sealed create/edit/delete transactions for raster and text items (G01, G38a)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_command_dispatch.rs",
+        "object_document.rs",
+        "object_history_dispatch.rs",
+        "object_raster_asset_commands.rs",
+        "object_text_layout_commands.rs"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2218": {
+      "title": "[NEMO:L07-I] Stroke, gradient and paint-order drawing in the compositor from typed style (real consumer for L07-A/B) (F16, G03a)",
+      "state": "closed",
+      "files": [
+        "engine.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_compositor.rs",
+        "object_document.rs",
+        "object_paint_plan.rs",
+        "object_scene_style_emit.rs",
+        "object_scene_style_emit_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2219": {
+      "title": "[NEMO:L10-H] Atomic import transaction: PreparedImportBatch sealed to one ObjectSnapshot origin, single publish, cancel/stale/replay semantics (G35, G36, G37, I46)",
+      "state": "closed",
+      "files": [
+        "native_import_transaction.rs",
+        "native_import_transaction_controls.rs",
+        "object_command_dispatch.rs",
+        "object_document.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_revision.rs",
+        "transaction.rs"
+      ],
+      "surfaces": []
+    },
+    "2222": {
+      "title": "[NEMO:L02-I] Boolean / eraser / fill-trace native command joins and Flatten (consumer-join over retained geometry) (G19, G18)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "fill.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_boolean_ops.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_fill_trace_ops.rs",
+        "object_history.rs"
+      ],
+      "surfaces": [
+        "shortcut:eraser"
+      ]
+    },
+    "2223": {
+      "title": "[NEMO:L01-I] Consumer join (render/export): open paths and strokes (width/cap/join/miter/dash/paintOrder/opacity) from the evaluated vector in the compositor, identical for PNG preview and export (G14)",
+      "state": "closed",
+      "files": [
+        "object_compositor.rs",
+        "object_paint_plan.rs",
+        "object_render_scene.rs",
+        "render_geometry.rs",
+        "render_vector_export_parity.rs",
+        "render_vector_path.rs",
+        "render_vector_stroke.rs",
+        "tools.js"
+      ],
+      "surfaces": []
+    },
+    "2224": {
+      "title": "[NEMO:L03-L] Mesh edit transaction: setOffset, resetOffsets, setOutline/density retopology through the sealed owner commit (F18, F17)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_image_mesh_edit.rs",
+        "object_image_mesh_edit_controls.rs",
+        "object_property_edit.rs"
+      ],
+      "surfaces": []
+    },
+    "2225": {
+      "title": "[NEMO:L04-J] Stable nested-context resolver: context id -> component, (context, layer uid, stroke id) -> ObjectTarget, selection target identities through context switches and remaps; frame-packet/render-scene context admission for component contexts",
+      "state": "closed",
+      "files": [
+        "object_context_resolver.rs",
+        "object_context_resolver_controls.rs",
+        "object_document.rs",
+        "object_frame_packet.rs",
+        "object_order_document.rs",
+        "object_properties.rs",
+        "property_expression_views.rs"
+      ],
+      "surfaces": []
+    },
+    "2227": {
+      "title": "[NEMO:L05-J1] Repeat selection transaction (drawing cells): cycle a selected cell range N times (1..50), growing the timeline when needed (F13)",
+      "state": "closed",
+      "files": [
+        "object_frame_clipboard_repeat.rs",
+        "timeline.js"
+      ],
+      "surfaces": []
+    },
+    "2228": {
+      "title": "[NEMO:L06-I] Asset placements: wire v2 placements, owner admission, serialization, holder-target validation (G02, G27)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_raster_asset_placement.rs",
+        "project_asset_admission.rs",
+        "project_asset_inventory.rs",
+        "project_asset_wire.rs",
+        "project_media_output.rs"
+      ],
+      "surfaces": []
+    },
+    "2229": {
+      "title": "[NEMO:L06-J] Glyph source over Assistant2's retained font bytes and immutable RetainedTextLayout join (G38a, G38b)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "font_asset_admission.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_text_layout_retained.rs",
+        "opentype.js",
+        "text_glyph_source.rs"
+      ],
+      "surfaces": []
+    },
+    "2233": {
+      "title": "[NEMO:L10-I] Montage/shot consumer join: placeMontageAsLayer, enter/exit montage view context, render and export frame resolution over the native storyboard/component records (I18, I19, I20, I36, I42)",
+      "state": "open",
+      "files": [
+        "app.js",
+        "evaluation.rs",
+        "object_montage_layer.rs",
+        "object_shot_context.rs",
+        "storyboard.js"
+      ],
+      "surfaces": []
+    },
+    "2234": {
+      "title": "[NEMO:L02-J] JS consumer adapters: group/lifecycle/selection/clipboard intents routed to the single native application client (G24, G19, F07, F08, F15)",
+      "state": "closed",
+      "files": [
+        "index.html",
+        "native-application.js",
+        "native-object-group-intent.js",
+        "native-object-group-intent.test.cjs",
+        "native-object-layer-lifecycle-intent.js",
+        "native-object-layer-lifecycle-intent.test.cjs"
+      ],
+      "surfaces": []
+    },
+    "2235": {
+      "title": "[NEMO:L08-G] GPU layer isolation + blend/matte/mask composite passes joined into Compositor::compose_object (fast path unchanged) (G03b, G04, G08)",
+      "state": "closed",
+      "files": [
+        "compositor.rs",
+        "compositor_object_target.rs",
+        "engine.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_compositor.rs",
+        "scene_effect_gpu_blend.rs",
+        "scene_effect_gpu_blend_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2238": {
+      "title": "[NEMO:L08-J] Layer compositing field admission: blendMode, matte/mattesMore, effects stack, masks, effect/folder/background flags (load/save/undo/redo/read) (G11)",
+      "state": "closed",
+      "files": [
+        "codec.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_snapshot.rs",
+        "scene_effect_layer_record.rs",
+        "scene_effect_layer_record_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2240": {
+      "title": "[NEMO:L06-M] Thin JS adapters: media import to native asset attach, text tool to native text commands (G01, G02, G38a)",
+      "state": "closed",
+      "files": [
+        "index.html",
+        "media-library.js",
+        "native-object-raster-asset.js",
+        "native-object-raster-asset.test.cjs",
+        "native-object-reference.js",
+        "native-object-text-layout.js",
+        "native-object-text-layout.test.cjs",
+        "vector-text-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2241": {
+      "title": "[NEMO:L03-N] Native rig record: bones, restSegments, ikChains, binds (stroke or mesh), nextId; persisted whitelist round trip (I11)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "native-engine-enforcement.test.cjs",
+        "object_codec.rs",
+        "object_document.rs",
+        "object_rig_record.rs",
+        "timeline.js"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2242": {
+      "title": "[NEMO:L03-R] Mesh-raster binding join: attach/detach with meshId on every frame, refcount release, duplicate with fresh id, video layer id (F17, F18)",
+      "state": "closed",
+      "files": [
+        "image-mesh.js",
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_image_mesh_binding.rs"
+      ],
+      "surfaces": []
+    },
+    "2243": {
+      "title": "[NEMO:L04-K] Component evaluation join: instance layer + frame -> resolved component frame (L04-A) -> inner layer records with exposed overrides (L04-E), symMatrix/placement/parent chain (D30), component camera (D25) -> detached pinned frame output c",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "object_component_evaluate.rs",
+        "object_component_evaluate_controls.rs",
+        "object_frame_packet.rs",
+        "object_render_scene.rs"
+      ],
+      "surfaces": []
+    },
+    "2244": {
+      "title": "[NEMO:L04-M] Setup and convert transactions: convertLayerToComponent(s) (with Motion, exprControls, rig, groups carried), badComponentSourceReason refusal, exposeSymbolProperty, placeComponentInstance, convertSelectionToObjectDuplicator (setup), all ",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "commands.rs",
+        "object_command_dispatch.rs",
+        "object_component_convert.rs",
+        "object_component_convert_controls.rs",
+        "object_duplicator_convert.rs",
+        "object_history.rs",
+        "object_layer_create.rs"
+      ],
+      "surfaces": []
+    },
+    "2245": {
+      "title": "[NEMO:L05-J2] Repeat/paste of Motion property tracks and cross-context (component) clipboard (F13)",
+      "state": "closed",
+      "files": [
+        "object_frame_clipboard_tracks.rs",
+        "object_property_track_edit.rs"
+      ],
+      "surfaces": []
+    },
+    "2246": {
+      "title": "[NEMO:L05-G] Native layer range / marker / time-link records and join of the range kernel into the C/D transactions (inPoint, outPoint, timeLink, markers) with save/load/undo (F11)",
+      "state": "closed",
+      "files": [
+        "object_codec.rs",
+        "object_document.rs",
+        "object_frame_edit_range_records.rs"
+      ],
+      "surfaces": []
+    },
+    "2248": {
+      "title": "[NEMO:L05-K] JS adapter + consumer exit: map F5/F6/F7/clear/duplicate/extend/copy/paste/repeat shortcut and timeline-grid actions to the native commands via the shared application client with typed unavailable fallback (F09, F10, F11, F12, F13)",
+      "state": "open",
+      "files": [
+        ".test.cjs",
+        "index.html",
+        "native-application.js",
+        "native-frame-edit-intent.js",
+        "native-frame-edit-intent.test.cjs",
+        "shortcut-registry.js"
+      ],
+      "surfaces": [
+        "shortcut:cmdDuplicateKey",
+        "shortcut:cmdExtendExposure",
+        "shortcut:cmdInsertBlankKey",
+        "shortcut:cmdInsertFrame",
+        "shortcut:cmdInsertKey"
+      ]
+    },
+    "2250": {
+      "title": "[NEMO:L09-K] JS adapters: vector-export and media-export request/receipt adapters (frozen requests, exact-key validation, terminal-state invariants) mirroring native-opacity-export.js (I41, I16b)",
+      "state": "closed",
+      "files": [
+        "export.js",
+        "index.html",
+        "native-media-export-adapter.js",
+        "native-media-export-adapter.test.cjs",
+        "native-opacity-export.js",
+        "native-vector-export-adapter.js",
+        "native-vector-export-adapter.test.cjs"
+      ],
+      "surfaces": []
+    },
+    "2251": {
+      "title": "[NEMO:L03-O] Rig edit transactions: bone/IK-chain CRUD, bind and auto-assign, per-vertex weight override (I12)",
+      "state": "closed",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_rig_edit.rs",
+        "object_rig_edit_controls.rs",
+        "rig-bridge.js"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2252": {
+      "title": "[NEMO:L03-P] Immutable pose evaluation join: rig + snapshot -> detached deformed stroke segments and mesh offsets (I12)",
+      "state": "closed",
+      "files": [
+        "evaluation.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_frame_packet.rs",
+        "rig_pose_eval.rs"
+      ],
+      "surfaces": []
+    },
+    "2253": {
+      "title": "[NEMO:L03-Q] Reset pose and commit pose: one reversible transaction each (I13)",
+      "state": "closed",
+      "files": [
+        "app.js",
+        "native-engine-enforcement.test.cjs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_rig_pose_commit.rs",
+        "object_rig_pose_commit_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2254": {
+      "title": "[NEMO:L03-S] Scene and export join: mesh draw plan reaches scene and export; widget layers never render (F17, F18, F19)",
+      "state": "closed",
+      "files": [
+        "compositor.rs",
+        "native-engine-enforcement.test.cjs",
+        "object_compositor.rs",
+        "object_render_scene.rs",
+        "render_image_mesh_scene.rs",
+        "render_scene.rs"
+      ],
+      "surfaces": []
+    },
+    "2255": {
+      "title": "[NEMO:L03-T] JS adapters for native mesh, widget and rig commands (consumer exit; no old writer fallback) (F17, F18, F19, I11, I12, I13)",
+      "state": "open",
+      "files": [
+        "image-mesh-bridge.js",
+        "index.html",
+        "motion.js",
+        "native-object-image-mesh.js",
+        "native-object-image-mesh.test.cjs",
+        "native-object-rig.js",
+        "native-object-rig.test.cjs",
+        "native-object-widget.js",
+        "native-object-widget.test.cjs",
+        "rig-bridge.js",
+        "rig-widget.js"
+      ],
+      "surfaces": []
+    },
+    "2256": {
+      "title": "[NEMO:L04-N] JS consumer exit: native component/duplicator adapters (read model, enter/exit context through the real tab, convert/setup requests), ensuring no old Paper writer is reconnected; installed/client acceptance disposition (I14, I35, I15, D3",
+      "state": "open",
+      "files": [
+        "index.html",
+        "native-object-component.js",
+        "native-object-component.test.cjs",
+        "native-object-duplicator.js",
+        "native-object-duplicator.test.cjs",
+        "storyboard.js"
+      ],
+      "surfaces": []
+    },
+    "2257": {
+      "title": "[NEMO:L08-K] Lane-7 scene entries -> SceneEffectPlan + compositor join for every admitted feature family (strokes, text, mesh, components, brush) with viewport/export parity rerun (G03b, G48, G49)",
+      "state": "open",
+      "files": [
+        "native-engine-enforcement.test.cjs",
+        "object_frame_packet.rs",
+        "object_paint_plan.rs",
+        "object_render_scene.rs",
+        "scene_effect_scene_join.rs",
+        "scene_effect_scene_join_controls.rs"
+      ],
+      "surfaces": []
+    },
+    "2258": {
+      "title": "[NEMO:L10-J] Thin JS adapters: Paper/ag-psd/Figma-fetch parse then submit typed plans; drop/paste/menu entry points; montage/storyboard intents (G35, G36, G37, I17, I18, I46)",
+      "state": "closed",
+      "files": [
+        "Paper.js",
+        "index.html",
+        "native-drawing-add.js",
+        "native-import-drop.js",
+        "native-import-drop.test.cjs",
+        "native-import-figma.js",
+        "native-import-psd.js",
+        "native-import-svg.js",
+        "native-import-svg.test.cjs"
+      ],
+      "surfaces": []
+    },
+    "2260": {
+      "title": "[NEMO:L01-G] Transactions: parameter edit (rect/ellipse/star + box) and ordered pathFx stack set, with geometry re-derived from the same kernels (G22, G13)",
+      "state": "closed",
+      "files": [
+        "commands.rs",
+        "object_command_dispatch.rs",
+        "object_fill_owner.rs",
+        "object_history.rs",
+        "object_parametric_edit.rs",
+        "object_path_effects_edit.rs",
+        "tools.js"
+      ],
+      "surfaces": [
+        "shortcut:comment",
+        "shortcut:ellipse"
+      ]
+    },
+    "2261": {
+      "title": "[NEMO:L01-J] JS adapter: typed intent builders and read-back validator for vector create/replace/delete/parameter/effect-stack, plus baseline-dict -> native-record mapper (hex8 -> rgba, serP dict -> record) (G14, G22, G13)",
+      "state": "closed",
+      "files": [
+        "index.html",
+        "native-application.js",
+        "native-drawing-add.js",
+        "native-object-vector.js",
+        "native-object-vector.test.cjs"
+      ],
+      "surfaces": []
+    },
+    "2267": {
+      "title": "[NEMO:L06-M3] Ordinary native Text tool, authored-block selection and document font binding",
+      "state": "closed",
+      "files": [
+        "index.html",
+        "native-font-panel.js",
+        "native-object-text-layout.js",
+        "native-object-ui.js",
+        "native-text-tool-desktop.js",
+        "native-text-tool-desktop.test.cjs",
+        "native-text-tool.js",
+        "native-text-tool.test.cjs",
+        "select-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2270": {
+      "title": "[NEMO:D26-P1] Native root composition marker/BPM metadata and pinned reads",
+      "state": "closed",
+      "files": [
+        "bpm-grid.js",
+        "motion.js",
+        "object_project_admission.rs",
+        "object_project_settings.rs",
+        "object_project_settings_history.rs",
+        "project_composition_metadata.rs",
+        "project_envelope_value.rs",
+        "project_media_codec.rs",
+        "project_settings.rs"
+      ],
+      "surfaces": []
+    },
+    "2271": {
+      "title": "[NEMO:D28-K1] Private text animator selector-contribution kernel",
+      "state": "closed",
+      "files": [
+        "motion.js",
+        "property_text_animator.rs",
+        "text-selector.js"
+      ],
+      "surfaces": []
+    },
+    "2272": {
+      "title": "[NEMO:P38-N1] Preserve native project history through checked retained activation",
+      "state": "closed",
+      "files": [
+        "object_fill_owner.rs",
+        "object_project_history.rs",
+        "object_project_replacement.rs"
+      ],
+      "surfaces": [
+        "shortcut:rotate"
+      ]
+    },
+    "2278": {
+      "title": "[NEMO:D16-K1] Private expression lookup and introspection kernel",
+      "state": "closed",
+      "files": [
+        "motion.js",
+        "property_expression_lookup.rs"
+      ],
+      "surfaces": []
+    },
+    "2354": {
+      "title": "[NEMO:CS8-SDK] Native public scripting and plugin backing: thin SDK client over the application API (I27–I34, R17)",
+      "state": "open",
+      "files": [
+        ".test.cjs",
+        "nemo-plugin.js",
+        "nemo-script.js"
+      ],
+      "surfaces": [
+        "sdk:nemo-script.undoGroup"
+      ]
+    },
+    "2355": {
+      "title": "[NEMO:CS8-WRITERS] Retire legacy serialization, materialization and shared-merge writers behind native snapshots (I01–I05, I21–I25, R20)",
+      "state": "open",
+      "files": [
+        "project.js"
+      ],
+      "surfaces": []
+    },
+    "2356": {
+      "title": "[NEMO:CS8-SUBSELECT] Native subselect vertex/tangent editing controller and point-type conversion (G21, RW06)",
+      "state": "closed",
+      "files": [
+        "object_vector_edit.rs",
+        "subselect-bridge.js"
+      ],
+      "surfaces": [
+        "shortcut:subselect"
+      ]
+    },
+    "2357": {
+      "title": "[NEMO:CS8-EXPORT] Native Lottie and Rive exporters over the pinned paint plan; AE-camera export from the native camera read model (G43, G44, I41)",
+      "state": "open",
+      "files": [
+        "ae-camera-export.js",
+        "export.js",
+        "rive-export.js"
+      ],
+      "surfaces": []
+    },
+    "2358": {
+      "title": "[NEMO:CS8-TWEEN] Native tween generation: port geometry-wasm matching/resampling kernels, native generate/split/regenerate (D20–D24)",
+      "state": "open",
+      "files": [
+        "tween.rs",
+        "tweenmatch.rs",
+        "tweens.js"
+      ],
+      "surfaces": []
+    },
+    "2359": {
+      "title": "[NEMO:CS8-MEDIA] Native video-layer family: linked/embedded resolution, decoder and audio playback consumer joins (G28, G30, G32)",
+      "state": "open",
+      "files": [
+        "audio-bridge.js",
+        "linked-media.js",
+        "media-library.js",
+        "native-video-bridge.js"
+      ],
+      "surfaces": []
+    },
+    "2361": {
+      "title": "[NEMO:CS8-DRAW] Draw/Pen/Shape/brush gesture input and symmetry to native commit and cancellation (G15, G16, G23)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2369": {
+      "title": "[NEMO:CS8-B01-BOOTSTRAP] Editor bootstrap and confirmation boundaries without a legacy writer (U01, U39)",
+      "state": "closed",
+      "files": [],
+      "surfaces": []
+    },
+    "2370": {
+      "title": "[NEMO:CS8-B04-TOOLS] Shortcut registry, focus arbitration and temporary tool controls over native commands (B04)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2371": {
+      "title": "[NEMO:CS8-B05-TIMELINE] Timeline rows, projection and transport presenters over native timing ports (B05)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2372": {
+      "title": "[NEMO:CS8-B06-INSPECTORS] Inspectors presenter over native read models: stroke/fill/style, shape geometry, masks, parent/matte, onion (B06)",
+      "state": "open",
+      "files": [],
+      "surfaces": [
+        "labs:follow-path"
+      ]
+    },
+    "2373": {
+      "title": "[NEMO:CS8-B07-CHROME] Editor chrome, workspace rails and feedback/collaborator presentation (B07)",
+      "state": "open",
+      "files": [],
+      "surfaces": [
+        "shortcut:comment"
+      ]
+    },
+    "2374": {
+      "title": "[NEMO:CS8-B09-LABS] Labs view-only aids, local markers and dormant-prototype dispositions (B09)",
+      "state": "closed",
+      "files": [],
+      "surfaces": []
+    },
+    "2375": {
+      "title": "[NEMO:CS8-B10-EXPORT-UI] Export modal, render queue and bake-cache presenters over native jobs (B10)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2376": {
+      "title": "[NEMO:CS8-B10-PANELS] Expression editors, shape/history/script and preset panel presenters (B10)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2378": {
+      "title": "[NEMO:CS8-C01-RECORDS] Persistent per-layer/property records on generic native tracks (F05)",
+      "state": "closed",
+      "files": [],
+      "surfaces": []
+    },
+    "2381": {
+      "title": "[NEMO:CS8-D08-SERVICES] Feedback, updater, Kitsu, P2P and tracker service boundaries with native application ports (D08)",
+      "state": "open",
+      "files": [],
+      "surfaces": []
+    },
+    "2521": {
+      "title": "[NEMO:CS8-B11-D36] Native Motion parent/matte panels and transactional scrubs",
+      "state": "open",
+      "files": [
+        "motion.js"
+      ],
+      "surfaces": [
+        "menu:motion.js:openExtraMatteMenu",
+        "menu:motion.js:openExtraMatteMenu#2",
+        "menu:motion.js:openExtraMatteMenu:mattemenumodehdr",
+        "menu:motion.js:openExtraMatteMenu:mattemenuremove",
+        "menu:motion.js:openExtraMatteMenu:mattemenusourcehdr",
+        "menu:motion.js:openExtraParentMenu:menuremovethisparent",
+        "menu:motion.js:openMatteConfigMenu",
+        "menu:motion.js:openMatteConfigMenu#2",
+        "menu:motion.js:openMatteConfigMenu:mattemenumodehdr",
+        "menu:motion.js:openMatteConfigMenu:mattemenuremove",
+        "menu:motion.js:openMatteConfigMenu:mattemenusourcehdr",
+        "menu:motion.js:renderLayerListMotion:ctxparentintimelinktimeellipsis",
+        "menu:motion.js:renderTimeLinkRow:ctxunlinktime",
+        "menu:motion.js:trackRowHtml:ctxparentintimelinktimeellipsis"
+      ]
+    },
+    "2522": {
+      "title": "[NEMO:CS8-B11-D37] Native Motion transform/expression fields and key-lock presentation",
+      "state": "open",
+      "files": [
+        "motion.js"
+      ],
+      "surfaces": [
+        "menu:motion.js:buildKeyLockMenuItems:ctxlockkeyframesoncolon",
+        "menu:motion.js:buildKeySelectionLockMenuItems:ctxlockkeyframesoncolon"
+      ]
+    },
+    "2523": {
+      "title": "[NEMO:CS8-B11-D38] Native Motion element/path/mesh/text and discrete track rows",
+      "state": "open",
+      "files": [
+        "motion.js"
+      ],
+      "surfaces": [
+        "menu:motion.js:renderDiscreteKeyGridRow:ctxdeletethiskey",
+        "menu:motion.js:renderElementsList:elementsdelete",
+        "menu:motion.js:renderElementsList:elementsrename",
+        "menu:motion.js:renderElementsList:elementsrename#2",
+        "menu:motion.js:renderElementsList:elementsselect",
+        "menu:motion.js:renderElementsList:elementsselectmembers",
+        "menu:motion.js:renderElementsList:elementsungroup",
+        "menu:motion.js:renderLayerListMotion:elementsrename"
+      ]
+    },
+    "2524": {
+      "title": "[NEMO:CS8-B11-D39] Native Motion track grid, selection and drag presentation",
+      "state": "open",
+      "files": [
+        "motion.js"
+      ],
+      "surfaces": [
+        "menu:motion.js:action:ctxremovecolor",
+        "menu:motion.js:trackRowHtml:ctxcolorkeysellipsis"
+      ]
+    },
+    "2525": {
+      "title": "[NEMO:CS8-B11-D40] Native Motion overlays, row renderers and mode bootstrap",
+      "state": "open",
+      "files": [],
+      "surfaces": [
+        "dom:#btn-mgraph",
+        "dom:app-mode-switch>button[data-mode=anim2d]",
+        "dom:app-mode-switch>button[data-mode=motion]",
+        "dom:app-mode-switch>button[data-mode=storyboard]"
+      ]
+    }
+  }
+}
