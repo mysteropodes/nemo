@@ -23,9 +23,13 @@
     // project-native-save.js: the native object session saves; otherwise desktopJSON refuses without native persistence.
     'ctx-save':NATIVE,'ctx-save-as':NATIVE,
     // kitsu.js openShot: native New Project (with duration), then Rough/Clean/Color via native layer.rename/create (#2381);
-    // publish renders through the JavaScript exporter.
+    // publish renders the MP4 through the native PNG route (kitsu-native-publish.js, #2381) and uploads it with the unchanged Kitsu client.
     'ctx-kitsu-open':NATIVE,
-    'ctx-kitsu-publish':off('Kitsu publishing is unavailable in native Nemo.'),
+    'ctx-kitsu-publish':function(root){
+      var pub=root.NemoKitsuNativePublish;
+      if(!pub)return off('Kitsu publishing is unavailable in native Nemo.');
+      var why=pub.reason(root);return why?off(why):NATIVE;
+    },
     // The legacy script API writes state.layers directly; on a native host SMScript.run runs through the native script API (#2354)
     // and SMScript.openFile only picks the file (script-native-open.js). Same predicate as that host (NemoScriptNativeOpen.ready:
     // an open and active native document), so the menu and the picker agree.

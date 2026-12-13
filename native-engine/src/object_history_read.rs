@@ -79,6 +79,7 @@ pub(crate) fn label_for(operation: &str, payload: &Value) -> String {
             Some("object.vector.replace") => "Edit Shape",
             Some("object.vector.delete") => "Delete Shape",
             Some("object.vector.mask.edit") => "Edit Mask",
+            Some("object.vector.recolour") => "Replace Colour",
             _ => "Edit Shapes",
         },
         "property.preset.apply" => "Apply Motion Preset",

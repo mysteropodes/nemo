@@ -79,6 +79,8 @@
     // selections first name each track), {expected(track, frames)} says where the selected frames of a track land.
     async function edit(action, opts) {
       if (action && (action.kind === 'copy' || action.kind === 'paste')) return clipboard ? clipboard[action.kind]() : null;
+      // #2371: the Curve editor's one-key value/curve write ({kind:'write', packet, frame}), landed by the clipboard's paste route.
+      if (action && action.kind === 'write') return clipboard ? clipboard.write(action.packet, action.frame) : null;
       if (busy) return false;
       const view = ports.readKeyTimelines();
       if (!view) return null;

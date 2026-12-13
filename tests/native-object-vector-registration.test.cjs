@@ -10,6 +10,7 @@ const OPERATIONS = ['command.document.object.vector.edit', 'command.document.obj
 const RUST = ['src/native_vector_contract.rs', 'src/native_vector_contract_shapes.rs', 'src/native_vector_contract_tests.rs', 'src/native_vector_contract_record_tests.rs'];
 const MODULES = [
   ['app.native.object.vector.contract', 'domain', 'native-object-vector-contract.js', 'Domain/application'],
+  ['app.native.object.vector.receipt', 'domain', 'native-object-vector-receipt.js', 'Domain/application'],
   ['app.native.object.vector.stroke', 'domain', 'native-object-vector-stroke.js', 'Domain/application'],
   ['app.native.object.vector.command', 'application', 'native-object-vector-command.js', 'Domain/application'],
   ['app.native.object.vector.adapter', 'adapters', 'native-object-vector.js', 'Platform/engine adapter'],
@@ -115,7 +116,7 @@ test('the Rust contract and its test child are members of the MCP transport modu
   assert.match(read('engineering/boundaries/profiles/rust.coverage.json'), /"nativeVectorPublicContractRegistration": "L01-J\/#2261/);
 });
 
-test('the four adapters have ordinary, layered, size-bounded profile membership', () => {
+test('the vector adapters have ordinary, layered, size-bounded profile membership', () => {
   const profile = JSON.parse(read('engineering/boundaries/profiles/app-js.profile.json'));
   const layers = new Map();
   for (const [id, layer, file, sizeProfile] of MODULES) {

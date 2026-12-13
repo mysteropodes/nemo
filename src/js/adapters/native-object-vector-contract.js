@@ -4,10 +4,11 @@
  * only authority and repeats every rule (strict original-byte admission, codec, lock and path-effect guards).
  * Mirrors native-engine object_vector_record/codec/ext_codec and the L01-F/L01-G payload tables. */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const commonjs = typeof module === 'object' && module.exports;
+  const api = factory(commonjs ? require('./native-object-vector-receipt.js') : root.NemoNativeObjectVectorReceipt);
+  if (commonjs) module.exports = api;
   else root.NemoNativeObjectVectorContract = api;
-}(typeof globalThis === 'object' ? globalThis : this, function () {
+}(typeof globalThis === 'object' ? globalThis : this, function (Receipt) {
   'use strict';
 
   const VECTOR = 'command.document.object.vector.edit';
@@ -256,6 +257,7 @@
     'object.vector.delete': [VECTOR, ['stableTarget']],
     'object.vector.mask.edit': [VECTOR, ['stableTarget', 'maskEdit']],
     'object.vector.batch': [VECTOR, ['ops']],
+    'object.vector.recolour': [VECTOR, ['recolour']], // #2372: one colour replaced on every stored frame of the listed layers
     'object.parametric.set': [PARAMETRIC, ['stableTarget', 'paramShape']],
     'object.parametric.translate': [PARAMETRIC, ['stableTarget', 'delta']],
     'object.parametric.scale': [PARAMETRIC, ['stableTarget', 'scale', 'anchor']],
@@ -273,6 +275,14 @@
         entry.target.frameScope.kind !== first.frameScope.kind || entry.target.frameScope.frame !== first.frameScope.frame)) fail(`${label} must share one layer and frame`);
     }
     else if (key === 'stableTarget') target(payloadValue, label, false);
+    else if (key === 'recolour') {
+      // #2372: one context (the scene root or the held component), 1..64 distinct layers and two #rrggbb[aa] colours.
+      exact(payloadValue, ['contextId', 'layerUids', 'from', 'to'], [], label);
+      if (payloadValue.contextId !== 'scene-root' && !heldContext(payloadValue.contextId)) fail(`${label}.contextId is not admitted`);
+      const ids = payloadValue.layerUids;
+      if (!Array.isArray(ids) || ids.length < 1 || ids.length > 64 || new Set(ids).size !== ids.length) fail(`${label}.layerUids must name 1 to 64 distinct layers`);
+      ids.forEach((id, at) => opaque(id, `${label}.layerUids[${at}]`)); HEX(payloadValue.from, `${label}.from`); HEX(payloadValue.to, `${label}.to`);
+    }
     else if (key === 'ops') {
       // #2361/#2362: 1..64 ordered create/replace/delete steps (and #2372 `order` steps: Bring to front / Send to back by `placement` front or back) on the layers of one context (#2372: a Select may span layers; a trimEnds batch is one layer), one revision and one undo entry.
       if (!Array.isArray(payloadValue) || payloadValue.length < 1 || payloadValue.length > 64) fail(`${label} must hold 1 to 64 steps`);
@@ -337,51 +347,9 @@
     // A replace names an existing record; a record of a reference scope is readable storage, never a drawing edit target.
     if (value.command === 'object.vector.replace' && value.record.target.frameScope.kind !== 'authored') fail('a replace targets an authored frame');
   }
-  function result(operation, value) {
-    if (!OPS.has(operation)) fail('native vector operation is not declared');
-    const edit = operation === VECTOR;
-    const many = edit && plain(value) && (value.operation === 'createMany' || value.operation === 'batch');
-    exact(value, edit ? ['applied', 'historyEntriesAdded', 'operation', 'strokeId'].concat(many ? ['strokeIds'] : []) : ['applied', 'historyEntriesAdded'], value.operation === 'batch' ? ['skippedSteps'] : [], 'vector edit result');
-    if (typeof value.applied !== 'boolean' || value.historyEntriesAdded !== (value.applied ? 1 : 0)) fail('invalid vector edit disposition');
-    if (edit) { oneOf(value.operation, ['create', 'createMany', 'replace', 'delete', 'mask.edit', 'batch'], 'result.operation'); opaque(value.strokeId, 'result.strokeId'); }
-    if (many) {
-      if (!Array.isArray(value.strokeIds) || value.strokeIds.length < (value.operation === 'batch' ? 1 : 2)) fail('result.strokeIds must list every created stroke');
-      value.strokeIds.forEach((id, at) => opaque(id, `result.strokeIds[${at}]`)); if (has(value, 'skippedSteps') && !(Number.isSafeInteger(value.skippedSteps) && value.skippedSteps >= 1 && value.skippedSteps < value.strokeIds.length)) fail('result.skippedSteps must count some, not all, steps');
-    }
-  }
-  function correlate(request, response) {
-    // Native refusals report the actual owner; no successful or unrelated reply gains this exception.
-    if (OPS.has(request.operation) && response.ok === false && response.error && response.error.code === 'wrong_instance') return;
-    if (response.instanceId !== request.instanceId) fail('vector response owner mismatch');
-    const replaced = response.ok === false && response.error && response.error.code === 'wrong_document';
-    if (response.documentId !== request.documentId && !replaced) fail('vector response document mismatch');
-    if (!response.ok) return;
-    if (response.contentRevision !== request.expectedRevision + (response.result.applied ? 1 : 0)) fail('vector receipt revision mismatch');
-    if (request.operation !== VECTOR) return;
-    const command = request.payload.command, ran = command.slice('object.vector.'.length);
-    if (response.result.operation !== ran) fail('vector receipt operation mismatch');
-    const stroke = response.result.strokeId;
-    // A create reports the id the owner allocated; replace and delete report the stable target they named.
-    const allocation = 'native-stroke:' + (request.expectedRevision + 1) + ':';
-    const allocated = (id) => typeof id === 'string' && id.startsWith(allocation) && /^(0|[1-9][0-9]*)$/.test(id.slice(allocation.length));
-    if (command === 'object.vector.batch') {
-      // One id per step, in order: allocated for a create, the named target for a replace or delete.
-      const ids = response.result.strokeIds, ops = request.payload.ops; if (has(response.result, 'skippedSteps') && request.payload.skipUnavailable !== true) fail('vector receipt skipped steps of an atomic batch');
-      if (!(ids.length === ops.length && ids[0] === stroke && ops.every((op, at) => (['create', 'copy', 'clone'].includes(op.op) ? allocated(ids[at])
-        : ids[at] === (op.op === 'replace' ? op.record.target.strokeId : op.stableTarget.strokeId))))) fail('vector receipt stroke mismatch');
-      return;
-    }
-    if (command === 'object.vector.createMany') {
-      const ids = response.result.strokeIds;
-      if (!(response.result.applied === true && ids.length === request.payload.records.length && ids[0] === stroke &&
-        ids.every(allocated) && new Set(ids).size === ids.length)) fail('vector receipt stroke mismatch');
-      return;
-    }
-    if (command === 'object.vector.create' ? !(response.result.applied === true && allocated(stroke))
-      : stroke !== (command === 'object.vector.replace' ? request.payload.record.target.strokeId : request.payload.stableTarget.strokeId)) fail('vector receipt stroke mismatch');
-  }
+  const { result, correlate } = Receipt.create({ OPS, VECTOR, exact, plain, oneOf, opaque, fail, has });
   // Authored identities may legitimately start with data: or blob:; the SDK only inspects them as text.
-  const OPAQUE = Object.freeze({ has: (at) => /^payload\.(?:record\.target|records\.[0-9]+\.target|stableTarget|ops\.[0-9]+\.(?:record\.target|stableTarget))\.(?:layerUid|strokeId)$/.test(at) || at === 'payload.layerUid' || at === 'result.strokeId' || /^result\.strokeIds\.[0-9]+$/.test(at) });
+  const OPAQUE = Object.freeze({ has: (at) => /^payload\.(?:record\.target|records\.[0-9]+\.target|stableTarget|ops\.[0-9]+\.(?:record\.target|stableTarget))\.(?:layerUid|strokeId)$/.test(at) || at === 'payload.layerUid' || /^payload\.recolour\.layerUids\.[0-9]+$/.test(at) || at === 'result.strokeId' || /^result\.strokeIds\.[0-9]+$/.test(at) });
   const paths = (operation) => (OPS.has(operation) ? OPAQUE : null);
   const own = Object.freeze({ admitted: (op) => OPS.has(op), requiresRevision: (op) => OPS.has(op), payload, result, correlate, paths });
 

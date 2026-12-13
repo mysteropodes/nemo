@@ -448,11 +448,9 @@
   }
 
   function toggle(on) {
-    if (!_on && on !== false && window.NemoNativeInspectorUnavailable && NemoNativeInspectorUnavailable.refuse(window, 'btn-mgraph')) return false;
     _on = (on === undefined) ? !_on : !!on;
     var grid = document.getElementById('frame-grid');
     // The track rows stay in the DOM (their geometry is what every other module measures), only hidden: toggling back is free.
-    // #2371: a native project has no legacy holders behind this graph; the guard above refuses (one toast, grid untouched).
     if (grid) grid.style.visibility = _on ? 'hidden' : '';
     var btn = document.getElementById('btn-mgraph');
     if (btn) btn.classList.toggle('on', _on);
@@ -475,13 +473,13 @@
     var b = document.getElementById('btn-mgraph');
     if (!b) return;
     b.addEventListener('click', function (e) {
-      if (e.altKey) { if (_on) freezeRange(); return; }
-      toggle();
+      if (e.altKey) { if (SMMotionGraph.isOn()) SMMotionGraph.freezeRange(); return; }
+      SMMotionGraph.toggle();
     });
     b.addEventListener('contextmenu', function (e) {
       e.preventDefault();
-      if (!_on && !toggle(true)) return;
-      setMode(_mode === 'value' ? 'speed' : 'value');
+      if (!SMMotionGraph.isOn() && !SMMotionGraph.toggle(true)) return;
+      SMMotionGraph.setMode(SMMotionGraph.mode() === 'value' ? 'speed' : 'value');
     });
   });
 
@@ -509,13 +507,15 @@
     }
   }, true);
 
+  // #2371: on a native project every entry point (the button handlers above too) goes to adapters/native-motion-graph.js, over the engine.
+  function N() { var n = window.NemoNativeMotionGraph; return n && n.active(window) ? n : null; }
   window.SMMotionGraph = {
-    isOn: function () { return _on; },
-    toggle: toggle,
-    render: render,
-    setMode: setMode,
-    mode: function () { return _mode; },
-    freezeRange: freezeRange,
-    isFrozen: function () { return !!_fit; },
+    isOn: function () { return N() ? N().isOn(window) : _on; },
+    toggle: function (on) { return N() ? N().toggle(window, on) : toggle(on); },
+    render: function () { return N() ? N().render(window) : render(); },
+    setMode: function (m) { return N() ? N().setMode(window, m) : setMode(m); },
+    mode: function () { return N() ? N().mode(window) : _mode; },
+    freezeRange: function () { return N() ? N().freezeRange(window) : freezeRange(); },
+    isFrozen: function () { return N() ? N().isFrozen(window) : !!_fit; },
   };
 })();

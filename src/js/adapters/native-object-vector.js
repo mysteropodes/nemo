@@ -142,6 +142,13 @@
         options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {});
       return send(Contract.VECTOR, body, options, (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds }), context);
     }
+    // #2372 PAL-REPLACE across frames: every stored frame of `layerUids` (1..64 layers of the held context) has the colour `from` replaced by `to`
+    // (#rrggbb[aa]) as ONE revision and one undo entry; the engine refuses a locked layer whole. Resolves { status, recoloured } (noop: nothing matched).
+    function recolourLayers(layerUids, from, to, options) {
+      const context = here();
+      return send(Contract.VECTOR, { command: 'object.vector.recolour', recolour: { contextId: context, layerUids: Array.from(layerUids || [], String), from, to } }, options,
+        (receipt) => ({ recoloured: receipt.recoloured }), context);
+    }
     function replaceStroke(target, dict, options) {
       if (!target || typeof target.strokeId !== 'string' || !target.strokeId) return Promise.resolve(Object.freeze({ status: 'invalid', reason: 'a replace names the stroke it replaces' }));
       const context = here();
@@ -174,7 +181,7 @@
       if (!map.ok) return Promise.resolve(mapped(map));
       return send(Contract.EFFECTS, { command: 'object.path.effects.set', layerUid, stack: map.stack }, options);
     }
-    return Object.freeze({ createStroke, createStrokes, batchStrokes, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
+    return Object.freeze({ createStroke, createStrokes, batchStrokes, recolourLayers, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
   }
 
   // Read-back validator: the record the owner returns for a target equals what was sent (numbers by value, the allocated

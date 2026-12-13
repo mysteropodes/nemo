@@ -365,6 +365,18 @@
       "sizeProfile": "Domain/application JS or TS"
     },
     {
+      "id": "nemo.lib.parityOwnerRules",
+      "layer": "tooling-application",
+      "dir": "scripts/nemo/lib",
+      "files": [
+        "parity-owner-rules.cjs"
+      ],
+      "publicApi": [
+        "parity-owner-rules.cjs"
+      ],
+      "sizeProfile": "Domain/application JS or TS"
+    },
+    {
       "id": "nemo.lib.inventorySurfaces",
       "layer": "tooling-application",
       "dir": "scripts/nemo/lib",
@@ -397,6 +409,18 @@
       ],
       "publicApi": [
         "parity-matrix.cjs"
+      ],
+      "sizeProfile": "Domain/application JS or TS"
+    },
+    {
+      "id": "nemo.parityOwners",
+      "layer": "tooling-application",
+      "dir": "scripts/nemo",
+      "files": [
+        "parity-owners.cjs"
+      ],
+      "publicApi": [
+        "parity-owners.cjs"
       ],
       "sizeProfile": "Domain/application JS or TS"
     },
@@ -723,6 +747,18 @@
       ],
       "publicApi": [
         "parity-matrix.test.cjs"
+      ],
+      "sizeProfile": "Test file"
+    },
+    {
+      "id": "nemo.test.parityOwners",
+      "layer": "tooling-test",
+      "dir": "scripts/nemo",
+      "files": [
+        "parity-owners.test.cjs"
+      ],
+      "publicApi": [
+        "parity-owners.test.cjs"
       ],
       "sizeProfile": "Test file"
     },
