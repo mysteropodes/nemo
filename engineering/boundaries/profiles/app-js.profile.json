@@ -3904,7 +3904,8 @@
       "layer": "domain",
       "dir": "src/js/adapters",
       "files": [
-        "native-object-vector-contract.js"
+        "native-object-vector-contract.js",
+        "native-object-vector-receipt.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [

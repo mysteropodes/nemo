@@ -106,3 +106,6 @@ fn a_trimmed_batch_stays_on_one_layer_and_another_context_is_refused() {
         assert_eq!((state(&owner), owner.history_depths()), (before.clone(), (0, 0)));
     }
 }
+
+#[path = "object_vector_recolour.rs"]
+mod recolour;

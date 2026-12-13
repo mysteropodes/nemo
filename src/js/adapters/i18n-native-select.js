@@ -94,6 +94,8 @@
       "Could not open project — native admission or presentation failed": "Impossible d’ouvrir le projet : l’admission ou la présentation native a échoué",
       "Could not read file — it may have moved or been deleted": "Impossible de lire le fichier : il a peut-être été déplacé ou supprimé",
       "Creating a new project replaces the current project.": "La création d’un nouveau projet remplace le projet actuel.",
+      "Too many layers to replace a colour in at once ({max} at most).": "Trop de calques pour remplacer une couleur en une fois ({max} au maximum).",
+      "A layer in the scope is locked or cannot be edited — nothing was replaced.": "Un calque de la portée est verrouillé ou ne peut pas être modifié : rien n’a été remplacé.",
     },
     ja: {
       "Flattening text is not available on native projects yet.": "テキストのフラット化はネイティブプロジェクトではまだ利用できません。",
@@ -180,6 +182,8 @@
       "Could not open project — native admission or presentation failed": "プロジェクトを開けませんでした。ネイティブの受け入れまたは表示に失敗しました",
       "Could not read file — it may have moved or been deleted": "ファイルを読み取れませんでした。移動または削除された可能性があります",
       "Creating a new project replaces the current project.": "新規プロジェクトを作成すると、現在のプロジェクトが置き換えられます。",
+      "Too many layers to replace a colour in at once ({max} at most).": "一度に色を置き換えるにはレイヤーが多すぎます（最大 {max}）。",
+      "A layer in the scope is locked or cannot be edited — nothing was replaced.": "範囲内のレイヤーがロックされているか編集できません。何も置き換えられませんでした。",
     },
     es: {
       "Flattening text is not available on native projects yet.": "Aplanar texto aún no está disponible en los proyectos nativos.",
@@ -266,6 +270,8 @@
       "Could not open project — native admission or presentation failed": "No se pudo abrir el proyecto: falló la admisión o la presentación nativa",
       "Could not read file — it may have moved or been deleted": "No se pudo leer el archivo: puede que se haya movido o eliminado",
       "Creating a new project replaces the current project.": "Crear un proyecto nuevo reemplaza el proyecto actual.",
+      "Too many layers to replace a colour in at once ({max} at most).": "Demasiadas capas para reemplazar un color de una vez ({max} como máximo).",
+      "A layer in the scope is locked or cannot be edited — nothing was replaced.": "Una capa del ámbito está bloqueada o no se puede editar: no se reemplazó nada.",
     },
   };
   if (typeof module === 'object' && module.exports) { module.exports = TABLES; return; }

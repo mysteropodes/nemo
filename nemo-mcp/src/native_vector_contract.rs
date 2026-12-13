@@ -178,6 +178,7 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
                 })
         }
         (VECTOR, "object.vector.batch") => batch::request(payload),
+        (VECTOR, "object.vector.recolour") => batch::recolour_request(payload),
         (VECTOR, "object.vector.replace") => {
             named(&["record"])
                 && record_shape(&payload["record"], false)
@@ -236,6 +237,9 @@ pub(crate) fn result(operation: &str, payload: &Value, value: &Value) -> bool {
             };
             if ran == "batch" {
                 return batch::result(payload, value);
+            }
+            if ran == "recolour" {
+                return batch::recolour_result(payload, value);
             }
             let Some(stroke) = value["strokeId"].as_str() else {
                 return false;
