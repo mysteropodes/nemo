@@ -19,31 +19,31 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "9220b74ba4348479a29f1f34cceaab2bb7e7a276",
-    "sourceRootTree": "9f21e813b241d2586d004c011f39240fe8075cf3",
+    "candidateCommit": "e34e394cb62fd192d7e3c175e614a067a564ca10",
+    "sourceRootTree": "4ed9b9d58a5401552ba2474958e51120bea305d0",
     "applicationTree": {
       "path": "src/js",
-      "gitTree": "18b0f6a750c74a74cfa5734ba4a8b33e4c15d193",
-      "lastChangedCommit": "9220b74ba4348479a29f1f34cceaab2bb7e7a276"
+      "gitTree": "7c25e589059f5a4d3a73b9a78f64cfcd2f5fc81c",
+      "lastChangedCommit": "e34e394cb62fd192d7e3c175e614a067a564ca10"
     },
     "bootstrap": {
       "path": "src/index.html",
-      "gitBlob": "18211fc747ec8a30bfb5e916261b057250d8e137",
-      "sha256": "524a6ff84e5c282183bf175db09da59734e7b125735126f1590e916536af7585",
+      "gitBlob": "f60190ff861d0d9a02a5f4313fb91cb341244d81",
+      "sha256": "2adcf818edca9c3cd001433bbdcb9fc2879cfcd0a315a433f358e9736673011f",
       "lastChangedCommit": "f606f3b2ea60c6bf5cdb7d031b8c54b3b60d291a"
     },
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
-      "value": "9946b176e4a6b214952f94b28d08e9dde7a1f2ae0098e14d445136c9af59e16d"
+      "value": "3f251c0bd863e34d1210a794b870de2841776a6228adb2381c8424031da7380c"
     },
     "profiles": [
       {
         "path": "engineering/boundaries/profiles/app-js.profile.json",
-        "gitBlob": "f1ba8dd8f8ad553164cd1ae6dba2754842f3c30b",
-        "sha256": "bbf5ec70b07891519cdb87f28ba1d473d6bfc463182bb8bc802f095dc4dc6734",
+        "gitBlob": "2c10fa64ca817ce8e01194b8ea9ad297670c0ad1",
+        "sha256": "4f0f69a2fea22a6987e8a14814411a9ad6d741aa845b488f170e4230de20706f",
         "moduleCount": 307,
-        "basedOnCommit": "9220b74ba4348479a29f1f34cceaab2bb7e7a276"
+        "basedOnCommit": "e34e394cb62fd192d7e3c175e614a067a564ca10"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -883,8 +883,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2456,
-          "scriptOrdinal": 136
+          "line": 2455,
+          "scriptOrdinal": 135
         }
       ]
     },
@@ -895,8 +895,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2457,
-          "scriptOrdinal": 137
+          "line": 2456,
+          "scriptOrdinal": 136
         }
       ]
     },
@@ -907,8 +907,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2458,
-          "scriptOrdinal": 138
+          "line": 2457,
+          "scriptOrdinal": 137
         }
       ]
     },
@@ -919,8 +919,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2459,
-          "scriptOrdinal": 139
+          "line": 2458,
+          "scriptOrdinal": 138
         }
       ]
     },
@@ -1532,8 +1532,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2410,
-          "scriptOrdinal": 99
+          "line": 2409,
+          "scriptOrdinal": 98
         }
       ]
     },
@@ -1772,8 +1772,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2455,
-          "scriptOrdinal": 135
+          "line": 2454,
+          "scriptOrdinal": 134
         }
       ]
     },
@@ -2170,8 +2170,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2407,
-          "scriptOrdinal": 96
+          "line": 2406,
+          "scriptOrdinal": 95
         }
       ]
     },
@@ -2347,8 +2347,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2452,
-          "scriptOrdinal": 132
+          "line": 2451,
+          "scriptOrdinal": 131
         }
       ]
     },
@@ -2425,8 +2425,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2442,
-          "scriptOrdinal": 122
+          "line": 2441,
+          "scriptOrdinal": 121
         }
       ]
     },
@@ -2437,8 +2437,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2427,
-          "scriptOrdinal": 107
+          "line": 2426,
+          "scriptOrdinal": 106
         }
       ]
     },
@@ -2485,8 +2485,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2429,
-          "scriptOrdinal": 109
+          "line": 2428,
+          "scriptOrdinal": 108
         }
       ]
     },
@@ -2497,8 +2497,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2443,
-          "scriptOrdinal": 123
+          "line": 2442,
+          "scriptOrdinal": 122
         }
       ]
     },
@@ -2509,8 +2509,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2445,
-          "scriptOrdinal": 125
+          "line": 2444,
+          "scriptOrdinal": 124
         }
       ]
     },
@@ -2521,8 +2521,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2431,
-          "scriptOrdinal": 111
+          "line": 2430,
+          "scriptOrdinal": 110
         }
       ]
     },
@@ -2533,8 +2533,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2420,
-          "scriptOrdinal": 100
+          "line": 2419,
+          "scriptOrdinal": 99
         }
       ]
     },
@@ -2545,8 +2545,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2421,
-          "scriptOrdinal": 101
+          "line": 2420,
+          "scriptOrdinal": 100
         }
       ]
     },
@@ -2557,8 +2557,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2448,
-          "scriptOrdinal": 128
+          "line": 2447,
+          "scriptOrdinal": 127
         }
       ]
     },
@@ -2569,8 +2569,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2449,
-          "scriptOrdinal": 129
+          "line": 2448,
+          "scriptOrdinal": 128
         }
       ]
     },
@@ -2581,8 +2581,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2446,
-          "scriptOrdinal": 126
+          "line": 2445,
+          "scriptOrdinal": 125
         }
       ]
     },
@@ -2593,8 +2593,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2447,
-          "scriptOrdinal": 127
+          "line": 2446,
+          "scriptOrdinal": 126
         }
       ]
     },
@@ -2605,8 +2605,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2424,
-          "scriptOrdinal": 104
+          "line": 2423,
+          "scriptOrdinal": 103
         }
       ]
     },
@@ -2653,8 +2653,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2435,
-          "scriptOrdinal": 115
+          "line": 2434,
+          "scriptOrdinal": 114
         }
       ]
     },
@@ -2665,8 +2665,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2426,
-          "scriptOrdinal": 106
+          "line": 2425,
+          "scriptOrdinal": 105
         }
       ]
     },
@@ -2677,8 +2677,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2423,
-          "scriptOrdinal": 103
+          "line": 2422,
+          "scriptOrdinal": 102
         }
       ]
     },
@@ -2707,8 +2707,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2434,
-          "scriptOrdinal": 114
+          "line": 2433,
+          "scriptOrdinal": 113
         }
       ]
     },
@@ -2719,8 +2719,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2425,
-          "scriptOrdinal": 105
+          "line": 2424,
+          "scriptOrdinal": 104
         }
       ]
     },
@@ -2731,8 +2731,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2440,
-          "scriptOrdinal": 120
+          "line": 2439,
+          "scriptOrdinal": 119
         }
       ]
     },
@@ -2743,8 +2743,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2422,
-          "scriptOrdinal": 102
+          "line": 2421,
+          "scriptOrdinal": 101
         }
       ]
     },
@@ -2755,8 +2755,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2441,
-          "scriptOrdinal": 121
+          "line": 2440,
+          "scriptOrdinal": 120
         }
       ]
     },
@@ -2767,8 +2767,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2439,
-          "scriptOrdinal": 119
+          "line": 2438,
+          "scriptOrdinal": 118
         }
       ]
     },
@@ -2779,8 +2779,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2430,
-          "scriptOrdinal": 110
+          "line": 2429,
+          "scriptOrdinal": 109
         }
       ]
     },
@@ -2845,8 +2845,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2438,
-          "scriptOrdinal": 118
+          "line": 2437,
+          "scriptOrdinal": 117
         }
       ]
     },
@@ -2893,8 +2893,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2428,
-          "scriptOrdinal": 108
+          "line": 2427,
+          "scriptOrdinal": 107
         }
       ]
     },
@@ -2923,8 +2923,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2444,
-          "scriptOrdinal": 124
+          "line": 2443,
+          "scriptOrdinal": 123
         }
       ]
     },
@@ -2935,8 +2935,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2436,
-          "scriptOrdinal": 116
+          "line": 2435,
+          "scriptOrdinal": 115
         }
       ]
     },
@@ -2947,8 +2947,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2437,
-          "scriptOrdinal": 117
+          "line": 2436,
+          "scriptOrdinal": 116
         }
       ]
     },
@@ -2959,8 +2959,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2432,
-          "scriptOrdinal": 112
+          "line": 2431,
+          "scriptOrdinal": 111
         }
       ]
     },
@@ -3007,8 +3007,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2453,
-          "scriptOrdinal": 133
+          "line": 2452,
+          "scriptOrdinal": 132
         }
       ]
     },
@@ -3031,8 +3031,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2451,
-          "scriptOrdinal": 131
+          "line": 2450,
+          "scriptOrdinal": 130
         }
       ]
     },
@@ -3259,8 +3259,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2454,
-          "scriptOrdinal": 134
+          "line": 2453,
+          "scriptOrdinal": 133
         }
       ]
     },
@@ -3331,8 +3331,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2408,
-          "scriptOrdinal": 97
+          "line": 2407,
+          "scriptOrdinal": 96
         }
       ]
     },
@@ -3367,8 +3367,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2409,
-          "scriptOrdinal": 98
+          "line": 2408,
+          "scriptOrdinal": 97
         }
       ]
     },
@@ -3580,8 +3580,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2460,
-          "scriptOrdinal": 140
+          "line": 2459,
+          "scriptOrdinal": 139
         }
       ]
     },
@@ -3592,8 +3592,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2461,
-          "scriptOrdinal": 141
+          "line": 2460,
+          "scriptOrdinal": 140
         }
       ]
     },
@@ -3604,8 +3604,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2450,
-          "scriptOrdinal": 130
+          "line": 2449,
+          "scriptOrdinal": 129
         }
       ]
     },
@@ -3856,8 +3856,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2433,
-          "scriptOrdinal": 113
+          "line": 2432,
+          "scriptOrdinal": 112
         }
       ]
     },
@@ -3940,8 +3940,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2462,
-          "scriptOrdinal": 142
+          "line": 2461,
+          "scriptOrdinal": 141
         }
       ]
     },
@@ -3952,13 +3952,25 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2463,
-          "scriptOrdinal": 143
+          "line": 2462,
+          "scriptOrdinal": 142
         }
       ]
     },
     {
       "path": "src/js/adapters/i18n-native-select.js",
+      "moduleId": "app.i18n.runtime.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2464,
+          "scriptOrdinal": 144
+        }
+      ]
+    },
+    {
+      "path": "src/js/adapters/i18n-native-labels.js",
       "moduleId": "app.i18n.runtime.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -3976,8 +3988,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2464,
-          "scriptOrdinal": 144
+          "line": 2463,
+          "scriptOrdinal": 143
         }
       ]
     },

@@ -141,7 +141,8 @@ fn valid_chain_survives_real_owner_reopen_and_pinned_frame_scene_preparation() {
         (owner.content_revision(), owner.history_depths()),
         (0, (0, 0))
     );
-    // Storage-valid links do not activate the still-unavailable visible vector parent consumer.
+    // A child under an empty drawing chain (C -> B -> A, nothing drawn on A or B) is drawn: an empty ancestor contributes only its
+    // Motion, as a Null does (baseline legacyParentChainMats), and here it has none.
     source["objects"][0]["target"]["layerUid"] = json!("C");
     source["compositionOrder"]["contexts"][0]["scopes"][0]["elements"][0]["layerUid"] = json!("C");
     let parented = roundtrip(&source);
@@ -157,10 +158,9 @@ fn valid_chain_survives_real_owner_reopen_and_pinned_frame_scene_preparation() {
         scope_kind: FrameScopeKind::Authored,
         frame: 0,
     };
-    assert!(matches!(
-        prepare_object_frame(&parented_snapshot, &parented_pins),
-        Err(crate::object_frame_packet::ObjectFrameError::Unavailable)
-    ));
+    let parented_packet = prepare_object_frame(&parented_snapshot, &parented_pins).unwrap();
+    let parented_scene = prepare_object_render_scene(&parented_packet, &parented_pins).unwrap();
+    assert_eq!(parented_scene.entries().len(), 1);
     assert_eq!(
         encode_storage_project(parented_snapshot.document()).unwrap(),
         parented_before

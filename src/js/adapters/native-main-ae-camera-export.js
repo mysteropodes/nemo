@@ -11,7 +11,9 @@
   'use strict';
   var PIN_FIELDS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   var UNAVAILABLE = 'After Effects camera export is not available for native projects yet.';
-  var NO_ACTIVE_CAMERA = 'Aucun calque caméra actif — rien à exporter.'; // The baseline refusal, unchanged.
+  var NO_ACTIVE_CAMERA = 'No active camera layer — nothing to export.'; // The baseline refusal (French there), keyed on its English sentence.
+  // A native-only sentence is its own SM.t key (adapters/i18n-native-text.js); English without a table or row.
+  function say(s) { try { var r = typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t(s) : null; return typeof r === 'string' && r ? r : s; } catch (_) { return s; } }
   function refusal(error) { return { ok: false, unavailable: true, error: error }; }
   function fault(code) { var e = new Error('Native After Effects camera script is unavailable or unconfirmed'); e.code = code || 'unavailable'; return e; }
   function pin(info) { var r = {}; PIN_FIELDS.forEach(function (k) { r[k] = info[k]; }); return r; }
@@ -33,7 +35,7 @@
         Contract.correlate(request, reply);
         if (!reply.ok) throw fault(reply.error && reply.error.code);
         var page = reply.result.result;
-        if (page.kind === 'aeCameraScriptRefused') return { ok: false, error: NO_ACTIVE_CAMERA };
+        if (page.kind === 'aeCameraScriptRefused') return { ok: false, error: say(NO_ACTIVE_CAMERA) };
         if (keyCount === null) { keyCount = page.keyCount; byteLength = page.byteLength; }
         if (page.keyCount !== keyCount || page.byteLength !== byteLength) throw fault();
         text += page.text;
@@ -44,11 +46,11 @@
     async function read() {
       if (!ports.authority()) return null;
       var session = ports.currentSession(), info = session && session.isActive() && session.info();
-      if (!info || typeof session.runResourceQuery !== 'function' || typeof session.requestId !== 'function') return refusal(UNAVAILABLE);
+      if (!info || typeof session.runResourceQuery !== 'function' || typeof session.requestId !== 'function') return refusal(say(UNAVAILABLE));
       var pinned = pin(info);
       var answer = await session.runResourceQuery(async function (context) {
         var shown = context.readPresentedObjectSession();
-        if (!shown || !shown.presentation || !same(shown.presentation, pinned)) return refusal(UNAVAILABLE);
+        if (!shown || !shown.presentation || !same(shown.presentation, pinned)) return refusal(say(UNAVAILABLE));
         // The presented context: the scene (an unnamed context is the scene), or the entered component whose own camera
         // the baseline exports (enterSymbol swaps state.cameraKeys to sym.cameraKeys). The engine resolves the id.
         var contextId = shown.presentation.contextId === undefined ? 'scene-root' : shown.presentation.contextId;

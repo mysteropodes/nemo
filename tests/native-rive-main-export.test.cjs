@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const Main = require('../src/js/adapters/native-main-rive-export.js');
 const Exports = require('../src/js/adapters/native-object-project-export.js');
 
-const UNREACHABLE = 'Impossible de joindre Rive Editor (MCP sur 127.0.0.1:9791). Ouvre Rive Editor avec le serveur MCP actif, puis réessaie. Détail: ';
+const UNREACHABLE = 'Cannot reach Rive Editor (MCP on 127.0.0.1:9791). Open Rive Editor with its MCP server running, then try again. Detail: ';
 const EDITOR_REPLY = { ok: true, artboardId: 'ab', artboardName: 'Nemo_1700000000', animationId: 'an',
   shapeCount: 3, keyframeCount: 12, cameraNested: false };
 
@@ -22,7 +22,7 @@ test('a succeeded receipt reports the editor reply as the baseline result, after
   const { calls, run } = main(async () => ({ status: 'succeeded', externalEffectDisposition: 'committed', rive: EDITOR_REPLY }));
   const result = await run({ onRiveProgress: (line) => lines.push(line), onProgress, signal });
   assert.deepEqual({ ...result }, { ...EDITOR_REPLY, ok: true });
-  assert.deepEqual(lines, ['Connexion à Rive Editor…']);
+  assert.deepEqual(lines, ['Connecting to Rive Editor…']);
   assert.deepEqual(calls.map(([frames, progress, passed]) => [frames, progress === onProgress, passed === signal]),
     [[[2, 3, 4, 5], true, true]]);
 });

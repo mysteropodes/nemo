@@ -296,6 +296,7 @@
         "i18n-native-ui.js",
         "i18n-native-text.js",
         "i18n-native-select.js",
+        "i18n-native-labels.js",
         "i18n-native.js",
         "i18n-runtime.js"
       ],
