@@ -131,7 +131,7 @@
     }
 
     if(exportTauriAvailable()){
-      var outPath=await exportPickSaveFile('Exporter la caméra vers After Effects','nemo-camera.jsx',[{name:'ExtendScript',extensions:['jsx']}]);
+      var outPath=await exportPickSaveFile(SM.t('Export camera to After Effects'),'nemo-camera.jsx',[{name:'ExtendScript',extensions:['jsx']}]);
       if(!outPath)return{cancelled:true};
       await exportWriteText(outPath,script);
       var kitsuRes=await pushToKitsuIfOpen(script);

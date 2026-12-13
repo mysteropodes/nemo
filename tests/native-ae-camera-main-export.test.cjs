@@ -149,7 +149,7 @@ function page(blocksLegacy, nativeRead, tauri) {
     SMKitsu: { isOpenedFromKitsu: () => true, async pushWorkingFile(name, data, mime, software, kind) { effects.push(['kitsu', name, new TextDecoder().decode(data), mime, software, kind]); return { id: 'wf1' }; } },
   };
   const context = vm.createContext({
-    window, effects, TextEncoder, TextDecoder, URL: { createObjectURL() { effects.push('blob'); return 'blob:x'; }, revokeObjectURL() {} },
+    window, effects, SM: { t: (k) => k }, TextEncoder, TextDecoder, URL: { createObjectURL() { effects.push('blob'); return 'blob:x'; }, revokeObjectURL() {} },
     Blob: function Blob(parts) { effects.push(['blobText', parts.join('')]); }, document: { createElement() { return { click() { effects.push('download'); } }; } },
     state: { cameraLayerOn: true, cameraKeys: [{ frame: 0, x: 1, y: 2, w: 3 }], canvasW: 100, canvasH: 100, fps: 24 },
     exportPickSaveFile(title, name, filters) { effects.push(['picker', title, name, filters]); return '/out/nemo-camera.jsx'; },
@@ -166,7 +166,7 @@ test('a native project saves the native script exactly as the baseline saves its
   const result = await exportAECamera({});
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true, path: '/out/nemo-camera.jsx', keyCount: 40, kitsu: { ok: true, id: 'wf1' } });
   assert.deepEqual(JSON.parse(JSON.stringify(effects)), ['adapter',
-    ['picker', 'Exporter la caméra vers After Effects', 'nemo-camera.jsx', [{ name: 'ExtendScript', extensions: ['jsx'] }]],
+    ['picker', 'Export camera to After Effects', 'nemo-camera.jsx', [{ name: 'ExtendScript', extensions: ['jsx'] }]],
     ['write', '/out/nemo-camera.jsx', SCRIPT],
     ['kitsu', 'nemo-camera.jsx', SCRIPT, 'text/plain', 'After Effects', 'camera']]);
   const refused = page(true, async () => ({ ok: false, error: NO_ACTIVE_CAMERA }));

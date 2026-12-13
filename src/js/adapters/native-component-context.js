@@ -388,7 +388,7 @@
     var active = ws ? ws.activeContextId : null, tabs = ws ? ws.openTabs : [];
     var held = names.get(host), map = held ? held.map : {};
     bar.innerHTML = '';
-    var scene = node(host, 'div', 'Scene', 'sym-tab' + (active ? '' : ' act'));
+    var scene = node(host, 'div', t(host, 'Scene', 'Scene'), 'sym-tab' + (active ? '' : ' act'));
     scene.addEventListener('click', function () { if (live(host)) exit(host); });
     bar.appendChild(scene);
     tabs.forEach(function (id) {

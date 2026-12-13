@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "84b679c350a9d31918a86fe4b953d4f633e66e18",
-  "describe": "84b679c35"
+  "head": "87c627b1415cce744c48d6641990588033cc3a14",
+  "describe": "87c627b14"
  },
- "inputsDigest": "d4941498f1b92b34e6a49076e5310259a3d7155a2faac7b5438a8ba14a2a419f",
+ "inputsDigest": "d9ece687e1341b3ffb24e3b097354ecb92f305d82d0b0e9a787c3895ffe96a8e",
  "states": [
   "inventoried",
   "characterized",
@@ -52,7 +52,7 @@
    "storyboard": 17
   },
   "byConsumer": {
-   "native": 246,
+   "native": 245,
    "export": 6,
    "animation": 402,
    "history": 358,
@@ -793,7 +793,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 132,
+    "functionsVisited": 134,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -841,7 +841,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 132,
+    "functionsVisited": 134,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -889,7 +889,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 132,
+    "functionsVisited": 134,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -937,7 +937,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 132,
+    "functionsVisited": 134,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -1264,7 +1264,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 128,
+    "functionsVisited": 129,
     "via": "chain",
     "references": []
    },
@@ -1364,7 +1364,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 103,
+    "functionsVisited": 104,
     "via": "chain",
     "references": []
    },
@@ -1877,7 +1877,7 @@
     "container": "duplicator-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 205,
+    "functionsVisited": 207,
     "via": "chain",
     "references": []
    },
@@ -2449,7 +2449,7 @@
     "container": "p-grad-addstop-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 252,
+    "functionsVisited": 254,
     "via": "chain",
     "references": []
    },
@@ -2662,7 +2662,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 258,
+    "functionsVisited": 259,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3270,7 +3270,7 @@
     "container": "assets-view-presets",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 46,
+    "functionsVisited": 48,
     "via": "chain",
     "references": []
    },
@@ -3684,7 +3684,7 @@
     "container": "swatches-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 79,
+    "functionsVisited": 76,
     "via": "variable newBtn",
     "references": [
      "src/js/adapters/native-palette-ui.js:249 render()",
@@ -4326,7 +4326,7 @@
     "container": "rig-assign-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 292,
+    "functionsVisited": 294,
     "via": "chain",
     "references": []
    },
@@ -4374,7 +4374,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 173,
+    "functionsVisited": 175,
     "via": "chain",
     "references": []
    },
@@ -4569,7 +4569,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 295,
+    "functionsVisited": 297,
     "via": "chain",
     "references": []
    },
@@ -4780,7 +4780,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 21,
+    "functionsVisited": 23,
     "via": "variable btn",
     "references": [
      "src/js/timeline.js:9052 action()",
@@ -5053,7 +5053,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 145,
+    "functionsVisited": 147,
     "via": "variable trigger",
     "references": []
    },
@@ -5782,7 +5782,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 480,
+    "functionsVisited": 482,
     "via": "variable saveBtn",
     "references": []
    },
@@ -6140,7 +6140,7 @@
     "container": "easing-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 65,
+    "functionsVisited": 67,
     "via": "variable savePresetBtn",
     "references": []
    },
@@ -7014,7 +7014,7 @@
     "container": "dup-source-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 59,
+    "functionsVisited": 61,
     "via": "variable addSel",
     "references": []
    },
@@ -8279,7 +8279,7 @@
    "capability": "History — undo/redo in one click",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/history-panel.js:160 initHistoryPanel()"
+    "src/js/history-panel.js:161 initHistoryPanel()"
    ],
    "events": [
     "click"
@@ -8302,10 +8302,10 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 31,
+    "functionsVisited": 32,
     "via": "variable btn",
     "references": [
-     "src/js/history-panel.js:151 toggleHistoryPopover()"
+     "src/js/history-panel.js:152 toggleHistoryPopover()"
     ]
    },
    "fixtures": [
@@ -9095,10 +9095,8 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "consumers": {},
+   "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/index.html:122",
@@ -9108,7 +9106,7 @@
     "container": "",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 22,
+    "functionsVisited": 31,
     "via": "helper macBtn()",
     "references": [
      "src/js/updater-bridge.js:138 macBtn()",
@@ -11949,7 +11947,7 @@
     "container": "onion-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 244,
+    "functionsVisited": 248,
     "via": "variable tr",
     "references": []
    },
@@ -14512,7 +14510,7 @@
    "capability": "profile color",
    "area": "drawing-selection",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:65 initProfileFields()"
+    "src/js/adapters/settings-preferences-ui.js:66 initProfileFields()"
    ],
    "events": [
     "input"
@@ -14536,7 +14534,7 @@
     "functionsVisited": 6,
     "via": "variable colorEl",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:42 syncProfileFields()"
+     "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()"
     ]
    },
    "fixtures": [
@@ -14577,8 +14575,8 @@
     "functionsVisited": 3,
     "via": "container delegation #settings-modal",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:42 syncProfileFields()",
-     "src/js/adapters/settings-preferences-ui.js:68 initProfileFields()"
+     "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()",
+     "src/js/adapters/settings-preferences-ui.js:69 initProfileFields()"
     ]
    },
    "fixtures": []
@@ -14590,7 +14588,7 @@
    "capability": "profile email",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:61 initProfileFields()"
+    "src/js/adapters/settings-preferences-ui.js:62 initProfileFields()"
    ],
    "events": [
     "input"
@@ -14614,7 +14612,7 @@
     "functionsVisited": 5,
     "via": "variable emailEl",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:42 syncProfileFields()"
+     "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()"
     ]
    },
    "fixtures": []
@@ -14626,7 +14624,7 @@
    "capability": "profile name",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:57 initProfileFields()"
+    "src/js/adapters/settings-preferences-ui.js:58 initProfileFields()"
    ],
    "events": [
     "input"
@@ -14650,7 +14648,7 @@
     "functionsVisited": 5,
     "via": "variable nameEl",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:42 syncProfileFields()",
+     "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()",
      "src/js/tutorial.js:1095 measure()"
     ]
    },
@@ -14663,7 +14661,7 @@
    "capability": "profile role",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:71 initProfileFields()"
+    "src/js/adapters/settings-preferences-ui.js:72 initProfileFields()"
    ],
    "events": [
     "change"
@@ -14689,10 +14687,10 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 181,
+    "functionsVisited": 182,
     "via": "variable roleEl",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:42 syncProfileFields()"
+     "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()"
     ]
    },
    "fixtures": []
@@ -14813,7 +14811,7 @@
     "container": "project-tabs-bar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 244,
+    "functionsVisited": 246,
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
@@ -15194,7 +15192,7 @@
     "container": "render-manager-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 27,
+    "functionsVisited": 29,
     "via": "variable addBtn",
     "references": [
      "src/js/render-manager.js:233 setToolbarBusy()"
@@ -16062,7 +16060,7 @@
    "capability": "Check for updates",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:132 initSyncUI()"
+    "src/js/adapters/settings-preferences-ui.js:133 initSyncUI()"
    ],
    "events": [
     "click"
@@ -16098,7 +16096,7 @@
    "capability": "Choose…",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:128 initSyncUI()"
+    "src/js/adapters/settings-preferences-ui.js:129 initSyncUI()"
    ],
    "events": [
     "click"
@@ -16158,7 +16156,7 @@
     "functionsVisited": 3,
     "via": "container delegation #settings-modal",
     "references": [
-     "src/js/adapters/settings-preferences-ui.js:92 syncFolderFields()"
+     "src/js/adapters/settings-preferences-ui.js:93 syncFolderFields()"
     ]
    },
    "fixtures": []
@@ -16170,7 +16168,7 @@
    "capability": "Publish",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/adapters/settings-preferences-ui.js:131 initSyncUI()"
+    "src/js/adapters/settings-preferences-ui.js:132 initSyncUI()"
    ],
    "events": [
     "click"
@@ -18123,7 +18121,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 34,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18162,7 +18160,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 34,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18201,7 +18199,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 34,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -18240,7 +18238,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 34,
+    "functionsVisited": 36,
     "via": "callback btn",
     "references": []
    },
@@ -23143,7 +23141,7 @@
    "source": "src/js/adapters/native-select-menu.js:66",
    "meta": {
     "i18n": null,
-    "functionsVisited": 6
+    "functionsVisited": 7
    },
    "fixtures": []
   },
@@ -23231,7 +23229,7 @@
    "source": "src/js/adapters/native-select-menu.js:59",
    "meta": {
     "i18n": null,
-    "functionsVisited": 6
+    "functionsVisited": 7
    },
    "fixtures": []
   },
@@ -23317,7 +23315,7 @@
    "source": "src/js/adapters/native-select-menu.js:57",
    "meta": {
     "i18n": null,
-    "functionsVisited": 6
+    "functionsVisited": 7
    },
    "fixtures": []
   },
@@ -23431,7 +23429,7 @@
    "source": "src/js/adapters/native-select-menu.js:65",
    "meta": {
     "i18n": null,
-    "functionsVisited": 6
+    "functionsVisited": 7
    },
    "fixtures": []
   },
@@ -24522,7 +24520,7 @@
    "source": "src/js/layer-inout.js:1572",
    "meta": {
     "i18n": null,
-    "functionsVisited": 38
+    "functionsVisited": 40
    },
    "fixtures": [
     "static-props",
@@ -28061,7 +28059,7 @@
    "source": "src/js/motion.js:11021",
    "meta": {
     "i18n": "ctxInvertSelection",
-    "functionsVisited": 120
+    "functionsVisited": 121
    },
    "fixtures": [
     "static-props",
@@ -32844,7 +32842,7 @@
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:10758",
    "meta": {
-    "i18n": null,
+    "i18n": "Fit",
     "functionsVisited": 7
    },
    "fixtures": [
@@ -32915,7 +32913,7 @@
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:10759",
    "meta": {
-    "i18n": null,
+    "i18n": "Reset View (100%)",
     "functionsVisited": 5
    },
    "fixtures": [
@@ -34063,7 +34061,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:146",
    "meta": {
-    "functionsVisited": 74
+    "functionsVisited": 75
    },
    "fixtures": [
     "media",

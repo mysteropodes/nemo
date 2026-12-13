@@ -74,8 +74,9 @@ function renderHistoryPanel(){
   var redoStack=state.redoStack||[],redoLabels=state.redoLabels||[];
 
   var header=document.createElement('div');header.className='hist-header';
-  header.appendChild(document.createTextNode((undoStack.length+redoStack.length+1)+' états'));
-  var clear=document.createElement('span');clear.className='hist-clear';clear.textContent='Effacer';
+  var nStates=undoStack.length+redoStack.length+1;
+  header.appendChild(document.createTextNode(SM.t(nStates===1?'{n} state':'{n} states').replace('{n}',nStates)));
+  var clear=document.createElement('span');clear.className='hist-clear';clear.textContent=SM.t('Clear');
   clear.title=SM.t('hsClearSessionHistory');
   clear.addEventListener('click',function(e){
     e.stopPropagation();
@@ -114,7 +115,7 @@ function renderHistoryPanel(){
   // Current position — read fresh from live state, not a stored label
   // (there is nothing to jump to, it's just a marker).
   var ld=state.layers&&state.layers[state.activeLayerIdx];
-  var curRow=_histRow({label:'État actuel',frame:state.currentFrame,layer:ld?ld.name:''},'current');
+  var curRow=_histRow({label:SM.t('Current state'),frame:state.currentFrame,layer:ld?ld.name:''},'current');
   pop.appendChild(curRow);
 
   // Future — nearest redo first. redoStack's LAST element is what the next

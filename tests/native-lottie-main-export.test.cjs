@@ -72,7 +72,7 @@ async function session(options = {}) {
 
 function harness(authority, options = {}) {
   const calls = [];
-  const ctx = {
+  const ctx = { SM: { t: (k) => k },
     console, JSON, Promise, Error, TypeError, Number, Object, Array,
     state: { waIn: 0, waOut: 11, fps: 24, canvasW: 64, canvasH: 64, exportIncludeShadowGuides: options.shadow === true },
     Blob: class { constructor() { calls.push('browser-blob'); } },
