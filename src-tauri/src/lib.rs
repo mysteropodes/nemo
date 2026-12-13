@@ -28,6 +28,8 @@ mod test_play_observer;
 const CLOSE_PROJECT_MENU_ID: &str = "close_project";
 const SAVE_PROJECT_MENU_ID: &str = "save_project";
 const SAVE_PROJECT_AS_MENU_ID: &str = "save_project_as";
+const UNDO_MENU_ID: &str = "app_undo";
+const REDO_MENU_ID: &str = "app_redo";
 
 /// The page event each project menu item turns into (None for every other item).
 fn project_menu_event(id: &str) -> Option<&'static str> {
@@ -35,6 +37,8 @@ fn project_menu_event(id: &str) -> Option<&'static str> {
         CLOSE_PROJECT_MENU_ID => Some("menu-close-project"),
         SAVE_PROJECT_MENU_ID => Some("menu-save-project"),
         SAVE_PROJECT_AS_MENU_ID => Some("menu-save-project-as"),
+        UNDO_MENU_ID => Some("menu-undo"),
+        REDO_MENU_ID => Some("menu-redo"),
         _ => None,
     }
 }
@@ -66,6 +70,56 @@ fn add_project_save_items<R: tauri::Runtime>(
         submenu.insert(&save, 0)?;
         submenu.insert(&save_as, 1)?;
         submenu.insert(&PredefinedMenuItem::separator(app)?, 2)?;
+    }
+    Ok(())
+}
+
+/// Which predefined Undo / Redo items of the Edit submenu become the app's own items (highest index first), as
+/// (index, menu id, text, accelerator). `predefined_text[i]` is the text of item `i` when it is predefined, else `None`.
+fn edit_history_edits(
+    submenu_text: &str,
+    predefined_text: &[Option<String>],
+) -> Vec<(usize, &'static str, &'static str, &'static str)> {
+    let mut edits = Vec::new();
+    if submenu_text.replace('&', "") != "Edit" {
+        return edits;
+    }
+    for (index, text) in predefined_text.iter().enumerate().rev() {
+        match text.as_deref().map(|t| t.replace('&', "")).as_deref() {
+            Some("Undo") => edits.push((index, UNDO_MENU_ID, "Undo", "CmdOrCtrl+Z")),
+            Some("Redo") => edits.push((index, REDO_MENU_ID, "Redo", "CmdOrCtrl+Shift+Z")),
+            _ => {}
+        }
+    }
+    edits
+}
+
+/// The predefined Edit > Undo / Redo send the webview's text undo, which reverted a field the user had already left and
+/// pushed the stale value into the document. Replace them with items the page turns into its own undo / redo (and into
+/// the field's text undo while a field has focus; src/js/adapters/edit-menu-history.js). Same accelerators.
+#[cfg(target_os = "macos")]
+fn route_edit_history_to_app<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    menu: &tauri::menu::Menu<R>,
+) -> tauri::Result<()> {
+    use tauri::menu::{MenuItem, MenuItemKind};
+    for top in menu.items()? {
+        let MenuItemKind::Submenu(submenu) = top else {
+            continue;
+        };
+        let texts = submenu
+            .items()?
+            .iter()
+            .map(|item| match item {
+                MenuItemKind::Predefined(p) => p.text().map(Some),
+                _ => Ok(None),
+            })
+            .collect::<tauri::Result<Vec<_>>>()?;
+        for (index, id, text, accelerator) in edit_history_edits(&submenu.text()?, &texts) {
+            submenu.remove_at(index)?;
+            let item = MenuItem::with_id(app, id, text, true, Some(accelerator))?;
+            submenu.insert(&item, index)?;
+        }
     }
     Ok(())
 }
@@ -140,13 +194,15 @@ fn route_close_window_to_project<R: tauri::Runtime>(
 
 #[cfg(test)]
 mod close_window_menu_tests {
-    use super::{close_window_edits, project_menu_event, CloseWindowEdit};
+    use super::{close_window_edits, edit_history_edits, project_menu_event, CloseWindowEdit};
 
     #[test]
     fn project_menu_items_map_to_their_page_events() {
         assert_eq!(project_menu_event("close_project"), Some("menu-close-project"));
         assert_eq!(project_menu_event("save_project"), Some("menu-save-project"));
         assert_eq!(project_menu_event("save_project_as"), Some("menu-save-project-as"));
+        assert_eq!(project_menu_event("app_undo"), Some("menu-undo"));
+        assert_eq!(project_menu_event("app_redo"), Some("menu-redo"));
         assert_eq!(project_menu_event("check_update"), None);
         assert_eq!(project_menu_event("save"), None);
     }
@@ -195,6 +251,21 @@ mod close_window_menu_tests {
                 CloseWindowEdit::ReplaceWithCloseProject(0)
             ]
         );
+    }
+
+    #[test]
+    fn edit_menu_undo_and_redo_become_the_app_items_with_their_accelerators() {
+        let items = predefined(&["Undo", "Redo", "", "Cut", "Copy", "Paste", "Select All"]);
+        assert_eq!(
+            edit_history_edits("Edit", &items),
+            vec![
+                (1, "app_redo", "Redo", "CmdOrCtrl+Shift+Z"),
+                (0, "app_undo", "Undo", "CmdOrCtrl+Z"),
+            ]
+        );
+        assert_eq!(edit_history_edits("&Edit", &predefined(&["&Undo"])).len(), 1);
+        assert!(edit_history_edits("File", &items).is_empty());
+        assert!(edit_history_edits("Edit", &[None, None]).is_empty());
     }
 }
 
@@ -460,6 +531,7 @@ pub fn run() {
                 let menu = Menu::default(app.handle())?;
                 route_close_window_to_project(app.handle(), &menu)?;
                 add_project_save_items(app.handle(), &menu)?;
+                route_edit_history_to_app(app.handle(), &menu)?;
                 if let Some(MenuItemKind::Submenu(app_submenu)) = menu.items()?.first() {
                     let check_update_item = MenuItem::with_id(
                         app.handle(),
