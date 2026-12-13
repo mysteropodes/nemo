@@ -75,23 +75,28 @@
       clip = packet;
       return true;
     }
-    async function paste() {
-      if (!clip) return null;
+    async function paste() { return clip ? land(clip, null, ['toastKeyPasteRefused', 'The keys could not be pasted there.']) : null; }
+    /* #2371: the Curve editor's write of ONE key's value and curve (`frame` = that key's frame, `dt` 0): the same paste, which overwrites the
+     * value, hold and curve of the key already there and keeps its handles, lock and tint. The user's clipboard is not touched. */
+    function write(packet, frame) {
+      if (!packet || !Array.isArray(packet.tracks) || !packet.tracks.length || !Number.isFinite(frame) || frame < 0) return Promise.resolve(null);
+      return land(packet, frame, ['The curve edit was refused.', 'The curve edit was refused.']);
+    }
+    async function land(packet, at, refused) {
       if (busy) return false;
       const view = ports.readKeyTimelines();
       const opened = ((view && view.tracks) || []).map((t) => ({ target: t.target, property: t.property, frames: t.items.filter((k) => k.selected).map((k) => k.frame) }));
-      const packet = clip;
       let applied = false, ok = true;
       busy = true;
       try {
         const where = ports.context();
-        const body = payload(packet, where.frame, where.layers, where.active);
+        const body = payload(packet, at === null ? where.frame : at, where.layers, where.active);
         if (bytes(JSON.stringify(body)) > MAX_BYTES) { say('toastSelectionTooLarge', 'The selection spans too many properties for one edit.'); return false; }
         const result = await ports.pasteKeys(body);
         applied = !!result && result.applied === true;
       } catch (_) {
         ok = false;
-        say('toastKeyPasteRefused', 'The keys could not be pasted there.');
+        say(refused[0], refused[1]);
       } finally {
         // The refresh after a write closes the key drawers: bring the open ones back, then the pasted tracks (a few) so the new keys show.
         try {
@@ -104,7 +109,7 @@
       }
       return ok;
     }
-    return Object.freeze({ copy, paste });
+    return Object.freeze({ copy, paste, write });
   }
   return Object.freeze({ build, payload, create, has: () => !!clip, clear: () => { clip = null; }, MAX_KEYS, MAX_TRACKS });
 }));

@@ -169,7 +169,7 @@
     var outPath = (tmpDir || '') + 'sm-kitsu-' + Date.now() + '.mp4';
     if (onProgress) onProgress('render');
     var renderRes = await window.SMExport.exportMP4Silent(outPath, {});
-    if (!renderRes || !renderRes.ok) throw new Error('Échec du rendu MP4');
+    if (!renderRes || !renderRes.ok) throw new Error(renderRes && renderRes.unavailable && renderRes.error ? renderRes.error : 'Échec du rendu MP4');
 
     if (onProgress) onProgress('upload');
     var bytes = await window.__TAURI__.fs.readFile(outPath);
