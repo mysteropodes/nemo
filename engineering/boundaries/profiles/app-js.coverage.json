@@ -4895,7 +4895,7 @@
     },
     {
       "path": "src/js/adapters/native-object-vector-receipt.js",
-      "moduleId": "app.native.object.vector.contract",
+      "moduleId": "app.native.object.vector.receipt",
       "executionClass": "document-classic",
       "loadSites": [
         {

@@ -3900,12 +3900,23 @@
       ]
     },
     {
+      "id": "app.native.object.vector.receipt",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-object-vector-receipt.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-object-vector-receipt.js"
+      ]
+    },
+    {
       "id": "app.native.object.vector.contract",
       "layer": "domain",
       "dir": "src/js/adapters",
       "files": [
-        "native-object-vector-contract.js",
-        "native-object-vector-receipt.js"
+        "native-object-vector-contract.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [
