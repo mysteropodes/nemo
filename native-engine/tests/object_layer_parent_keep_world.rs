@@ -415,3 +415,59 @@ fn the_pure_facade_reports_the_null_rest_point_and_the_tight_bounds_centre() {
     assert!(layer_pivot_bases(&s, "scene-root", &["nope"], 0).is_err());
     assert!(layer_pivot_bases(&s, "other-context", &["C"], 0).is_err());
 }
+
+/// The fixture plus E, a freshly added drawing layer: nothing drawn, no Motion holder unless `pose` gives one.
+fn with_empty(pose: &[(&str, Value)], c_parent: Option<&str>) -> Value {
+    let mut doc = fixture(&[]);
+    doc["layers"].as_array_mut().unwrap().push(layer("E", false));
+    doc["compositionOrder"]["contexts"][0]["layers"].as_array_mut().unwrap()
+        .push(json!({"layerUid":"E","naturalPosition":5,"order":{}}));
+    if !pose.is_empty() {
+        let properties: Vec<Value> = pose.iter().map(|(k, v)| json!({"property":k,"static":v})).collect();
+        doc["propertyHolders"].as_array_mut().unwrap()
+            .push(json!({"target":{"contextId":"scene-root","layerUid":"E"},"properties":properties}));
+    }
+    if let Some(p) = c_parent {
+        doc["layers"][0]["parentLayerUid"] = json!(p);
+    }
+    doc
+}
+
+#[test]
+fn parenting_to_an_empty_drawing_layer_keeps_the_frame_and_the_world_pose_as_one_undoable_entry() {
+    let mut owner = owner(&with_empty(&[], None));
+    let (before, bytes_before) = (world(&owner, 0), super::object_layer_lifecycle_tests::bytes(&owner));
+    let reply = send(&mut owner, "e1", "parent.set", &parent("C", json!("E"), 0));
+    assert_eq!(reply["result"], json!({"applied":true,"historyEntriesAdded":1}), "{reply}");
+    assert_eq!(value(&owner)["layers"][0]["parentLayerUid"], "E");
+    // the frame is still presented (it was `Unavailable` before) and nothing moved
+    same(&before, &world(&owner, 0), "under the empty layer");
+    same(&before, &world(&owner, 5), "another frame");
+    assert_eq!(owner.history_depths(), (1, 0));
+    let kept = super::object_layer_lifecycle_tests::bytes(&owner);
+    assert_eq!(owner.undo(1).unwrap(), 2);
+    assert_eq!(super::object_layer_lifecycle_tests::bytes(&owner), bytes_before, "undo is exact");
+    same(&before, &world(&owner, 0), "undo");
+    assert_eq!(owner.redo(2).unwrap(), 3);
+    assert_eq!(super::object_layer_lifecycle_tests::bytes(&owner), kept, "redo is exact");
+    same(&before, &world(&owner, 0), "redo");
+}
+
+#[test]
+fn an_empty_drawing_parent_moves_its_child_about_the_origin_as_the_baseline_empty_bounds() {
+    // Baseline legacyParentChainMats: an empty Paper layer has bounds (0,0,0,0), so the pivot is the origin plus the anchor.
+    let free = world(&owner(&with_empty(&[("scale", json!([200, 200])), ("anchor", json!([10, 5]))], None)), 0);
+    let held = world(&owner(&with_empty(&[("scale", json!([200, 200])), ("anchor", json!([10, 5]))], Some("E"))), 0);
+    let moved = |p: [f64; 2]| [10. + 2. * (p[0] - 10.), 5. + 2. * (p[1] - 5.)];
+    let expected: Vec<_> = free.iter()
+        .map(|(id, pts)| (id.clone(), if id == "sC" { pts.iter().map(|p| moved(*p)).collect() } else { pts.clone() }))
+        .collect();
+    same(&expected, &held, "scaled 2x about (10, 5)");
+    // a translated empty parent carries its child by its Position (an unparented one draws nothing and changes nothing)
+    let free = world(&owner(&with_empty(&[("position", json!([30, -12]))], None)), 0);
+    let held = world(&owner(&with_empty(&[("position", json!([30, -12]))], Some("E"))), 0);
+    let expected: Vec<_> = free.iter()
+        .map(|(id, pts)| (id.clone(), if id == "sC" { pts.iter().map(|p| [p[0] + 30., p[1] - 12.]).collect() } else { pts.clone() }))
+        .collect();
+    same(&expected, &held, "translated by (30, -12)");
+}

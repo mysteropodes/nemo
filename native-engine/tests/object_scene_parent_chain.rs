@@ -460,6 +460,36 @@ fn italic_text_is_sheared_before_the_parented_chain_on_the_production_route() {
     );
 }
 
+/// #2927: P (no record of its own, scaled) hosts a duplicator or a component instance. Only an ordinary empty drawing layer
+/// pivots about the origin; these hosts keep needing their composed geometry, so the Text/raster child is still refused.
+#[test]
+fn an_empty_duplicator_or_component_host_parent_is_not_pivoted_about_the_origin() {
+    for host in ["duplicator", "instance"] {
+        let mut doc = drawing();
+        doc["objects"] = json!([]);
+        doc["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap().pop();
+        doc["propertyHolders"][0]["properties"] = json!([{"property":"scale","static":[200,200]}]);
+        doc["componentTables"] = if host == "duplicator" {
+            json!({"duplicators":{"format":"nemo.native-duplicator-set","formatVersion":1,"effectorLayers":[],
+                "duplicators":[{"contextId":"scene-root","layerUid":"P","duplicator":{"mode":"path"}}]}})
+        } else {
+            json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+                "components":[{"symbolId":"sym","totalFrames":8,"layers":[{"layerUid":"inside"}],"objects":[]}],
+                "instances":[{"contextId":"scene-root","layerUid":"P","symbolId":"sym","symSpeed":1,"symPlacedAt":0,
+                    "symMatrix":[1,0,0,1,0,0],"frameKeys":[{"frame":0,"componentFrame":0}]}]}})
+        };
+        let mut empty = doc.clone();
+        empty.as_object_mut().unwrap().remove("componentTables");
+        let s = snapshot(&owner(&empty));
+        let c = plan(&s, 0).native_parent_chains().chain(0).unwrap();
+        assert_eq!(c[0].pivot, [0.0, 0.0], "the same P with nothing at all pivots about the origin");
+        let s = snapshot(&owner(&doc));
+        let p = pins(&s, 0);
+        let scene = prepare_object_exposure_frame(&s, &p).map(|packet| prepare_object_render_scene(&packet, &p).map(|_| ()));
+        assert!(!matches!(scene, Ok(Ok(()))), "{host}: {scene:?}");
+    }
+}
+
 #[cfg(feature = "test-compositor")]
 #[path = "object_scene_parent_chain_pixels.rs"]
 mod actual_pixels;

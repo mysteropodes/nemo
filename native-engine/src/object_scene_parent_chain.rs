@@ -309,6 +309,27 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
+    /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
+    /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin.
+    fn empty_at_frame(&self, layer: usize) -> bool {
+        let uid = self.packet.source_layers()[layer].layer_uid();
+        let document = self.packet.snapshot().document();
+        let target = PropertyHolderTarget {
+            context_id: self.packet.context_id().to_owned(),
+            layer_uid: uid.to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_kind(document, &target)
+            && !document
+            .objects()
+            .iter()
+            .any(|r| r.target().layer_uid() == uid && self.matches(layer, r.target()))
+            && document.item_records().is_none_or(|items| {
+                !items
+                    .targets()
+                    .any(|t| t.layer_uid() == uid && self.matches(layer, t))
+            })
+    }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.
         // Legacy closed-cubic records use the existing strict contour admission.
@@ -432,11 +453,15 @@ impl SceneParentChains {
                 {
                     Some(base) => base,
                     None => {
-                        let rect = own
+                        match own
                             .filter(|_| index == layer)
                             .or_else(|| self.bounds.get(&index).copied())
-                            .ok_or(ChainUnavailable::MissingGeometry)?;
-                        [rect.center().x, rect.center().y]
+                        {
+                            Some(rect) => [rect.center().x, rect.center().y],
+                            // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
+                            None if index != layer && self.empty_at_frame(index) => [0.0, 0.0],
+                            None => return Err(ChainUnavailable::MissingGeometry),
+                        }
                     }
                 };
                 let pivot = [base[0] + mat.ax, base[1] + mat.ay];

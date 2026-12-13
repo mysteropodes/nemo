@@ -265,10 +265,11 @@ pub(crate) fn remaining_holder(
     let target = holder.target();
     let layer = target.stroke_id().is_none()
         && crate::evaluation::object_vector_kernels::render_vector_eval::motion::scene_consumer_uses_layer(document, target);
+    // An empty drawing layer's Motion is consumed like a Null's: it poses the layers parented to it and draws nothing.
     let common =
         crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target(
             document, target,
-        );
+        ) || crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, target);
     let three_d_on = document
         .layers()
         .iter()
