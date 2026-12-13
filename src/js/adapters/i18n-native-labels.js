@@ -35,6 +35,11 @@
       "{n} states": "{n} états",
       "Clear": "Effacer",
       "Current state": "État actuel",
+      "Export as GIF": "Exporter en GIF",
+      "Export as MP4": "Exporter en MP4",
+      "Export as ProRes": "Exporter en ProRes",
+      "Export as Lottie JSON": "Exporter en Lottie JSON",
+      "Save": "Enregistrer",
     },
     ja: {
       "(not saved)": "（未保存）",
@@ -64,6 +69,11 @@
       "{n} states": "{n} 件の状態",
       "Clear": "クリア",
       "Current state": "現在の状態",
+      "Export as GIF": "GIFとして書き出す",
+      "Export as MP4": "MP4として書き出す",
+      "Export as ProRes": "ProResとして書き出す",
+      "Export as Lottie JSON": "Lottie JSONとして書き出す",
+      "Save": "保存",
     },
     es: {
       "(not saved)": "(sin guardar)",
@@ -93,6 +103,11 @@
       "{n} states": "{n} estados",
       "Clear": "Borrar",
       "Current state": "Estado actual",
+      "Export as GIF": "Exportar como GIF",
+      "Export as MP4": "Exportar como MP4",
+      "Export as ProRes": "Exportar como ProRes",
+      "Export as Lottie JSON": "Exportar como Lottie JSON",
+      "Save": "Guardar",
     },
   };
   if (typeof module === 'object' && module.exports) { module.exports = TABLES; return; }

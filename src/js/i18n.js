@@ -1476,7 +1476,7 @@
       presetPortrait:'1080 × 1920 (Portrait)',
       pressureBrushLabel:'Pinceau sensible à la pression (Dessin)',
       propagateColorBtn:'Propager la couleur a toutes les frames',
-      propagateColorTitle:'Applique la couleur du trait/fill selectionne a toutes ses occurrences sur toutes les frames (ink &amp; paint)',
+      propagateColorTitle:'Applique la couleur du trait/fill selectionne a toutes ses occurrences sur toutes les frames (ink & paint)',
       ptCorner:'Angle',
       ptCornerTitle:'Point d\'angle — brise l\'angle de la tangente, les poignées se déplacent indépendamment',
       ptSmooth:'Lisse',

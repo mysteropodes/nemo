@@ -130,3 +130,27 @@ test('the profile role hint is English for English and translated for fr/ja/es, 
   assert.equal(run('es', 'animator', 'producer'), 'Solo lectura + comentarios. Las herramientas de dibujo y edición están desactivadas.');
   assert.equal(run('fr', 'animator', 'bogus'), '');
 });
+
+// ---- every export Save dialog title: the real exportPickSaveFile and the real call-site literals of export.js
+test('the export Save dialog titles are English keys, translated by the real exportPickSaveFile (no French literal left)', async () => {
+  const src = read(SRC, 'export.js'), fn = src.match(/async function exportPickSaveFile\([\s\S]*?\n\}/)[0];
+  const titles = [...src.matchAll(/exportPickSaveFile\('([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(titles)].sort(), ['Export as GIF', 'Export as Lottie JSON', 'Export as MP4', 'Export as ProRes']);
+  assert.ok(!/exportPickSaveFile\('Exporter/.test(src) && !/title:title\|\|'Enregistrer'/.test(src));
+  const want = { en: ['Export as GIF', 'Save'], fr: ['Exporter en GIF', 'Enregistrer'], ja: ['GIFとして書き出す', '保存'], es: ['Exportar como GIF', 'Guardar'] };
+  for (const [lang, [gif, dflt]] of Object.entries(want)) {
+    const seen = [], ctx = { SM: page(lang), exportTauri: () => ({ dialog: { save: async (o) => { seen.push(o.title); return '/x'; } } }) };
+    const pick = vm.runInNewContext(fn + ';exportPickSaveFile', ctx);
+    await pick('Export as GIF', 'a.gif', []); await pick(undefined, 'b', []); await pick('Chemin déjà traduit', 'c', []);
+    assert.deepEqual(seen, [gif, dflt, 'Chemin déjà traduit'], lang);
+  }
+  for (const t of ['Export as MP4', 'Export as ProRes', 'Export as Lottie JSON']) for (const lang of ['fr', 'ja', 'es']) assert.notEqual(page(lang).t(t), t, `${lang} ${t}`);
+  assert.equal(page('fr').t('Export as ProRes'), 'Exporter en ProRes');
+});
+
+test('the propagate-colour tooltip carries a real "&" in every language, never an entity', () => {
+  for (const lang of LANGS) {
+    const text = page(lang).t('propagateColorTitle');
+    assert.ok(/ink & paint/.test(text), `${lang}: ${text}`); assert.ok(!/&amp;/.test(text), lang);
+  }
+});
