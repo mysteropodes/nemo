@@ -2057,11 +2057,13 @@
       "layer": "application",
       "dir": "src/js/application",
       "files": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ]
     },
     {
