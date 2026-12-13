@@ -4762,6 +4762,30 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-motion-graph-model.js",
+      "moduleId": "app.native.motion-graph-model.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 1,
+          "scriptOrdinal": 1
+        }
+      ]
+    },
+    {
+      "path": "src/js/adapters/native-motion-graph.js",
+      "moduleId": "app.native.motion-graph.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 1,
+          "scriptOrdinal": 1
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-motion-key-spans.js",
       "moduleId": "app.native.motion-key-spans.adapter",
       "executionClass": "document-classic",

@@ -3792,6 +3792,30 @@
       ]
     },
     {
+      "id": "app.native.motion-graph-model.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-graph-model.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-graph-model.js"
+      ]
+    },
+    {
+      "id": "app.native.motion-graph.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-graph.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-graph.js"
+      ]
+    },
+    {
       "id": "app.native.motion-connector-drag.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

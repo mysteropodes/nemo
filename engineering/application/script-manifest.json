@@ -200,6 +200,8 @@
     {"src":"js/shapes-panel.js"},
     {"src":"js/text-animator.js"},
     {"src":"js/motion-graph.js"},
+    {"src":"js/adapters/native-motion-graph-model.js"},
+    {"src":"js/adapters/native-motion-graph.js"},
     {"src":"js/nemo-panel.js"},
     {"src":"js/nemo-script.js"},
     {"src":"js/nemo-plugin.js"},
