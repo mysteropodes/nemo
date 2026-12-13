@@ -68,10 +68,10 @@
     let busy = false;
     const Clip = clipboardModule(), clipboard = Clip && typeof ports.pasteKeys === 'function' && typeof ports.context === 'function' ? Clip.create(ports) : null;
     // The key is a base i18n.js id when the base app has the notice; otherwise the English sentence is its own key (i18n-native-text.js).
-    // A port that answers with the key itself has no row for it: the sentence is then asked for, and the English stays last.
+    // A port that answers with the key or the fallback has no row for it: the sentence is then asked for, and the English stays last.
     const say = (key, fallback) => {
       try {
-        const ask = (k) => { const v = ports.translate ? ports.translate(k, fallback) : null; return typeof v === 'string' && v && v !== k ? v : null; };
+        const ask = (k) => { const v = ports.translate ? ports.translate(k, fallback) : null; return typeof v === 'string' && v && v !== k && v !== fallback ? v : null; };
         ports.notify(ask(key) || ask(fallback) || fallback);
       } catch (_) { /* a notice must not break the edit */ }
     };

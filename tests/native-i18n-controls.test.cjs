@@ -146,7 +146,40 @@ test('batch 3: the key editor asks the base id first, then the English sentence,
       localKeys:()=>[],editPropertyTrack:async()=>{throw new Error('no');},reopen:async()=>{}});
     await ed.edit({kind:'flip'});await ed.edit({kind:'shift',delta:1});return said;
   };
-  assert.deepEqual(await run(k=>t(k)),['Sélectionne au moins 2 clés','Ces clés ne peuvent pas être déplacées là.']);
+  assert.deepEqual(await run(k=>t(k)),['Sélectionne au moins 2 clés','Ces clés ne peuvent pas être déplacées à cet endroit.']);
   assert.deepEqual(await run(k=>k),['Select at least 2 keys','These keys cannot move there.']);
   assert.deepEqual(await run(undefined),['Select at least 2 keys','These keys cannot move there.']);
+});
+
+// Review fixes: the panel's real translate shape, and the font panel's production path (no port, SM on the document window).
+test('the key editor and clipboard show the fr sentence through the panel\'s real tr(key, fallback)',async()=>{
+  const Edit=require('../src/js/adapters/native-motion-key-edit.js'),t=install('fr',baseTables(),loadedNative());
+  // native-motion-property-panel.js tr(): ports.translate(key), the fallback when the id has no row or comes back unchanged.
+  const tr=(key,fallback)=>{const v=t(key);return typeof v==='string'&&v&&v!==key?v:fallback;};
+  const said=[];
+  const view=(property)=>()=>({pin:{},tracks:[{target:{layerUid:'L0'},property,items:[{frame:1,selected:true,v:[1]}]}]});
+  const ports=(property,fail)=>({notify:m=>said.push(m),translate:tr,readKeyTimelines:view(property),localKeys:()=>[],reopen:async()=>{},
+    editPropertyTrack:async()=>{if(fail)throw new Error('no');return {applied:true};},context:()=>({frame:1,layers:[],active:null}),
+    pasteKeys:async()=>{throw new Error('no');}});
+  await Edit.createEditor(ports('p',true)).edit({kind:'delete'});
+  await Edit.createEditor(ports('p',true)).edit({kind:'shift',delta:1});
+  await Edit.createEditor(ports('x'.repeat(5000),false)).edit({kind:'delete'});
+  const clip=Edit.createEditor(ports('p',false));await clip.edit({kind:'copy'});await clip.edit({kind:'paste'});
+  assert.deepEqual(said,[Text.fr['The key edit was refused.'],Text.fr['These keys cannot move there.'],
+    Text.fr['The selection spans too many properties for one edit.'],Text.fr['The keys could not be pasted there.']]);
+  assert.equal(said[0],'La modification des clés a été refusée.');
+  said.length=0;await Edit.createEditor({...ports('p',true),translate:(k,f)=>f}).edit({kind:'delete'});
+  assert.deepEqual(said,['The key edit was refused.']);
+});
+
+test('the font panel reads SM from its document window with no translate port: present, absent, throwing',()=>{
+  const Panel=require('../src/js/adapters/native-font-panel.js'),t=install('fr',baseTables(),loadedNative());
+  const el=()=>({style:{},setAttribute(){},addEventListener(){},appendChild(c){return c;},replaceChildren(){},remove(){}});
+  const toggleText=(SM)=>{let toggle;const doc={defaultView:SM===undefined?{}:{SM},createElement(){const n=el();n.set=1;return n;}};
+    const made=[];doc.createElement=()=>{const n=el();made.push(n);return n;};
+    Panel.create(el(),{document:doc,readInfo:()=>null,resources:()=>null});return made.find(n=>n.id==='native-fonts-toggle').textContent;};
+  assert.equal(toggleText({t}),'Polices');
+  assert.equal(toggleText(undefined),'Fonts');
+  assert.equal(toggleText({t(){throw new Error('x');}}),'Fonts');
+  assert.equal(toggleText({t:()=>''}),'Fonts');
 });
