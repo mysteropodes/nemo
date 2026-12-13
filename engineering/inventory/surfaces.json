@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "fd9e47f0629a5b1affaadc2a38019887b0f65616",
-  "describe": "fd9e47f06-dirty"
+  "head": "b8463d055e91286ad0226ab4201142c275a7c5a2",
+  "describe": "b8463d055"
  },
- "inputsDigest": "f37c4a6f74a1ab4724b395733e9f6a975a26e91243a1ed8d15410d37566cd085",
+ "inputsDigest": "1f1808045fa46ac5b68d53821f65d8fc3eee30dd746af6d854d85e69fbab7593",
  "states": [
   "inventoried",
   "characterized",
@@ -256,7 +256,7 @@
   },
   "SMScript": {
    "file": "src/js/nemo-script.js",
-   "line": 694,
+   "line": 681,
    "members": 0
   },
   "SMPathFx": {
