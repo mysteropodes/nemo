@@ -12,6 +12,8 @@
     fr: {
       "Plugins require the native script module (not loaded).": "Les plugins exigent le module natif des scripts (non chargé).",
       "Plugins run on an open native document only.": "Les plugins ne fonctionnent que sur un document natif ouvert.",
+      "Scripts require the native script module (not loaded).": "Les scripts exigent le module natif des scripts (non chargé).",
+      "Scripts run on an open native document only.": "Les scripts ne fonctionnent que sur un document natif ouvert.",
       "Add an animator to animate this layer’s text.": "Ajoutez un animateur pour animer le texte de ce calque.",
       "Animate {property}": "Animer {property}",
       "Animation values are unavailable. You can disable or remove this animator.": "Les valeurs d’animation ne sont pas disponibles. Vous pouvez désactiver ou supprimer cet animateur.",
@@ -50,6 +52,8 @@
     ja: {
       "Plugins require the native script module (not loaded).": "プラグインにはネイティブのスクリプトモジュールが必要です（未読み込み）。",
       "Plugins run on an open native document only.": "プラグインは開いているネイティブドキュメントでのみ動作します。",
+      "Scripts require the native script module (not loaded).": "スクリプトにはネイティブのスクリプトモジュールが必要です（未読み込み）。",
+      "Scripts run on an open native document only.": "スクリプトは開いているネイティブドキュメントでのみ動作します。",
       "Add an animator to animate this layer’s text.": "このレイヤーのテキストをアニメートするには、アニメーターを追加してください。",
       "Animate {property}": "{property} をアニメート",
       "Animation values are unavailable. You can disable or remove this animator.": "アニメーションの値は利用できません。このアニメーターを無効にするか削除できます。",
@@ -88,6 +92,8 @@
     es: {
       "Plugins require the native script module (not loaded).": "Los plugins requieren el módulo nativo de scripts (no cargado).",
       "Plugins run on an open native document only.": "Los plugins solo funcionan en un documento nativo abierto.",
+      "Scripts require the native script module (not loaded).": "Los scripts requieren el módulo nativo de scripts (no cargado).",
+      "Scripts run on an open native document only.": "Los scripts solo funcionan en un documento nativo abierto.",
       "Add an animator to animate this layer’s text.": "Añade un animador para animar el texto de esta capa.",
       "Animate {property}": "Animar {property}",
       "Animation values are unavailable. You can disable or remove this animator.": "Los valores de animación no están disponibles. Puedes desactivar o eliminar este animador.",

@@ -2,12 +2,13 @@
 // U04 (#2370): the real app menu (timeline.js initAppMenu) against its declared desktop targets (app-menu-targets.js).
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const Targets=require('../src/js/application/app-menu-targets.js'),Plugin=require('../src/js/application/script-native-plugin.js');
+const ScriptOpen=require('../src/js/application/script-native-open.js');
 const timeline=fs.readFileSync(path.join(__dirname,'../src/js/timeline.js'),'utf8');
 function source(name){const start=timeline.indexOf('function '+name+'(');assert.ok(start>=0,name);let at=timeline.indexOf('{',start),depth=1,end=at+1;
   while(depth){if(timeline[end]==='{')depth++;if(timeline[end]==='}')depth--;end++;}return timeline.slice(start,end);}
 
 // Builds the menu once with every target recorded; returns the items as shown and what each click reached.
-function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacade=false,documentOpen=true,documentActive=documentOpen,frozen3d=true}={}){
+function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,scriptOpen=false,pluginFacade=false,documentOpen=true,documentActive=documentOpen,frozen3d=true}={}){
   const clicked=[],calls=[],notices=[],menus=[],listeners={};
   const el=(id)=>({id,click(){clicked.push(id);},addEventListener(k,f){listeners[id+':'+k]=f;},getBoundingClientRect:()=>({left:0,bottom:0}),classList:{toggle(){}}});
   const call=(name)=>()=>calls.push(name);
@@ -21,6 +22,7 @@ function menu({desktop=true,targets=true,kitsu=false,scriptApi=false,pluginFacad
   if(desktop)win.__TAURI__={core:{}};
   if(targets)win.NemoAppMenuTargets=Targets;
   if(scriptApi)win.NemoScriptNativeApi={};
+  if(scriptOpen){win.NemoScriptNativeApi={};win.NemoScriptNativeOpen=ScriptOpen;}
   if(pluginFacade){win.NemoScriptNativeApi={};win.NemoScriptNativePlugin=Plugin;}
   win.window=win;
   win.document={readyState:'complete',getElementById:el,querySelector:()=>null,addEventListener(){}};
@@ -55,8 +57,8 @@ test('on desktop an unavailable action shows its reason and reaches nothing; nat
   assert.deepEqual(m.clicked,['project-tab-add','btn-export','btn-import-img','btn-kitsu-open'],'Kitsu open is a native route now');
 });
 
-test('conditional targets: scripts follow the native script API, media imports need an open native document',()=>{
-  const withApi=menu({scriptApi:true}),s=actions(withApi.items).find((i)=>i.id==='ctx-nemo-script');
+test('conditional targets: scripts follow the native script open host, media imports need an open native document',()=>{
+  const withApi=menu({scriptOpen:true}),s=actions(withApi.items).find((i)=>i.id==='ctx-nemo-script');
   s.action();assert.deepEqual(withApi.calls,['SMScript.openFile'],'the native script API owns the run');
   const none=menu({documentOpen:false}),byId=Object.fromEntries(actions(none.items).map((i)=>[i.id,i]));
   byId['ctx-import-img'].action();byId['ctx-import-video'].action();byId['ctx-import-psd'].action();
@@ -79,6 +81,21 @@ test('the Plugins entry is native with the plugin facade and an open native docu
   assert.deepEqual(apiOnly.notices,['Plugins are unavailable in native Nemo.']);
   for(const root of [{},{NemoScriptNativePlugin:Plugin},{NemoScriptNativePlugin:{},NemoScriptNativeApi:{}},{NemoScriptNativePlugin:Plugin,NemoScriptNativeApi:{},NemoNativeObjectProject:{desktop(){throw new Error('x');}}}])
     assert.equal(Targets.target(root,'ctx-nemo-plugin').kind,'unavailable');
+});
+
+test('Open Script is native only when the open host is ready: the script API, the picker module and an active native document (I33)',()=>{
+  // The host's own predicate (script-native-open.js ready): a document that blocks legacy writes but is not active cannot run a script.
+  for(const [opts,notice] of [[{scriptOpen:true,documentActive:false},'Open or create a native project first.'],
+    [{scriptOpen:true,documentOpen:false},'Open or create a native project first.'],
+    [{scriptApi:true},'Scripts are unavailable in native Nemo.']]){
+    const m=menu(opts),s=actions(m.items).find((i)=>i.id==='ctx-nemo-script');
+    s.action();assert.deepEqual(m.calls,[],JSON.stringify(opts));assert.deepEqual(m.notices,[notice]);
+  }
+  const doc={desktop:()=>({blocksLegacy:()=>true,isActive:()=>true})};
+  assert.deepEqual(Targets.target({NemoScriptNativeApi:{},NemoScriptNativeOpen:ScriptOpen,NemoNativeObjectProject:doc},'ctx-nemo-script'),{kind:'native'});
+  for(const root of [{},{NemoScriptNativeOpen:ScriptOpen,NemoNativeObjectProject:doc},{NemoScriptNativeOpen:{},NemoScriptNativeApi:{}},
+    {NemoScriptNativeOpen:ScriptOpen,NemoScriptNativeApi:{},NemoNativeObjectProject:{desktop(){throw new Error('x');}}}])
+    assert.equal(Targets.target(root,'ctx-nemo-script').kind,'unavailable');
 });
 
 test('without the target table the desktop menu refuses to open; the browser menu is unchanged',()=>{
