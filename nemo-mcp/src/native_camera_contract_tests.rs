@@ -125,3 +125,60 @@ fn camera_page_wire_rejects_nonarray_items_and_more_keys_than_requested() {
     assert!(!wire(&q,&response(&q,body(Value::Null))));
     assert!(!wire(&q,&response(&q,body(json!([key(1),key(2),key(3)])))));
 }
+
+fn edit(action: Value) -> Value {
+    json!({"command":"object.project.camera.edit","action":action})
+}
+#[test]
+fn the_edit_is_a_closed_schema_owned_command_with_the_settings_receipt() {
+    for action in [
+        json!({"kind":"ensureCameraLayer"}),
+        json!({"kind":"toggleKey","frame":0}),
+        json!({"kind":"setCameraKey","frame":3,"x":1.5,"y":-2,"w":320,"rot":0,"hOut":[0,0],"hIn":[1,2],"ease":[0.42,0,0.58,1]}),
+        json!({"kind":"setCameraKey","frame":3,"x":4}),
+        json!({"kind":"removeCameraKey","frame":3}),
+        json!({"kind":"setCameraEase","frame":3,"ease":[0,0,1,1]}),
+        json!({"kind":"deleteCameraLayer"}),
+    ] {
+        assert!(request(EDIT, &edit(action.clone())), "{action}");
+        assert!(crate::native_contract::validate_request(EDIT, &edit(action.clone())), "{action}");
+    }
+    for action in [
+        json!({"kind":"clearCamera"}),
+        json!({"kind":"ensureCameraLayer","frame":0}),
+        json!({"kind":"toggleKey"}),
+        json!({"kind":"toggleKey","frame":-1}),
+        json!({"kind":"toggleKey","frame":1.5}),
+        json!({"kind":"setCameraKey","frame":0,"w":0}),
+        json!({"kind":"setCameraKey","frame":0,"hOut":[1]}),
+        json!({"kind":"setCameraEase","frame":0}),
+    ] {
+        assert!(!request(EDIT, &edit(action.clone())), "{action}");
+    }
+    assert!(!request(EDIT, &json!({"command":"object.project.symmetry.edit","action":{"kind":"ensureCameraLayer"}})));
+    assert!(!request(READ, &edit(json!({"kind":"ensureCameraLayer"}))));
+    let payload = edit(json!({"kind":"ensureCameraLayer"}));
+    assert!(result(EDIT, "d", &payload, &json!({"applied":true,"historyEntriesAdded":1})));
+    assert!(result(EDIT, "d", &payload, &json!({"applied":false,"historyEntriesAdded":0})));
+    assert!(!result(EDIT, "d", &payload, &json!({"applied":true,"historyEntriesAdded":0})));
+    let descriptor = crate::capabilities::native_catalog().capability_for_operation(EDIT).unwrap();
+    assert_eq!(descriptor["id"], "native.project-camera");
+    assert_eq!(descriptor["authority"]["fallback"], "none");
+}
+#[test]
+fn an_edit_response_must_move_the_revision_by_what_it_applied() {
+    let q: NativeApplicationRequest = serde_json::from_value(json!({"apiVersion":2,"requestId":"camera-edit","instanceId":"i",
+        "documentId":"d","expectedRevision":7,"operation":EDIT,"payload":edit(json!({"kind":"toggleKey","frame":2}))})).unwrap();
+    assert!(q.validate_input().is_ok());
+    let reply = |revision: u64, applied: bool| -> NativeApplicationResponse {
+        serde_json::from_value(json!({"apiVersion":2,"requestId":"camera-edit","instanceId":"i","documentId":"d",
+            "contentRevision":revision,"ok":true,"result":{"applied":applied,"historyEntriesAdded":u64::from(applied)}})).unwrap()
+    };
+    assert!(wire(&q, &reply(8, true)));
+    assert!(wire(&q, &reply(7, false)));
+    assert!(!wire(&q, &reply(7, true)));
+    assert!(!wire(&q, &reply(9, true)));
+    let mut unpinned = q.clone();
+    unpinned.expected_revision = None;
+    assert!(unpinned.validate_input().is_err());
+}

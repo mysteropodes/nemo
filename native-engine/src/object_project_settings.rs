@@ -6,6 +6,8 @@ use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 use serde_json::Number;
 
+#[path = "object_project_camera_edit.rs"]
+mod camera_delta;
 #[path = "object_project_composition_edit.rs"]
 mod composition_delta;
 #[path = "object_project_custom_brush_edit.rs"]

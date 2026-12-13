@@ -5434,6 +5434,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-project-camera-ui.js",
+      "moduleId": "app.native.project.camera.ui.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2406,
+          "scriptOrdinal": 95
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-frame-edit-desktop.js",
       "moduleId": "app.native.frame-edit.desktop.adapter",
       "executionClass": "document-classic",

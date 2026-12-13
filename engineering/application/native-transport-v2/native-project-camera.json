@@ -339,6 +339,179 @@
         },
         "description": "The baseline refusal: the camera layer is off, there are no keys, or the project stores no camera. Only the cursor-0 page may answer it."
       }
+    },
+    "ObjectProjectCameraEditAction": {
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "ensureCameraLayer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "frame"
+            ],
+            "properties": {
+              "kind": {
+                "const": "toggleKey"
+              },
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "description": "A frame of the project: below totalFrames (runtime check)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "frame"
+            ],
+            "properties": {
+              "kind": {
+                "const": "setCameraKey"
+              },
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "description": "A frame of the project: below totalFrames (runtime check)."
+              },
+              "x": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              },
+              "y": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308
+              },
+              "rot": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              },
+              "hOut": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "$ref": "#/$defs/ObjectFiniteNumber"
+                }
+              },
+              "hIn": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "$ref": "#/$defs/ObjectFiniteNumber"
+                }
+              },
+              "ease": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "$ref": "#/$defs/ObjectFiniteNumber"
+                },
+                "description": "Cubic ease [x1, y1, x2, y2]; x1 and x2 within 0..1 (runtime check)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "frame"
+            ],
+            "properties": {
+              "kind": {
+                "const": "removeCameraKey"
+              },
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "description": "A frame of the project: below totalFrames (runtime check)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "frame",
+              "ease"
+            ],
+            "properties": {
+              "kind": {
+                "const": "setCameraEase"
+              },
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "description": "A frame of the project: below totalFrames (runtime check)."
+              },
+              "ease": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "$ref": "#/$defs/ObjectFiniteNumber"
+                },
+                "description": "Cubic ease [x1, y1, x2, y2]; x1 and x2 within 0..1 (runtime check)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "deleteCameraLayer"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ObjectProjectCameraEditPayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "action"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.project.camera.edit"
+          },
+          "action": {
+            "$ref": "#/$defs/ObjectProjectCameraEditAction"
+          }
+        }
+      }
     }
   },
   "requests": [
@@ -356,6 +529,26 @@
               },
               "payload": {
                 "$ref": "#/$defs/ObjectProjectCameraReadPayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 155,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "command.document.object.project.camera.edit"
+              },
+              "payload": {
+                "$ref": "#/$defs/ObjectProjectCameraEditPayload"
               }
             }
           }

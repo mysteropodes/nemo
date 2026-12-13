@@ -11,16 +11,22 @@
   "transportSchema": "../native-transport-v2.schema.json",
   "documentKinds": ["object"],
   "purposes": {
-    "query.document.object.project.camera.read": "Read the project camera."
+    "query.document.object.project.camera.read": "Read the project camera.",
+    "command.document.object.project.camera.edit": "Edit the project camera layer and its keys."
   },
   "operations": [
-    "query.document.object.project.camera.read"
+    "query.document.object.project.camera.read",
+    "command.document.object.project.camera.edit"
   ],
   "input": {
-    "$ref": "../native-transport-v2.schema.json#/$defs/ObjectProjectCameraReadPayload"
-  },
-  "output": {
-    "$ref": "../native-transport-v2.schema.json#/$defs/ObjectProjectCameraReadResult"
+    "oneOf": [
+      {
+        "$ref": "../native-transport-v2.schema.json#/$defs/ObjectProjectCameraReadPayload"
+      },
+      {
+        "$ref": "../native-transport-v2.schema.json#/$defs/ObjectProjectCameraEditPayload"
+      }
+    ]
   },
   "authority": {
     "document": "native-engine::object_snapshot::ObjectSnapshot",
@@ -28,6 +34,7 @@
     "fallback": "none"
   },
   "readPolicy": "Read-only, pinned view of the stored camera of the project (scene-root; aeScriptPage also reads an entered component, below): the keys (frame, x, y, w, optional rot, hOut, hIn, ease) and the camera layer flag, exactly as stored. selector settings answers keysPresent (a missing key set is not an empty one), keyCount and, when stored, layerOn; selector keyPage answers up to 16 keys in stored order with one-based ordinals, a zero-based cursor and nextCursor, inside a complete 4096-byte response or a typed refusal. The pins atRevision and documentSnapshotId must match exactly (stale_revision otherwise); settings and keyPage in any other context are unavailable. cameraView is session state and is never stored or returned. Evaluation stays in the camera kernel. Selector aeScriptPage answers the After Effects camera script (.jsx) that the native kernel (native_ae_camera_export, byte-identical to the baseline writer) builds from this same pinned state: one non-empty UTF-8 slice from a byte cursor with keyCount, byteLength and nextCursor (null at the end), each page a complete 4096-byte response; when the camera layer is off, there are no keys or no camera is stored, the cursor-0 page answers the closed refusal aeCameraScriptRefused/noActiveCamera. With contextId naming a declared component (only for aeScriptPage), the script is built from that component's own stored camera keys and fps (the project fps when it stores none), with the project camera layer flag and canvas width, as the baseline exports it inside an entered component; the answer echoes that contextId, an undeclared context is not_found. The desktop saves the reassembled text itself. No document mutation, no revision publication, no history entry.",
+  "semantics": "The edit writes the stored camera of the project (scene-root: state.cameraLayerOn and state.cameraKeys of the baseline camera.js) as one closed delta through the retained snapshot/history owner: one revision and one undo entry per applied edit, a no-op publishes nothing and keeps redo. ensureCameraLayer is the camera button on a project without a usable camera: the layer turns on and, with no key, frame 0 is keyed with the full-canvas frame (centre of the canvas, width the canvas width, rotation 0); a layer already on with at least one key changes nothing, and an on layer whose keys were all removed is keyed again (the baseline kept its camera panel open there). toggleKey is the Add/Remove key button: a key on the frame is removed, otherwise the camera evaluated on that frame by the camera kernel (the full-canvas frame without keys) is keyed with zero handles and the ease-in-out curve [0.42, 0, 0.58, 1]. setCameraKey upserts a key (a new key needs x, y and w and takes rotation 0, zero handles and the default ease unless named; members an existing key is not sent keep their bytes), removeCameraKey drops one, setCameraEase writes the curve of the segment leaving one, deleteCameraLayer turns the layer off with no key (nothing stored stays nothing stored). A new key re-sorts the keys by frame as the baseline sortKeys does; other edits keep the stored order. Frames are integers below totalFrames (invalid_request otherwise), w is positive, x1 and x2 of an ease lie within 0..1, an absent key is not_found, and at most 4096 keys are stored by this writer. The flag and keys only ride this edit, the Trim to Work Area shift and import; components keep their own camera writer (command.document.object.component.edit state.edit). No JS/Paper writer or optimistic mutation.",
   "resourceBoundary": {
     "maxRequestBytes": 4096,
     "maxReadResponseBytes": 4096,
@@ -192,6 +199,35 @@
             "kind": "aeCameraScriptRefused",
             "reason": "noActiveCamera"
           }
+        }
+      }
+    },
+    {
+      "label": "The camera button on a project without a camera layer: one revision",
+      "request": {
+        "apiVersion": 2,
+        "requestId": "camera-edit-7",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "expectedRevision": 7,
+        "operation": "command.document.object.project.camera.edit",
+        "payload": {
+          "command": "object.project.camera.edit",
+          "action": {
+            "kind": "ensureCameraLayer"
+          }
+        }
+      },
+      "response": {
+        "apiVersion": 2,
+        "requestId": "camera-edit-7",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "contentRevision": 8,
+        "ok": true,
+        "result": {
+          "applied": true,
+          "historyEntriesAdded": 1
         }
       }
     }

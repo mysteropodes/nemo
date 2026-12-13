@@ -52,6 +52,12 @@ impl NativeObjectHistory {
     ) -> Result<PreparedProjectSettings, DispatchErrorCode> {
         self.owner.prepare_palette_delta_json(bytes)
     }
+    pub(crate) fn prepare_camera_delta_json(
+        &self,
+        bytes: &[u8],
+    ) -> Result<PreparedProjectSettings, DispatchErrorCode> {
+        self.owner.prepare_camera_delta_json(bytes)
+    }
     pub(crate) fn prepare_composition_delta_json(
         &self,
         bytes: &[u8],
@@ -98,6 +104,14 @@ mod composition_delta_tests;
 #[cfg(all(test, feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_composition_public.rs"]
 mod composition_public_tests;
+
+#[cfg(all(test, feature = "project_media_codec"))]
+#[path = "../tests/object_camera_edit.rs"]
+mod camera_delta_tests;
+
+#[cfg(all(test, feature = "application", feature = "project_media_codec"))]
+#[path = "../tests/object_camera_edit_public.rs"]
+mod camera_public_tests;
 
 #[cfg(all(test, feature = "project_media_codec"))]
 #[path = "../tests/object_project_length.rs"]

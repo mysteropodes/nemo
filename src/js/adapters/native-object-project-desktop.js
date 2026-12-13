@@ -202,9 +202,12 @@
     var button = root.document.getElementById('btn-camera');
     if (!button) return false;
     var shown = session && session.readPresentedObjectSession(), presentation = shown && shown.presentation;
-    button.hidden = !(presentation && presentation.view && presentation.view.cameraAvailable === true);
-    button.title = root.SM.t('titleCameraViewLockHint');
+    // A presented project without a usable camera keeps the button: it creates the camera layer (native-project-camera-ui.js).
+    var available = !!(presentation && presentation.view && presentation.view.cameraAvailable === true), Camera = root.NemoNativeProjectCameraUI;
+    button.hidden = !(available || Camera && presentation && presentation.view);
+    button.title = root.SM.t(available || !Camera ? 'titleCameraViewLockHint' : 'btnCameraLayerTitle');
     button.setAttribute('aria-pressed', String(root.state.cameraView === true));
+    if (Camera) Camera.renderPanel(root);
     return true;
   }
   function bindCameraUI(root, legacy) {
@@ -215,6 +218,7 @@
       if (nativeCameraUI(root, session)) {
         var shown = session && session.readPresentedObjectSession(), presentation = shown && shown.presentation;
         if (!presentation || !presentation.view || presentation.view.cameraAvailable !== true) {
+          if (presentation && root.NemoNativeProjectCameraUI && presentation.view) return root.NemoNativeProjectCameraUI.createLayer(root);
           openDiagnostic(root,'camera-control','native-refused');return;
         }
         // Capture the existing assignment value without another state read.
@@ -238,6 +242,7 @@
     var addKey = document.getElementById('btn-cam-addkey');
     if (addKey) addKey.addEventListener('click', function () {
       if (!nativeCameraUI(root, cameraSession(root))) legacy.addKey();
+      else if (root.NemoNativeProjectCameraUI) root.NemoNativeProjectCameraUI.toggleKey(root);
     });
     var editEase = document.getElementById('btn-cam-ease-edit');
     if (editEase) editEase.addEventListener('click', function () {
