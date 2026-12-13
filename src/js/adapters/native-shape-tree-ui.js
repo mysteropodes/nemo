@@ -246,12 +246,12 @@
       const ready = await I.presentedSettled(win);
       const now = keyOf();
       if (!now || now.key !== k.key) { dirty = true; return; }
-      if (!ready) { if (!view) message('The elements could not be read just now.'); return; }
+      if (!ready) { if (!view) message(say('The elements could not be read just now.', 'The elements could not be read just now.')); return; }
       let layers = null;
       try { layers = await I.presented(win, k.idx, () => false); } catch (_) { layers = null; }
       const after = keyOf();
       if (!after || after.key !== k.key) { dirty = true; return; }
-      if (!layers) { if (!view) message('The elements could not be read just now.'); return; }
+      if (!layers) { if (!view) message(say('The elements could not be read just now.', 'The elements could not be read just now.')); return; }
       view = { key: k.key, pin: k.pin, layerIdx: k.idx, layerUid: k.layerUid, contextId: k.contextId, frame: k.frame, tree: model().build(layers.items, labels()) };
       repaint(false);
     }

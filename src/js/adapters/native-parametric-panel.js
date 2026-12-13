@@ -15,7 +15,9 @@
   // The baseline builders read an absent member with these defaults (ps.tl||0, ps.sweep!==undefined?ps.sweep:359.9, ps.pointCount||5 ...).
   var DEFAULTS = { tl: 0, tr: 0, br: 0, bl: 0, startAngle: 0, sweep: 359.9, innerRadius: 0, pointCount: 5, innerRatio: 0.5, cornerRadius: 0 };
   var chains = new WeakMap();
-  function notice(root, text) { if (typeof root.showToast === 'function') try { root.showToast(text); } catch (_) {} }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); English without a table or row.
+  function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(root, text, vars) { if (typeof root.showToast === 'function') try { root.showToast(say(root, text, vars)); } catch (_) {} }
   function vector(root) { var V = root.NemoNativeObjectVector; try { return V && typeof V.desktop === 'function' ? V.desktop(root) : null; } catch (_) { return null; } }
   // The one selected native path that carries a listed dynamic shape (null for anything else).
   function shape(root, path) {
@@ -61,7 +63,7 @@
     var result;
     try { result = await V.setParametric({ layerUid: t.layerUid, frame: t.frameScope.frame, strokeId: t.strokeId }, body, { origin: shown.pin }); } catch (_) { result = null; }
     if (!result || (result.status !== 'applied' && result.status !== 'noop')) {
-      notice(root, 'The shape could not be changed' + (result && result.status === 'stale' ? ': the document moved on.' : '.'));
+      notice(root, result && result.status === 'stale' ? 'The shape could not be changed: the document moved on.' : 'The shape could not be changed.');
       refresh(root); // the panel shows the stored values again
       return { status: result ? result.status : 'unavailable' };
     }

@@ -17,7 +17,9 @@
   var DEFAULTS = { bold: false, italic: false, underline: false, strike: false, letterSpacing: 0, wordSpacing: 0, lineHeightMult: 1.25, textCase: 'none', fixedWidth: null };
   var chains = new WeakMap(), caches = new WeakMap(), serial = 0;
   function t(root, key, fallback) { try { return root.SM && typeof root.SM.t === 'function' ? root.SM.t(key) || fallback : fallback; } catch (_) { return fallback; } }
-  function notice(root, text) { if (typeof root.showToast === 'function') try { root.showToast(text); } catch (_) {} }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); English without a table or row.
+  function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(root, text, vars) { if (typeof root.showToast === 'function') try { root.showToast(say(root, text, vars)); } catch (_) {} }
   function session(root) { var P = root.NemoNativeObjectProject; try { var s = P && typeof P.desktop === 'function' ? P.desktop(root) : null; return s && s.blocksLegacy() === true ? s : null; } catch (_) { return null; } }
   function writer(root) { var W = root.NemoNativeObjectTextLayout; try { return W && typeof W.desktop === 'function' ? W.desktop(root) : null; } catch (_) { return null; } }
   function reader(root, s) { var R = root.NemoNativeTextRead; return R && typeof R.create === 'function' && s ? R.create(s) : null; }

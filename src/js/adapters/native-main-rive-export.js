@@ -17,10 +17,12 @@
   var CONNECTING = 'Connexion à Rive Editor…';
   var UNREACHABLE = 'Impossible de joindre Rive Editor (MCP sur 127.0.0.1:9791). Ouvre Rive Editor avec le serveur MCP actif, puis réessaie. Détail: ';
   // A failure after the first editor call leaves whatever the editor already built.
-  var PARTIAL = ' (Rive Editor may hold a partial artboard.)';
+  var PARTIAL = '(Rive Editor may hold a partial artboard.)';
   var FAILED = 'Rive export failed';
   var RESULT_FIELDS = ['artboardId', 'artboardName', 'animationId', 'shapeCount', 'keyframeCount', 'cameraNested'];
 
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
+  function say(s, vars) { var v = s; try { var r = root && root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
   function refusal(error) { return { ok: false, unavailable: true, error: error }; }
   function cancelled(opts) { return !!(opts && opts.signal && opts.signal.aborted); }
   function message(error) { return error && error.message ? error.message : String(error); }
@@ -31,12 +33,12 @@
     async function run(opts) {
       var authority = ports.authority();
       if (!authority) return null;
-      if (!authority.isActive() || typeof authority.exportRive !== 'function') return refusal(UNAVAILABLE);
+      if (!authority.isActive() || typeof authority.exportRive !== 'function') return refusal(say(UNAVAILABLE));
       if (!ports.available()) return { ok: false, error: DESKTOP_ONLY };
       var range = ports.range(opts);
       if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) ||
           range.start < 0 || range.end < range.start) throw new Error('Native Rive export frame range is invalid');
-      if (range.end - range.start >= MAX_FRAMES) return refusal(TOO_LONG.replace('{n}', String(MAX_FRAMES)));
+      if (range.end - range.start >= MAX_FRAMES) return refusal(say(TOO_LONG, { n: String(MAX_FRAMES) }));
       if (cancelled(opts)) return { cancelled: true };
       var frames = [];
       for (var frame = range.start; frame <= range.end; frame++) frames.push(frame);
@@ -55,11 +57,11 @@
       if (receipt.status === 'cancelled') {
         // A cancel after the first editor call leaves the same partial artboard as a failure: say so.
         return receipt.externalEffectDisposition === 'indeterminate'
-          ? { cancelled: true, partial: true, note: PARTIAL } : { cancelled: true };
+          ? { cancelled: true, partial: true, note: ' ' + say(PARTIAL) } : { cancelled: true };
       }
       if (receipt.status !== 'succeeded') {
         var partial = receipt.externalEffectDisposition === 'indeterminate';
-        return { ok: false, error: (receipt.errorMessage || FAILED) + (partial ? PARTIAL : ''), partial: partial };
+        return { ok: false, error: (receipt.errorMessage || say(FAILED)) + (partial ? ' ' + say(PARTIAL) : ''), partial: partial };
       }
       var result = { ok: true };
       RESULT_FIELDS.forEach(function (key) { if (key in receipt.rive) result[key] = receipt.rive[key]; });

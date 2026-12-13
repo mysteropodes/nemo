@@ -119,7 +119,7 @@ test('a plugin calling a member with no native operation gets a typed unavailabl
   const d=desktop();d.ctx.SMPlugin.loadFiles(PACKAGE);
   const nemo=d.ctx.SMPlugin.hostApi('fixture',()=>d.ctx.SMScript.api());
   assert.throws(()=>nemo.addPivot('x'),e=>e.code==='unavailable'&&e.row==='sdk:nemo-script.addPivot'&&e.reason==='no-native-pivot');
-  assert.throws(()=>nemo.layer('A').blendMode,e=>e.code==='unavailable'&&e.reason==='no-native-blend-matte');
+  assert.throws(()=>nemo.layer('A').motionBlur,e=>e.code==='unavailable'&&e.reason==='no-native-motion-blur');
   await turn();
   assert.deepEqual(d.sent,[]);assert.deepEqual(d.legacy,[],'no fallback to the legacy builder');
   nemo.layer('B').name='Still works';await turn();

@@ -50,8 +50,8 @@ test('Layer.solo over the real session: the script reads the view set, and one t
 
 test('an unavailable row fails the run with a typed code and sends nothing already queued',async()=>{
   const h=boot({session:true});
-  const r=h.SMScript.run('nemo.layer(0).visible=false; nemo.layer(0).blendMode="add"');
-  assert.equal(r.ok,false);assert.equal(r.code,'unavailable');assert.match(r.error,/Layer\.blendMode is unavailable on a native document \(no-native-blend-matte\)/);
+  const r=h.SMScript.run('nemo.layer(0).visible=false; nemo.layer(0).motionBlur=true');
+  assert.equal(r.ok,false);assert.equal(r.code,'unavailable');assert.match(r.error,/Layer\.motionBlur is unavailable on a native document \(no-native-motion-blur\)/);
   assert.equal(r.committed,undefined);assert.deepEqual(h.calls,[]);
 });
 

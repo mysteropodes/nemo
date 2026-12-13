@@ -295,6 +295,7 @@
       "files": [
         "i18n-native-ui.js",
         "i18n-native-text.js",
+        "i18n-native-select.js",
         "i18n-native.js",
         "i18n-runtime.js"
       ],
@@ -2027,6 +2028,7 @@
       "dir": "src/js/application",
       "files": [
         "script-native-api.js",
+        "script-native-compositing.js",
         "script-native-drain.js",
         "script-native-groups.js",
         "script-native-open.js",
@@ -2038,6 +2040,7 @@
       "sizeProfile": "Domain/application",
       "publicApi": [
         "script-native-api.js",
+        "script-native-compositing.js",
         "script-native-drain.js",
         "script-native-groups.js",
         "script-native-open.js",
@@ -2249,6 +2252,18 @@
       "sizeProfile": "Domain kernel",
       "publicApi": [
         "expression-time.js"
+      ]
+    },
+    {
+      "id": "app.effect.defaults.domain",
+      "layer": "domain",
+      "dir": "src/js/domain/effects",
+      "files": [
+        "effect-defaults.js"
+      ],
+      "sizeProfile": "Domain kernel",
+      "publicApi": [
+        "effect-defaults.js"
       ]
     },
     {

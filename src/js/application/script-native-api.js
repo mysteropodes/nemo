@@ -6,7 +6,8 @@
  * afterwards, in order, through the ordinary UI's native entry points, so a script
  * reaches the same handler as the UI and never writes state.layers. A row that is not
  * bound here throws {code:'unavailable', row, reason} before any write is sent.
- * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt)
+ * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt, and the
+ * blend, matte and effect rows of script-native-compositing.js, which also documents the injected effects port)
  * join the same queue. A handle on a layer the run has not created yet carries a provisional id; the drain learns the id the
  * owner minted from the read model and resolves later steps through it. Every step re-checks the pin, calls one native entry
  * (script-native-writes.js) and counts only what the read model then shows; the first refusal stops the drain.
@@ -14,7 +15,7 @@
  * composition} (script-native-reads.js): values are detached, in frame units, from the pinned document and not from this script's own queued
  * writes; a read the pin cannot give throws a typed unavailable. Layer.strokes stays unavailable (the native reads carry no stroke colours).
  * Injected ports: info(), write.{visible,locked,shy}(index) -> Promise<boolean>, ops.{add,remove,duplicate,split,rename,
- * property,track,marker} -> Promise<{ok,applied,layerUid}> (a missing one makes its rows unavailable at the call),
+ * property,track,marker,compositing} -> Promise<{ok,applied,layerUid}> (a missing one makes its rows unavailable at the call),
  * goToFrame(frame), frame(), activeIndex(), selection() -> indices, toast(message), history.{depth() -> Promise<pin + undoDepth>, group(before, after)}.
  * A run is one undo group (I33): commit brackets the drain with history.depth() and hands both reads to history.group; undoGroup(fn) runs fn
  * inline. Once a run has committed or been discarded a late write throws {code:'refused'} instead of queuing for a drain that is over.
@@ -25,10 +26,10 @@
 (function (root, factory) {
   var cjs = typeof module === 'object' && module.exports;
   var api = factory(cjs ? require('./script-native-drain.js') : root.NemoScriptNativeDrain, cjs ? require('./script-native-reads.js') : root.NemoScriptNativeReads,
-    cjs ? require('./script-native-run.js') : root.NemoScriptNativeRun);
+    cjs ? require('./script-native-run.js') : root.NemoScriptNativeRun, cjs ? require('./script-native-compositing.js') : root.NemoScriptNativeCompositing);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoScriptNativeApi = api;
-}(typeof globalThis === 'object' ? globalThis : this, function (Drain, Reads, Run) {
+}(typeof globalThis === 'object' ? globalThis : this, function (Drain, Reads, Run, Compositing) {
   'use strict';
   var O = 'command.document.object.', Q = 'query.document.object';
   function op(read, write, bound) { var r = { kind: 'operation', bound: !!bound }; if (read) r.read = read; if (write) r.write = write; return r; }
@@ -43,6 +44,9 @@
   put(S, ['Layer.locked', 'Layer.shy'], op(Q, O + 'layer.policy.edit', true));
   put(S, ['Layer.name'], op(Q, O + 'layer.rename', true));
   put(S, ['Layer.color'], op(Q, O + 'layer.color.set', true));
+  // Blend, matte and the effect stack (script-native-compositing.js): read from the pinned rows, written as one compositing edit per step.
+  put(S, ['Layer.blendMode', 'Layer.matte', 'Layer.effects', 'Layer.addEffect', 'Effect.enabled', 'Effect.get', 'Effect.key', 'Effect.keys', 'Effect.params',
+    'Effect.remove', 'Effect.set', 'Effect.type'], op(Q, O + 'layer.compositing.edit', true));
   put(S, ['comp.setWorkArea', 'comp.trimToWorkArea'], op(null, O + 'project.settings.edit', true));
   put(S, ['isKeyframe'], op(Q + '.layer.timing', null, true));
   put(S, ['addLayer'], op(null, O + 'layer.create', true));
@@ -63,8 +67,7 @@
   put(S, ['undoGroup'], host('script run helper: the whole run is one undo group; fn runs inline and its value is returned', true));
   put(P, ['closeAll', 'openCount', 'setTitle'], host('plugin window management (SMPlugin); the iframe bridge reaches this same API through script-native-plugin.js', true));
   var reasons = {
-    'no-native-effects': ['Effect.enabled', 'Effect.get', 'Effect.key', 'Effect.keys', 'Effect.params', 'Effect.remove', 'Effect.set', 'Effect.type', 'Layer.addEffect', 'Layer.effects'],
-    'no-native-layer-markers': ['Layer.addMarker', 'Layer.markers'], 'no-native-blend-matte': ['Layer.blendMode', 'Layer.matte'],
+    'no-native-layer-markers': ['Layer.addMarker', 'Layer.markers'],
     'no-native-time-remap': ['Layer.enableTimeRemap', 'Layer.disableTimeRemap'],
     'no-native-expressions': ['Layer.expression', 'Layer.setExpression'], 'no-native-layer-range': ['Layer.inFrame', 'Layer.outFrame'],
     'no-native-key-lock': ['Layer.keyLock'], 'no-native-time-link': ['Layer.linkTime', 'Layer.timeLink', 'Layer.unlinkTime'],
@@ -80,7 +83,9 @@
   // A bound write row still needs its native entry (ports.ops[NEEDS]) to be present when the script calls it.
   var NEEDS = { addLayer: 'add', 'Layer.remove': 'remove', 'Layer.duplicate': 'duplicate', 'Layer.splitAt': 'split', 'Layer.name': 'rename',
     'Layer.color': 'color', 'comp.setWorkArea': 'workArea', 'comp.trimToWorkArea': 'trim',
-    'Layer.set': 'property', 'Layer.key': 'property', 'Layer.clearKeys': 'property', 'Layer.hold': 'track', 'markers.add': 'marker', 'markers.removeAt': 'marker' };
+    'Layer.set': 'property', 'Layer.key': 'property', 'Layer.clearKeys': 'property', 'Layer.hold': 'track', 'markers.add': 'marker', 'markers.removeAt': 'marker',
+    'Layer.blendMode': 'compositing', 'Layer.matte': 'compositing', 'Layer.addEffect': 'compositing', 'Effect.enabled': 'compositing', 'Effect.key': 'compositing',
+    'Effect.remove': 'compositing', 'Effect.set': 'compositing' };
   // A read row needs its port: ports.reads.property (get, keys), .cells (isKeyframe), .composition (markers, beats).
   var READS = { 'Layer.get': 'property', 'Layer.keys': 'property', isKeyframe: 'cells', 'comp.beat': 'composition', 'comp.beats': 'composition',
     'markers.list': 'composition', 'markers.next': 'composition', 'markers.prev': 'composition' };
@@ -96,24 +101,8 @@
   }
   function need(row) { var route = byRow[row]; if (!route || !route.bound) throw unavailable(row); return route; }
   function fail(message) { var e = new Error('nemo: ' + message); e.code = 'refused'; return e; }
-  // Every member a script can reach is declared; anything else throws rather than reading undefined.
-  var INERT = { then: 1, toJSON: 1, constructor: 1, valueOf: 1, toString: 1 };
-  function undeclared(label, key) {
-    var e = new Error('nemo: ' + label + String(key) + ' is not part of the native script API'); e.code = 'unavailable'; e.reason = 'undeclared'; return e;
-  }
-  function guard(target, label) {
-    if (typeof Proxy !== 'function') return target;
-    return new Proxy(target, {
-      get: function (t, key, receiver) {
-        if (typeof key === 'symbol' || key in t || INERT[key]) return Reflect.get(t, key, receiver);
-        throw undeclared(label, key);
-      },
-      set: function (t, key, value, receiver) {
-        if (typeof key === 'symbol' || key in t) return Reflect.set(t, key, value, receiver);
-        throw undeclared(label, key);
-      },
-    });
-  }
+  // Every member a script can reach is declared; anything else throws rather than reading undefined (script-native-run.js).
+  var guard = Run.guard;
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
 
   // One run: a pinned read model, a local model of the queued writes, and the queue. A structural write (add, duplicate,
@@ -296,6 +285,7 @@
       var row = S + 'Layer.keys'; need(row); prop(row, p);
       return pull(row, { kind: 'keys', uid: layerFor(row, this.layerUid, 'property').layerUid, prop: p });
     };
+    Compositing.install(Layer, { S: S, find: find, queue: queue, entry: entry, need: need, fail: fail, unavailable: unavailable, here: here, guard: guard, effects: ports.effects });
     ROUTES.forEach(function (r) {
       var m = /^sdk:nemo-script\.Layer\.(\w+)$/.exec(r.row);
       if (m && !Object.prototype.hasOwnProperty.call(Layer.prototype, m[1]))
@@ -351,6 +341,7 @@
         need(S + 'help');
         // Layer.name reads without an entry; every other write row is listed only while its native entry is present.
         return ROUTES.filter(function (r) { var n = r.row.slice(S.length); return r.bound && /^sdk:nemo-script\./.test(r.row) && (n === 'Layer.name' || !NEEDS[n] || typeof ops[NEEDS[n]] === 'function') &&
+          (n !== 'Layer.addEffect' || !!(ports.effects && typeof ports.effects.defaults === 'function')) &&
           (!READS[n] || typeof reads[READS[n]] === 'function'); })
           .map(function (r) { return r.row.replace(/^sdk:nemo-script\./, ''); });
       },
