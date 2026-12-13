@@ -32,7 +32,7 @@ function fixture(options={}){
 }
 test('all four retained dictionaries preserve exact bytes, key counts and fixed translations',()=>{
   const digest=crypto.createHash('sha256').update(dictionarySource()).digest('hex');
-  assert.equal(digest,'bf165ac234ef33fd8b144c7758dc2bd07447815a271a6ef22f24646f346539e3');
+  assert.equal(digest,'f92123b67784179522d4d5b88376f5ccc19f390fccb3dce3343219bba6ae9860');
   const data=dictionaries();assert.deepEqual(Object.keys(data),['en','fr','ja','es']);
   for(const [locale,title] of Object.entries({en:'Settings',fr:'Réglages',ja:'設定',es:'Ajustes'})){
     assert.equal(Object.keys(data[locale]).length,2217);assert.equal(data[locale].settingsTitle,title);

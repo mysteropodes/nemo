@@ -7076,7 +7076,7 @@ function renderSymbolTabs(){
   var bar=document.getElementById('symbol-tabs');if(!bar)return;
   if(window.NemoNativeComponentContext&&window.NemoNativeComponentContext.renderTabs(window,bar))return; // a native document: the tabs are the native workspace's
   bar.innerHTML='';
-  var scene=document.createElement('div');scene.className='sym-tab'+((state.activeSymbolId||state.activeMontageViewId)?'':' act');scene.textContent='Scene';
+  var scene=document.createElement('div');scene.className='sym-tab'+((state.activeSymbolId||state.activeMontageViewId)?'':' act');scene.textContent=SM.t('Scene');
   scene.addEventListener('click',function(){
     if(state.activeSymbolId)window.SM.exitToScene();
     else if(state.activeMontageViewId)window.SM.exitMontageView();
@@ -10755,8 +10755,8 @@ document.getElementById('canvas-fit-btn').addEventListener('click',function(e){
   // checkbox item type, so the ON state is a plain checkmark prefix, same
   // convention used elsewhere in this menu system.
   window.showContextMenu(r.left,r.top-98,[
-    {label:'Fit',action:function(){window.SM.fitCanvas();}},
-    {label:'Reset View (100%)',action:function(){window.SM.resetView();}},
+    {label:SM.t('Fit'),action:function(){window.SM.fitCanvas();}},
+    {label:SM.t('Reset View (100%)'),action:function(){window.SM.resetView();}},
     {sep:true},
     {label:(state.rulersOn?'✓ ':'')+(SM&&SM.t?SM.t('rulersMenuLabel'):'Rulers & Guides'),action:function(){
       if(window.SMRulers)SMRulers.toggleOn();

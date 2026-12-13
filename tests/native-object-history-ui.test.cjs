@@ -36,7 +36,7 @@ function harness(options) {
   sandbox.document = { readyState: 'complete', getElementById: (id) => (id === 'history-pop' ? pop : id === 'history-btn' ? new Node('button') : null),
     createElement: (tag) => new Node(tag), createTextNode: (text) => { const n = new Node('#text'); n._text = text; return n; }, addEventListener() {} };
   sandbox.state = { undoStack: [], undoLabels: [], redoStack: [], redoLabels: [], layers: [], activeLayerIdx: 0, currentFrame: 0 };
-  sandbox.SM = { t: (key) => (key === 'hsNoActionYet' ? 'Aucune action pour le moment' : key) };
+  sandbox.SM = options.SM || { t: (key) => (key === 'hsNoActionYet' ? 'Aucune action pour le moment' : key) };
   sandbox.showToast = () => {};
   for (const name of ['undo', 'redo']) Object.defineProperty(sandbox, name, { configurable: true, get() { legacy.push(name); throw new Error('legacy ' + name + ' reached'); } });
   sandbox.NemoNativeOpacityCutover = { blocksLegacy: () => true };
@@ -79,14 +79,14 @@ test('the open panel lists the entry labels, the current marker at the cursor, a
   const h = harness();
   await h.open();
   assert.ok(h.pop.classList.contains('open'));
-  assert.deepEqual(h.labels(), ['Draw', 'Property: Opacity', 'Rename Layer', 'État actuel', 'Insert Frame', 'Move Layer Range']);
+  assert.deepEqual(h.labels(), ['Draw', 'Property: Opacity', 'Rename Layer', 'Current state', 'Insert Frame', 'Move Layer Range']);
   assert.deepEqual(h.rows().map((r) => r.className), ['hist-item', 'hist-item', 'hist-item', 'hist-item current', 'hist-item future', 'hist-item future']);
-  assert.equal(h.pop.find('hist-header')[0].textContent, '6 étatsEffacer');
+  assert.equal(h.pop.find('hist-header')[0].textContent, '6 statesClear');
   assert.deepEqual(h.reads.map((r) => r.offset), [undefined], 'one read, the default window');
   assert.deepEqual(h.legacy, []);
 });
 
-test('Effacer is shown disabled with its reason and does nothing', async () => {
+test('Clear is shown disabled with its reason and does nothing', async () => {
   const h = harness();
   await h.open();
   const clear = h.pop.find('hist-header')[0].children.find((c) => c.className.includes('hist-clear'));
@@ -140,7 +140,7 @@ test('the panel follows the revision while open, and a closed panel reads nothin
   h.set(4, 0); h.bump();
   await h.tick();
   assert.equal(h.reads.length, 2);
-  assert.deepEqual(h.labels(), ['Draw', 'Property: Opacity', 'Rename Layer', 'Insert Frame', 'État actuel']);
+  assert.deepEqual(h.labels(), ['Draw', 'Property: Opacity', 'Rename Layer', 'Insert Frame', 'Current state']);
   h.pop.classList.remove('open');
   h.bump();
   await h.tick();
@@ -160,7 +160,7 @@ test('an answer that lands after the revision moved is dropped and the panel ask
   h.held.splice(0).forEach((resolve) => resolve());
   await h.flush();
   assert.equal(h.labels().length, 6, 'the current page: 5 done entries and the marker');
-  assert.equal(h.labels()[5], 'État actuel');
+  assert.equal(h.labels()[5], 'Current state');
 });
 
 test('an empty history says so, and a read failure is said in the panel, not as a legacy list', async () => {
@@ -181,12 +181,12 @@ test('a long history is paged: rows above and below the window move the window, 
   await h.open();
   const [first, ...rest] = h.pop.children.filter((c) => c.className.includes('hist-empty') || c.className.includes('hist-item'));
   assert.match(first.textContent, /^↑ 40/, 'the default window starts 20 entries before the cursor');
-  assert.equal(h.labels().filter((l) => l === 'État actuel').length, 1);
+  assert.equal(h.labels().filter((l) => l === 'Current state').length, 1);
   assert.equal(h.rows().length, 32 + 1, '32 entries plus the marker');
   assert.match(rest[rest.length - 1].textContent, /^↓ 28/);
   first.click(); await h.flush();
   assert.deepEqual(h.reads.map((r) => r.offset), [undefined, 8]);
-  assert.equal(h.labels().includes('État actuel'), false, 'cursor 60 is outside entries 8..40: no marker is invented');
+  assert.equal(h.labels().includes('Current state'), false, 'cursor 60 is outside entries 8..40: no marker is invented');
   h.pop.children.filter((c) => c.className.includes('hist-empty')).pop().click(); await h.flush();
   assert.equal(h.reads[2].offset, 40, 'the next window starts where this one ended');
 });
@@ -210,4 +210,38 @@ test('a jump from a page the project has left reloads the panel and sends nothin
   assert.ok(h.reads.length > before, 'the panel read the new state instead');
   h.rows()[0].click(); await h.flush();      // the fresh page jumps normally
   assert.deepEqual(h.jumps, [['undo', 3]]);
+});
+
+// The labels follow the UI language on both panels: the real runtime over the real tables (i18n.js + the native adapters).
+function realSM(lang) {
+  const Runtime = require('../src/js/adapters/i18n-runtime.js');
+  let tables = null; vm.runInNewContext(read('i18n.js'), { window: { NemoI18nRuntime: { install(_, I) { tables = I; } } }, document: {}, localStorage: {} });
+  const w = {}; for (const f of ['i18n-native.js', 'i18n-native-ui.js', 'i18n-native-text.js', 'i18n-native-select.js', 'i18n-native-labels.js']) vm.runInNewContext(read('adapters/' + f), { window: w });
+  const node = { style: {}, classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, addEventListener() {} };
+  const root = { state: { language: lang }, SM: {}, NemoI18nNative: w.NemoNativeI18nNative || w.NemoI18nNative };
+  Runtime.install({ root, document: { readyState: 'complete', querySelectorAll: () => [], getElementById: () => null, querySelector: () => null, documentElement: node, body: node, addEventListener() {} },
+    state: () => root.state, storage: () => ({ getItem: () => lang, setItem() {} }) }, tables);
+  return root.SM;
+}
+test('the native History panel header, Clear control and current marker are translated (English by default)', async () => {
+  const want = { en: ['6 states', 'Clear', 'Current state'], fr: ['6 états', 'Effacer', 'État actuel'], ja: ['6 件の状態', 'クリア', '現在の状態'], es: ['6 estados', 'Borrar', 'Estado actual'] };
+  for (const [lang, [count, clear, cur]] of Object.entries(want)) {
+    const h = harness({ SM: realSM(lang) }); await h.open();
+    assert.equal(h.pop.find('hist-header')[0].textContent, count + clear, lang);
+    assert.ok(h.labels().includes(cur), lang);
+  }
+  const one = harness({ SM: realSM('fr') }); one.set(0, 0); await one.open();
+  assert.equal(one.pop.find('hist-header')[0].textContent, '1 étatEffacer');
+  const en1 = harness({ SM: realSM('en') }); en1.set(0, 0); await en1.open();
+  assert.equal(en1.pop.find('hist-header')[0].textContent, '1 stateClear');
+});
+test('the legacy History panel (real history-panel.js) uses the same keys', async () => {
+  const h = harness({ SM: realSM('es'), noSession: true });
+  h.sandbox.state.undoStack = [1, 2]; h.sandbox.state.undoLabels = ['Draw', 'Draw']; h.sandbox.state.layers = [{ name: 'L' }];
+  h.sandbox.NemoNativeOpacityCutover = { blocksLegacy: () => false }; h.sandbox.n20AllowLegacyWrite = () => true;
+  h.sandbox.SM.t = ((t) => (k) => (k === 'hsClearSessionHistory' ? 'x' : t(k)))(h.sandbox.SM.t);
+  await h.open();
+  const hdr = h.pop.find('hist-header')[0];
+  assert.equal(hdr.textContent, '3 estadosBorrar');
+  assert.ok(h.labels().includes('Estado actual'), h.labels().join('|'));
 });

@@ -2,7 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const path=require('node:path'),ROOT=path.resolve(__dirname,'..');
 const UI=require('../src/js/adapters/settings-preferences-ui.js');
-// Frozen ordinary controls at protected8fe320f8; behavior oracle, not a native-success fixture.
+// Frozen ordinary controls at protected8fe320f8; behavior oracle, not a native-success fixture. The three role hints are the one deliberate
+// difference: the base wrote them in French in every language, the oracle now keys them on their English sentence through SM.t.
 const BASELINE_FRAGMENT=String.raw`function initSettingsTabs(){
   var bar=document.getElementById('settings-tabs');if(!bar)return;
   bar.querySelectorAll('.settings-tab').forEach(function(tab){
@@ -32,9 +33,9 @@ function initSettingsModal(){
   });
 }
 var ROLE_HINTS={
-  animator:'Édite ses propres traits. Éditer le trait d\'un autre profil crée une correction à Accepter/Rejeter.',
-  supervisor:'Édite n\'importe quel calque directement, sans créer de correction — autorité de révision.',
-  producer:'Lecture seule + commentaires. Les outils de dessin/édition sont désactivés.'
+  animator:'Edits its own strokes. Editing another profile\'s stroke creates a correction to Accept/Reject.',
+  supervisor:'Edits any layer directly without creating a correction — review authority.',
+  producer:'Read-only + comments. The drawing/editing tools are disabled.'
 };
 function syncProfileFields(){
   var nameEl=document.getElementById('profile-name'),colorEl=document.getElementById('profile-color'),wellEl=document.getElementById('profile-color-well'),roleEl=document.getElementById('profile-role'),hintEl=document.getElementById('profile-role-hint'),emailEl=document.getElementById('profile-email');
@@ -46,7 +47,7 @@ function syncProfileFields(){
   if(wellEl)wellEl.style.background=c;
   var role=state.userProfile.role||'animator';
   if(roleEl)roleEl.value=role;
-  if(hintEl)hintEl.textContent=ROLE_HINTS[role]||'';
+  if(hintEl)hintEl.textContent=ROLE_HINTS[role]?SM.t(ROLE_HINTS[role]):'';
 }
 function initProfileFields(){
   var nameEl=document.getElementById('profile-name'),colorEl=document.getElementById('profile-color'),roleEl=document.getElementById('profile-role'),emailEl=document.getElementById('profile-email');
@@ -70,7 +71,7 @@ function initProfileFields(){
     state.userProfile.role=this.value;
     saveUserProfile();
     var hintEl=document.getElementById('profile-role-hint');
-    if(hintEl)hintEl.textContent=ROLE_HINTS[this.value]||'';
+    if(hintEl)hintEl.textContent=ROLE_HINTS[this.value]?SM.t(ROLE_HINTS[this.value]):'';
     // Switching TO producer while mid-edit with a non-view tool active would
     // leave a blocked tool selected — force back to a safe one immediately,
     // same as the boot-time role check.

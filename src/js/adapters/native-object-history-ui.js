@@ -20,6 +20,7 @@
       return s && s.blocksLegacy() && s.isActive() && typeof s.readHistory === 'function' && typeof s.jumpHistory === 'function' ? s : null;
     } catch (_) { return null; }
   }
+  function countLabel(win, n) { const key = n === 1 ? '{n} state' : '{n} states'; return text(win, key, key).replace('{n}', n); }
   function text(win, key, fallback) {
     try { const value = win.SM && typeof win.SM.t === 'function' ? win.SM.t(key) : null; return typeof value === 'string' && value && value !== key ? value : fallback; } catch (_) { return fallback; }
   }
@@ -67,8 +68,8 @@
       clear(pop);
       const total = page.undoDepth + page.redoDepth;
       const header = el('div', 'hist-header');
-      header.appendChild(doc.createTextNode((total + 1) + ' états'));
-      const wipe = el('span', 'hist-clear disabled', 'Effacer');
+      header.appendChild(doc.createTextNode(countLabel(win, total + 1)));
+      const wipe = el('span', 'hist-clear disabled', text(win, 'Clear', 'Clear'));
       wipe.title = NO_CLEAR; wipe.setAttribute('aria-disabled', 'true');
       wipe.addEventListener('click', (e) => { e.stopPropagation(); });
       header.appendChild(wipe);
@@ -77,7 +78,7 @@
       if (page.offset > 0) pop.appendChild(more('↑ ' + page.offset + ' …', Math.max(0, page.offset - PAGE)));
       const end = page.offset + page.entries.length;
       let current = null;
-      const marker = () => { current = row('État actuel', 'current'); pop.appendChild(current); };
+      const marker = () => { current = row(text(win, 'Current state', 'Current state'), 'current'); pop.appendChild(current); };
       page.entries.forEach((entry) => {
         if (entry.index === page.undoDepth) marker();
         const item = row(entry.label, entry.index >= page.undoDepth ? 'future' : '');

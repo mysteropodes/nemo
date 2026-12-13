@@ -34,10 +34,11 @@ function initSettingsModal(){
   });
 }
 var ROLE_HINTS={
-  animator:'Édite ses propres traits. Éditer le trait d\'un autre profil crée une correction à Accepter/Rejeter.',
-  supervisor:'Édite n\'importe quel calque directement, sans créer de correction — autorité de révision.',
-  producer:'Lecture seule + commentaires. Les outils de dessin/édition sont désactivés.'
+  animator:'Edits its own strokes. Editing another profile\'s stroke creates a correction to Accept/Reject.',
+  supervisor:'Edits any layer directly without creating a correction — review authority.',
+  producer:'Read-only + comments. The drawing/editing tools are disabled.'
 };
+function roleHint(role){return ROLE_HINTS[role]?ports.translate(ROLE_HINTS[role]):'';}
 function syncProfileFields(){
   var nameEl=document.getElementById('profile-name'),colorEl=document.getElementById('profile-color'),wellEl=document.getElementById('profile-color-well'),roleEl=document.getElementById('profile-role'),hintEl=document.getElementById('profile-role-hint'),emailEl=document.getElementById('profile-email');
   if(!nameEl||!ports.readProfile())return;
@@ -48,7 +49,7 @@ function syncProfileFields(){
   if(wellEl)wellEl.style.background=c;
   var role=ports.readProfile().role||'animator';
   if(roleEl)roleEl.value=role;
-  if(hintEl)hintEl.textContent=ROLE_HINTS[role]||'';
+  if(hintEl)hintEl.textContent=roleHint(role);
 }
 function initProfileFields(){
   var nameEl=document.getElementById('profile-name'),colorEl=document.getElementById('profile-color'),roleEl=document.getElementById('profile-role'),emailEl=document.getElementById('profile-email');
@@ -72,7 +73,7 @@ function initProfileFields(){
     ports.setProfileField('role',this.value);
     ports.saveProfile();
     var hintEl=document.getElementById('profile-role-hint');
-    if(hintEl)hintEl.textContent=ROLE_HINTS[this.value]||'';
+    if(hintEl)hintEl.textContent=roleHint(this.value);
     // Switching TO producer while mid-edit with a non-view tool active would
     // leave a blocked tool selected — force back to a safe one immediately,
     // same as the boot-time role check.
