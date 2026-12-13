@@ -160,7 +160,7 @@ fn motion_target(document: &ObjectDocument, target: &PropertyHolderTarget, assum
         let own_three_d = uid == target.layer_uid() && (assume_three_d || layer.three_d.value() == Some(&true));
         // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
         let empty_ancestor = uid != target.layer_uid()
-            && super::params::empty_layer_motion_target(document, &current);
+            && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &current);
         if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d) {
             return false;
         }
