@@ -7,13 +7,11 @@ function exportTauriAvailable(){return typeof window.__TAURI__!=='undefined';}
 function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;return authority&&authority.blocksLegacy()?authority:null;}
 // CS4/#2343: native authority is never released to the legacy writer for an export. A format with no native exporter
 // refuses (typed); the SVG and Lottie (#2357) workflows reach their legacy branch only when no native authority is present.
-// A native-only refusal is its own SM.t key (rows in adapters/i18n-native-text.js); {format} and {size} are filled in here. Without a
-// table, or a row, it stays the English sentence.
+// A native-only refusal is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled here; English without a table or row.
 function exportNativeSay(sentence,vars){
   var out=sentence;
   try{var v=typeof SM!=='undefined'&&SM&&typeof SM.t==='function'?SM.t(sentence):null;if(typeof v==='string'&&v)out=v;}catch(_){out=sentence;}
-  Object.keys(vars||{}).forEach(function(k){out=out.split('{'+k+'}').join(vars[k]);});
-  return out;
+  return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);
 }
 function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:exportNativeSay('{format} export is not available for native projects yet.',{format:format})}:null;}
 // #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
