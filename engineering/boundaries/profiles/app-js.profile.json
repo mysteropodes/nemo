@@ -2989,6 +2989,7 @@
         "native-shape-tree-ui.js",
         "native-new-return-pin.js",
         "native-selection-delete.js",
+        "native-ghost-select.js",
         "native-layer-list-presenter.js",
         "native-object-ui.js",
         "native-layer-range-desktop.js",

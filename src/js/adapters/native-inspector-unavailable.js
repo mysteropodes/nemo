@@ -14,11 +14,9 @@
   'use strict';
   function row(reason, what, kind, notice) { return Object.freeze({ reason: reason, kind: kind || 'control', notice: notice || (what + ' not available on this project yet.') }); }
   var PROPAGATE = row('propagate-across-frames', 'Propagating a fill across frames is');
-  var GHOST = row('multi-frame-ghost-selection', 'Selecting the content of several keyframes at once is');
   var STROKE_GRADIENT = row('stroke-gradient-along-path', 'A gradient along a stroke is');
   var TABLE = Object.freeze({
     'btn-fill-propagate': PROPAGATE,
-    'btn-ghost-select': GHOST,
     'p-strokegrad-along': STROKE_GRADIENT,
     'p-strokegrad-from': STROKE_GRADIENT,
     'p-strokegrad-from-c': STROKE_GRADIENT,

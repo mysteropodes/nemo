@@ -5470,6 +5470,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-ghost-select.js",
+      "moduleId": "app.native.object.ui.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2632,
+          "scriptOrdinal": 283
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-component-frame-edit.js",
       "moduleId": "app.native.component.context.adapter",
       "executionClass": "document-classic",
