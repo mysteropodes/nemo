@@ -4763,7 +4763,7 @@
     },
     {
       "path": "src/js/adapters/native-motion-graph-model.js",
-      "moduleId": "app.native.motion-graph-model.adapter",
+      "moduleId": "app.native.motion-graph.adapter",
       "executionClass": "document-classic",
       "loadSites": [
         {
