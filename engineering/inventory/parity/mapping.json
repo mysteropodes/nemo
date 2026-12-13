@@ -156,8 +156,7 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op",
-      "primaryOwner": 2234
+      "note": "combine op"
     },
     "dom:#btn-combine-flatten": {
       "tasks": [
@@ -165,8 +164,7 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine flatten native geometry",
-      "primaryOwner": 2234
+      "note": "combine flatten native geometry"
     },
     "dom:#btn-combine-intersect": {
       "tasks": [
@@ -174,16 +172,14 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op",
-      "primaryOwner": 2234
+      "note": "combine op"
     },
     "dom:#btn-combine-remove": {
       "tasks": [
         "G24"
       ],
       "confidence": "medium",
-      "note": "remove from combine group",
-      "primaryOwner": 2234
+      "note": "remove from combine group"
     },
     "dom:#btn-combine-subtract": {
       "tasks": [
@@ -191,8 +187,7 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op",
-      "primaryOwner": 2234
+      "note": "combine op"
     },
     "dom:#btn-combine-unite": {
       "tasks": [
@@ -200,16 +195,14 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op",
-      "primaryOwner": 2234
+      "note": "combine op"
     },
     "dom:#btn-comp": {
       "tasks": [
         "I17"
       ],
       "confidence": "high",
-      "note": "convert layer to component",
-      "primaryOwner": 2258
+      "note": "convert layer to component"
     },
     "dom:#btn-comp-detach": {
       "tasks": [
@@ -439,8 +432,7 @@
         "D08"
       ],
       "confidence": "high",
-      "note": "Kitsu panel open",
-      "primaryOwner": 2256
+      "note": "Kitsu panel open"
     },
     "dom:#btn-kitsu-publish": {
       "tasks": [
@@ -669,8 +661,7 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion",
-      "primaryOwner": 2372
+      "note": "Point type conversion"
     },
     "dom:#btn-pt-smooth": {
       "tasks": [
@@ -678,8 +669,7 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion",
-      "primaryOwner": 2372
+      "note": "Point type conversion"
     },
     "dom:#btn-pt-symmetric": {
       "tasks": [
@@ -687,8 +677,7 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion",
-      "primaryOwner": 2372
+      "note": "Point type conversion"
     },
     "dom:#btn-ref-import": {
       "tasks": [
@@ -1460,8 +1449,7 @@
         "G31"
       ],
       "confidence": "medium",
-      "note": "Footage panel",
-      "primaryOwner": 2256
+      "note": "Footage panel"
     },
     "dom:#footage-kind": {
       "tasks": [
@@ -1504,8 +1492,7 @@
         "D09"
       ],
       "confidence": "medium",
-      "note": "history panel undo/redo",
-      "primaryOwner": 2256
+      "note": "history panel undo/redo"
     },
     "dom:#history-close": {
       "tasks": [
@@ -1702,8 +1689,7 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project fps setting",
-      "primaryOwner": 2086
+      "note": "new project fps setting"
     },
     "dom:#np-h": {
       "tasks": [
@@ -1720,8 +1706,7 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project name",
-      "primaryOwner": 2086
+      "note": "new project name"
     },
     "dom:#np-preset": {
       "tasks": [
@@ -1729,8 +1714,7 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project preset",
-      "primaryOwner": 2086
+      "note": "new project preset"
     },
     "dom:#np-w": {
       "tasks": [
@@ -3076,8 +3060,7 @@
         "U06"
       ],
       "confidence": "medium",
-      "note": "Swap colors / flip selection",
-      "primaryOwner": 2372
+      "note": "Swap colors / flip selection"
     },
     "dom:#topbar-comment-btn": {
       "tasks": [
@@ -3253,8 +3236,7 @@
         "G25"
       ],
       "confidence": "medium",
-      "note": "timeline/view zoom scrub",
-      "primaryOwner": 2371
+      "note": "timeline/view zoom scrub"
     },
     "dom:align-toolbar>button[data-align=bottom]": {
       "tasks": [
@@ -3835,8 +3817,7 @@
         "U06"
       ],
       "confidence": "medium",
-      "note": "Color pick to native color command",
-      "primaryOwner": 2372
+      "note": "Color pick to native color command"
     },
     "dom:tools-panel>button[data-tool=fill]": {
       "tasks": [
@@ -5121,8 +5102,7 @@
         "D27"
       ],
       "confidence": "low",
-      "note": "cut at playhead",
-      "primaryOwner": 2234
+      "note": "cut at playhead"
     },
     "menu:motion.js:renderLayerListMotion:ctxexprcontrolsellipsis": {
       "tasks": [
@@ -5176,8 +5156,7 @@
         "F07"
       ],
       "confidence": "medium",
-      "note": "folder membership",
-      "primaryOwner": 2234
+      "note": "folder membership"
     },
     "menu:motion.js:renderLayerListMotion:ctxsplitintolayers": {
       "tasks": [
@@ -5450,8 +5429,7 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Flatten/combine geometry",
-      "primaryOwner": 2234
+      "note": "Flatten/combine geometry"
     },
     "menu:select-bridge.js:onContext:arriere-plan": {
       "tasks": [
@@ -5493,8 +5471,7 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Flatten/combine geometry",
-      "primaryOwner": 2234
+      "note": "Flatten/combine geometry"
     },
     "menu:select-bridge.js:onContext:convertir-le-trait-en-remplissage-fill": {
       "tasks": [
@@ -5926,8 +5903,7 @@
         "I17"
       ],
       "confidence": "high",
-      "note": "layer-list context menu",
-      "primaryOwner": 2258
+      "note": "layer-list context menu"
     },
     "menu:timeline.js:renderLayerList:ctxcutatplayhead": {
       "tasks": [
@@ -6085,8 +6061,7 @@
         "F07"
       ],
       "confidence": "low",
-      "note": "insert layer/null/folder/effect/guide: layer kinds first (review fix)",
-      "primaryOwner": 2083
+      "note": "insert layer/null/folder/effect/guide: layer kinds first (review fix)"
     },
     "menu:timeline.js:renderLayerList:ctxmenulfs": {
       "tasks": [
@@ -6286,8 +6261,7 @@
         "I24"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu",
-      "primaryOwner": 2248
+      "note": "frame-grid/timeline menu"
     },
     "menu:timeline.js:top:ctxcut": {
       "tasks": [
@@ -7101,8 +7075,7 @@
         "F07"
       ],
       "confidence": "high",
-      "note": "command shortcut",
-      "primaryOwner": 2234
+      "note": "command shortcut"
     },
     "shortcut:cmdResetView": {
       "tasks": [
@@ -7159,8 +7132,7 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Color pick to native color command",
-      "primaryOwner": 2372
+      "note": "Tool shortcut: Color pick to native color command"
     },
     "shortcut:fill": {
       "tasks": [
@@ -7262,8 +7234,7 @@
         "G24"
       ],
       "confidence": "low",
-      "note": "read-only shortcut",
-      "primaryOwner": 2234
+      "note": "read-only shortcut"
     },
     "shortcut:readonly:shortcutRoNudgeKeys": {
       "tasks": [
@@ -7295,8 +7266,7 @@
         "F08"
       ],
       "confidence": "high",
-      "note": "read-only shortcut",
-      "primaryOwner": 2234
+      "note": "read-only shortcut"
     },
     "shortcut:readonly:shortcutRoStepFrame": {
       "tasks": [
@@ -7321,8 +7291,7 @@
         "D08"
       ],
       "confidence": "high",
-      "note": "read-only shortcut",
-      "primaryOwner": 2256
+      "note": "read-only shortcut"
     },
     "shortcut:readonly:shortcutRoWorkArea": {
       "tasks": [
@@ -7413,8 +7382,7 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Onion toggle",
-      "primaryOwner": 2372
+      "note": "Tool shortcut: Onion toggle"
     },
     "shortcut:zoom": {
       "tasks": [

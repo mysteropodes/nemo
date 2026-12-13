@@ -21,8 +21,8 @@
     },
     "primaryOwner": {
       "sole": 298,
-      "explicit": 522,
-      "undecided": 46,
+      "explicit": 490,
+      "undecided": 78,
       "n/a": 37
     },
     "evidence": {
@@ -471,8 +471,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-combine-flatten",
@@ -496,8 +496,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-combine-intersect",
@@ -521,8 +521,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-combine-remove",
@@ -543,8 +543,8 @@
         2208,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-combine-subtract",
@@ -568,8 +568,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-combine-unite",
@@ -593,8 +593,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-comp",
@@ -614,8 +614,8 @@
         2176,
         2258
       ],
-      "primaryOwner": 2258,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-comp-detach",
@@ -1214,8 +1214,8 @@
         2256,
         2381
       ],
-      "primaryOwner": 2256,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-kitsu-publish",
@@ -1793,8 +1793,8 @@
         2356,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-pt-smooth",
@@ -1814,8 +1814,8 @@
         2356,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-pt-symmetric",
@@ -1835,8 +1835,8 @@
         2356,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#btn-ref-import",
@@ -3800,8 +3800,8 @@
         2256,
         2359
       ],
-      "primaryOwner": 2256,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#footage-kind",
@@ -3917,8 +3917,8 @@
         2256,
         2381
       ],
-      "primaryOwner": 2256,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#history-close",
@@ -4428,8 +4428,8 @@
         2086,
         2272
       ],
-      "primaryOwner": 2086,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#np-h",
@@ -4470,8 +4470,8 @@
         2086,
         2272
       ],
-      "primaryOwner": 2086,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#np-preset",
@@ -4491,8 +4491,8 @@
         2086,
         2272
       ],
-      "primaryOwner": 2086,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#np-w",
@@ -8071,8 +8071,8 @@
         2370,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:#topbar-comment-btn",
@@ -8538,8 +8538,8 @@
         2371,
         2373
       ],
-      "primaryOwner": 2371,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:align-toolbar>button[data-align=bottom]",
@@ -10066,8 +10066,8 @@
         2370,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "dom:tools-panel>button[data-tool=fill]",
@@ -13206,8 +13206,8 @@
         2234,
         2246
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:motion.js:renderLayerListMotion:ctxexprcontrolsellipsis",
@@ -13353,8 +13353,8 @@
         2169,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:motion.js:renderLayerListMotion:ctxsplitintolayers",
@@ -14049,8 +14049,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:select-bridge.js:onContext:arriere-plan",
@@ -14159,8 +14159,8 @@
         2222,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:select-bridge.js:onContext:convertir-le-trait-en-remplissage-fill",
@@ -15284,8 +15284,8 @@
         2176,
         2258
       ],
-      "primaryOwner": 2258,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:timeline.js:renderLayerList:ctxcutatplayhead",
@@ -15705,8 +15705,8 @@
         2169,
         2234
       ],
-      "primaryOwner": 2083,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "menu:timeline.js:renderLayerList:ctxmenulfs",
@@ -16246,8 +16246,8 @@
         2248,
         2355
       ],
-      "primaryOwner": 2248,
-      "primaryOwnerBasis": "explicit",
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided",
       "evidence": [
         {
           "family": "frames",
@@ -18465,8 +18465,8 @@
         2169,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:cmdResetView",
@@ -18618,8 +18618,8 @@
         2370,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:fill",
@@ -18904,8 +18904,8 @@
         2208,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:readonly:shortcutRoNudgeKeys",
@@ -18987,8 +18987,8 @@
         2210,
         2234
       ],
-      "primaryOwner": 2234,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:readonly:shortcutRoStepFrame",
@@ -19049,8 +19049,8 @@
         2256,
         2381
       ],
-      "primaryOwner": 2256,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:readonly:shortcutRoWorkArea",
@@ -19285,8 +19285,8 @@
         2370,
         2372
       ],
-      "primaryOwner": 2372,
-      "primaryOwnerBasis": "explicit"
+      "primaryOwner": null,
+      "primaryOwnerBasis": "undecided"
     },
     {
       "id": "shortcut:zoom",

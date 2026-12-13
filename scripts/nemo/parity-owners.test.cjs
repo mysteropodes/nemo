@@ -34,7 +34,7 @@ test('presenter outcome beats task coverage', () => {
   assert.deepStrictEqual([r.owner, r.rule, r.tie], [20, 'presenter', true]);
 });
 
-test('most tasks, then scope naming the surface, then handler module, then consumer title', () => {
+test('most tasks, then scope naming the surface, then handler module; a title alone never decides', () => {
   const base = { X1: [{ issue: 10, state: 'open' }, { issue: 12, state: 'open' }], X3: [{ issue: 10, state: 'open' }] };
   let w = world({ contributors: [10, 12], tasks: ['X1', 'X3'], owners: base });
   assert.deepStrictEqual([one(w).placed[0].owner, one(w).placed[0].rule], [10, 'most-tasks']);
@@ -49,13 +49,13 @@ test('most tasks, then scope naming the surface, then handler module, then consu
   w.scope = { 10: { title: 't', surfaces: [], files: ['timeline.js'] } };
   assert.deepStrictEqual([one(w).placed[0].owner, one(w).placed[0].rule], [10, 'scope-module']);
   w.scope = { 12: { title: 'Thin JS adapters for the thing', surfaces: [], files: [] }, 10: { title: 'Kernel', surfaces: [], files: [] } };
-  assert.deepStrictEqual([one(w).placed[0].owner, one(w).placed[0].rule], [12, 'consumer-title']);
+  assert.strictEqual(one(w).unplaced.length, 1, 'a title alone never decides');
 });
 
 test('a rule that would keep nobody or everybody is skipped, not applied', () => {
   const tied = { X1: [{ issue: 10, state: 'open' }], X3: [{ issue: 12, state: 'open' }] };
   const w = world({ contributors: [10, 12], tasks: ['X1', 'X3'], owners: tied });
-  w.scope = { 10: { title: 'adapters', surfaces: [], files: [] }, 12: { title: 'adapters', surfaces: [], files: [] } };
+  w.scope = { 10: { title: 'adapters', surfaces: ['dom:#btn-x'], files: [] }, 12: { title: 'adapters', surfaces: ['dom:#btn-x'], files: [] } };
   assert.strictEqual(one(w).unplaced.length, 1);
 });
 

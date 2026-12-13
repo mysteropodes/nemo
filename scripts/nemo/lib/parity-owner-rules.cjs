@@ -16,11 +16,11 @@
 //   most-tasks     the candidate declaring the most of the surface's own tasks
 //   scope-surface  the candidate whose issue text names this very surface (id)
 //   scope-module   the candidate whose issue text names the surface's handler source file
-//   consumer-title the candidate whose title says it is the consumer exit (adapter/presenter/caller)
+// A title containing 'adapter' or 'presenter' was tried as a last rule and dropped: it put a kernel-less
+// Figma import adapter on a layer-menu surface. What these rules cannot separate stays unassigned.
 // Order is fixed; changing it changes the result, so tests pin it.
 
-const RULES = ['open-sole', 'presenter', 'most-tasks', 'scope-surface', 'scope-module', 'consumer-title'];
-const CONSUMER_TITLE = /\b(adapters?|consumer exit|consumer join|presenters?|callers?)\b/i;
+const RULES = ['open-sole', 'presenter', 'most-tasks', 'scope-surface', 'scope-module'];
 const PRESENTER_OUTCOME = /^B\d/;
 
 function handlerFile(row) {
@@ -49,7 +49,6 @@ function assignOne(surface, ctx) {
     ['most-tasks', (p) => { const mx = Math.max(...p.map((i) => cov[i])); return p.filter((i) => cov[i] === mx); }],
     ['scope-surface', (p) => p.filter((i) => (scope(i).surfaces || []).includes(surface.id))],
     ['scope-module', (p) => (file ? p.filter((i) => (scope(i).files || []).includes(file)) : [])],
-    ['consumer-title', (p) => p.filter((i) => CONSUMER_TITLE.test(scope(i).title || ''))],
   ];
   let rule = pool.length === 1 ? 'open-sole' : null;
   for (const [name, keep] of steps) {
@@ -80,4 +79,4 @@ function assign({ matrix, owners, tasks, baseline, scope, mapping }) {
   return { placed, unplaced };
 }
 
-module.exports = { RULES, CONSUMER_TITLE, assign, assignOne, handlerFile };
+module.exports = { RULES, assign, assignOne, handlerFile };
