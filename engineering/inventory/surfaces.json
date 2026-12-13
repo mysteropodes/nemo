@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "c21237a41194aeb8d87d684db5c14bafe0c30bc4",
-  "describe": "c21237a41-dirty"
+  "head": "7ce426e2798ed05c99e9bccb06081d2c490b4402",
+  "describe": "7ce426e27"
  },
- "inputsDigest": "9adccd1843a8fd45f69569ff962e5a39132261938d6094b9cc42d184117f081a",
+ "inputsDigest": "04dbcf13aa82fd191da6e5e696cbb07b514dfbba901bf6e5831d298838d60985",
  "states": [
   "inventoried",
   "characterized",
@@ -146,7 +146,7 @@
   },
   "SMEffectKeys": {
    "file": "src/js/effects-panel.js",
-   "line": 479,
+   "line": 453,
    "members": 4
   },
   "SMEngineBridge": {
@@ -9622,7 +9622,7 @@
    "capability": "+ Add Effect…",
    "area": "effects-masks",
    "handler": [
-    "src/js/effects-panel.js:877 init()"
+    "src/js/effects-panel.js:853 init()"
    ],
    "events": [
     "click"
@@ -14266,7 +14266,7 @@
    "capability": "path fx add",
    "area": "effects-masks",
    "handler": [
-    "src/js/effects-panel.js:857 renderPathFxList()"
+    "src/js/effects-panel.js:833 renderPathFxList()"
    ],
    "events": [
     "change"
@@ -23436,7 +23436,7 @@
    "capability": "+ New custom shader…",
    "area": "effects-masks",
    "handler": [
-    "src/js/effects-panel.js:378 openCustom()"
+    "src/js/effects-panel.js:352 openCustom()"
    ],
    "events": [
     "click"
@@ -23450,7 +23450,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/effects-panel.js:378",
+   "source": "src/js/effects-panel.js:352",
    "meta": {
     "i18n": null,
     "functionsVisited": 21
@@ -33564,7 +33564,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 429
+    "functionsVisited": 430
    },
    "fixtures": [
     "media",
@@ -33653,7 +33653,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:239",
    "meta": {
-    "functionsVisited": 137
+    "functionsVisited": 140
    },
    "fixtures": [
     "media",
@@ -33876,7 +33876,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:235",
    "meta": {
-    "functionsVisited": 3
+    "functionsVisited": 6
    },
    "fixtures": [
     "media",
