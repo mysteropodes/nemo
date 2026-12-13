@@ -13,7 +13,7 @@ function exportNativeSay(sentence,vars){
   try{var v=typeof SM!=='undefined'&&SM&&typeof SM.t==='function'?SM.t(sentence):null;if(typeof v==='string'&&v)out=v;}catch(_){out=sentence;}
   return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);
 }
-function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:exportNativeSay('{format} export is not available for native projects yet.',{format:format})}:null;}
+function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:exportNativeSay('{format} export is not available for native projects yet.',{format:exportNativeSay(format)})}:null;}
 // #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
 function exportNativeRive(){return window.NemoNativeMainRiveExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange});}
 // #2375: a native project's raster sequence/video frames come only from the native PNG route (desktop), which honours
@@ -21,7 +21,7 @@ function exportNativeRive(){return window.NemoNativeMainRiveExport.create({autho
 function exportNativeRasterRefusal(format,scale,alpha){
   var native=exportNativeOpacity();if(!native)return null;
   var why=!exportTauriAvailable()?{sentence:'{format} export of a native project is only available in the Nemo desktop app.'}:exportNativeScaleRefusal(native,scale,alpha);
-  return why?{ok:false,unavailable:true,error:exportNativeSay(why.sentence,Object.assign({format:format},why.vars))}:null;
+  return why?{ok:false,unavailable:true,error:exportNativeSay(why.sentence,Object.assign({format:exportNativeSay(format)},why.vars))}:null;
 }
 function exportNativeScaleRefusal(native,scale,alpha){
   if(!(typeof scale==='number'&&isFinite(scale)&&scale>0))return {sentence:'{format} export of a native project needs a finite scale above 0.'};
