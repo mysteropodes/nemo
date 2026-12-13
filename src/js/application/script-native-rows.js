@@ -101,7 +101,9 @@
       exprs[key] = { code: text, enabled: on };
       return this;
     };
-    // The layer's stored markers ({frame, name, color}); a native marker carries no colour, so color is null.
+    // The layer's markers ({frame, name, color}) as the range read gives them: in frame order, only those inside the composition, names
+    // cut at 32 characters, and no colour (the document stores one, the range read does not expose it), so color is null. A list the
+    // read may have cut short is refused (read-markers-truncated) rather than returned shortened.
     Layer.prototype.markers = function () {
       var row = S + 'Layer.markers'; ctx.need(row);
       var real = ctx.layerFor(row, this.layerUid, 'range').layerUid;
@@ -152,7 +154,8 @@
       var used = {}, n = 1;
       layers.forEach(function (l) { used[l.name] = true; });
       while (used['Layer ' + n]) n += 1;
-      var label = name !== undefined && name !== null && name !== '' ? String(name) : 'Null ' + n;
+      // Any falsy name keeps the default, as the baseline's `if (name)` did (addPivot(0) is "Null N", not "0").
+      var label = name ? String(name) : 'Null ' + n;
       try { op.check({ name: label, children: children, frame: frame }); }
       catch (e) { throw fail('a Null layer cannot be created natively with this name or this many selected layers (' + String(e && e.message || e) + ')'); }
       var id = ctx.provisional();

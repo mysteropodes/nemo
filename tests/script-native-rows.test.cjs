@@ -190,12 +190,32 @@ test('without the session writer or the request validator setExpression is unava
   assert.ok(Api.createRun(owner().ports).nemo.help().includes('Layer.setExpression'));
 });
 
-test('markers reads the layer\'s stored markers from the range read; a native marker has no colour', async () => {
+test('markers reads the layer\'s stored markers from the range read, which does not expose their colour', async () => {
   const o = owner();
   const { value } = await script(o, '[nemo.layer("A").markers(), nemo.layer("B").markers(), nemo.markers.list === undefined]');
   assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: null }, { frame: 7, name: '', color: null }], [], false]);
   typed(() => Api.createRun(o.ports).nemo.layer('A').markers(), 'Layer.markers', 'not-prefetched');
   typed(() => Api.createRun(o.ports).nemo.layer('A').addMarker(4, 'x'), 'Layer.addMarker', 'no-native-layer-marker-write');
+});
+
+test('markers refuses a list the range read may have cut at its 1024-byte budget, rather than returning it shortened', async () => {
+  // The engine's within_budget (object_layer_range_snapshot.rs): entries in frame order while their JSON (+1 byte each) fits 1024 bytes.
+  const cut = (list) => { let bytes = 0; return list.filter((m) => (bytes += JSON.stringify(m).length + 1) <= 1024); };
+  const many = Array.from({ length: 60 }, (_, i) => ({ frame: i, name: 'marker number ' + i }));
+  const o = owner();
+  o.hidden.markers.a = cut(many);
+  assert.ok(o.hidden.markers.a.length < 60, 'the fixture list is really cut');
+  const r = await Api.execute(o.ports, 'nemo.layer("A").markers()');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'unavailable'); assert.match(r.error, /read-markers-truncated/);
+  const o2 = owner();
+  o2.hidden.markers.a = cut(many.slice(0, 15));
+  assert.equal(o2.hidden.markers.a.length, 15, 'fifteen short markers fit');
+  assert.equal((await script(o2, 'nemo.layer("A").markers().length')).value, 15, 'a list with room for any further entry is complete');
+  const o3 = owner();
+  o3.hidden.markers.a = cut(many.slice(0, 24));
+  assert.equal(o3.hidden.markers.a.length, 24, 'not cut, but too close to the budget to tell');
+  assert.match((await Api.execute(o3.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/, 'a list the read cannot prove complete is refused');
 });
 
 test('addPivot is ONE layer.kind.create kind null that adopts the selection at the playhead and is then selected', async () => {
@@ -216,11 +236,13 @@ test('addPivot is ONE layer.kind.create kind null that adopts the selection at t
 test('addPivot refuses a name the kind contract refuses, at the call, and is unavailable without its entry', () => {
   const o = owner(), run = Api.createRun(o.ports);
   refused(() => run.nemo.addPivot('n'.repeat(300)), /a Null layer cannot be created natively/);
-  assert.equal(run.nemo.layerCount, 3, 'nothing was added locally');
+  assert.equal(run.nemo.addPivot(0).name, 'Null 2', 'a falsy name keeps the default, as the baseline\'s if (name) did');
+  assert.equal(run.nemo.addPivot(false).name, 'Null 2', 'the default counts free "Layer N" names only, as the baseline nextLayerName did');
+  assert.equal(run.nemo.layerCount, 5, 'the refused one added nothing locally');
   o.setFrame(-1);
   refused(() => run.nemo.addPivot('x'), /before the composition/);
   typed(() => Api.createRun(owner({ noRig: true }).ports).nemo.addPivot('x'), 'addPivot', 'native-entry-absent');
-  return run.commit().then((c) => assert.deepEqual(c, { ok: true, applied: 0, pending: 0 }));
+  return run.commit().then((c) => assert.deepEqual(c, { ok: true, applied: 4, pending: 0 }, 'the two accepted Nulls and their selection'));
 });
 
 test('select and setLayers are the row click, drained in order after the layer they name exists; setLayers keeps the first, as the baseline', async () => {
