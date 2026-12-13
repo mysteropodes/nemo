@@ -19,12 +19,12 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "124e196e5b4e233ec1292b581df606c2f4ed61c6",
+    "candidateCommit": "a41a1744c9d24359c81ff2cd83a573b4aa569175",
     "sourceRootTree": "0cda7a56dbf791e6913f863a4ad6703ea0f3a7dc",
     "applicationTree": {
       "path": "src/js",
       "gitTree": "a0739fb909a571400b7d66a8ea462cf504b17d8b",
-      "lastChangedCommit": "124e196e5b4e233ec1292b581df606c2f4ed61c6"
+      "lastChangedCommit": "a41a1744c9d24359c81ff2cd83a573b4aa569175"
     },
     "bootstrap": {
       "path": "src/index.html",
@@ -43,7 +43,7 @@
         "gitBlob": "7d37db90a9fd29bd858b453b965c0c7549f0d009",
         "sha256": "69d986928dad927a16720c87e067c952ba206485bacaa54903f609a1594013b8",
         "moduleCount": 307,
-        "basedOnCommit": "124e196e5b4e233ec1292b581df606c2f4ed61c6"
+        "basedOnCommit": "a41a1744c9d24359c81ff2cd83a573b4aa569175"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -125,7 +125,7 @@
     "externalClassicTags": 446,
     "externalModuleTags": 2,
     "inlineClassicTags": 1,
-    "retainedClassicTags": 440,
+    "retainedClassicTags": 442,
     "retainedModuleTags": 2,
     "classicTagsUnderSrcJsIncludingVendors": 445,
     "inlineScripts": [
@@ -2070,6 +2070,18 @@
           "path": "src/index.html",
           "line": 2352,
           "scriptOrdinal": 45
+        }
+      ]
+    },
+    {
+      "path": "src/js/domain/effects/effect-defaults.js",
+      "moduleId": "app.effect.defaults.domain",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2548,
+          "scriptOrdinal": 203
         }
       ]
     },
@@ -6406,6 +6418,18 @@
           "path": "src/index.html",
           "line": 2580,
           "scriptOrdinal": 235
+        }
+      ]
+    },
+    {
+      "path": "src/js/application/script-native-compositing.js",
+      "moduleId": "app.script.native.api",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2770,
+          "scriptOrdinal": 416
         }
       ]
     },
