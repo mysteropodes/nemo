@@ -45,7 +45,11 @@ pub(super) fn chain(
         };
         let layer = &packet.source_layers()[index];
         // A 3D ancestor contributes its 2D Motion like any other (baseline `computeMotionMat`).
-        if !common_layer_motion_target(packet.snapshot().document(), &target) {
+        // An empty drawing ancestor contributes only its Motion, as a Null does (render_vector_eval_params.rs).
+        let document = packet.snapshot().document();
+        if !common_layer_motion_target(document, &target)
+            && !crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &target)
+        {
             return Err("ordinary vector parent has no complete native content consumer");
         }
         let values = packet
@@ -79,10 +83,15 @@ pub(super) fn chain(
                 Some(base) => base,
                 None => {
                     let vectors = rest(packet, index, poses)?;
-                    let bounds = layer_bounds(&vectors)
-                        .map_err(|_| "ordinary parent cubic bounds are unavailable")?
-                        .ok_or("ordinary parent has no retained geometry pivot")?;
-                    [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.]
+                    if vectors.is_empty() {
+                        // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
+                        [0., 0.]
+                    } else {
+                        let bounds = layer_bounds(&vectors)
+                            .map_err(|_| "ordinary parent cubic bounds are unavailable")?
+                            .ok_or("ordinary parent has no retained geometry pivot")?;
+                        [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.]
+                    }
                 }
             };
             let pivot = [base[0] + mat.ax, base[1] + mat.ay];

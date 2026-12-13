@@ -150,6 +150,20 @@ pub(crate) fn null_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
+    motion_only_layer(document, target, true)
+}
+
+/// A drawing layer with nothing on it (no record, item, component instance or duplicator in any frame) may supply an
+/// ancestor pose like a Null: the baseline `legacyParentChainMats` composes its Motion around its empty Paper bounds, so a
+/// layer parented to a freshly added layer keeps rendering. Same unsupported-context checks as the Null; never a paint item.
+pub(crate) fn empty_layer_motion_target(
+    document: &ObjectDocument,
+    target: &PropertyHolderTarget,
+) -> bool {
+    motion_only_layer(document, target, false)
+}
+
+fn motion_only_layer(document: &ObjectDocument, target: &PropertyHolderTarget, null: bool) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
         || target.stroke_id().is_some()
@@ -163,7 +177,15 @@ pub(crate) fn null_layer_motion_target(
     else {
         return false;
     };
-    layer.is_null_layer()
+    let kind = if null {
+        layer.is_null_layer()
+    } else {
+        !layer.is_null_layer()
+            && !layer.is_folder_layer()
+            && !layer.is_guide_layer()
+            && document.component_set().is_none_or(|set| set.instance(target.context_id(), target.layer_uid()).is_none())
+    };
+    kind
         && !layer.is_effect_layer()
         && layer.widget.value().is_none()
         && layer.groups.value().is_none()

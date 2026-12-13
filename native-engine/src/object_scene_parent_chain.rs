@@ -309,6 +309,20 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
+    /// No record and no item of `layer` is held at this packet's frame (an empty drawing ancestor).
+    fn empty_at_frame(&self, layer: usize) -> bool {
+        let uid = self.packet.source_layers()[layer].layer_uid();
+        let document = self.packet.snapshot().document();
+        !document
+            .objects()
+            .iter()
+            .any(|r| r.target().layer_uid() == uid && self.matches(layer, r.target()))
+            && document.item_records().is_none_or(|items| {
+                !items
+                    .targets()
+                    .any(|t| t.layer_uid() == uid && self.matches(layer, t))
+            })
+    }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.
         // Legacy closed-cubic records use the existing strict contour admission.
@@ -432,11 +446,15 @@ impl SceneParentChains {
                 {
                     Some(base) => base,
                     None => {
-                        let rect = own
+                        match own
                             .filter(|_| index == layer)
                             .or_else(|| self.bounds.get(&index).copied())
-                            .ok_or(ChainUnavailable::MissingGeometry)?;
-                        [rect.center().x, rect.center().y]
+                        {
+                            Some(rect) => [rect.center().x, rect.center().y],
+                            // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
+                            None if index != layer && self.empty_at_frame(index) => [0.0, 0.0],
+                            None => return Err(ChainUnavailable::MissingGeometry),
+                        }
                     }
                 };
                 let pivot = [base[0] + mat.ax, base[1] + mat.ay];

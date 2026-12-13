@@ -407,3 +407,39 @@ test('the rows with no native route keep their typed refusal', () => {
   typed(() => a.expression('position'), 'Layer.expression', 'no-native-expressions');
   typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-time-remap');
 });
+
+// Installed-build report (60c8de00): a script adds a layer and parents the drawing layer to it. The drawing must stay (no write
+// other than the create and the ONE parent edit reaches the owner, the parent reads back), and the run is one undo step that the
+// real undo-group bookkeeping (script-native-groups.js) turns into one owner undo of both entries, then one redo.
+test('addLayer then parent to the new layer: content untouched, parent read back, one undo step and one redo for the whole run', async () => {
+  const Groups = require('../src/js/application/script-native-groups.js');
+  const o = owner(), groups = Groups.create(), seen = [plain(o.pin)];
+  o.root.NemoScriptNativeGroups = { shared: groups };
+  o.root.NemoNativeDrawingAddController = { add: async () => { // the timeline "+" result: one new drawing layer appended last
+    o.edit((ls) => ls.push({ layerUid: 'n1', name: 'Layer 1', visible: true })); o.sent.push({ payload: { command: 'object.layer.create' } });
+    return { status: 'created-selected', layerUid: 'n1' };
+  } };
+  const info = o.session.info;
+  o.session.info = () => { const p = info(); if (p.contentRevision !== seen[seen.length - 1].contentRevision) seen.push(plain(p)); return p; };
+  const ports = Run.portsOf(o.root);
+  const r = await Api.execute(ports, "var p = nemo.addLayer(); var d = nemo.layer('A'); d.parent = p; return [d.parent.name, nemo.layers().map(function (l) { return l.name; })];");
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.value, ['Layer 1', ['A', 'B', 'C', 'F', 'Layer 1']], 'the script reads its parent back; the new layer is appended, the order kept');
+  assert.deepEqual(await r.committed, { ok: true, applied: 2, pending: 0 });
+  assert.deepEqual(o.payloads(), [{ command: 'object.layer.create' },
+    { command: 'object.layer.parent.set', contextId: 'scene-root', layerUid: 'a', parentLayerUid: 'n1', frame: 2 }], 'nothing else reaches the owner');
+  assert.deepEqual(o.pin.layers.map((l) => [l.layerUid, l.parentLayerUid || null]), [['a', 'n1'], ['b', 'a'], ['c', null], ['f', null], ['n1', null]]);
+  assert.equal(Api.createRun(o.ports).nemo.layer('A').parent.name, 'Layer 1', 'a later run reads the stored parent');
+  // The UI undo at the run's end revision moves the run's two entries as ONE restore; the redo moves them back.
+  const at = (p) => ({ instanceId: p.instanceId, documentId: p.documentId, lifecycleGeneration: p.lifecycleGeneration, contentRevision: p.contentRevision });
+  const move = (action, steps) => { const target = action === 'undo' ? seen[seen.length - 1 - steps] : seen[seen.length - 1];
+    const before = at(o.pin); o.pin = Object.assign(plain(target), { contentRevision: o.pin.contentRevision + 1, documentSnapshotId: 'm' + (o.pin.contentRevision + 1) });
+    assert.equal(groups.moved(action, before, at(o.pin), steps), true); };
+  const done = plain(o.pin.layers);
+  assert.equal(groups.plan('undo', at(o.pin)), 2, 'one undo step for the whole run');
+  move('undo', 2);
+  assert.deepEqual(o.pin.layers, seen[0].layers, 'the undo restores the document as it was before the run');
+  assert.equal(groups.plan('redo', at(o.pin)), 2, 'one redo step');
+  move('redo', 2);
+  assert.deepEqual(o.pin.layers, done, 'the redo restores the run');
+});
