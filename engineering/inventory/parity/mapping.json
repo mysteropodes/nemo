@@ -22,7 +22,8 @@
         "U23"
       ],
       "confidence": "medium",
-      "note": "Media library tab"
+      "note": "Media library tab",
+      "primaryOwner": 2256
     },
     "dom:#assets-tab-presets": {
       "tasks": [
@@ -36,7 +37,8 @@
         "G32"
       ],
       "confidence": "high",
-      "note": "audio import"
+      "note": "audio import",
+      "primaryOwner": 2359
     },
     "dom:#btn-al": {
       "tasks": [
@@ -44,7 +46,8 @@
         "U10"
       ],
       "confidence": "high",
-      "note": "new layer command"
+      "note": "new layer command",
+      "primaryOwner": 2234
     },
     "dom:#btn-alphabg": {
       "tasks": [
@@ -58,7 +61,8 @@
         "G32"
       ],
       "confidence": "high",
-      "note": "audio import"
+      "note": "audio import",
+      "primaryOwner": 2359
     },
     "dom:#btn-bake-cache": {
       "tasks": [
@@ -66,7 +70,8 @@
         "D24"
       ],
       "confidence": "medium",
-      "note": "playback bake cache"
+      "note": "playback bake cache",
+      "primaryOwner": 2375
     },
     "dom:#btn-bool-exclude": {
       "tasks": [
@@ -74,7 +79,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "boolean op button"
+      "note": "boolean op button",
+      "primaryOwner": 2372
     },
     "dom:#btn-bool-intersect": {
       "tasks": [
@@ -82,7 +88,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "boolean op button"
+      "note": "boolean op button",
+      "primaryOwner": 2372
     },
     "dom:#btn-bool-subtract": {
       "tasks": [
@@ -90,7 +97,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "boolean op button"
+      "note": "boolean op button",
+      "primaryOwner": 2372
     },
     "dom:#btn-bool-unite": {
       "tasks": [
@@ -98,7 +106,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "boolean op button"
+      "note": "boolean op button",
+      "primaryOwner": 2372
     },
     "dom:#btn-bpm": {
       "tasks": [
@@ -112,7 +121,8 @@
         "D25"
       ],
       "confidence": "high",
-      "note": "camera key add"
+      "note": "camera key add",
+      "primaryOwner": 2095
     },
     "dom:#btn-cam-ease-edit": {
       "tasks": [
@@ -120,14 +130,16 @@
         "D12"
       ],
       "confidence": "medium",
-      "note": "camera key easing curve"
+      "note": "camera key easing curve",
+      "primaryOwner": 2095
     },
     "dom:#btn-camera": {
       "tasks": [
         "D25"
       ],
       "confidence": "high",
-      "note": "camera layer"
+      "note": "camera layer",
+      "primaryOwner": 2095
     },
     "dom:#btn-clip": {
       "tasks": [
@@ -135,7 +147,8 @@
         "F04"
       ],
       "confidence": "low",
-      "note": "clip-to-canvas view/project setting"
+      "note": "clip-to-canvas view/project setting",
+      "primaryOwner": 2373
     },
     "dom:#btn-combine-exclude": {
       "tasks": [
@@ -143,7 +156,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op"
+      "note": "combine op",
+      "primaryOwner": 2234
     },
     "dom:#btn-combine-flatten": {
       "tasks": [
@@ -151,7 +165,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine flatten native geometry"
+      "note": "combine flatten native geometry",
+      "primaryOwner": 2234
     },
     "dom:#btn-combine-intersect": {
       "tasks": [
@@ -159,14 +174,16 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op"
+      "note": "combine op",
+      "primaryOwner": 2234
     },
     "dom:#btn-combine-remove": {
       "tasks": [
         "G24"
       ],
       "confidence": "medium",
-      "note": "remove from combine group"
+      "note": "remove from combine group",
+      "primaryOwner": 2234
     },
     "dom:#btn-combine-subtract": {
       "tasks": [
@@ -174,7 +191,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op"
+      "note": "combine op",
+      "primaryOwner": 2234
     },
     "dom:#btn-combine-unite": {
       "tasks": [
@@ -182,14 +200,16 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "combine op"
+      "note": "combine op",
+      "primaryOwner": 2234
     },
     "dom:#btn-comp": {
       "tasks": [
         "I17"
       ],
       "confidence": "high",
-      "note": "convert layer to component"
+      "note": "convert layer to component",
+      "primaryOwner": 2258
     },
     "dom:#btn-comp-detach": {
       "tasks": [
@@ -197,7 +217,8 @@
         "I18"
       ],
       "confidence": "medium",
-      "note": "Bake component into layer"
+      "note": "Bake component into layer",
+      "primaryOwner": 2256
     },
     "dom:#btn-comp-enter": {
       "tasks": [
@@ -205,7 +226,8 @@
         "I20"
       ],
       "confidence": "medium",
-      "note": "Enter component context"
+      "note": "Enter component context",
+      "primaryOwner": 2256
     },
     "dom:#btn-comp-preview": {
       "tasks": [
@@ -213,21 +235,24 @@
         "U23"
       ],
       "confidence": "medium",
-      "note": "Component preview window"
+      "note": "Component preview window",
+      "primaryOwner": 2256
     },
     "dom:#btn-convert-media": {
       "tasks": [
         "G28"
       ],
       "confidence": "high",
-      "note": "bulk embed/link conversion"
+      "note": "bulk embed/link conversion",
+      "primaryOwner": 2359
     },
     "dom:#btn-cycle": {
       "tasks": [
         "F12"
       ],
       "confidence": "medium",
-      "note": "repeat selected frame range"
+      "note": "repeat selected frame range",
+      "primaryOwner": 2248
     },
     "dom:#btn-dims-lock": {
       "tasks": [
@@ -235,7 +260,8 @@
         "G22"
       ],
       "confidence": "medium",
-      "note": "Shape size/proportion controls"
+      "note": "Shape size/proportion controls",
+      "primaryOwner": 2372
     },
     "dom:#btn-dl": {
       "tasks": [
@@ -243,7 +269,8 @@
         "U10"
       ],
       "confidence": "high",
-      "note": "delete active layer"
+      "note": "delete active layer",
+      "primaryOwner": 2234
     },
     "dom:#btn-dup-add-effector": {
       "tasks": [
@@ -251,7 +278,8 @@
         "I07"
       ],
       "confidence": "high",
-      "note": "add effector"
+      "note": "add effector",
+      "primaryOwner": 2256
     },
     "dom:#btn-dup-edit-source": {
       "tasks": [
@@ -259,7 +287,8 @@
         "I10"
       ],
       "confidence": "medium",
-      "note": "Duplicator setup command"
+      "note": "Duplicator setup command",
+      "primaryOwner": 2256
     },
     "dom:#btn-dup-reseed": {
       "tasks": [
@@ -267,7 +296,8 @@
         "I10"
       ],
       "confidence": "medium",
-      "note": "Duplicator setup command"
+      "note": "Duplicator setup command",
+      "primaryOwner": 2256
     },
     "dom:#btn-dupl": {
       "tasks": [
@@ -275,7 +305,8 @@
         "U10"
       ],
       "confidence": "high",
-      "note": "duplicate active layer"
+      "note": "duplicate active layer",
+      "primaryOwner": 2234
     },
     "dom:#btn-edit-pcurve": {
       "tasks": [
@@ -304,7 +335,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "transport go-first"
+      "note": "transport go-first",
+      "primaryOwner": 2371
     },
     "dom:#btn-fill-propagate": {
       "tasks": [
@@ -312,7 +344,8 @@
         "U15"
       ],
       "confidence": "medium",
-      "note": "Fill propagate to frames"
+      "note": "Fill propagate to frames",
+      "primaryOwner": 2372
     },
     "dom:#btn-fit": {
       "tasks": [
@@ -328,7 +361,8 @@
         "G28"
       ],
       "confidence": "medium",
-      "note": "footage replace source"
+      "note": "footage replace source",
+      "primaryOwner": 2256
     },
     "dom:#btn-ghost-all": {
       "tasks": [
@@ -336,7 +370,8 @@
         "U20"
       ],
       "confidence": "high",
-      "note": "ghost all keyframes"
+      "note": "ghost all keyframes",
+      "primaryOwner": 2372
     },
     "dom:#btn-ghost-select": {
       "tasks": [
@@ -344,7 +379,8 @@
         "U17"
       ],
       "confidence": "medium",
-      "note": "select ghost keyframe contents"
+      "note": "select ghost keyframe contents",
+      "primaryOwner": 2372
     },
     "dom:#btn-grad-add-stop": {
       "tasks": [
@@ -352,7 +388,8 @@
         "G04"
       ],
       "confidence": "medium",
-      "note": "Gradient fill control"
+      "note": "Gradient fill control",
+      "primaryOwner": 2372
     },
     "dom:#btn-history": {
       "tasks": [
@@ -368,7 +405,8 @@
         "G40"
       ],
       "confidence": "medium",
-      "note": "mesh reset command"
+      "note": "mesh reset command",
+      "primaryOwner": 2255
     },
     "dom:#btn-import-img": {
       "tasks": [
@@ -376,14 +414,16 @@
         "G29"
       ],
       "confidence": "medium",
-      "note": "image import"
+      "note": "image import",
+      "primaryOwner": 2240
     },
     "dom:#btn-import-psd": {
       "tasks": [
         "G36"
       ],
       "confidence": "high",
-      "note": "PSD import"
+      "note": "PSD import",
+      "primaryOwner": 2196
     },
     "dom:#btn-import-video": {
       "tasks": [
@@ -391,14 +431,16 @@
         "G31"
       ],
       "confidence": "high",
-      "note": "video import"
+      "note": "video import",
+      "primaryOwner": 2359
     },
     "dom:#btn-kitsu-open": {
       "tasks": [
         "D08"
       ],
       "confidence": "high",
-      "note": "Kitsu panel open"
+      "note": "Kitsu panel open",
+      "primaryOwner": 2256
     },
     "dom:#btn-kitsu-publish": {
       "tasks": [
@@ -413,7 +455,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "transport go-last"
+      "note": "transport go-last",
+      "primaryOwner": 2371
     },
     "dom:#btn-lip-apply": {
       "tasks": [
@@ -421,7 +464,8 @@
         "I42"
       ],
       "confidence": "high",
-      "note": "Lip-sync panel"
+      "note": "Lip-sync panel",
+      "primaryOwner": 2256
     },
     "dom:#btn-loop": {
       "tasks": [
@@ -429,7 +473,8 @@
         "U13"
       ],
       "confidence": "medium",
-      "note": "loop playback work area"
+      "note": "loop playback work area",
+      "primaryOwner": 2371
     },
     "dom:#btn-mask-unset": {
       "tasks": [
@@ -458,7 +503,8 @@
         "G27"
       ],
       "confidence": "medium",
-      "note": "library image import"
+      "note": "library image import",
+      "primaryOwner": 2240
     },
     "dom:#btn-media-import-video": {
       "tasks": [
@@ -466,21 +512,24 @@
         "G30"
       ],
       "confidence": "medium",
-      "note": "library video import"
+      "note": "library video import",
+      "primaryOwner": 2359
     },
     "dom:#btn-media-mode-embedded": {
       "tasks": [
         "G28"
       ],
       "confidence": "high",
-      "note": "embedded/linked mode"
+      "note": "embedded/linked mode",
+      "primaryOwner": 2359
     },
     "dom:#btn-media-mode-linked": {
       "tasks": [
         "G28"
       ],
       "confidence": "high",
-      "note": "embedded/linked mode"
+      "note": "embedded/linked mode",
+      "primaryOwner": 2359
     },
     "dom:#btn-mgraph": {
       "tasks": [
@@ -488,7 +537,8 @@
         "D40"
       ],
       "confidence": "medium",
-      "note": "graph editor toggle"
+      "note": "graph editor toggle",
+      "primaryOwner": 2525
     },
     "dom:#btn-mp-new-tab": {
       "tasks": [
@@ -510,7 +560,8 @@
         "D04"
       ],
       "confidence": "medium",
-      "note": "new project"
+      "note": "new project",
+      "primaryOwner": 2014
     },
     "dom:#btn-nf": {
       "tasks": [
@@ -518,7 +569,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "transport next frame"
+      "note": "transport next frame",
+      "primaryOwner": 2371
     },
     "dom:#btn-open": {
       "tasks": [
@@ -541,7 +593,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion skin toggle"
+      "note": "onion skin toggle",
+      "primaryOwner": 2372
     },
     "dom:#btn-os-outline": {
       "tasks": [
@@ -549,7 +602,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion outlines"
+      "note": "onion outlines",
+      "primaryOwner": 2372
     },
     "dom:#btn-palette-add-fill": {
       "tasks": [
@@ -597,7 +651,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "transport prev frame"
+      "note": "transport prev frame",
+      "primaryOwner": 2371
     },
     "dom:#btn-play": {
       "tasks": [
@@ -605,7 +660,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "play/stop"
+      "note": "play/stop",
+      "primaryOwner": 2371
     },
     "dom:#btn-pt-corner": {
       "tasks": [
@@ -613,7 +669,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-pt-smooth": {
       "tasks": [
@@ -621,7 +678,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-pt-symmetric": {
       "tasks": [
@@ -629,7 +687,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-ref-import": {
       "tasks": [
@@ -672,21 +731,24 @@
         "U29"
       ],
       "confidence": "low",
-      "note": "team review view filter"
+      "note": "team review view filter",
+      "primaryOwner": 2373
     },
     "dom:#btn-rig-auto-assign": {
       "tasks": [
         "I13"
       ],
       "confidence": "high",
-      "note": "rig auto-bind"
+      "note": "rig auto-bind",
+      "primaryOwner": 2255
     },
     "dom:#btn-rig-commit": {
       "tasks": [
         "I13"
       ],
       "confidence": "high",
-      "note": "rig commit pose"
+      "note": "rig commit pose",
+      "primaryOwner": 2255
     },
     "dom:#btn-rig-mode-assign": {
       "tasks": [
@@ -694,7 +756,8 @@
         "I11"
       ],
       "confidence": "medium",
-      "note": "rig editing mode"
+      "note": "rig editing mode",
+      "primaryOwner": 2255
     },
     "dom:#btn-rig-mode-draw": {
       "tasks": [
@@ -702,7 +765,8 @@
         "I11"
       ],
       "confidence": "medium",
-      "note": "rig editing mode"
+      "note": "rig editing mode",
+      "primaryOwner": 2255
     },
     "dom:#btn-rig-mode-move": {
       "tasks": [
@@ -710,14 +774,16 @@
         "I11"
       ],
       "confidence": "medium",
-      "note": "rig editing mode"
+      "note": "rig editing mode",
+      "primaryOwner": 2255
     },
     "dom:#btn-rig-reset": {
       "tasks": [
         "I13"
       ],
       "confidence": "high",
-      "note": "rig reset"
+      "note": "rig reset",
+      "primaryOwner": 2255
     },
     "dom:#btn-rulers": {
       "tasks": [
@@ -725,7 +791,8 @@
         "F05"
       ],
       "confidence": "medium",
-      "note": "rulers/guides aid"
+      "note": "rulers/guides aid",
+      "primaryOwner": 2373
     },
     "dom:#btn-safety": {
       "tasks": [
@@ -761,7 +828,8 @@
         "U31"
       ],
       "confidence": "low",
-      "note": "shadow guide view aid"
+      "note": "shadow guide view aid",
+      "primaryOwner": 2373
     },
     "dom:#btn-shy": {
       "tasks": [
@@ -776,7 +844,8 @@
         "G22"
       ],
       "confidence": "medium",
-      "note": "Shape size/proportion controls"
+      "note": "Shape size/proportion controls",
+      "primaryOwner": 2372
     },
     "dom:#btn-text-animate": {
       "tasks": [
@@ -784,7 +853,8 @@
         "D28"
       ],
       "confidence": "medium",
-      "note": "Text character actions"
+      "note": "Text character actions",
+      "primaryOwner": 2267
     },
     "dom:#btn-text-split-chars": {
       "tasks": [
@@ -792,7 +862,8 @@
         "D28"
       ],
       "confidence": "medium",
-      "note": "Text character actions"
+      "note": "Text character actions",
+      "primaryOwner": 2267
     },
     "dom:#btn-toolbar-customize": {
       "tasks": [
@@ -843,7 +914,8 @@
         "U19"
       ],
       "confidence": "high",
-      "note": "generate tween"
+      "note": "generate tween",
+      "primaryOwner": 2372
     },
     "dom:#btn-tw-reassign": {
       "tasks": [
@@ -858,7 +930,8 @@
         "D22"
       ],
       "confidence": "medium",
-      "note": "tween easing curves display"
+      "note": "tween easing curves display",
+      "primaryOwner": 2372
     },
     "dom:#color-fill": {
       "tasks": [
@@ -889,7 +962,8 @@
         "G47"
       ],
       "confidence": "high",
-      "note": "feedback form field"
+      "note": "feedback form field",
+      "primaryOwner": 2381
     },
     "dom:#comment-fb-email": {
       "tasks": [
@@ -897,7 +971,8 @@
         "G47"
       ],
       "confidence": "high",
-      "note": "feedback form field"
+      "note": "feedback form field",
+      "primaryOwner": 2381
     },
     "dom:#comment-fb-name": {
       "tasks": [
@@ -905,7 +980,8 @@
         "G47"
       ],
       "confidence": "high",
-      "note": "feedback form field"
+      "note": "feedback form field",
+      "primaryOwner": 2381
     },
     "dom:#comment-record": {
       "tasks": [
@@ -934,7 +1010,8 @@
         "G47"
       ],
       "confidence": "high",
-      "note": "feedback form field"
+      "note": "feedback form field",
+      "primaryOwner": 2381
     },
     "dom:#comment-shot-input": {
       "tasks": [
@@ -956,7 +1033,8 @@
         "I15"
       ],
       "confidence": "high",
-      "note": "Component playback mode/timing"
+      "note": "Component playback mode/timing",
+      "primaryOwner": 2256
     },
     "dom:#comp-playmode": {
       "tasks": [
@@ -964,7 +1042,8 @@
         "I15"
       ],
       "confidence": "high",
-      "note": "Component playback mode/timing"
+      "note": "Component playback mode/timing",
+      "primaryOwner": 2256
     },
     "dom:#comp-singleframe": {
       "tasks": [
@@ -972,7 +1051,8 @@
         "U23"
       ],
       "confidence": "high",
-      "note": "component single-frame mode"
+      "note": "component single-frame mode",
+      "primaryOwner": 2256
     },
     "dom:#comp-speed": {
       "tasks": [
@@ -980,7 +1060,8 @@
         "I15"
       ],
       "confidence": "high",
-      "note": "Component playback mode/timing"
+      "note": "Component playback mode/timing",
+      "primaryOwner": 2256
     },
     "dom:#curve-save-preset": {
       "tasks": [
@@ -988,7 +1069,8 @@
         "D12"
       ],
       "confidence": "low",
-      "note": "easing curve preset save"
+      "note": "easing curve preset save",
+      "primaryOwner": 2376
     },
     "dom:#dup-anim-direction": {
       "tasks": [
@@ -996,7 +1078,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-anim-enabled": {
       "tasks": [
@@ -1004,7 +1087,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-anim-offset": {
       "tasks": [
@@ -1012,7 +1096,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-cols": {
       "tasks": [
@@ -1020,7 +1105,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-count": {
       "tasks": [
@@ -1028,7 +1114,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-mode": {
       "tasks": [
@@ -1036,7 +1123,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-path-align": {
       "tasks": [
@@ -1044,7 +1132,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-path-layer": {
       "tasks": [
@@ -1052,7 +1141,8 @@
         "U24"
       ],
       "confidence": "high",
-      "note": "duplicator path layer"
+      "note": "duplicator path layer",
+      "primaryOwner": 2256
     },
     "dom:#dup-radial-orient": {
       "tasks": [
@@ -1060,7 +1150,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-radius": {
       "tasks": [
@@ -1068,7 +1159,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-rand-hue": {
       "tasks": [
@@ -1076,7 +1168,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-rand-op": {
       "tasks": [
@@ -1084,7 +1177,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-rand-pos": {
       "tasks": [
@@ -1092,7 +1186,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-rand-rot": {
       "tasks": [
@@ -1100,7 +1195,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-rand-scale": {
       "tasks": [
@@ -1108,7 +1204,8 @@
         "I09"
       ],
       "confidence": "medium",
-      "note": "Duplicator effector/animation channel"
+      "note": "Duplicator effector/animation channel",
+      "primaryOwner": 2256
     },
     "dom:#dup-rows": {
       "tasks": [
@@ -1116,7 +1213,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-seed": {
       "tasks": [
@@ -1124,7 +1222,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-source-add": {
       "tasks": [
@@ -1132,7 +1231,8 @@
         "I10"
       ],
       "confidence": "medium",
-      "note": "Duplicator setup command"
+      "note": "Duplicator setup command",
+      "primaryOwner": 2256
     },
     "dom:#dup-spacingx": {
       "tasks": [
@@ -1140,7 +1240,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-spacingy": {
       "tasks": [
@@ -1148,7 +1249,8 @@
         "I08"
       ],
       "confidence": "high",
-      "note": "Duplicator placement parameter"
+      "note": "Duplicator placement parameter",
+      "primaryOwner": 2256
     },
     "dom:#dup-startangle": {
       "tasks": [
@@ -1156,7 +1258,8 @@
         "U24"
       ],
       "confidence": "high",
-      "note": "duplicator start angle"
+      "note": "duplicator start angle",
+      "primaryOwner": 2256
     },
     "dom:#exp-alpha": {
       "tasks": [
@@ -1164,7 +1267,8 @@
         "G42"
       ],
       "confidence": "medium",
-      "note": "Export modal option"
+      "note": "Export modal option",
+      "primaryOwner": 2375
     },
     "dom:#exp-cancel": {
       "tasks": [
@@ -1179,7 +1283,8 @@
         "G42"
       ],
       "confidence": "high",
-      "note": "export format"
+      "note": "export format",
+      "primaryOwner": 2375
     },
     "dom:#exp-h": {
       "tasks": [
@@ -1187,7 +1292,8 @@
         "G42"
       ],
       "confidence": "medium",
-      "note": "Export modal option"
+      "note": "Export modal option",
+      "primaryOwner": 2375
     },
     "dom:#exp-include-shadow": {
       "tasks": [
@@ -1195,7 +1301,8 @@
         "G42"
       ],
       "confidence": "medium",
-      "note": "Export modal option"
+      "note": "Export modal option",
+      "primaryOwner": 2375
     },
     "dom:#exp-range": {
       "tasks": [
@@ -1203,7 +1310,8 @@
         "G42"
       ],
       "confidence": "high",
-      "note": "export range"
+      "note": "export range",
+      "primaryOwner": 2375
     },
     "dom:#exp-run": {
       "tasks": [
@@ -1211,7 +1319,8 @@
         "G42"
       ],
       "confidence": "high",
-      "note": "run export"
+      "note": "run export",
+      "primaryOwner": 2375
     },
     "dom:#exp-scale": {
       "tasks": [
@@ -1219,7 +1328,8 @@
         "G42"
       ],
       "confidence": "medium",
-      "note": "Export modal option"
+      "note": "Export modal option",
+      "primaryOwner": 2375
     },
     "dom:#exp-w": {
       "tasks": [
@@ -1227,7 +1337,8 @@
         "G42"
       ],
       "confidence": "medium",
-      "note": "Export modal option"
+      "note": "Export modal option",
+      "primaryOwner": 2375
     },
     "dom:#export-close": {
       "tasks": [
@@ -1242,7 +1353,8 @@
         "D08"
       ],
       "confidence": "high",
-      "note": "feedback dashboard refresh"
+      "note": "feedback dashboard refresh",
+      "primaryOwner": 2381
     },
     "dom:#fb-dashboard-close": {
       "tasks": [
@@ -1257,7 +1369,8 @@
         "G47"
       ],
       "confidence": "medium",
-      "note": "feedback board"
+      "note": "feedback board",
+      "primaryOwner": 2373
     },
     "dom:#fb-pull": {
       "tasks": [
@@ -1265,14 +1378,16 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "feedback pull"
+      "note": "feedback pull",
+      "primaryOwner": 2373
     },
     "dom:#figma-import-btn": {
       "tasks": [
         "G36"
       ],
       "confidence": "high",
-      "note": "Figma import"
+      "note": "Figma import",
+      "primaryOwner": 2195
     },
     "dom:#figma-token": {
       "tasks": [
@@ -1280,14 +1395,16 @@
         "G36"
       ],
       "confidence": "medium",
-      "note": "figma token field"
+      "note": "figma token field",
+      "primaryOwner": 2172
     },
     "dom:#figma-token-save": {
       "tasks": [
         "G36"
       ],
       "confidence": "high",
-      "note": "Figma token"
+      "note": "Figma token",
+      "primaryOwner": 2195
     },
     "dom:#figma-url": {
       "tasks": [
@@ -1295,7 +1412,8 @@
         "G36"
       ],
       "confidence": "medium",
-      "note": "figma url field"
+      "note": "figma url field",
+      "primaryOwner": 2172
     },
     "dom:#file-input": {
       "tasks": [
@@ -1303,7 +1421,8 @@
         "F03"
       ],
       "confidence": "medium",
-      "note": "file input open/import legacy"
+      "note": "file input open/import legacy",
+      "primaryOwner": 1049
     },
     "dom:#fill-enable-toggle": {
       "tasks": [
@@ -1341,7 +1460,8 @@
         "G31"
       ],
       "confidence": "medium",
-      "note": "Footage panel"
+      "note": "Footage panel",
+      "primaryOwner": 2256
     },
     "dom:#footage-kind": {
       "tasks": [
@@ -1384,7 +1504,8 @@
         "D09"
       ],
       "confidence": "medium",
-      "note": "history panel undo/redo"
+      "note": "history panel undo/redo",
+      "primaryOwner": 2256
     },
     "dom:#history-close": {
       "tasks": [
@@ -1399,7 +1520,8 @@
         "G29"
       ],
       "confidence": "medium",
-      "note": "image import input"
+      "note": "image import input",
+      "primaryOwner": 2240
     },
     "dom:#kitsu-back-btn": {
       "tasks": [
@@ -1455,14 +1577,16 @@
         "G28"
       ],
       "confidence": "high",
-      "note": "linked access permission"
+      "note": "linked access permission",
+      "primaryOwner": 2359
     },
     "dom:#linked-media-banner-dismiss": {
       "tasks": [
         "G28"
       ],
       "confidence": "medium",
-      "note": "linked banner dismiss"
+      "note": "linked banner dismiss",
+      "primaryOwner": 2359
     },
     "dom:#lip-end": {
       "tasks": [
@@ -1470,7 +1594,8 @@
         "I42"
       ],
       "confidence": "high",
-      "note": "Lip-sync panel"
+      "note": "Lip-sync panel",
+      "primaryOwner": 2256
     },
     "dom:#lip-hold": {
       "tasks": [
@@ -1478,7 +1603,8 @@
         "I42"
       ],
       "confidence": "high",
-      "note": "Lip-sync panel"
+      "note": "Lip-sync panel",
+      "primaryOwner": 2256
     },
     "dom:#lip-sens": {
       "tasks": [
@@ -1486,7 +1612,8 @@
         "I42"
       ],
       "confidence": "high",
-      "note": "Lip-sync panel"
+      "note": "Lip-sync panel",
+      "primaryOwner": 2256
     },
     "dom:#lip-start": {
       "tasks": [
@@ -1494,7 +1621,8 @@
         "U23"
       ],
       "confidence": "high",
-      "note": "lip-sync setting"
+      "note": "lip-sync setting",
+      "primaryOwner": 2256
     },
     "dom:#lip-track": {
       "tasks": [
@@ -1502,28 +1630,32 @@
         "U23"
       ],
       "confidence": "medium",
-      "note": "lip-sync track"
+      "note": "lip-sync track",
+      "primaryOwner": 2256
     },
     "dom:#lottie-preview-close": {
       "tasks": [
         "I41"
       ],
       "confidence": "high",
-      "note": "Lottie preview"
+      "note": "Lottie preview",
+      "primaryOwner": 2357
     },
     "dom:#lottie-preview-play": {
       "tasks": [
         "I41"
       ],
       "confidence": "high",
-      "note": "Lottie preview"
+      "note": "Lottie preview",
+      "primaryOwner": 2357
     },
     "dom:#lottie-preview-scrub": {
       "tasks": [
         "I41"
       ],
       "confidence": "high",
-      "note": "Lottie preview"
+      "note": "Lottie preview",
+      "primaryOwner": 2357
     },
     "dom:#mac-update-btn": {
       "tasks": [
@@ -1552,7 +1684,8 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new-project dialog cancel"
+      "note": "new-project dialog cancel",
+      "primaryOwner": 2014
     },
     "dom:#np-create": {
       "tasks": [
@@ -1560,7 +1693,8 @@
         "U01"
       ],
       "confidence": "medium",
-      "note": "new-project create"
+      "note": "new-project create",
+      "primaryOwner": 2369
     },
     "dom:#np-fps": {
       "tasks": [
@@ -1568,7 +1702,8 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project fps setting"
+      "note": "new project fps setting",
+      "primaryOwner": 2086
     },
     "dom:#np-h": {
       "tasks": [
@@ -1576,7 +1711,8 @@
         "U02"
       ],
       "confidence": "low",
-      "note": "New-project size field"
+      "note": "New-project size field",
+      "primaryOwner": 2172
     },
     "dom:#np-name": {
       "tasks": [
@@ -1584,7 +1720,8 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project name"
+      "note": "new project name",
+      "primaryOwner": 2086
     },
     "dom:#np-preset": {
       "tasks": [
@@ -1592,7 +1729,8 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "new project preset"
+      "note": "new project preset",
+      "primaryOwner": 2086
     },
     "dom:#np-w": {
       "tasks": [
@@ -1600,7 +1738,8 @@
         "U02"
       ],
       "confidence": "low",
-      "note": "New-project size field"
+      "note": "New-project size field",
+      "primaryOwner": 2172
     },
     "dom:#om-span-1": {
       "tasks": [
@@ -1608,7 +1747,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion span"
+      "note": "onion span",
+      "primaryOwner": 2372
     },
     "dom:#om-span-2": {
       "tasks": [
@@ -1616,7 +1756,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion span"
+      "note": "onion span",
+      "primaryOwner": 2372
     },
     "dom:#om-span-5": {
       "tasks": [
@@ -1624,7 +1765,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion span"
+      "note": "onion span",
+      "primaryOwner": 2372
     },
     "dom:#om-span-all": {
       "tasks": [
@@ -1632,7 +1774,8 @@
         "D23"
       ],
       "confidence": "high",
-      "note": "onion span"
+      "note": "onion span",
+      "primaryOwner": 2372
     },
     "dom:#p-add-effect-btn": {
       "tasks": [
@@ -1647,7 +1790,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-arc-start": {
       "tasks": [
@@ -1662,7 +1806,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-blendmode": {
       "tasks": [
@@ -1670,7 +1815,8 @@
         "F16"
       ],
       "confidence": "high",
-      "note": "blend mode dropdown"
+      "note": "blend mode dropdown",
+      "primaryOwner": 2372
     },
     "dom:#p-brushpreset": {
       "tasks": [
@@ -1694,7 +1840,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-cbg": {
       "tasks": [
@@ -1702,7 +1849,8 @@
         "U28"
       ],
       "confidence": "medium",
-      "note": "Canvas size/background setting"
+      "note": "Canvas size/background setting",
+      "primaryOwner": 2373
     },
     "dom:#p-ch": {
       "tasks": [
@@ -1710,7 +1858,8 @@
         "U28"
       ],
       "confidence": "medium",
-      "note": "Canvas size/background setting"
+      "note": "Canvas size/background setting",
+      "primaryOwner": 2373
     },
     "dom:#p-corner-bl": {
       "tasks": [
@@ -1718,7 +1867,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-corner-br": {
       "tasks": [
@@ -1726,7 +1876,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-corner-tl": {
       "tasks": [
@@ -1734,7 +1885,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-corner-tr": {
       "tasks": [
@@ -1742,7 +1894,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-corners-link": {
       "tasks": [
@@ -1750,7 +1903,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-current-outline": {
       "tasks": [
@@ -1765,7 +1919,8 @@
         "U28"
       ],
       "confidence": "medium",
-      "note": "Canvas size/background setting"
+      "note": "Canvas size/background setting",
+      "primaryOwner": 2373
     },
     "dom:#p-dashoffset": {
       "tasks": [
@@ -1773,7 +1928,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-drawmode": {
       "tasks": [
@@ -1797,7 +1953,8 @@
         "G04"
       ],
       "confidence": "medium",
-      "note": "Gradient fill control"
+      "note": "Gradient fill control",
+      "primaryOwner": 2372
     },
     "dom:#p-fill-hex": {
       "tasks": [
@@ -1821,7 +1978,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-fillbrushsize": {
       "tasks": [
@@ -1829,7 +1987,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-fillgapclose": {
       "tasks": [
@@ -1837,7 +1996,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-fillgapsize": {
       "tasks": [
@@ -1845,7 +2005,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-grad-kind": {
       "tasks": [
@@ -1853,7 +2014,8 @@
         "G04"
       ],
       "confidence": "medium",
-      "note": "Gradient fill control"
+      "note": "Gradient fill control",
+      "primaryOwner": 2372
     },
     "dom:#p-grad-on": {
       "tasks": [
@@ -1861,7 +2023,8 @@
         "G04"
       ],
       "confidence": "medium",
-      "note": "Gradient fill control"
+      "note": "Gradient fill control",
+      "primaryOwner": 2372
     },
     "dom:#p-harmonize-tween": {
       "tasks": [
@@ -1869,7 +2032,8 @@
         "U19"
       ],
       "confidence": "medium",
-      "note": "Tween generation settings"
+      "note": "Tween generation settings",
+      "primaryOwner": 2372
     },
     "dom:#p-imagemesh-cols": {
       "tasks": [
@@ -1877,7 +2041,8 @@
         "F18"
       ],
       "confidence": "high",
-      "note": "image mesh panel"
+      "note": "image mesh panel",
+      "primaryOwner": 2255
     },
     "dom:#p-imagemesh-edit": {
       "tasks": [
@@ -1885,7 +2050,8 @@
         "F18"
       ],
       "confidence": "high",
-      "note": "image mesh panel"
+      "note": "image mesh panel",
+      "primaryOwner": 2255
     },
     "dom:#p-imagemesh-on": {
       "tasks": [
@@ -1893,7 +2059,8 @@
         "F18"
       ],
       "confidence": "high",
-      "note": "image mesh panel"
+      "note": "image mesh panel",
+      "primaryOwner": 2255
     },
     "dom:#p-imagemesh-rows": {
       "tasks": [
@@ -1901,7 +2068,8 @@
         "F18"
       ],
       "confidence": "high",
-      "note": "image mesh panel"
+      "note": "image mesh panel",
+      "primaryOwner": 2255
     },
     "dom:#p-join-grp": {
       "tasks": [
@@ -1909,7 +2077,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-mask-feather": {
       "tasks": [
@@ -1952,7 +2121,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-nib-angle": {
       "tasks": [
@@ -1960,7 +2130,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-nib-factor": {
       "tasks": [
@@ -1968,7 +2139,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-om-follow": {
       "tasks": [
@@ -2046,7 +2218,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-opop": {
       "tasks": [
@@ -2061,7 +2234,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-pcurve": {
       "tasks": [
@@ -2136,7 +2310,8 @@
         "U19"
       ],
       "confidence": "medium",
-      "note": "Tween generation settings"
+      "note": "Tween generation settings",
+      "primaryOwner": 2372
     },
     "dom:#p-shadowmode": {
       "tasks": [
@@ -2144,7 +2319,8 @@
         "I19"
       ],
       "confidence": "low",
-      "note": "Shadow-mode drawing tag"
+      "note": "Shadow-mode drawing tag",
+      "primaryOwner": 2255
     },
     "dom:#p-skipmanual": {
       "tasks": [
@@ -2152,7 +2328,8 @@
         "U19"
       ],
       "confidence": "medium",
-      "note": "Tween generation settings"
+      "note": "Tween generation settings",
+      "primaryOwner": 2372
     },
     "dom:#p-smooth": {
       "tasks": [
@@ -2176,7 +2353,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-star-inner": {
       "tasks": [
@@ -2184,7 +2362,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-star-points": {
       "tasks": [
@@ -2192,7 +2371,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Parametric shape params"
+      "note": "Parametric shape params",
+      "primaryOwner": 2372
     },
     "dom:#p-step": {
       "tasks": [
@@ -2200,7 +2380,8 @@
         "U19"
       ],
       "confidence": "medium",
-      "note": "Tween generation settings"
+      "note": "Tween generation settings",
+      "primaryOwner": 2372
     },
     "dom:#p-stroke-alpha": {
       "tasks": [
@@ -2224,7 +2405,8 @@
         "G14"
       ],
       "confidence": "medium",
-      "note": "Stroke gradient inspector"
+      "note": "Stroke gradient inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-strokegrad-from": {
       "tasks": [
@@ -2232,7 +2414,8 @@
         "G14"
       ],
       "confidence": "medium",
-      "note": "Stroke gradient inspector"
+      "note": "Stroke gradient inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-strokegrad-from-c": {
       "tasks": [
@@ -2240,7 +2423,8 @@
         "G14"
       ],
       "confidence": "medium",
-      "note": "Stroke gradient inspector"
+      "note": "Stroke gradient inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-strokegrad-to": {
       "tasks": [
@@ -2248,7 +2432,8 @@
         "G14"
       ],
       "confidence": "medium",
-      "note": "Stroke gradient inspector"
+      "note": "Stroke gradient inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-strokegrad-to-c": {
       "tasks": [
@@ -2256,7 +2441,8 @@
         "G14"
       ],
       "confidence": "medium",
-      "note": "Stroke gradient inspector"
+      "note": "Stroke gradient inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-strokestyle": {
       "tasks": [
@@ -2264,7 +2450,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-sw": {
       "tasks": [
@@ -2272,7 +2459,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:#p-taper": {
       "tasks": [
@@ -2295,7 +2483,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-trimends-max": {
       "tasks": [
@@ -2303,7 +2492,8 @@
         "G16"
       ],
       "confidence": "medium",
-      "note": "Fill tool / nib settings"
+      "note": "Fill tool / nib settings",
+      "primaryOwner": 2361
     },
     "dom:#p-vecbrush": {
       "tasks": [
@@ -2318,14 +2508,16 @@
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-w": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-xadd": {
       "tasks": [
@@ -2333,28 +2525,32 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "widget axis linking"
+      "note": "widget axis linking",
+      "primaryOwner": 2376
     },
     "dom:#p-widget-xmax": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-xmin": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-xrest": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-yadd": {
       "tasks": [
@@ -2362,28 +2558,32 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "widget axis linking"
+      "note": "widget axis linking",
+      "primaryOwner": 2376
     },
     "dom:#p-widget-ymax": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-ymin": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p-widget-yrest": {
       "tasks": [
         "F19"
       ],
       "confidence": "high",
-      "note": "widget settings field"
+      "note": "widget settings field",
+      "primaryOwner": 2255
     },
     "dom:#p2p-add-contact": {
       "tasks": [
@@ -2427,7 +2627,8 @@
         "G13"
       ],
       "confidence": "high",
-      "note": "path effects"
+      "note": "path effects",
+      "primaryOwner": 2372
     },
     "dom:#pm-fill": {
       "tasks": [
@@ -2502,7 +2703,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "project fps"
+      "note": "project fps",
+      "primaryOwner": 2371
     },
     "dom:#proj-frames": {
       "tasks": [
@@ -2510,7 +2712,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "project frame count"
+      "note": "project frame count",
+      "primaryOwner": 2371
     },
     "dom:#project-tab-add": {
       "tasks": [
@@ -2538,7 +2741,8 @@
         "G36"
       ],
       "confidence": "high",
-      "note": "PSD import"
+      "note": "PSD import",
+      "primaryOwner": 2196
     },
     "dom:#ref-file-input": {
       "tasks": [
@@ -2568,14 +2772,16 @@
         "I12"
       ],
       "confidence": "medium",
-      "note": "rig weight falloff"
+      "note": "rig weight falloff",
+      "primaryOwner": 2255
     },
     "dom:#rig-rotate-mode": {
       "tasks": [
         "I12"
       ],
       "confidence": "low",
-      "note": "rig rotate mode"
+      "note": "rig rotate mode",
+      "primaryOwner": 2255
     },
     "dom:#rig-weight-radius": {
       "tasks": [
@@ -2583,7 +2789,8 @@
         "I12"
       ],
       "confidence": "medium",
-      "note": "rig weight radius"
+      "note": "rig weight radius",
+      "primaryOwner": 2255
     },
     "dom:#rm-add-current": {
       "tasks": [
@@ -2654,7 +2861,8 @@
         "G22"
       ],
       "confidence": "medium",
-      "note": "Shape size/proportion controls"
+      "note": "Shape size/proportion controls",
+      "primaryOwner": 2372
     },
     "dom:#sp-rot": {
       "tasks": [
@@ -2662,7 +2870,8 @@
         "U17"
       ],
       "confidence": "medium",
-      "note": "Selection transform field"
+      "note": "Selection transform field",
+      "primaryOwner": 2372
     },
     "dom:#sp-w": {
       "tasks": [
@@ -2670,7 +2879,8 @@
         "U17"
       ],
       "confidence": "medium",
-      "note": "Selection transform field"
+      "note": "Selection transform field",
+      "primaryOwner": 2372
     },
     "dom:#sp-x": {
       "tasks": [
@@ -2678,7 +2888,8 @@
         "U17"
       ],
       "confidence": "medium",
-      "note": "Selection transform field"
+      "note": "Selection transform field",
+      "primaryOwner": 2372
     },
     "dom:#sp-y": {
       "tasks": [
@@ -2686,7 +2897,8 @@
         "U17"
       ],
       "confidence": "medium",
-      "note": "Selection transform field"
+      "note": "Selection transform field",
+      "primaryOwner": 2372
     },
     "dom:#start-discord": {
       "tasks": [
@@ -2710,7 +2922,8 @@
         "D03"
       ],
       "confidence": "medium",
-      "note": "start-screen new"
+      "note": "start-screen new",
+      "primaryOwner": 2014
     },
     "dom:#start-open": {
       "tasks": [
@@ -2718,7 +2931,8 @@
         "D01"
       ],
       "confidence": "medium",
-      "note": "start-screen open"
+      "note": "start-screen open",
+      "primaryOwner": 2014
     },
     "dom:#start-resume": {
       "tasks": [
@@ -2754,7 +2968,8 @@
         "D06"
       ],
       "confidence": "high",
-      "note": "sync folder choose"
+      "note": "sync folder choose",
+      "primaryOwner": 2172
     },
     "dom:#sync-folder-path": {
       "tasks": [
@@ -2762,7 +2977,8 @@
         "D06"
       ],
       "confidence": "medium",
-      "note": "sync folder path"
+      "note": "sync folder path",
+      "primaryOwner": 2172
     },
     "dom:#sync-publish": {
       "tasks": [
@@ -2833,7 +3049,8 @@
         "F04"
       ],
       "confidence": "medium",
-      "note": "document timing control"
+      "note": "document timing control",
+      "primaryOwner": 2371
     },
     "dom:#tl-fps": {
       "tasks": [
@@ -2841,7 +3058,8 @@
         "F04"
       ],
       "confidence": "high",
-      "note": "timeline fps"
+      "note": "timeline fps",
+      "primaryOwner": 2371
     },
     "dom:#tl-total": {
       "tasks": [
@@ -2849,7 +3067,8 @@
         "F11"
       ],
       "confidence": "high",
-      "note": "total frames"
+      "note": "total frames",
+      "primaryOwner": 2371
     },
     "dom:#tools-invert-btn": {
       "tasks": [
@@ -2857,7 +3076,8 @@
         "U06"
       ],
       "confidence": "medium",
-      "note": "Swap colors / flip selection"
+      "note": "Swap colors / flip selection",
+      "primaryOwner": 2372
     },
     "dom:#topbar-comment-btn": {
       "tasks": [
@@ -2873,7 +3093,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-content": {
       "tasks": [
@@ -2881,7 +3102,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-fixed-width": {
       "tasks": [
@@ -2889,7 +3111,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-font": {
       "tasks": [
@@ -2897,7 +3120,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-font-add-btn": {
       "tasks": [
@@ -2905,7 +3129,8 @@
         "U22"
       ],
       "confidence": "medium",
-      "note": "Add Google font"
+      "note": "Add Google font",
+      "primaryOwner": 2267
     },
     "dom:#tp-font-add-confirm": {
       "tasks": [
@@ -2913,7 +3138,8 @@
         "U22"
       ],
       "confidence": "medium",
-      "note": "Add Google font"
+      "note": "Add Google font",
+      "primaryOwner": 2267
     },
     "dom:#tp-font-add-input": {
       "tasks": [
@@ -2921,7 +3147,8 @@
         "U22"
       ],
       "confidence": "medium",
-      "note": "Add Google font"
+      "note": "Add Google font",
+      "primaryOwner": 2267
     },
     "dom:#tp-letter-spacing": {
       "tasks": [
@@ -2929,7 +3156,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-line-height": {
       "tasks": [
@@ -2937,7 +3165,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-size": {
       "tasks": [
@@ -2945,7 +3174,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#tp-word-spacing": {
       "tasks": [
@@ -2953,7 +3183,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:#track-end": {
       "tasks": [
@@ -3003,7 +3234,8 @@
         "G31"
       ],
       "confidence": "high",
-      "note": "video import input"
+      "note": "video import input",
+      "primaryOwner": 2359
     },
     "dom:#web-changelog-toggle": {
       "tasks": [
@@ -3012,7 +3244,8 @@
       ],
       "confidence": "low",
       "note": "web changelog toggle; browser deferred",
-      "proposedDisposition": "browser/web-only; defer to R24"
+      "proposedDisposition": "browser/web-only; defer to R24",
+      "primaryOwner": 2373
     },
     "dom:#zoom-scrub": {
       "tasks": [
@@ -3020,7 +3253,8 @@
         "G25"
       ],
       "confidence": "medium",
-      "note": "timeline/view zoom scrub"
+      "note": "timeline/view zoom scrub",
+      "primaryOwner": 2371
     },
     "dom:align-toolbar>button[data-align=bottom]": {
       "tasks": [
@@ -3028,7 +3262,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-align=centerH]": {
       "tasks": [
@@ -3036,7 +3271,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-align=centerV]": {
       "tasks": [
@@ -3044,7 +3280,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-align=left]": {
       "tasks": [
@@ -3052,7 +3289,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-align=right]": {
       "tasks": [
@@ -3060,7 +3298,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-align=top]": {
       "tasks": [
@@ -3068,7 +3307,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-distribute=horizontal]": {
       "tasks": [
@@ -3076,7 +3316,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:align-toolbar>button[data-distribute=vertical]": {
       "tasks": [
@@ -3084,7 +3325,8 @@
         "U16"
       ],
       "confidence": "medium",
-      "note": "Align/distribute selection"
+      "note": "Align/distribute selection",
+      "primaryOwner": 2372
     },
     "dom:app-mode-switch>button[data-mode=anim2d]": {
       "tasks": [
@@ -3092,7 +3334,8 @@
         "U05"
       ],
       "confidence": "medium",
-      "note": "mode switch bootstrap"
+      "note": "mode switch bootstrap",
+      "primaryOwner": 2525
     },
     "dom:app-mode-switch>button[data-mode=motion]": {
       "tasks": [
@@ -3100,7 +3343,8 @@
         "U05"
       ],
       "confidence": "medium",
-      "note": "mode switch bootstrap"
+      "note": "mode switch bootstrap",
+      "primaryOwner": 2525
     },
     "dom:app-mode-switch>button[data-mode=storyboard]": {
       "tasks": [
@@ -3115,7 +3359,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "feedback tag button"
+      "note": "feedback tag button",
+      "primaryOwner": 2373
     },
     "dom:comment-fb-tags>button[data-tag=idea]": {
       "tasks": [
@@ -3123,7 +3368,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "feedback tag button"
+      "note": "feedback tag button",
+      "primaryOwner": 2373
     },
     "dom:comment-fb-tags>button[data-tag=perf]": {
       "tasks": [
@@ -3131,7 +3377,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "feedback tag button"
+      "note": "feedback tag button",
+      "primaryOwner": 2373
     },
     "dom:comment-fb-tags>button[data-tag=polish]": {
       "tasks": [
@@ -3139,7 +3386,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "feedback tag button"
+      "note": "feedback tag button",
+      "primaryOwner": 2373
     },
     "dom:p-cap-grp>button[data-value=butt]": {
       "tasks": [
@@ -3147,7 +3395,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-cap-grp>button[data-value=round]": {
       "tasks": [
@@ -3155,7 +3404,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-cap-grp>button[data-value=square]": {
       "tasks": [
@@ -3163,7 +3413,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-fillbrushmode-grp>button[data-value=above]": {
       "tasks": [
@@ -3171,7 +3422,8 @@
         "U15"
       ],
       "confidence": "medium",
-      "note": "Fill brush mode"
+      "note": "Fill brush mode",
+      "primaryOwner": 2372
     },
     "dom:p-fillbrushmode-grp>button[data-value=below]": {
       "tasks": [
@@ -3179,7 +3431,8 @@
         "U15"
       ],
       "confidence": "medium",
-      "note": "Fill brush mode"
+      "note": "Fill brush mode",
+      "primaryOwner": 2372
     },
     "dom:p-fillbrushmode-grp>button[data-value=merge]": {
       "tasks": [
@@ -3187,7 +3440,8 @@
         "U15"
       ],
       "confidence": "medium",
-      "note": "Fill brush mode"
+      "note": "Fill brush mode",
+      "primaryOwner": 2372
     },
     "dom:p-join-grp>button[data-value=bevel]": {
       "tasks": [
@@ -3195,7 +3449,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-join-grp>button[data-value=miter]": {
       "tasks": [
@@ -3203,7 +3458,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-join-grp>button[data-value=round]": {
       "tasks": [
@@ -3211,7 +3467,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-paintorder-grp>button[data-value=fillFirst]": {
       "tasks": [
@@ -3219,7 +3476,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:p-paintorder-grp>button[data-value=strokeFirst]": {
       "tasks": [
@@ -3227,7 +3485,8 @@
         "G14"
       ],
       "confidence": "high",
-      "note": "Stroke style inspector"
+      "note": "Stroke style inspector",
+      "primaryOwner": 2372
     },
     "dom:settings-modal>a": {
       "tasks": [
@@ -3282,7 +3541,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "settings feedback pane"
+      "note": "settings feedback pane",
+      "primaryOwner": 2373
     },
     "dom:settings-modal>div[data-pane=figma]": {
       "tasks": [
@@ -3290,7 +3550,8 @@
         "U02"
       ],
       "confidence": "medium",
-      "note": "settings figma pane"
+      "note": "settings figma pane",
+      "primaryOwner": 2172
     },
     "dom:settings-modal>div[data-pane=general]": {
       "tasks": [
@@ -3341,7 +3602,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "settings feedback pane"
+      "note": "settings feedback pane",
+      "primaryOwner": 2373
     },
     "dom:settings-tabs>button[data-tab=figma]": {
       "tasks": [
@@ -3349,7 +3611,8 @@
         "U02"
       ],
       "confidence": "medium",
-      "note": "settings figma pane"
+      "note": "settings figma pane",
+      "primaryOwner": 2172
     },
     "dom:settings-tabs>button[data-tab=general]": {
       "tasks": [
@@ -3385,7 +3648,8 @@
         "G22"
       ],
       "confidence": "high",
-      "note": "Shape gesture"
+      "note": "Shape gesture",
+      "primaryOwner": 2361
     },
     "dom:shape-tool-stack>button[data-tool=line]": {
       "tasks": [
@@ -3393,7 +3657,8 @@
         "G22"
       ],
       "confidence": "high",
-      "note": "Shape gesture"
+      "note": "Shape gesture",
+      "primaryOwner": 2361
     },
     "dom:shape-tool-stack>button[data-tool=rect]": {
       "tasks": [
@@ -3401,7 +3666,8 @@
         "G22"
       ],
       "confidence": "high",
-      "note": "Shape gesture"
+      "note": "Shape gesture",
+      "primaryOwner": 2361
     },
     "dom:shape-tool-stack>button[data-tool=speechbubble]": {
       "tasks": [
@@ -3409,7 +3675,8 @@
         "G15"
       ],
       "confidence": "medium",
-      "note": "Parametric shape"
+      "note": "Parametric shape",
+      "primaryOwner": 2361
     },
     "dom:shape-tool-stack>button[data-tool=star]": {
       "tasks": [
@@ -3417,14 +3684,16 @@
         "G15"
       ],
       "confidence": "high",
-      "note": "Parametric shape handles"
+      "note": "Parametric shape handles",
+      "primaryOwner": 2361
     },
     "dom:symbol-tabs>div[data-sym=]": {
       "tasks": [
         "I20"
       ],
       "confidence": "high",
-      "note": "component/scene tab navigation"
+      "note": "component/scene tab navigation",
+      "primaryOwner": 2233
     },
     "dom:text-props-sec>button[data-flag=bold]": {
       "tasks": [
@@ -3432,7 +3701,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-flag=italic]": {
       "tasks": [
@@ -3440,7 +3710,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-flag=strike]": {
       "tasks": [
@@ -3448,7 +3719,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-flag=underline]": {
       "tasks": [
@@ -3456,7 +3728,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=auto]": {
       "tasks": [
@@ -3464,7 +3737,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=capitalize]": {
       "tasks": [
@@ -3472,7 +3746,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=center]": {
       "tasks": [
@@ -3480,7 +3755,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=fixed]": {
       "tasks": [
@@ -3488,7 +3764,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=left]": {
       "tasks": [
@@ -3496,7 +3773,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=lower]": {
       "tasks": [
@@ -3504,7 +3782,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=none]": {
       "tasks": [
@@ -3512,7 +3791,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=right]": {
       "tasks": [
@@ -3520,7 +3800,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:text-props-sec>button[data-val=upper]": {
       "tasks": [
@@ -3528,7 +3809,8 @@
         "G38a"
       ],
       "confidence": "high",
-      "note": "Typography control"
+      "note": "Typography control",
+      "primaryOwner": 2267
     },
     "dom:tools-panel>button[data-tool=draw]": {
       "tasks": [
@@ -3544,7 +3826,8 @@
         "U06"
       ],
       "confidence": "high",
-      "note": "Vector eraser geometry history"
+      "note": "Vector eraser geometry history",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=eyedropper]": {
       "tasks": [
@@ -3552,7 +3835,8 @@
         "U06"
       ],
       "confidence": "medium",
-      "note": "Color pick to native color command"
+      "note": "Color pick to native color command",
+      "primaryOwner": 2372
     },
     "dom:tools-panel>button[data-tool=fill]": {
       "tasks": [
@@ -3560,7 +3844,8 @@
         "U06"
       ],
       "confidence": "high",
-      "note": "Fill tracing"
+      "note": "Fill tracing",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=fillbrush]": {
       "tasks": [
@@ -3568,7 +3853,8 @@
         "U06"
       ],
       "confidence": "high",
-      "note": "Fill brush auto-paint"
+      "note": "Fill brush auto-paint",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=fsselect]": {
       "tasks": [
@@ -3576,7 +3862,8 @@
         "U06"
       ],
       "confidence": "medium",
-      "note": "Fill/stroke selection"
+      "note": "Fill/stroke selection",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=hand]": {
       "tasks": [
@@ -3600,7 +3887,8 @@
         "I13"
       ],
       "confidence": "medium",
-      "note": "Rig tool editor"
+      "note": "Rig tool editor",
+      "primaryOwner": 2255
     },
     "dom:tools-panel>button[data-tool=rotate]": {
       "tasks": [
@@ -3616,7 +3904,8 @@
         "U06"
       ],
       "confidence": "high",
-      "note": "Selection/transform"
+      "note": "Selection/transform",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=subselect]": {
       "tasks": [
@@ -3648,7 +3937,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=bl]": {
       "tasks": [
@@ -3656,7 +3946,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=br]": {
       "tasks": [
@@ -3664,7 +3955,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=mc]": {
       "tasks": [
@@ -3672,7 +3964,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=ml]": {
       "tasks": [
@@ -3680,7 +3973,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=mr]": {
       "tasks": [
@@ -3688,7 +3982,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=tc]": {
       "tasks": [
@@ -3696,7 +3991,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=tl]": {
       "tasks": [
@@ -3704,7 +4000,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "dom:xform-anchor-grid>button[data-key=tr]": {
       "tasks": [
@@ -3712,7 +4009,8 @@
         "U17"
       ],
       "confidence": "low",
-      "note": "selection transform pivot preset"
+      "note": "selection transform pivot preset",
+      "primaryOwner": 2372
     },
     "labs:auto-actions": {
       "tasks": [
@@ -3786,7 +4084,8 @@
         "U06"
       ],
       "confidence": "low",
-      "note": "Labs feature lagoon-menu"
+      "note": "Labs feature lagoon-menu",
+      "primaryOwner": 2370
     },
     "labs:layer-effects-bake": {
       "tasks": [
@@ -3981,7 +4280,8 @@
         "G05"
       ],
       "confidence": "medium",
-      "note": "custom shader"
+      "note": "custom shader",
+      "primaryOwner": 2372
     },
     "menu:labs/command-palette.js:commands:labs": {
       "tasks": [
@@ -4242,7 +4542,8 @@
         "U12"
       ],
       "confidence": "high",
-      "note": "time link"
+      "note": "time link",
+      "primaryOwner": 2372
     },
     "menu:layer-inout.js:buildBar:reinitialiser-pleine-duree": {
       "tasks": [
@@ -4336,7 +4637,8 @@
         "G29"
       ],
       "confidence": "medium",
-      "note": "delete audio track"
+      "note": "delete audio track",
+      "primaryOwner": 2359
     },
     "menu:media-library.js:buildRow:ctxinsertcopyonactivelayer": {
       "tasks": [
@@ -4351,7 +4653,8 @@
         "G29"
       ],
       "confidence": "high",
-      "note": "relink"
+      "note": "relink",
+      "primaryOwner": 2359
     },
     "menu:media-library.js:buildRow:ctxrelinkreplacefile#2": {
       "tasks": [
@@ -4359,7 +4662,8 @@
         "G29"
       ],
       "confidence": "high",
-      "note": "relink"
+      "note": "relink",
+      "primaryOwner": 2359
     },
     "menu:media-library.js:buildRow:ctxremovefromlibrary": {
       "tasks": [
@@ -4423,7 +4727,8 @@
         "D11"
       ],
       "confidence": "low",
-      "note": "key colour label"
+      "note": "key colour label",
+      "primaryOwner": 2524
     },
     "menu:motion.js:buildExprEditorRow:exprexangleto": {
       "tasks": [
@@ -4431,7 +4736,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "cross-layer expression snippet"
+      "note": "cross-layer expression snippet",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexbounce": {
       "tasks": [
@@ -4439,7 +4745,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexcontentbox": {
       "tasks": [
@@ -4447,7 +4754,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "cross-layer expression snippet"
+      "note": "cross-layer expression snippet",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexcontrol": {
       "tasks": [
@@ -4455,7 +4763,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "cross-layer expression snippet"
+      "note": "cross-layer expression snippet",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexfirstkey": {
       "tasks": [
@@ -4463,7 +4772,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexfollowlayer": {
       "tasks": [
@@ -4471,7 +4781,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "cross-layer expression snippet"
+      "note": "cross-layer expression snippet",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexloopbefore": {
       "tasks": [
@@ -4479,7 +4790,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexloopcycle": {
       "tasks": [
@@ -4487,7 +4799,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexloopoffset": {
       "tasks": [
@@ -4495,7 +4808,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexlooppingpong": {
       "tasks": [
@@ -4503,7 +4817,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexoscillate": {
       "tasks": [
@@ -4511,7 +4826,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexremapother": {
       "tasks": [
@@ -4519,7 +4835,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "cross-layer expression snippet"
+      "note": "cross-layer expression snippet",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexstagger": {
       "tasks": [
@@ -4527,7 +4844,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexstepped": {
       "tasks": [
@@ -4535,7 +4853,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexvalue": {
       "tasks": [
@@ -4543,7 +4862,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildExprEditorRow:exprexwiggle": {
       "tasks": [
@@ -4551,7 +4871,8 @@
         "D18"
       ],
       "confidence": "medium",
-      "note": "expression snippet insertion"
+      "note": "expression snippet insertion",
+      "primaryOwner": 2376
     },
     "menu:motion.js:buildKeyLockMenuItems:ctxlockkeyframesoncolon": {
       "tasks": [
@@ -4559,7 +4880,8 @@
         "D37"
       ],
       "confidence": "medium",
-      "note": "key lock"
+      "note": "key lock",
+      "primaryOwner": 2522
     },
     "menu:motion.js:buildKeySelectionLockMenuItems:ctxlockkeyframesoncolon": {
       "tasks": [
@@ -4567,7 +4889,8 @@
         "D37"
       ],
       "confidence": "medium",
-      "note": "key lock"
+      "note": "key lock",
+      "primaryOwner": 2522
     },
     "menu:motion.js:decorateMotionPropertyRow:ctxbakeexpressionellipsis": {
       "tasks": [
@@ -4603,7 +4926,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openExtraMatteMenu#2": {
       "tasks": [
@@ -4611,7 +4935,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openExtraMatteMenu:mattemenumodehdr": {
       "tasks": [
@@ -4619,7 +4944,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openExtraMatteMenu:mattemenuremove": {
       "tasks": [
@@ -4627,7 +4953,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openExtraMatteMenu:mattemenusourcehdr": {
       "tasks": [
@@ -4635,7 +4962,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openExtraParentMenu:menuremovethisparent": {
       "tasks": [
@@ -4643,7 +4971,8 @@
         "D30"
       ],
       "confidence": "medium",
-      "note": "parent menu"
+      "note": "parent menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openMatteConfigMenu": {
       "tasks": [
@@ -4651,7 +4980,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openMatteConfigMenu#2": {
       "tasks": [
@@ -4659,7 +4989,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openMatteConfigMenu:mattemenumodehdr": {
       "tasks": [
@@ -4667,7 +4998,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openMatteConfigMenu:mattemenuremove": {
       "tasks": [
@@ -4675,7 +5007,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:openMatteConfigMenu:mattemenusourcehdr": {
       "tasks": [
@@ -4683,7 +5016,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "matte menu"
+      "note": "matte menu",
+      "primaryOwner": 2521
     },
     "menu:motion.js:renderDiscreteKeyGridRow:ctxdeletethiskey": {
       "tasks": [
@@ -4691,7 +5025,8 @@
         "D13"
       ],
       "confidence": "medium",
-      "note": "discrete key delete"
+      "note": "discrete key delete",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsdelete": {
       "tasks": [
@@ -4699,7 +5034,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsrename": {
       "tasks": [
@@ -4707,7 +5043,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsrename#2": {
       "tasks": [
@@ -4715,7 +5052,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsselect": {
       "tasks": [
@@ -4723,7 +5061,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsselectmembers": {
       "tasks": [
@@ -4731,7 +5070,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderElementsList:elementsungroup": {
       "tasks": [
@@ -4739,7 +5079,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderLayerListMotion:ctxaddeffectorlayer": {
       "tasks": [
@@ -4762,7 +5103,8 @@
         "D29"
       ],
       "confidence": "medium",
-      "note": "component conversion"
+      "note": "component conversion",
+      "primaryOwner": 2256
     },
     "menu:motion.js:renderLayerListMotion:ctxconverttocomponent": {
       "tasks": [
@@ -4770,7 +5112,8 @@
         "D29"
       ],
       "confidence": "medium",
-      "note": "component conversion"
+      "note": "component conversion",
+      "primaryOwner": 2256
     },
     "menu:motion.js:renderLayerListMotion:ctxcutatplayhead": {
       "tasks": [
@@ -4778,7 +5121,8 @@
         "D27"
       ],
       "confidence": "low",
-      "note": "cut at playhead"
+      "note": "cut at playhead",
+      "primaryOwner": 2234
     },
     "menu:motion.js:renderLayerListMotion:ctxexprcontrolsellipsis": {
       "tasks": [
@@ -4792,7 +5136,8 @@
         "G32"
       ],
       "confidence": "medium",
-      "note": "audio track import"
+      "note": "audio track import",
+      "primaryOwner": 2359
     },
     "menu:motion.js:renderLayerListMotion:ctxinsertcameralayer": {
       "tasks": [
@@ -4806,7 +5151,8 @@
         "I18"
       ],
       "confidence": "high",
-      "note": "merge layers"
+      "note": "merge layers",
+      "primaryOwner": 2233
     },
     "menu:motion.js:renderLayerListMotion:ctxobjectduplicatorellipsis": {
       "tasks": [
@@ -4822,14 +5168,16 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "time link"
+      "note": "time link",
+      "primaryOwner": 2521
     },
     "menu:motion.js:renderLayerListMotion:ctxremovefromfolder": {
       "tasks": [
         "F07"
       ],
       "confidence": "medium",
-      "note": "folder membership"
+      "note": "folder membership",
+      "primaryOwner": 2234
     },
     "menu:motion.js:renderLayerListMotion:ctxsplitintolayers": {
       "tasks": [
@@ -4837,7 +5185,8 @@
         "F08"
       ],
       "confidence": "medium",
-      "note": "split/release to layers"
+      "note": "split/release to layers",
+      "primaryOwner": 2233
     },
     "menu:motion.js:renderLayerListMotion:ctxstaggerselectedlayersellipsis": {
       "tasks": [
@@ -4853,7 +5202,8 @@
         "G40"
       ],
       "confidence": "medium",
-      "note": "widget settings"
+      "note": "widget settings",
+      "primaryOwner": 2255
     },
     "menu:motion.js:renderLayerListMotion:elementsrename": {
       "tasks": [
@@ -4861,7 +5211,8 @@
         "D38"
       ],
       "confidence": "medium",
-      "note": "element holder ops"
+      "note": "element holder ops",
+      "primaryOwner": 2523
     },
     "menu:motion.js:renderTimeLinkRow:ctxunlinktime": {
       "tasks": [
@@ -4869,7 +5220,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "time link"
+      "note": "time link",
+      "primaryOwner": 2521
     },
     "menu:motion.js:trackRowHtml:ctxaddkeyhere": {
       "tasks": [
@@ -4877,7 +5229,8 @@
         "D13"
       ],
       "confidence": "high",
-      "note": "key add/delete"
+      "note": "key add/delete",
+      "primaryOwner": 2077
     },
     "menu:motion.js:trackRowHtml:ctxcolorkeysellipsis": {
       "tasks": [
@@ -4885,7 +5238,8 @@
         "D11"
       ],
       "confidence": "low",
-      "note": "key colour label"
+      "note": "key colour label",
+      "primaryOwner": 2524
     },
     "menu:motion.js:trackRowHtml:ctxdeletethiskey": {
       "tasks": [
@@ -4893,7 +5247,8 @@
         "D13"
       ],
       "confidence": "high",
-      "note": "key add/delete"
+      "note": "key add/delete",
+      "primaryOwner": 2077
     },
     "menu:motion.js:trackRowHtml:ctxdistributeevenly": {
       "tasks": [
@@ -4969,7 +5324,8 @@
         "D36"
       ],
       "confidence": "medium",
-      "note": "time link"
+      "note": "time link",
+      "primaryOwner": 2521
     },
     "menu:motion.js:trackRowHtml:ctxselectevery2nd": {
       "tasks": [
@@ -5006,7 +5362,8 @@
         "G12"
       ],
       "confidence": "medium",
-      "note": "Palette entry removal"
+      "note": "Palette entry removal",
+      "primaryOwner": 2372
     },
     "menu:palette-panel.js:render:utiliser-comme-fill": {
       "tasks": [
@@ -5030,7 +5387,8 @@
         "G12"
       ],
       "confidence": "medium",
-      "note": "Palette tab management"
+      "note": "Palette tab management",
+      "primaryOwner": 2372
     },
     "menu:palette-panel.js:renderTabs:renommer": {
       "tasks": [
@@ -5038,7 +5396,8 @@
         "G12"
       ],
       "confidence": "medium",
-      "note": "Palette tab management"
+      "note": "Palette tab management",
+      "primaryOwner": 2372
     },
     "menu:palette-panel.js:renderTabs:supprimer": {
       "tasks": [
@@ -5046,7 +5405,8 @@
         "G12"
       ],
       "confidence": "medium",
-      "note": "Palette tab management"
+      "note": "Palette tab management",
+      "primaryOwner": 2372
     },
     "menu:rig-widget.js:axisItem:widgetmenuaxisrangeprefix": {
       "tasks": [
@@ -5054,7 +5414,8 @@
         "G40"
       ],
       "confidence": "medium",
-      "note": "widget settings"
+      "note": "widget settings",
+      "primaryOwner": 2255
     },
     "menu:rig-widget.js:openWidgetMenu:widgetmenusizeellipsis": {
       "tasks": [
@@ -5062,7 +5423,8 @@
         "G40"
       ],
       "confidence": "medium",
-      "note": "widget settings"
+      "note": "widget settings",
+      "primaryOwner": 2255
     },
     "menu:select-bridge.js:onContext:accepter-la-correction": {
       "tasks": [
@@ -5070,7 +5432,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "Revision ghost accept/reject"
+      "note": "Revision ghost accept/reject",
+      "primaryOwner": 2373
     },
     "menu:select-bridge.js:onContext:animer-le-texte": {
       "tasks": [
@@ -5078,7 +5441,8 @@
         "U22"
       ],
       "confidence": "medium",
-      "note": "Text animator"
+      "note": "Text animator",
+      "primaryOwner": 2267
     },
     "menu:select-bridge.js:onContext:aplatir": {
       "tasks": [
@@ -5086,7 +5450,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Flatten/combine geometry"
+      "note": "Flatten/combine geometry",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:arriere-plan": {
       "tasks": [
@@ -5094,7 +5459,8 @@
         "F15"
       ],
       "confidence": "medium",
-      "note": "Arrange z-order"
+      "note": "Arrange z-order",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:centrer-le-point-d-ancrage": {
       "tasks": [
@@ -5109,7 +5475,8 @@
         "G20"
       ],
       "confidence": "high",
-      "note": "Clipboard/duplicate selection"
+      "note": "Clipboard/duplicate selection",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:coller#2": {
       "tasks": [
@@ -5117,7 +5484,8 @@
         "G20"
       ],
       "confidence": "high",
-      "note": "Clipboard/duplicate selection"
+      "note": "Clipboard/duplicate selection",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:combiner-union-non-destructif": {
       "tasks": [
@@ -5125,7 +5493,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Flatten/combine geometry"
+      "note": "Flatten/combine geometry",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:convertir-le-trait-en-remplissage-fill": {
       "tasks": [
@@ -5133,7 +5502,8 @@
         "I19"
       ],
       "confidence": "medium",
-      "note": "Stroke to fill / width profile"
+      "note": "Stroke to fill / width profile",
+      "primaryOwner": 2233
     },
     "menu:select-bridge.js:onContext:copier": {
       "tasks": [
@@ -5141,7 +5511,8 @@
         "G20"
       ],
       "confidence": "high",
-      "note": "Clipboard/duplicate selection"
+      "note": "Clipboard/duplicate selection",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:couper": {
       "tasks": [
@@ -5149,7 +5520,8 @@
         "G20"
       ],
       "confidence": "high",
-      "note": "Clipboard/duplicate selection"
+      "note": "Clipboard/duplicate selection",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:ctxmaskimagewithshape": {
       "tasks": [
@@ -5157,7 +5529,8 @@
         "F18"
       ],
       "confidence": "medium",
-      "note": "Image mesh mask by shape"
+      "note": "Image mesh mask by shape",
+      "primaryOwner": 2255
     },
     "menu:select-bridge.js:onContext:dupliquer": {
       "tasks": [
@@ -5165,7 +5538,8 @@
         "G20"
       ],
       "confidence": "high",
-      "note": "Clipboard/duplicate selection"
+      "note": "Clipboard/duplicate selection",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:exposer-l-opacite-comme-propriete-de-component": {
       "tasks": [
@@ -5173,7 +5547,8 @@
         "U23"
       ],
       "confidence": "medium",
-      "note": "Expose component property"
+      "note": "Expose component property",
+      "primaryOwner": 2256
     },
     "menu:select-bridge.js:onContext:exposer-la-visibilite-comme-propriete-de-compone": {
       "tasks": [
@@ -5181,7 +5556,8 @@
         "U23"
       ],
       "confidence": "medium",
-      "note": "Expose component property"
+      "note": "Expose component property",
+      "primaryOwner": 2256
     },
     "menu:select-bridge.js:onContext:premier-plan": {
       "tasks": [
@@ -5189,7 +5565,8 @@
         "F15"
       ],
       "confidence": "medium",
-      "note": "Arrange z-order"
+      "note": "Arrange z-order",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:profil-de-contour": {
       "tasks": [
@@ -5197,7 +5574,8 @@
         "I19"
       ],
       "confidence": "medium",
-      "note": "Stroke to fill / width profile"
+      "note": "Stroke to fill / width profile",
+      "primaryOwner": 2233
     },
     "menu:select-bridge.js:onContext:rejeter-la-correction": {
       "tasks": [
@@ -5205,7 +5583,8 @@
         "U29"
       ],
       "confidence": "medium",
-      "note": "Revision ghost accept/reject"
+      "note": "Revision ghost accept/reject",
+      "primaryOwner": 2373
     },
     "menu:select-bridge.js:onContext:sortir-du-groupe": {
       "tasks": [
@@ -5213,7 +5592,8 @@
         "G20"
       ],
       "confidence": "medium",
-      "note": "Leave group"
+      "note": "Leave group",
+      "primaryOwner": 2234
     },
     "menu:select-bridge.js:onContext:suggerer-la-forme-pour": {
       "tasks": [
@@ -5221,7 +5601,8 @@
         "G40"
       ],
       "confidence": "low",
-      "note": "Rig role suggestion apply"
+      "note": "Rig role suggestion apply",
+      "primaryOwner": 2255
     },
     "menu:shapes-panel.js:buildShapeRow:elementsrename": {
       "tasks": [
@@ -5229,7 +5610,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:shapes-panel.js:buildShapeRow:elementsselect": {
       "tasks": [
@@ -5237,7 +5619,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:shapes-panel.js:renderNode:elementsexplodetext": {
       "tasks": [
@@ -5245,7 +5628,8 @@
         "G38b"
       ],
       "confidence": "medium",
-      "note": "Break text into shapes"
+      "note": "Break text into shapes",
+      "primaryOwner": 2267
     },
     "menu:shapes-panel.js:renderNode:elementsrename": {
       "tasks": [
@@ -5253,7 +5637,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:shapes-panel.js:renderNode:elementsselectmembers": {
       "tasks": [
@@ -5261,7 +5646,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:shapes-panel.js:renderNode:elementsselectmembers#2": {
       "tasks": [
@@ -5269,7 +5655,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:shapes-panel.js:renderNode:elementsungroup": {
       "tasks": [
@@ -5277,7 +5664,8 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "Shape tree panel action"
+      "note": "Shape tree panel action",
+      "primaryOwner": 2376
     },
     "menu:storyboard.js:renderSound:detacher-du-montage": {
       "tasks": [
@@ -5285,7 +5673,8 @@
         "G32"
       ],
       "confidence": "medium",
-      "note": "sound clip montage op"
+      "note": "sound clip montage op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:renderSound:scinder-cliquer-la-forme-d-onde-pour-placer-le-p": {
       "tasks": [
@@ -5293,7 +5682,8 @@
         "G32"
       ],
       "confidence": "medium",
-      "note": "sound clip montage op"
+      "note": "sound clip montage op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:renderSound:scinder-ici": {
       "tasks": [
@@ -5301,7 +5691,8 @@
         "G32"
       ],
       "confidence": "medium",
-      "note": "sound clip montage op"
+      "note": "sound clip montage op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:renderSound:supprimer-le-module": {
       "tasks": [
@@ -5309,7 +5700,8 @@
         "G32"
       ],
       "confidence": "medium",
-      "note": "delete sound module"
+      "note": "delete sound module",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:detacher-du-montage": {
       "tasks": [
@@ -5317,7 +5709,8 @@
         "I35"
       ],
       "confidence": "medium",
-      "note": "montage module op"
+      "note": "montage module op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:detacher-du-montage#2": {
       "tasks": [
@@ -5325,14 +5718,16 @@
         "I35"
       ],
       "confidence": "medium",
-      "note": "montage module op"
+      "note": "montage module op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:editer-l-animation": {
       "tasks": [
         "I20"
       ],
       "confidence": "medium",
-      "note": "edit component animation"
+      "note": "edit component animation",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:placer-comme-calque-dans-animation-2d": {
       "tasks": [
@@ -5340,14 +5735,16 @@
         "I20"
       ],
       "confidence": "medium",
-      "note": "place component as layer"
+      "note": "place component as layer",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:reinitialiser-le-retiming": {
       "tasks": [
         "I36"
       ],
       "confidence": "medium",
-      "note": "montage retime/split"
+      "note": "montage retime/split",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:renommer": {
       "tasks": [
@@ -5355,21 +5752,24 @@
         "I35"
       ],
       "confidence": "medium",
-      "note": "montage module op"
+      "note": "montage module op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:scinder-au-lecteur": {
       "tasks": [
         "I36"
       ],
       "confidence": "medium",
-      "note": "montage retime/split"
+      "note": "montage retime/split",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:scinder-placez-le-lecteur-dans-ce-clip": {
       "tasks": [
         "I36"
       ],
       "confidence": "medium",
-      "note": "montage retime/split"
+      "note": "montage retime/split",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireModuleMenu:supprimer-le-module": {
       "tasks": [
@@ -5377,7 +5777,8 @@
         "I35"
       ],
       "confidence": "medium",
-      "note": "montage module op"
+      "note": "montage module op",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireSpace:aucun-composant-creez-en-un-en-animation-2d": {
       "tasks": [
@@ -5385,7 +5786,8 @@
         "I36"
       ],
       "confidence": "medium",
-      "note": "add component instance to montage"
+      "note": "add component instance to montage",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireSpace:importer-un-son": {
       "tasks": [
@@ -5393,7 +5795,8 @@
         "I36"
       ],
       "confidence": "medium",
-      "note": "import sound to montage"
+      "note": "import sound to montage",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireSpace:instance": {
       "tasks": [
@@ -5401,7 +5804,8 @@
         "I36"
       ],
       "confidence": "medium",
-      "note": "add component instance to montage"
+      "note": "add component instance to montage",
+      "primaryOwner": 2233
     },
     "menu:storyboard.js:wireSpace:nouveau-montage": {
       "tasks": [
@@ -5416,7 +5820,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "follow-path picker"
+      "note": "follow-path picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildFollowPathMenuItems:chemin-aucun": {
       "tasks": [
@@ -5424,7 +5829,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "follow-path picker"
+      "note": "follow-path picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildMatteMenuItems:matte-aucune-retirer": {
       "tasks": [
@@ -5432,7 +5838,8 @@
         "F16"
       ],
       "confidence": "high",
-      "note": "matte picker"
+      "note": "matte picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildMatteMenuItems:source": {
       "tasks": [
@@ -5440,7 +5847,8 @@
         "F16"
       ],
       "confidence": "high",
-      "note": "matte picker"
+      "note": "matte picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildParentMenuItems:parent-a": {
       "tasks": [
@@ -5448,7 +5856,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "parent picker"
+      "note": "parent picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildParentMenuItems:parent-a-aucun-parentage-libre": {
       "tasks": [
@@ -5456,7 +5865,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "parent picker"
+      "note": "parent picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildParentMenuItems:parent-b": {
       "tasks": [
@@ -5464,7 +5874,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "parent picker"
+      "note": "parent picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildParentMenuItems:parent-b-aucun": {
       "tasks": [
@@ -5472,7 +5883,8 @@
         "D30"
       ],
       "confidence": "high",
-      "note": "parent picker"
+      "note": "parent picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildTimeLinkMenuItems:ctxlinktimetoprefix": {
       "tasks": [
@@ -5480,7 +5892,8 @@
         "D27"
       ],
       "confidence": "high",
-      "note": "time-link picker"
+      "note": "time-link picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:buildTimeLinkMenuItems:ctxtimenoneunlink": {
       "tasks": [
@@ -5488,14 +5901,16 @@
         "D27"
       ],
       "confidence": "high",
-      "note": "time-link picker"
+      "note": "time-link picker",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:renderLayerList:ctxbreakapartcomponent": {
       "tasks": [
         "I18"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxbreakapartgroup": {
       "tasks": [
@@ -5503,77 +5918,88 @@
         "G24"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxconverttocomponent": {
       "tasks": [
         "I17"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2258
     },
     "menu:timeline.js:renderLayerList:ctxcutatplayhead": {
       "tasks": [
         "F08"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxdeletelayer": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxduplicatelayer": {
       "tasks": [
         "F08"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxeditfill": {
       "tasks": [
         "I19"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxeditline": {
       "tasks": [
         "I19"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxeditshadow": {
       "tasks": [
         "I19"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxgroupintofolder": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxgrouplfs": {
       "tasks": [
         "I19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayer": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayereffect": {
       "tasks": [
@@ -5581,21 +6007,24 @@
         "F16"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayerfolder": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayerguide": {
       "tasks": [
         "F06"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayerjoystick": {
       "tasks": [
@@ -5603,14 +6032,16 @@
         "F19"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2255
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayernull": {
       "tasks": [
         "F06"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:renderLayerList:ctxinsertlayerslider": {
       "tasks": [
@@ -5618,7 +6049,8 @@
         "F19"
       ],
       "confidence": "medium",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2255
     },
     "menu:timeline.js:renderLayerList:ctxlayerblend": {
       "tasks": [
@@ -5626,7 +6058,8 @@
         "F16"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:renderLayerList:ctxmattesource": {
       "tasks": [
@@ -5634,7 +6067,8 @@
         "F16"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:renderLayerList:ctxmenuappearance": {
       "tasks": [
@@ -5642,7 +6076,8 @@
         "U18"
       ],
       "confidence": "low",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:renderLayerList:ctxmenuinsert": {
       "tasks": [
@@ -5650,14 +6085,16 @@
         "F07"
       ],
       "confidence": "low",
-      "note": "insert layer/null/folder/effect/guide: layer kinds first (review fix)"
+      "note": "insert layer/null/folder/effect/guide: layer kinds first (review fix)",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:renderLayerList:ctxmenulfs": {
       "tasks": [
         "I19"
       ],
       "confidence": "low",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxmenuorganise": {
       "tasks": [
@@ -5666,14 +6103,16 @@
         "I18"
       ],
       "confidence": "medium",
-      "note": "organise submenu: folder hierarchy, convert to component, merge (review fix)"
+      "note": "organise submenu: folder hierarchy, convert to component, merge (review fix)",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxmergeselectedlayers": {
       "tasks": [
         "I18"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxobjectduplicatorellipsis": {
       "tasks": [
@@ -5681,35 +6120,40 @@
         "U24"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2256
     },
     "menu:timeline.js:renderLayerList:ctxpropagatefillotherframes": {
       "tasks": [
         "I19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxpropagateshadowotherframes": {
       "tasks": [
         "I19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxremovefromfolder": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxremovefromfolderparent": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:ctxsplitintolayers": {
       "tasks": [
@@ -5717,21 +6161,24 @@
         "I18"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxsplitstrokefillshadow": {
       "tasks": [
         "I19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxunlinkfromlfsgroup": {
       "tasks": [
         "I19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:renderLayerList:ctxwidgetsettingsellipsis": {
       "tasks": [
@@ -5739,28 +6186,32 @@
         "F19"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2255
     },
     "menu:timeline.js:renderLayerList:dissoudre-le-dossier": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:elementsrename": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderLayerList:renommer-le-dossier": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "layer-list context menu"
+      "note": "layer-list context menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:renderShapeTreeRowsInto:elementsrename": {
       "tasks": [
@@ -5768,7 +6219,8 @@
         "F07"
       ],
       "confidence": "low",
-      "note": "shape-tree element rename"
+      "note": "shape-tree element rename",
+      "primaryOwner": 2256
     },
     "menu:timeline.js:renderShapeTreeRowsInto:elementsrename#2": {
       "tasks": [
@@ -5776,7 +6228,8 @@
         "F07"
       ],
       "confidence": "low",
-      "note": "shape-tree element rename"
+      "note": "shape-tree element rename",
+      "primaryOwner": 2256
     },
     "menu:timeline.js:renderShapeTreeRowsInto:elementsselect": {
       "tasks": [
@@ -5800,7 +6253,8 @@
         "D29"
       ],
       "confidence": "medium",
-      "note": "ungroup in shape tree"
+      "note": "ungroup in shape tree",
+      "primaryOwner": 2256
     },
     "menu:timeline.js:renderShapeTreeRowsInto:fxdelete": {
       "tasks": [
@@ -5815,14 +6269,16 @@
         "F12"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxclearkeyframe": {
       "tasks": [
         "F13"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxconverttokeyframes": {
       "tasks": [
@@ -5830,21 +6286,24 @@
         "I24"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxcut": {
       "tasks": [
         "F12"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxduplicateselection": {
       "tasks": [
         "F12"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxedittweencurve": {
       "tasks": [
@@ -5852,35 +6311,40 @@
         "D21"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2372
     },
     "menu:timeline.js:top:ctxinsertblankkeyframe": {
       "tasks": [
         "F09"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxinsertframe": {
       "tasks": [
         "F11"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxinsertkeyframe": {
       "tasks": [
         "F10"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxinsertlayer": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:top:ctxinsertlayereffect": {
       "tasks": [
@@ -5888,21 +6352,24 @@
         "F16"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:top:ctxinsertlayerfolder": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2168
     },
     "menu:timeline.js:top:ctxinsertlayerguide": {
       "tasks": [
         "F06"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:top:ctxinsertlayerjoystick": {
       "tasks": [
@@ -5910,14 +6377,16 @@
         "F19"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2255
     },
     "menu:timeline.js:top:ctxinsertlayernull": {
       "tasks": [
         "F06"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2083
     },
     "menu:timeline.js:top:ctxinsertlayerslider": {
       "tasks": [
@@ -5925,14 +6394,16 @@
         "F19"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2255
     },
     "menu:timeline.js:top:ctxpaste": {
       "tasks": [
         "F12"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:ctxregeneratetween": {
       "tasks": [
@@ -5947,7 +6418,8 @@
         "F13"
       ],
       "confidence": "medium",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2248
     },
     "menu:timeline.js:top:fit": {
       "tasks": [
@@ -5961,7 +6433,8 @@
         "I19"
       ],
       "confidence": "high",
-      "note": "frame-grid/timeline menu"
+      "note": "frame-grid/timeline menu",
+      "primaryOwner": 2233
     },
     "menu:timeline.js:top:reset-view-100": {
       "tasks": [
@@ -6067,7 +6540,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.blendMode": {
       "tasks": [
@@ -6096,7 +6570,8 @@
         "D27"
       ],
       "confidence": "medium",
-      "note": "script time link/remap"
+      "note": "script time link/remap",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.duplicate": {
       "tasks": [
@@ -6118,7 +6593,8 @@
         "D27"
       ],
       "confidence": "medium",
-      "note": "script time link/remap"
+      "note": "script time link/remap",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.expression": {
       "tasks": [
@@ -6175,7 +6651,8 @@
         "D27"
       ],
       "confidence": "medium",
-      "note": "script time link/remap"
+      "note": "script time link/remap",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.locked": {
       "tasks": [
@@ -6190,7 +6667,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.matte": {
       "tasks": [
@@ -6303,7 +6781,8 @@
         "D27"
       ],
       "confidence": "medium",
-      "note": "script time link/remap"
+      "note": "script time link/remap",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.unlinkTime": {
       "tasks": [
@@ -6311,7 +6790,8 @@
         "D27"
       ],
       "confidence": "medium",
-      "note": "script time link/remap"
+      "note": "script time link/remap",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.Layer.visible": {
       "tasks": [
@@ -6354,7 +6834,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.comp.beats": {
       "tasks": [
@@ -6362,7 +6843,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.comp.setWorkArea": {
       "tasks": [
@@ -6426,7 +6908,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.markers.list": {
       "tasks": [
@@ -6434,7 +6917,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.markers.next": {
       "tasks": [
@@ -6442,7 +6926,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.markers.prev": {
       "tasks": [
@@ -6450,7 +6935,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.markers.removeAt": {
       "tasks": [
@@ -6458,7 +6944,8 @@
         "D26"
       ],
       "confidence": "medium",
-      "note": "script markers/beats"
+      "note": "script markers/beats",
+      "primaryOwner": 2354
     },
     "sdk:nemo-script.selection.clear": {
       "tasks": [
@@ -6512,7 +6999,8 @@
         "I25"
       ],
       "confidence": "medium",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:cmdExtendExposure": {
       "tasks": [
@@ -6520,7 +7008,8 @@
         "F13"
       ],
       "confidence": "medium",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:cmdFlipPreview": {
       "tasks": [
@@ -6535,7 +7024,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdGoStart": {
       "tasks": [
@@ -6543,28 +7033,32 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdInsertBlankKey": {
       "tasks": [
         "F09"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:cmdInsertFrame": {
       "tasks": [
         "F11"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:cmdInsertKey": {
       "tasks": [
         "F10"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:cmdNextFrame": {
       "tasks": [
@@ -6572,7 +7066,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdNextKey": {
       "tasks": [
@@ -6580,7 +7075,8 @@
         "U07"
       ],
       "confidence": "medium",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdPrevFrame": {
       "tasks": [
@@ -6588,7 +7084,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdPrevKey": {
       "tasks": [
@@ -6596,14 +7093,16 @@
         "U07"
       ],
       "confidence": "medium",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:cmdRenameLayer": {
       "tasks": [
         "F07"
       ],
       "confidence": "high",
-      "note": "command shortcut"
+      "note": "command shortcut",
+      "primaryOwner": 2234
     },
     "shortcut:cmdResetView": {
       "tasks": [
@@ -6625,7 +7124,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Comment tool"
+      "note": "Tool shortcut: Comment tool",
+      "primaryOwner": 2373
     },
     "shortcut:draw": {
       "tasks": [
@@ -6650,7 +7150,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Vector eraser geometry history"
+      "note": "Tool shortcut: Vector eraser geometry history",
+      "primaryOwner": 2370
     },
     "shortcut:eyedropper": {
       "tasks": [
@@ -6658,7 +7159,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Color pick to native color command"
+      "note": "Tool shortcut: Color pick to native color command",
+      "primaryOwner": 2372
     },
     "shortcut:fill": {
       "tasks": [
@@ -6666,7 +7168,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Fill tracing"
+      "note": "Tool shortcut: Fill tracing",
+      "primaryOwner": 2370
     },
     "shortcut:fillbrush": {
       "tasks": [
@@ -6674,7 +7177,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Fill brush auto-paint"
+      "note": "Tool shortcut: Fill brush auto-paint",
+      "primaryOwner": 2370
     },
     "shortcut:fsselect": {
       "tasks": [
@@ -6682,7 +7186,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Fill/stroke selection"
+      "note": "Tool shortcut: Fill/stroke selection",
+      "primaryOwner": 2370
     },
     "shortcut:hand": {
       "tasks": [
@@ -6715,7 +7220,8 @@
         "F15"
       ],
       "confidence": "medium",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:readonly:shortcutRoDelete": {
       "tasks": [
@@ -6723,7 +7229,8 @@
         "F07"
       ],
       "confidence": "medium",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2234
     },
     "shortcut:readonly:shortcutRoDuplicate": {
       "tasks": [
@@ -6731,7 +7238,8 @@
         "F08"
       ],
       "confidence": "low",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2248
     },
     "shortcut:readonly:shortcutRoEasyEase": {
       "tasks": [
@@ -6739,7 +7247,8 @@
         "U19"
       ],
       "confidence": "medium",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2372
     },
     "shortcut:readonly:shortcutRoEscape": {
       "tasks": [
@@ -6753,7 +7262,8 @@
         "G24"
       ],
       "confidence": "low",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2234
     },
     "shortcut:readonly:shortcutRoNudgeKeys": {
       "tasks": [
@@ -6768,7 +7278,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:readonly:shortcutRoSelectAll": {
       "tasks": [
@@ -6776,14 +7287,16 @@
         "U07"
       ],
       "confidence": "low",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:readonly:shortcutRoSplitLayer": {
       "tasks": [
         "F08"
       ],
       "confidence": "high",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2234
     },
     "shortcut:readonly:shortcutRoStepFrame": {
       "tasks": [
@@ -6791,7 +7304,8 @@
         "U13"
       ],
       "confidence": "high",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:readonly:shortcutRoStepLayer": {
       "tasks": [
@@ -6799,14 +7313,16 @@
         "U07"
       ],
       "confidence": "low",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:readonly:shortcutRoUndo": {
       "tasks": [
         "D08"
       ],
       "confidence": "high",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2256
     },
     "shortcut:readonly:shortcutRoWorkArea": {
       "tasks": [
@@ -6814,7 +7330,8 @@
         "U13"
       ],
       "confidence": "medium",
-      "note": "read-only shortcut"
+      "note": "read-only shortcut",
+      "primaryOwner": 2371
     },
     "shortcut:rect": {
       "tasks": [
@@ -6832,7 +7349,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Rig tool editor"
+      "note": "Tool shortcut: Rig tool editor",
+      "primaryOwner": 2255
     },
     "shortcut:rotate": {
       "tasks": [
@@ -6848,7 +7366,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Selection/transform"
+      "note": "Tool shortcut: Selection/transform",
+      "primaryOwner": 2370
     },
     "shortcut:speechbubble": {
       "tasks": [
@@ -6874,7 +7393,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Vertex/tangent editing"
+      "note": "Tool shortcut: Vertex/tangent editing",
+      "primaryOwner": 2356
     },
     "shortcut:text": {
       "tasks": [
@@ -6883,7 +7403,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Text tool popover"
+      "note": "Tool shortcut: Text tool popover",
+      "primaryOwner": 2267
     },
     "shortcut:toggleOnion": {
       "tasks": [
@@ -6892,7 +7413,8 @@
         "U04"
       ],
       "confidence": "medium",
-      "note": "Tool shortcut: Onion toggle"
+      "note": "Tool shortcut: Onion toggle",
+      "primaryOwner": 2372
     },
     "shortcut:zoom": {
       "tasks": [
