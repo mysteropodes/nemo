@@ -9,7 +9,7 @@
   var settingsKeys=['canvasW','canvasH','fps','totalFrames','canvasBg','waIn','waOut'];
   function has(value,key){return Object.prototype.hasOwnProperty.call(value,key);}
   // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
-  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
+  function say(root,s,fallback,vars){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}var out=typeof v==='string'&&v&&v!==s?v:(fallback||s);return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);}
   // Parent links are opaque native UIDs. Missing and null both project as no parent.
   function parentValue(layer){return has(layer,'parentLayerUid')?layer.parentLayerUid:null;}
   function validParent(layer){return !has(layer,'parentLayerUid')||layer.parentLayerUid===null||
@@ -373,7 +373,7 @@
           root.requestAnimationFrame(function(){root.requestAnimationFrame(finish);});});
         diagnostic('file-stage','layout-settled');
       },
-      opened:function(path,info){if(commit(path,info)!==true)return false;ports.opened();ports.notice('Opened: '+ports.read().name);return true;},
+      opened:function(path,info){if(commit(path,info)!==true)return false;ports.opened();ports.notice(say(root,'Opened: {name}',null,{name:ports.read().name}));return true;},
       created:function(name){ports.commit(null,name);ports.opened();return true;},
       legacyReport:function(receipt){var L=root.NemoNativeLegacyImport;return L?L.reportOf(receipt):null;},
       legacyOpened:function(path,info,report){
@@ -386,16 +386,16 @@
       commit:commit,repaint:ports.repaint,discardRecovery:ports.recoveryDiscard,
       pick:function(){
         var current=session.info(),source=current&&legacySources.get(current.documentId);
-        return Promise.resolve(root.__TAURI__.dialog.save({title:'Save Project As',defaultPath:ports.read().name+'-copy.json',filters:[{name:'Nemo Project',extensions:['json']}]})).then(function(chosen){
+        return Promise.resolve(root.__TAURI__.dialog.save({title:say(root,'Save Project As'),defaultPath:ports.read().name+'-copy.json',filters:[{name:'Nemo Project',extensions:['json']}]})).then(function(chosen){
           if(chosen&&source&&root.NemoNativeLegacyImport.samePath(source,chosen)){ports.notice('The original file is never overwritten. Choose another name.');return null;}
           return chosen;});},
       notice:function(result,written,error){
-        ports.notice(result.acknowledged?'Saved: '+ports.read().name:error?'Save failed: '+(error.message||error):
-          written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':'Save cancelled or unavailable. Choose a new file path.');
+        ports.notice(result.acknowledged?say(root,'Saved: {name}',null,{name:ports.read().name}):error?say(root,'Save failed: {error}',null,{error:error.message||error}):
+          say(root,written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':'Save cancelled or unavailable. Choose a new file path.'));
       },
-      refused:function(error){ports.notice('Could not open native project: '+(error.message||error));},
-      closeFailed:function(error){ports.notice('Could not close the project: '+(error.message||error));},
-      failed:function(error){ports.show();ports.notice('Could not open native project: '+(error.message||error));}
+      refused:function(error){ports.notice(say(root,'Could not open native project: {error}',null,{error:error.message||error}));},
+      closeFailed:function(error){ports.notice(say(root,'Could not close the project: {error}',null,{error:error.message||error}));},
+      failed:function(error){ports.show();ports.notice(say(root,'Could not open native project: {error}',null,{error:error.message||error}));}
     },root.NemoNativeObjectSaveAsWorkflow,root.NemoNativeObjectSavedAcknowledgement);
     return Object.freeze({isActive:session.blocksLegacy,recoveryPin:ui.recoveryPin,canOpen:ui.canOpen,isDirty:ui.isDirty,saveAs:ui.saveAs,openPath:ui.openPath,openRecovered:ui.openRecovered,newProject:ui.newProject,activateProject:ui.activateProject,closeProject:ui.closeProject});
   }

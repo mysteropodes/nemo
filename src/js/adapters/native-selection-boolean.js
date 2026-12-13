@@ -16,9 +16,9 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
   var MODES = ['unite', 'subtract', 'intersect', 'exclude'], PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
-  var VECTOR_ONLY = { raster: 'images', text: 'text' };
+  var VECTOR_ONLY = { raster: 'Boolean operations need vector shapes — images cannot be combined.', text: 'Boolean operations need vector shapes — text cannot be combined.' };
   var jobs = new WeakMap(), intents = new WeakMap();
-  function notice(host, text) { if (typeof host.showToast === 'function') try { host.showToast(text); } catch (_) {} }
+  function notice(host, text, vars) { if (typeof host.showToast === 'function') try { var v = said(host, text, text); Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); host.showToast(v); } catch (_) {} }
   // The app's own wording where it has one, English otherwise.
   function said(host, key, fallback) {
     try { var t = host.SM && typeof host.SM.t === 'function' ? host.SM.t(key) : null; return t && t !== key ? t : fallback; } catch (_) { return fallback; }
@@ -53,11 +53,11 @@
   function groupId() { return 'grp_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1e6); }
   // Why the owner did not apply the edit, in words (the owner's classification, never a guess about geometry).
   function refusal(out, combine) {
-    var what = combine ? 'Combine' : 'Boolean operation';
-    if (out.code === 'stale_revision' || out.code === 'stale_selection') return 'The document changed — nothing was ' + (combine ? 'combined.' : 'changed.');
+    if (out.code === 'stale_revision' || out.code === 'stale_selection') return combine ? 'The document changed — nothing was combined.' : 'The document changed — nothing was changed.';
     if (out.code === 'request_too_large') return 'Too many shapes selected — select fewer shapes.';
-    if (out.code === 'unavailable' || out.code === 'not_found') return what + ' is not available for these shapes (curved, unfilled, locked or animated shapes are refused).';
-    return what + ' could not be applied' + (out.message ? ': ' + out.message : '.');
+    if (out.code === 'unavailable' || out.code === 'not_found') return combine ? 'Combine is not available for these shapes (curved, unfilled, locked or animated shapes are refused).' : 'Boolean operation is not available for these shapes (curved, unfilled, locked or animated shapes are refused).';
+    if (out.message) return combine ? 'Combine could not be applied: {message}' : 'Boolean operation could not be applied: {message}';
+    return combine ? 'Combine could not be applied.' : 'Boolean operation could not be applied.';
   }
   function reselect(host, original, fresh) {
     var O = host.NemoNativeSelectOverlay;
@@ -81,12 +81,12 @@
     var paths = selected(host);
     if (paths.length !== shown.length) { notice(host, 'Select shapes on the canvas first.'); return { status: 'refused' }; }
     var other = paths.find(function (p) { return VECTOR_ONLY[p.data.nativeRole]; });
-    if (other) { notice(host, 'Boolean operations need vector shapes — ' + VECTOR_ONLY[other.data.nativeRole] + ' cannot be combined.'); return { status: 'refused' }; }
+    if (other) { notice(host, VECTOR_ONLY[other.data.nativeRole]); return { status: 'refused' }; }
     if (paths.some(function (p) { return p.data.nativeLayerIndex !== paths[0].data.nativeLayerIndex; })) {
       notice(host, 'Select shapes on one layer to combine them.');
       return { status: 'refused' };
     }
-    var intent = intentFor(host, s), gone = 'The selection changed — nothing was ' + (combine ? 'combined.' : 'changed.'), layers = null;
+    var intent = intentFor(host, s), gone = combine ? 'The selection changed — nothing was combined.' : 'The selection changed — nothing was changed.', layers = null;
     if (!intent) { notice(host, 'Boolean operations are not available right now.'); return { status: 'unavailable' }; }
     var pin = livePin(s);
     try { layers = await I.reread(host, paths, false); } catch (_) { layers = null; }
@@ -95,7 +95,7 @@
     var input = combine ? { layerUid: layers.layerUid, contextId: 'scene-root', groupId: groupId(), mode: mode, strokeIds: ids }
       : { mode: mode, layerUid: layers.layerUid, contextId: 'scene-root', frame: layers.frame, strokeIds: ids };
     try { out = await (combine ? intent.combine(input) : intent.booleanApply(input)); } catch (_) { out = { ok: false, code: 'unavailable' }; }
-    if (!out || !out.ok) { notice(host, refusal(out || {}, combine)); return { status: out && out.code || 'unavailable' }; }
+    if (!out || !out.ok) { notice(host, refusal(out || {}, combine), { message: out && out.message }); return { status: out && out.code || 'unavailable' }; }
     if (!out.applied) { notice(host, 'Nothing changed.'); return { status: 'noop' }; }
     var fresh = null, again = combine ? layers.paths : layers.paths.slice(-1);
     // Baseline selects the result: the first island keeps the style source's id, so that one is read back (a combine keeps every member).
