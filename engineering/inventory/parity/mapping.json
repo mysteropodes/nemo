@@ -661,7 +661,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-pt-smooth": {
       "tasks": [
@@ -669,7 +670,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-pt-symmetric": {
       "tasks": [
@@ -677,7 +679,8 @@
         "U16"
       ],
       "confidence": "high",
-      "note": "Point type conversion"
+      "note": "Point type conversion",
+      "primaryOwner": 2372
     },
     "dom:#btn-ref-import": {
       "tasks": [
@@ -3894,7 +3897,8 @@
         "U06"
       ],
       "confidence": "high",
-      "note": "Vertex/tangent editing"
+      "note": "Vertex/tangent editing",
+      "primaryOwner": 2370
     },
     "dom:tools-panel>button[data-tool=text]": {
       "tasks": [
@@ -7363,7 +7367,7 @@
       ],
       "confidence": "medium",
       "note": "Tool shortcut: Vertex/tangent editing",
-      "primaryOwner": 2356
+      "primaryOwner": 2370
     },
     "shortcut:text": {
       "tasks": [
@@ -7373,7 +7377,7 @@
       ],
       "confidence": "medium",
       "note": "Tool shortcut: Text tool popover",
-      "primaryOwner": 2267
+      "primaryOwner": 2370
     },
     "shortcut:toggleOnion": {
       "tasks": [

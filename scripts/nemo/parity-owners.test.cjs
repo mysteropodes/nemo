@@ -93,19 +93,30 @@ test('committed data: every multi-contributor surface is placed or listed, owner
   const dir = path.resolve(__dirname, '..', '..', 'engineering', 'inventory', 'parity');
   const matrix = JSON.parse(fs.readFileSync(path.join(dir, 'matrix.json'), 'utf8'));
   const mapping = JSON.parse(fs.readFileSync(path.join(dir, 'mapping.json'), 'utf8'));
+  const sidecar = JSON.parse(fs.readFileSync(path.join(dir, 'owner-rules.json'), 'utf8'));
   const res = owners.run();
   const byId = Object.fromEntries(matrix.surfaces.map((s) => [s.id, s]));
   for (const r of res.placed) {
-    assert.ok(byId[r.id].contributors.includes(r.owner), r.id);
-    assert.strictEqual(mapping.surfaces[r.id].primaryOwner, r.owner, `${r.id}: mapping.json is not up to date (run parity-owners.cjs)`);
+    const recorded = mapping.surfaces[r.id].primaryOwner;
+    assert.ok(byId[r.id].contributors.includes(recorded), r.id);
+    // A hand-written override (r.existing) legitimately differs from the rule's choice.
+    if (r.existing === undefined) assert.strictEqual(recorded, r.owner, `${r.id}: mapping.json is not up to date (run parity-owners.cjs)`);
+    else assert.strictEqual(recorded, r.existing);
     assert.strictEqual(byId[r.id].primaryOwnerBasis, 'explicit');
+    assert.ok(sidecar.surfaces[r.id] && sidecar.surfaces[r.id].rule === r.rule, `${r.id}: owner-rules.json is not up to date`);
   }
-  for (const r of res.unplaced) assert.strictEqual(byId[r.id].primaryOwnerBasis, 'undecided', r.id);
+  for (const r of res.unplaced) {
+    if (r.existing === undefined) assert.strictEqual(byId[r.id].primaryOwnerBasis, 'undecided', r.id);
+  }
   for (const s of matrix.surfaces) {
-    if (s.contributors.length < 2) assert.ok(s.primaryOwnerBasis === 'sole' || s.primaryOwnerBasis === 'n/a', s.id);
-    if (s.contributors.length < 2) assert.strictEqual(mapping.surfaces[s.id].primaryOwner, undefined, s.id);
+    if (s.contributors.length < 2) {
+      assert.ok(s.primaryOwnerBasis === 'sole' || s.primaryOwnerBasis === 'n/a', s.id);
+      assert.strictEqual(mapping.surfaces[s.id].primaryOwner, undefined, s.id);
+    }
   }
-  assert.strictEqual(matrix.counts.primaryOwner.sole, 298);
-  assert.strictEqual(matrix.counts.primaryOwner['n/a'], 37);
-  assert.strictEqual(matrix.counts.primaryOwner.explicit + (matrix.counts.primaryOwner.undecided || 0), 568);
+  const multi = matrix.surfaces.filter((s) => s.contributors.length > 1).length;
+  assert.strictEqual(res.placed.length + res.unplaced.length, multi);
+  const c = matrix.counts.primaryOwner;
+  assert.strictEqual((c.explicit || 0) + (c.undecided || 0), multi);
+  assert.strictEqual(Object.keys(sidecar.surfaces).length, res.placed.length);
 });

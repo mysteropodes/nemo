@@ -66,6 +66,8 @@ function assign({ matrix, owners, tasks, baseline, scope, mapping }) {
   const ctx = { owners, scope: scope || {}, outcomeOf: {}, stateOf: {}, baselineById: {} };
   for (const t of tasks) ctx.outcomeOf[t.task] = t.outcome;
   for (const list of Object.values(owners)) for (const o of list) ctx.stateOf[o.issue] = o.state;
+  // Live state recorded with the issue text wins over the owners.json snapshot.
+  for (const [n, e] of Object.entries(ctx.scope)) if (e.state) ctx.stateOf[n] = e.state;
   for (const r of baseline.rows) ctx.baselineById[r.id] = r;
   const decided = (id) => mapping && mapping.surfaces[id] && mapping.surfaces[id].primaryOwner !== undefined;
   const placed = [], unplaced = [];

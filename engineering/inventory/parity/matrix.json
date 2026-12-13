@@ -21,8 +21,8 @@
     },
     "primaryOwner": {
       "sole": 298,
-      "explicit": 490,
-      "undecided": 78,
+      "explicit": 494,
+      "undecided": 74,
       "n/a": 37
     },
     "evidence": {
@@ -1793,8 +1793,8 @@
         2356,
         2372
       ],
-      "primaryOwner": null,
-      "primaryOwnerBasis": "undecided"
+      "primaryOwner": 2372,
+      "primaryOwnerBasis": "explicit"
     },
     {
       "id": "dom:#btn-pt-smooth",
@@ -1814,8 +1814,8 @@
         2356,
         2372
       ],
-      "primaryOwner": null,
-      "primaryOwnerBasis": "undecided"
+      "primaryOwner": 2372,
+      "primaryOwnerBasis": "explicit"
     },
     {
       "id": "dom:#btn-pt-symmetric",
@@ -1835,8 +1835,8 @@
         2356,
         2372
       ],
-      "primaryOwner": null,
-      "primaryOwnerBasis": "undecided"
+      "primaryOwner": 2372,
+      "primaryOwnerBasis": "explicit"
     },
     {
       "id": "dom:#btn-ref-import",
@@ -10257,8 +10257,8 @@
         2356,
         2370
       ],
-      "primaryOwner": null,
-      "primaryOwnerBasis": "undecided"
+      "primaryOwner": 2370,
+      "primaryOwnerBasis": "explicit"
     },
     {
       "id": "dom:tools-panel>button[data-tool=text]",
@@ -19240,7 +19240,7 @@
         2356,
         2370
       ],
-      "primaryOwner": 2356,
+      "primaryOwner": 2370,
       "primaryOwnerBasis": "explicit"
     },
     {
@@ -19262,7 +19262,7 @@
         2267,
         2370
       ],
-      "primaryOwner": 2267,
+      "primaryOwner": 2370,
       "primaryOwnerBasis": "explicit"
     },
     {
