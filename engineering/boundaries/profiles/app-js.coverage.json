@@ -6410,6 +6410,18 @@
       ]
     },
     {
+      "path": "src/js/application/kitsu-native-publish.js",
+      "moduleId": "app.kitsu.native.structure",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 0,
+          "scriptOrdinal": 0
+        }
+      ]
+    },
+    {
       "path": "src/js/application/kitsu-native-structure.js",
       "moduleId": "app.kitsu.native.structure",
       "executionClass": "document-classic",
