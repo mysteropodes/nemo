@@ -52,6 +52,12 @@
       return s.readProperty({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view: view });
     };
     if (typeof s.readLayerCells === 'function') reads.cells = function (uid) { return s.readLayerCells(uid, s.info()); };
+    // The layer's resolved range at a frame (view 'range'), and the Motion rows the owner lists for it (property metadata pages).
+    if (typeof s.readLayerRange === 'function') reads.range = function (uid, frame) { return s.readLayerRange(uid, frame, s.info()); };
+    if (typeof s.readPropertyMetadata === 'function') reads.metadata = function (view) {
+      var pin = s.info();
+      return s.readPropertyMetadata({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view: view });
+    };
     // The composition controller's presented projection, only while it belongs to the pin the run reads.
     reads.composition = function () {
       var c = root.NemoNativeCompositionController, v = c && c.read(), i = s.info();

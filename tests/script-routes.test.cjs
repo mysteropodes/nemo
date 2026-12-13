@@ -31,9 +31,9 @@ test('the route table covers exactly the baseline sdk rows, once each, and nothi
 
 test('every row that is not bound is a typed unavailable with its own reason: nothing is left "not yet bound" (I28/I33/I34)',()=>{
   const unbound=routes.routes.filter(r=>!r.bound);
-  assert.equal(unbound.length,23);
+  assert.equal(unbound.length,16);
   for(const r of unbound){assert.equal(r.kind,'unavailable',r.row);assert.match(r.reason,/^no-native-[a-z-]+$/,r.row);}
-  assert.equal(routes.routes.filter(r=>r.bound).length,50);
+  assert.equal(routes.routes.filter(r=>r.bound).length,57);
   for(const row of ['sdk:nemo-script.undoGroup','sdk:nemo-plugin.closeAll','sdk:nemo-plugin.openCount','sdk:nemo-plugin.setTitle'])assert.equal(routes.routes.find(r=>r.row===row).bound,true,row);
 });
 

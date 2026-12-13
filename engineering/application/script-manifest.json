@@ -439,6 +439,7 @@
     {"src":"js/adapters/native-frame-cell-selection.js"},
     {"src":"js/application/script-native-groups.js"},
     {"src":"js/application/script-native-compositing.js"},
+    {"src":"js/application/script-native-links.js"},
     {"src":"js/application/script-native-writes.js"},
     {"src":"js/application/script-native-drain.js"},
     {"src":"js/application/script-native-reads.js"},

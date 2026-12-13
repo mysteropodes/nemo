@@ -15,6 +15,9 @@
  *   workArea   NemoNativeProjectSettingsController.edit       command.document.object.project.settings.edit (setWorkArea)
  *   trim       NemoNativeProjectLength.trimToWorkArea         command.document.object.project.settings.edit (trimToWorkArea)
  *   compositing NemoNativeObjectLayerCompositing (pickers, effects panel) command.document.object.layer.compositing.edit
+ *   parent     NemoNativeLayerParent.setParent (Parent A picker)  command.document.object.layer.parent.set
+ *   timeLink   NemoNativeLayerParent.setTimeLink (Link time picker) command.document.object.layer.timeLink.set
+ *   keyLock    NemoNativeLayerParent.setKeyLock (key-lock menu)    command.document.object.layer.policy.edit (flag keyLock)
  * The lifecycle intents submit through the session's resource command queue (dispatch, then reconcile), the route the
  * playhead cut and the composition controller already use. Nothing here reads or writes state.layers.
  * Every entry resolves { ok, applied?, layerUid? }; a refusal, a stale target or a rejected transport is ok:false.
@@ -131,6 +134,33 @@
     };
     // The adapter's own bounds and measure, so the script API refuses at the call what the native stack could not store.
     if (ops.compositing) { ops.compositing.limits = root.NemoNativeObjectLayerCompositing.LIMITS; ops.compositing.fault = root.NemoNativeObjectLayerCompositing.stackFault; }
+    var Parent = root.NemoNativeLayerParent, links = null;
+    try { links = Parent && session ? Parent.desktop(root) : null; } catch (_) { links = null; }
+    if (links) {
+      // Each resolves the layer's index from the pinned rows at execution; the adapter builds the request from the current revision.
+      var at = function (uid) { return (session.info().layers || []).map(function (l) { return l.layerUid; }).indexOf(uid); };
+      var receipt = function (r) { return { ok: true, applied: !(r && r.applied === false) }; };
+      ops.parent = function (layerUid, parentUid, frame) {
+        return guarded(function () { var i = at(layerUid); return i < 0 ? refused({ code: 'layer-gone' }) : links.setParent(i, parentUid, frame).then(receipt); });
+      };
+      ops.timeLink = function (layerUid, sourceUid, mode, frame) {
+        return guarded(function () {
+          var i = at(layerUid);
+          return i < 0 ? refused({ code: 'layer-gone' }) : links.setTimeLink(i, sourceUid, frame, sourceUid === null ? undefined : { mode: mode }).then(receipt);
+        });
+      };
+      // The adapter's own checks (cycles) over the rows a script holds, and the modes the native contract stores.
+      ops.parent.model = ops.timeLink.model = function (layers) {
+        return Parent.create({ info: function () { return { layers: layers }; }, isActive: function () { return true; } });
+      };
+      ops.timeLink.modes = Parent.TIME_LINK_MODES;
+      // The key-lock modes are the shared menu's (NemoNativeMotionKeyLockMenu.MODES); without that module the row has no entry.
+      var lockMenu = root.NemoNativeMotionKeyLockMenu;
+      if (lockMenu && Array.isArray(lockMenu.MODES)) {
+        ops.keyLock = function (layerUid, mode) { return guarded(function () { return links.setKeyLock(layerUid, mode, links.pinOf()).then(receipt); }); };
+        ops.keyLock.modes = lockMenu.MODES;
+      }
+    }
     if (comp && typeof comp.readWhenPresented === 'function' && typeof comp.edit === 'function') {
       // spec: { action:'add'|'remove', frame, name } - removal resolves the marker's ordinal from the presented projection.
       ops.marker = function (spec) {
