@@ -84,6 +84,7 @@
     {"src":"js/adapters/native-object-raster-asset.js"},
     {"src":"js/adapters/native-video-asset.js"},
     {"src":"js/adapters/native-object-text-layout.js"},
+    {"src":"js/adapters/native-object-vector-receipt.js"},
     {"src":"js/adapters/native-object-vector-contract.js"},
     {"src":"js/adapters/native-object-vector-stroke.js"},
     {"src":"js/adapters/native-object-vector-command.js"},

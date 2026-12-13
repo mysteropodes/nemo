@@ -11,6 +11,8 @@
 //! - `object.vector.mask.edit`: `stableTarget` and `maskEdit` change only original Path mask tags.
 //! - `object.vector.createMany`: `records` (2..=32 create records on one layer and frame) land in ONE
 //!   revision and one undo entry, ids allocated in order (G23: one symmetry stroke undo removes all copies).
+//! - `object.vector.recolour` (#2372): `recolour` {contextId, layerUids, from, to} replaces a colour on every stored frame of the
+//!   listed layers as one revision; the receipt names the first layer and counts the colours (`recoloured`).
 use crate::commands::ObjectFillOwner;
 use crate::object_document::{
     object_deserialize, FrameScopeKind, ObjectDocument, ObjectRecord, ObjectTarget, Presence,
@@ -33,6 +35,8 @@ mod create_ops;
 pub(crate) mod context;
 #[path = "object_vector_edit_cells.rs"]
 pub(crate) mod cells;
+#[path = "object_vector_recolour.rs"]
+mod recolour;
 use create_ops::{create, create_many, Placement};
 use crate::object_document::object_group_kernels::object_fill_trace_ops::regenerate::regenerate;
 use order::OrderEditError;
@@ -57,6 +61,7 @@ struct VectorPayload {
     ops: Presence<Vec<batch_ops::BatchOp>>,
     stable_target: Presence<ObjectTarget>,
     mask_edit: Presence<mask_edit::MaskEdit>,
+    recolour: Presence<recolour::Recolour>,
 }
 object_deserialize!(VectorPayload {
     command: String,
@@ -69,7 +74,8 @@ object_deserialize!(VectorPayload {
     #[serde(default)] skip_unavailable: Presence<bool>,
     #[serde(default)] ops: Presence<Vec<batch_ops::BatchOp>>,
     #[serde(default)] stable_target: Presence<ObjectTarget>,
-    #[serde(default)] mask_edit: Presence<mask_edit::MaskEdit>
+    #[serde(default)] mask_edit: Presence<mask_edit::MaskEdit>,
+    #[serde(default)] recolour: Presence<recolour::Recolour>
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +86,7 @@ pub(crate) enum VectorEditKind {
     Delete,
     Mask,
     Batch,
+    Recolour,
 }
 impl VectorEditKind {
     fn label(self) -> &'static str {
@@ -90,6 +97,7 @@ impl VectorEditKind {
             Self::Delete => "delete",
             Self::Mask => "mask.edit",
             Self::Batch => "batch",
+            Self::Recolour => "recolour",
         }
     }
 }
@@ -102,6 +110,8 @@ pub(crate) struct VectorEditResult {
     stroke_ids: Vec<String>,
     applied: bool,
     skipped: u32,
+    /// The colours a recolour replaced (its receipt's `recoloured`); `None` for every other edit.
+    recoloured: Option<u32>,
 }
 impl VectorEditResult {
     pub(crate) fn result(&self) -> Value {
@@ -117,6 +127,9 @@ impl VectorEditResult {
         // Only an opted-in batch that actually skipped steps reports them; every other receipt keeps its exact shape.
         if self.skipped > 0 {
             value["skippedSteps"] = json!(self.skipped);
+        }
+        if let Some(count) = self.recoloured {
+            value["recoloured"] = json!(count);
         }
         value
     }
@@ -199,61 +212,9 @@ pub(super) fn is_vector_record(record: &ObjectRecord) -> bool {
     record.schema_version == 1 && record.family == VECTOR_FAMILY
 }
 
-/// Compare mixed integer/float representations only when the float is exactly that integer.
-/// The exclusive upper bounds avoid saturating casts at u64::MAX and i64::MAX.
-fn same_integer_float(integer: &serde_json::Number, float: f64) -> bool {
-    if let Some(n) = integer.as_u64() {
-        if n == 0 {
-            return float.to_bits() == 0.0_f64.to_bits();
-        }
-        return float >= 0.0
-            && float < 18_446_744_073_709_551_616.0
-            && float.fract() == 0.0
-            && float as u64 == n;
-    }
-    integer.as_i64().is_some_and(|n| {
-        float >= -9_223_372_036_854_775_808.0
-            && float < 9_223_372_036_854_775_808.0
-            && float.fract() == 0.0
-            && float as i64 == n
-    })
-}
-
-/// Exact integers retain their precision; 10 and 10.0 compare equal, but 0 and -0.0 do not.
-/// Every other member compares structurally, extension members included.
-pub(super) fn same_value(before: &Value, after: &Value) -> bool {
-    match (before, after) {
-        (Value::Number(x), Value::Number(y)) => {
-            if let (Some(x), Some(y)) = (x.as_u64(), y.as_u64()) {
-                return x == y;
-            }
-            if let (Some(x), Some(y)) = (x.as_i64(), y.as_i64()) {
-                return x == y;
-            }
-            match (x.as_f64(), y.as_f64()) {
-                (Some(a), Some(b)) if x.is_f64() && y.is_f64() => a.to_bits() == b.to_bits(),
-                (_, Some(b)) if y.is_f64() => same_integer_float(x, b),
-                (Some(a), _) if x.is_f64() => same_integer_float(y, a),
-                _ => false,
-            }
-        }
-        (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same_value(x, y))
-        }
-        (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len()
-                && x.iter()
-                    .all(|(key, x)| y.get(key).is_some_and(|y| same_value(x, y)))
-        }
-        _ => before == after,
-    }
-}
-pub(super) fn same_record(before: &ObjectRecord, after: &ObjectRecord) -> bool {
-    match (serde_json::to_value(before), serde_json::to_value(after)) {
-        (Ok(before), Ok(after)) => same_value(&before, &after),
-        _ => false,
-    }
-}
+#[path = "object_vector_edit_same.rs"]
+mod same;
+pub(super) use same::{same_record, same_value};
 
 /// `replace` against a document being edited (an `object.vector.batch` step).
 pub(super) fn replace_in(source: &ObjectDocument, record: ObjectRecord) -> Result<Edit, DispatchErrorCode> {
@@ -360,7 +321,8 @@ impl ObjectFillOwner {
                 .into_iter()
                 .chain(payload.records.value().and_then(|r| r.first()).map(|r| &r.target))
                 .chain(payload.stable_target.value())
-                .chain(payload.ops.value().and_then(|ops| batch_ops::first_target(ops)).as_ref()),
+                .chain(payload.ops.value().and_then(|ops| batch_ops::first_target(ops)).as_ref())
+                .chain(payload.recolour.value().map(recolour::Recolour::anchor).as_ref()),
         );
         let view = context::view(origin.document(), &context)?;
         let base: &ObjectDocument = view.as_ref().unwrap_or_else(|| origin.document());
@@ -374,6 +336,7 @@ impl ObjectFillOwner {
         let many = payload.command == "object.vector.createMany";
         if many != payload.records.value().is_some()
             || (payload.command == "object.vector.batch") != payload.ops.value().is_some()
+            || (payload.command == "object.vector.recolour") != payload.recolour.value().is_some()
         {
             return Err(DispatchErrorCode::InvalidRequest);
         }
@@ -386,6 +349,7 @@ impl ObjectFillOwner {
         }
         let skip_unavailable = payload.skip_unavailable.value() == Some(&true);
         let mut rebakes: Vec<batch_ops::rebake::Rebake> = Vec::new();
+        let mut recoloured = None;
         let mut edit = match (
             payload.command.as_str(),
             payload.record,
@@ -430,10 +394,17 @@ impl ObjectFillOwner {
                 rebakes = steps;
                 edit
             }
+            ("object.vector.recolour", Presence::Missing, Presence::Missing, Presence::Missing) => {
+                let request = payload.recolour.value().ok_or(DispatchErrorCode::InvalidRequest)?;
+                let (document, count) = recolour::apply(base, request)?;
+                recoloured = Some(count);
+                let layer = request.anchor().layer_uid;
+                Edit { changed: count > 0, document, kind: VectorEditKind::Recolour, stroke_ids: vec![layer.clone()], stroke_id: layer, skipped: 0 }
+            }
             _ => return Err(DispatchErrorCode::InvalidRequest),
         };
         // Mask tags do not move source geometry or invalidate fill provenance; a batch regenerated after each step.
-        if edit.changed && !matches!(edit.kind, VectorEditKind::Mask | VectorEditKind::Batch) {
+        if edit.changed && !matches!(edit.kind, VectorEditKind::Mask | VectorEditKind::Batch | VectorEditKind::Recolour) {
             let target = target.ok_or(DispatchErrorCode::InvalidRequest)?;
             let scope =
                 crate::object_document::object_group_kernels::object_boolean_ops::stack::Scope {
@@ -468,6 +439,7 @@ impl ObjectFillOwner {
                 stroke_ids: edit.stroke_ids,
                 applied: edit.changed,
                 skipped: edit.skipped,
+                recoloured,
             },
         })
     }

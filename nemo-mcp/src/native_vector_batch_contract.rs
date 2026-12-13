@@ -177,6 +177,31 @@ pub(super) fn result(payload: &Value, value: &Value) -> bool {
         })
 }
 
+/// `object.vector.recolour` (#2372 PAL-REPLACE across frames): `recolour` {contextId, layerUids (1..64 distinct), from, to} replaces
+/// one `#rrggbb[aa]` colour on every stored frame of the listed layers of one context as one revision and one undo entry.
+pub(super) fn recolour_request(payload: &Value) -> bool {
+    let body = &payload["recolour"];
+    exact(payload, &["command", "recolour"], &[]).is_some()
+        && exact(body, &["contextId", "layerUids", "from", "to"], &[]).is_some()
+        && body["contextId"].as_str().is_some_and(|c| !c.is_empty())
+        && hex(&body["from"])
+        && hex(&body["to"])
+        && body["layerUids"].as_array().is_some_and(|uids| {
+            (1..=MAX_OPS).contains(&uids.len())
+                && uids.iter().enumerate().all(|(at, uid)| uid.as_str().is_some_and(|u| !u.is_empty()) && !uids[..at].contains(uid))
+        })
+}
+
+/// Its receipt names the first listed layer and counts the colours it replaced (`recoloured`); nothing replaced is no revision.
+pub(super) fn recolour_result(payload: &Value, value: &Value) -> bool {
+    exact(value, &["applied", "historyEntriesAdded", "operation", "strokeId", "recoloured"], &[]).is_some()
+        && value["applied"].is_boolean()
+        && value["historyEntriesAdded"].as_u64() == Some(u64::from(value["applied"] == true))
+        && value["operation"] == "recolour"
+        && value["strokeId"] == payload["recolour"]["layerUids"][0]
+        && value["recoloured"].as_u64().is_some_and(|n| (n > 0) == (value["applied"] == true))
+}
+
 #[cfg(test)]
 #[path = "native_vector_batch_contract_tests.rs"]
 mod tests;
