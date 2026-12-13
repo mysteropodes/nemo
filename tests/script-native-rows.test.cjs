@@ -1,0 +1,309 @@
+'use strict';
+// #2354: the script/plugin rows of script-native-rows.js on a native document - Layer.expression/setExpression, Layer.markers, addPivot,
+// Layer.select and selection.setLayers - and the rows that keep no native route. The real facade (script-native-api/-rows/-drain/-writes/
+// -reads/-run) drives the real layer-row writes (native-layer-row-writes.js) with the real rig command and kind contract, and validates
+// expression edits with the real transport adapter (native-application.js), against a fake owner that applies each accepted edit to
+// immutable snapshots and answers the expression and range reads. The row click (NemoNativeObjectProject.selectLayerUI) is a faithful
+// fake of native-object-ui.js select: the row click makes the layer active and alone selected, Ctrl+click adds it.
+// Expected values follow the baseline script API (nemo-script.js buildApi @origin/main) for the same calls, except where noted.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+globalThis.NemoNativeObjectLayerLifecycleIntent = require('../src/js/adapters/native-object-layer-lifecycle-intent.js');
+const Api = require('../src/js/application/script-native-api.js');
+const Run = require('../src/js/application/script-native-run.js');
+const Writes = require('../src/js/application/script-native-writes.js');
+const RowWrites = require('../src/js/adapters/native-layer-row-writes.js');
+const Rig = require('../src/js/adapters/native-object-rig-contract.js');
+const App = require('../src/js/adapters/native-application.js');
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const typed = (fn, row, reason) => assert.throws(fn, (e) => e.code === 'unavailable' && e.row === 'sdk:nemo-script.' + row && e.reason === reason);
+const refused = (fn, pattern) => assert.throws(fn, (e) => e.code === 'refused' && pattern.test(e.message));
+const SYNTAX = { kind: 'syntax', message: 'Unexpected token', line: 0 };
+
+// A fake native owner. Layers A, B, C; A/position has an enabled expression, A/rotation a disabled one whose evaluation reports a
+// syntax error; A carries two layer markers.
+function owner(options = {}) {
+  const sent = [], groups = [], hidden = {
+    expr: { 'a\nposition': { enabled: true, code: 'wiggle(2, 10)' }, 'a\nrotation': { enabled: false, code: 'time *' } },
+    diag: { 'a\nrotation': SYNTAX },
+    markers: { a: [{ frame: 3, name: 'hit' }, { frame: 7 }] },
+  };
+  let depth = 3, frame = 2, made = 0;
+  let pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 4, documentSnapshotId: 's4', fps: 24, canvasW: 320, canvasH: 180, totalFrames: 12,
+    layers: [{ layerUid: 'a', name: 'A', visible: true }, { layerUid: 'b', name: 'B', visible: true }, { layerUid: 'c', name: 'Layer 1', visible: true }] };
+  function publish(mutate) {
+    const layers = pin.layers.map((l) => Object.assign({}, l));
+    mutate(layers);
+    pin = Object.assign({}, pin, { contentRevision: pin.contentRevision + 1, documentSnapshotId: 's' + (pin.contentRevision + 1), layers });
+    depth += 1;
+  }
+  const rowOf = (layers, uid) => layers.find((l) => l.layerUid === uid);
+  const answer = (request, ok, extra) => Object.assign({ apiVersion: 2, requestId: request.requestId, instanceId: pin.instanceId, documentId: pin.documentId, contentRevision: pin.contentRevision, ok }, extra);
+  // The engine's expression intents (object_property_expression_edit.rs): new code starts disabled, disabling an absent one is a no-op.
+  function expressionEdit(key, action) {
+    const was = hidden.expr[key] || null;
+    let next = was;
+    if (action.kind === 'setExpression') next = { enabled: !!was && was.enabled, code: action.code };
+    else if (action.kind === 'setExpressionEnabled') next = !was && !action.enabled ? null : { enabled: action.enabled, code: was ? was.code : '' };
+    else if (action.kind === 'removeExpression') next = null;
+    if (JSON.stringify(was) === JSON.stringify(next)) return false;
+    if (next) hidden.expr[key] = next; else delete hidden.expr[key];
+    delete hidden.diag[key];
+    return true;
+  }
+  const session = { info: () => pin, isActive: () => true, blocksLegacy: () => true, requestId: (label) => label + '-' + (sent.length + 1),
+    runResourceCommand: (action) => action({
+      async dispatch(request) {
+        sent.push(request);
+        if (options.refuse && options.refuse(request)) return answer(request, false, { error: { code: 'unavailable' } });
+        const p = request.payload;
+        if (p.command !== 'object.layer.kind.create') return answer(request, false, { error: { code: 'invalid_request' } });
+        const uid = 'null-' + (++made);
+        publish((layers) => { layers.push({ layerUid: uid, name: p.name, visible: true, kind: p.kind }); (p.children || []).forEach((u) => { rowOf(layers, u).parentLayerUid = uid; }); });
+        return answer(request, true, { result: { applied: true, historyEntriesAdded: 1, layerUid: uid } });
+      },
+      async reconcile() {},
+    }),
+    async editProperty(payload, expected, isCurrent) {
+      sent.push({ operation: 'command.document.object.property.edit', payload });
+      App.validateRequest({ apiVersion: 2, requestId: 'r-1', instanceId: 'i', documentId: 'd', operation: 'command.document.object.property.edit', expectedRevision: expected.contentRevision, payload });
+      if (!isCurrent() || expected.contentRevision !== pin.contentRevision) throw new Error('stale');
+      const changed = expressionEdit(payload.target.layerUid + '\n' + payload.property, payload.action);
+      if (changed) publish(() => {});
+      return { applied: changed };
+    },
+    async readProperty(selector) {
+      const v = selector.view, key = v.target.layerUid + '\n' + v.property, e = hidden.expr[key] || null;
+      sent.push({ operation: 'query.document.object.property.read', view: plain(v) });
+      if (v.kind === 'expressionSource') return { kind: 'expressionSource', property: v.property, expression: e && { enabled: e.enabled, code: e.code } };
+      if (v.kind === 'expressionState') {
+        return { kind: 'expressionState', frame: v.frame, expression: { present: !!e, enabled: !!e && e.enabled },
+          evaluation: e ? { state: 'evaluated', diagnostic: hidden.diag[key] || null } : { state: 'unavailable', reason: 'not-evaluated' } };
+      }
+      throw new Error('unexpected view ' + v.kind);
+    },
+    async readLayerRange(uid, f, info) {
+      sent.push({ operation: 'query.document.object.layer.timing', uid, frame: f });
+      const range = { rawInPoint: 0, rawOutPoint: 11, inPoint: 0, outPoint: 11, hasCustomRange: false, hasTimeLink: false };
+      if (hidden.markers[uid]) range.markers = hidden.markers[uid].map((m) => Object.assign({}, m));
+      return { kind: 'layerRange', atRevision: info.contentRevision, layerUid: uid, frame: f, range };
+    },
+    async readHistory() {
+      if (options.beforeDrain) { const f = options.beforeDrain; options.beforeDrain = null; f(publish, hidden); }
+      return { info: plain(pin), undoDepth: depth };
+    },
+  };
+  const root = { NemoScriptNativeWrites: Writes, NemoNativeLayerRowWrites: RowWrites, NemoNativeObjectRigContract: Rig, NemoNativeApplicationAdapter: App,
+    NemoScriptNativeGroups: { shared: { record: (before, g) => groups.push(g.steps) } },
+    state: { get currentFrame() { return frame; }, activeLayerIdx: 0 }, goToFrame: (f) => { frame = f; }, _layerSel: [0], showToast() {},
+    SM: { t: (k) => (k === 'exprErrorSyntaxPrefix' ? 'Erreur de syntaxe : ' : k) } };
+  root.NemoNativeObjectProject = { desktop: () => session };
+  if (!options.noSelect) root.NemoNativeObjectProject.selectLayerUI = (host, index, mode, uid, info) => {
+    if (info.layers[index].layerUid !== uid) return false;
+    if (options.refuseSelect) return true; // consumed but not shown, as an unconfirmed native selection is
+    sent.push({ operation: 'select', index, mode: mode ? mode.mode : null });
+    if (mode && mode.mode === 'toggle') {
+      const sel = host._layerSel.slice();
+      if (sel.indexOf(host.state.activeLayerIdx) < 0) sel.push(host.state.activeLayerIdx);
+      const at = sel.indexOf(index);
+      if (at >= 0) sel.splice(at, 1); else sel.push(index);
+      host._layerSel = sel;
+    } else host._layerSel = [index];
+    host.state.activeLayerIdx = index;
+    return true;
+  };
+  if (options.noRig) delete root.NemoNativeObjectRigContract;
+  if (options.noApp) delete root.NemoNativeApplicationAdapter;
+  const ports = Run.portsOf(root);
+  return { ports, root, sent, groups, hidden, get pin() { return pin; }, setFrame: (f) => { frame = f; },
+    writes: () => sent.filter((r) => r.operation !== 'query.document.object.property.read' && r.operation !== 'query.document.object.layer.timing') };
+}
+async function script(o, source) {
+  const r = await Api.execute(o.ports, source);
+  assert.equal(r.ok, true, r.error);
+  return { value: r.value, committed: await r.committed };
+}
+
+test('expression reads the pinned source with its error at the playhead, as the baseline {code, enabled, error}', async () => {
+  const o = owner();
+  const { value } = await script(o, 'var a = nemo.layer("A"); [a.expression("position"), a.expression("rotation"), a.expression("scale"), nemo.layer("B").expression("opacity")]');
+  assert.deepEqual(value, [
+    { code: 'wiggle(2, 10)', enabled: true, error: null },
+    { code: 'time *', enabled: false, error: 'Erreur de syntaxe : Unexpected token' },
+    null, null,
+  ]);
+  assert.ok(o.sent.some((r) => r.view && r.view.kind === 'expressionState' && r.view.frame === 2), 'the error is the evaluation at the playhead');
+  assert.deepEqual(o.writes(), [], 'reading sends no write');
+});
+
+test('setExpression is the editor\'s code then enable edits, read back by the script, one undo group; ""/null removes', async () => {
+  const o = owner();
+  const { value, committed } = await script(o, [
+    'var a = nemo.layer("A"), b = nemo.layer("B");',
+    'b.setExpression("opacity", "50 + 10");',
+    'var mid = b.expression("opacity");',
+    'a.setExpression("rotation", "time * 30", true);',
+    'a.setExpression("position", "");',
+    'b.setExpression("scale", "[100, 100]", false);',
+    '[mid, b.expression("opacity"), a.expression("rotation"), a.expression("position"), b.expression("scale"), a.setExpression("anchor", null) === a]',
+  ].join('\n'));
+  assert.deepEqual(value, [
+    { code: '50 + 10', enabled: true, error: null }, { code: '50 + 10', enabled: true, error: null },
+    { code: 'time * 30', enabled: true, error: null }, null, { code: '[100, 100]', enabled: false, error: null }, true,
+  ], 'the script reads its own writes back, as the baseline did (a write clears the error)');
+  assert.deepEqual(o.writes().map((r) => [r.payload.target.layerUid, r.payload.property, r.payload.action]), [
+    ['b', 'opacity', { kind: 'setExpression', code: '50 + 10' }], ['b', 'opacity', { kind: 'setExpressionEnabled', enabled: true }],
+    ['a', 'rotation', { kind: 'setExpression', code: 'time * 30' }], ['a', 'rotation', { kind: 'setExpressionEnabled', enabled: true }],
+    ['a', 'position', { kind: 'removeExpression' }],
+    ['b', 'scale', { kind: 'setExpression', code: '[100, 100]' }], ['b', 'scale', { kind: 'setExpressionEnabled', enabled: false }],
+    ['a', 'anchor', { kind: 'removeExpression' }],
+  ], 'every write is one object.property.edit with no frame, in order');
+  assert.deepEqual(committed, { ok: true, applied: 6, pending: 0 }, 'unchanged edits (disable a new one, remove an absent one) are skipped');
+  assert.deepEqual(o.groups, [6], 'the run is one undo group');
+  assert.deepEqual(o.hidden.expr, { 'a\nrotation': { enabled: true, code: 'time * 30' }, 'b\nopacity': { enabled: true, code: '50 + 10' }, 'b\nscale': { enabled: false, code: '[100, 100]' } });
+  const again = await script(o, 'nemo.layer("B").expression("opacity")');
+  assert.deepEqual(again.value, { code: '50 + 10', enabled: true, error: null }, 'the next run reads the stored expression');
+});
+
+test('setExpression refuses at the call what the native request cannot carry; queue and local model untouched', () => {
+  const o = owner(), run = Api.createRun(o.ports), b = run.nemo.layer('B');
+  b.setExpression('rotation', 'x'.repeat(3000));
+  refused(() => b.setExpression('opacity', 'x'.repeat(4000)), /too long for a native document \(one edit request holds at most 4096 bytes\)/);
+  refused(() => b.setExpression('opacity', 'é'.repeat(1900)), /too long/);
+  refused(() => b.setExpression('colour', '1'), /unknown property "colour"/);
+  refused(() => b.expression('colour'), /unknown property "colour"/);
+  typed(() => b.setExpression('timeRemap', '1'), 'Layer.setExpression', 'no-native-time-remap');
+  assert.deepEqual(run.nemo.log(), []);
+  return run.commit().then((c) => {
+    assert.deepEqual(c, { ok: true, applied: 2, pending: 0 }, 'only the accepted write (code, then enable) was queued');
+    assert.equal(o.hidden.expr['b\nopacity'], undefined);
+  });
+});
+
+test('without the session writer or the request validator setExpression is unavailable at the call', () => {
+  typed(() => Api.createRun(owner({ noApp: true }).ports).nemo.layer('A').setExpression('position', '1'), 'Layer.setExpression', 'native-entry-absent');
+  const lean = Object.assign({}, owner().ports, { ops: {}, reads: {} });
+  typed(() => Api.createRun(lean).nemo.layer('A').setExpression('position', '1'), 'Layer.setExpression', 'native-entry-absent');
+  typed(() => Api.createRun(lean).nemo.layer('A').expression('position'), 'Layer.expression', 'native-entry-absent');
+  assert.ok(!Api.createRun(lean).nemo.help().includes('Layer.setExpression'));
+  assert.ok(Api.createRun(owner().ports).nemo.help().includes('Layer.setExpression'));
+});
+
+test('markers reads the layer\'s stored markers from the range read, which does not expose their colour', async () => {
+  const o = owner();
+  const { value } = await script(o, '[nemo.layer("A").markers(), nemo.layer("B").markers(), nemo.markers.list === undefined]');
+  assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: null }, { frame: 7, name: '', color: null }], [], false]);
+  typed(() => Api.createRun(o.ports).nemo.layer('A').markers(), 'Layer.markers', 'not-prefetched');
+  typed(() => Api.createRun(o.ports).nemo.layer('A').addMarker(4, 'x'), 'Layer.addMarker', 'no-native-layer-marker-write');
+});
+
+test('markers refuses a list the range read may have cut at its 1024-byte budget, rather than returning it shortened', async () => {
+  // The engine's within_budget (object_layer_range_snapshot.rs): entries in frame order while their JSON (+1 byte each) fits 1024 bytes.
+  const cut = (list) => { let bytes = 0; return list.filter((m) => (bytes += JSON.stringify(m).length + 1) <= 1024); };
+  const many = Array.from({ length: 60 }, (_, i) => ({ frame: i, name: 'marker number ' + i }));
+  const o = owner();
+  o.hidden.markers.a = cut(many);
+  assert.ok(o.hidden.markers.a.length < 60, 'the fixture list is really cut');
+  const r = await Api.execute(o.ports, 'nemo.layer("A").markers()');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'unavailable'); assert.match(r.error, /read-markers-truncated/);
+  const o2 = owner();
+  o2.hidden.markers.a = cut(many.slice(0, 15));
+  assert.equal(o2.hidden.markers.a.length, 15, 'fifteen short markers fit');
+  assert.equal((await script(o2, 'nemo.layer("A").markers().length')).value, 15, 'a list with room for any further entry is complete');
+  const o3 = owner();
+  o3.hidden.markers.a = cut(many.slice(0, 24));
+  assert.equal(o3.hidden.markers.a.length, 24, 'not cut, but too close to the budget to tell');
+  assert.match((await Api.execute(o3.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/, 'a list the read cannot prove complete is refused');
+});
+
+test('addPivot is ONE layer.kind.create kind null that adopts the selection at the playhead and is then selected', async () => {
+  const o = owner();
+  o.root._layerSel = [0, 2];
+  const { value, committed } = await script(o, 'var p = nemo.addPivot(); var q = nemo.addPivot("Rig"); [p.name, nemo.layer("A").parent.name, q.name, q.parent, nemo.selection.layers().map(function (l) { return l.name; })]');
+  assert.deepEqual(value, ['Null 2', 'Null 2', 'Rig', null, ['Rig']], 'named after the first free Layer number; the script reads the adoption back');
+  assert.deepEqual(o.writes().filter((r) => r.payload).map((r) => r.payload), [
+    { command: 'object.layer.kind.create', kind: 'null', name: 'Null 2', frame: 2, children: ['a', 'c'] },
+    { command: 'object.layer.kind.create', kind: 'null', name: 'Rig', frame: 2, children: ['null-1'] },
+  ], 'the second Null adopts the first one, selected by then, as the baseline\'s _layerSel did');
+  assert.deepEqual(committed, { ok: true, applied: 4, pending: 0 });
+  assert.deepEqual(o.groups, [2], 'two history entries, one undo group (selection adds none)');
+  assert.deepEqual(o.pin.layers.map((l) => [l.name, l.parentLayerUid || null]), [['A', 'null-1'], ['B', null], ['Layer 1', 'null-1'], ['Null 2', 'null-2'], ['Rig', null]]);
+  assert.equal(o.root.state.activeLayerIdx, 4); assert.deepEqual(o.root._layerSel, [4]);
+});
+
+test('addPivot refuses a name the kind contract refuses, at the call, and is unavailable without its entry', () => {
+  const o = owner(), run = Api.createRun(o.ports);
+  refused(() => run.nemo.addPivot('n'.repeat(300)), /a Null layer cannot be created natively/);
+  assert.equal(run.nemo.addPivot(0).name, 'Null 2', 'a falsy name keeps the default, as the baseline\'s if (name) did');
+  assert.equal(run.nemo.addPivot(false).name, 'Null 2', 'the default counts free "Layer N" names only, as the baseline nextLayerName did');
+  assert.equal(run.nemo.layerCount, 5, 'the refused one added nothing locally');
+  o.setFrame(-1);
+  refused(() => run.nemo.addPivot('x'), /before the composition/);
+  typed(() => Api.createRun(owner({ noRig: true }).ports).nemo.addPivot('x'), 'addPivot', 'native-entry-absent');
+  return run.commit().then((c) => assert.deepEqual(c, { ok: true, applied: 4, pending: 0 }, 'the two accepted Nulls and their selection'));
+});
+
+test('select and setLayers are the row click, drained in order after the layer they name exists; setLayers keeps the first, as the baseline', async () => {
+  const o = owner();
+  o.root._layerSel = [];
+  const { value, committed } = await script(o, [
+    'var made = nemo.addPivot("P");',
+    'nemo.layer("B").select();',
+    'var one = nemo.selection.layers().map(function (l) { return l.name; });',
+    'nemo.selection.setLayers([made, nemo.layer("A")]);',
+    '[one, nemo.selection.layers().map(function (l) { return l.name; })]',
+  ].join('\n'));
+  // The baseline setLayers stored [P, A], then setActiveLayer(P) reset _layerSel to [P] (nemo-script.js + timeline.js @origin/main).
+  assert.deepEqual(value, [['B'], ['P']], 'the script reads its own pick back');
+  assert.deepEqual(committed, { ok: true, applied: 4, pending: 0 });
+  assert.deepEqual(o.writes().map((r) => r.payload ? r.payload.command : [r.operation, r.index, r.mode]), [
+    'object.layer.kind.create', ['select', 3, null], ['select', 1, null], ['select', 3, null],
+  ], 'the pick of the new Null waits for the owner to mint it');
+  assert.equal(o.root.state.activeLayerIdx, 3); assert.deepEqual(o.root._layerSel, [3]);
+  assert.deepEqual(o.groups, [1], 'a selection adds no history entry');
+  const o2 = owner();
+  o2.root._layerSel = [1]; o2.root.state.activeLayerIdx = 1;
+  const r2 = await script(o2, 'nemo.layer("B").select(); nemo.selection.layers().length');
+  assert.deepEqual([r2.value, r2.committed], [1, { ok: true, applied: 0, pending: 0 }], 'a pick the editor already shows is not sent again');
+  assert.deepEqual(o2.writes(), []);
+  const o3 = owner({ refuseSelect: true });
+  const r3 = await script(o3, 'nemo.layer("B").select(); nemo.layer("A").setExpression("scale", "1");');
+  assert.deepEqual(r3.committed, { ok: false, applied: 0, pending: 3, error: 'write-unconfirmed' }, 'a click the editor did not show stops the drain');
+});
+
+test('selection: an empty pick, a non-layer and clear are refused; without the row click the writes are unavailable', () => {
+  const o = owner(), n = Api.createRun(o.ports).nemo;
+  o.root._layerSel = []; o.root.state.activeLayerIdx = 2;
+  assert.deepEqual(Api.createRun(o.ports).nemo.selection.layers().map((l) => l.name), ['Layer 1'], 'an empty selection reads the active layer, as the baseline');
+  typed(() => n.selection.setLayers([]), 'selection.setLayers', 'no-native-selection-clear');
+  refused(() => n.selection.setLayers(['A']), /setLayers takes layers of this document/);
+  refused(() => n.selection.setLayers('A'), /takes an array of layers/);
+  typed(() => n.selection.clear(), 'selection.clear', 'no-native-selection-clear');
+  typed(() => n.selection.strokes(), 'selection.strokes', 'no-native-stroke-selection');
+  const bare = Api.createRun(owner({ noSelect: true }).ports).nemo;
+  typed(() => bare.layer('A').select(), 'Layer.select', 'native-entry-absent');
+  assert.equal(bare.addPivot('P').name, 'P', 'addPivot still works; it just does not move the selection');
+});
+
+test('a step whose layer is gone by the drain stops it; nothing after it is sent', async () => {
+  const o = owner({ beforeDrain: (publish) => publish((layers) => { layers.splice(1, 1); }) });
+  const { committed } = await script(o, 'nemo.layer("B").setExpression("opacity", "1"); nemo.layer("A").select();');
+  assert.deepEqual(committed, { ok: false, applied: 0, pending: 3, error: 'layer-gone' });
+  assert.deepEqual(o.writes(), []);
+});
+
+test('the rows with no native route keep their typed refusal with their own reason', () => {
+  const n = Api.createRun(owner().ports).nemo, a = n.layer('A');
+  typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-component-time-remap');
+  typed(() => a.disableTimeRemap(), 'Layer.disableTimeRemap', 'no-native-component-time-remap');
+  typed(() => a.mergeWith([n.layer('B')]), 'Layer.mergeWith', 'no-native-layer-merge');
+  typed(() => { a.motionBlur = true; }, 'Layer.motionBlur', 'no-native-motion-blur');
+  typed(() => a.strokeProfile('taper-both'), 'Layer.strokeProfile', 'no-native-stroke-profile');
+  typed(() => a.strokes(), 'Layer.strokes', 'no-native-stroke-read');
+  typed(() => n.camera.keys(), 'camera.keys', 'no-native-camera-key-read');
+  const unbound = Api.ROUTES.filter((r) => !r.bound).map((r) => r.row.replace('sdk:nemo-script.', '')).sort();
+  assert.deepEqual(unbound, ['Layer.addMarker', 'Layer.disableTimeRemap', 'Layer.enableTimeRemap', 'Layer.mergeWith', 'Layer.motionBlur', 'Layer.strokeProfile',
+    'Layer.strokes', 'camera.keys', 'selection.clear', 'selection.strokes']);
+});

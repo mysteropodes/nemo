@@ -2035,6 +2035,7 @@
         "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ],
@@ -2048,6 +2049,7 @@
         "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ]

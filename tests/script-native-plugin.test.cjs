@@ -82,7 +82,7 @@ test('rows with no native operation, and reads that need a prefetched round, ref
   const f=fixture(),nemo=plugin(f),a=nemo.layer('A');
   const typed=(fn,row,reason)=>assert.throws(fn,e=>e.code==='unavailable'&&e.row===row&&e.reason===reason);
   typed(()=>a.motionBlur,'sdk:nemo-script.Layer.motionBlur','no-native-motion-blur');typed(()=>a.strokes,'sdk:nemo-script.Layer.strokes','no-native-stroke-read');
-  typed(()=>nemo.addPivot('x'),'sdk:nemo-script.addPivot','no-native-pivot');typed(()=>a.get('opacity'),'sdk:nemo-script.Layer.get','native-entry-absent');
+  typed(()=>nemo.addPivot('x'),'sdk:nemo-script.addPivot','native-entry-absent');typed(()=>a.get('opacity'),'sdk:nemo-script.Layer.get','native-entry-absent');
   assert.throws(()=>nemo.backgrond,e=>e.code==='unavailable'&&e.reason==='undeclared');
   assert.deepEqual(f.sent,[]);
 });

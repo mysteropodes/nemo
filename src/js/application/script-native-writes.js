@@ -18,6 +18,9 @@
  *   parent     NemoNativeLayerParent.setParent (Parent A picker)  command.document.object.layer.parent.set
  *   timeLink   NemoNativeLayerParent.setTimeLink (Link time picker) command.document.object.layer.timeLink.set
  *   keyLock    NemoNativeLayerParent.setKeyLock (key-lock menu)    command.document.object.layer.policy.edit (flag keyLock)
+ *   expression session.editProperty (the expression editor)      command.document.object.property.edit (setExpression ...)
+ *   kind       NemoNativeLayerRowWrites.createKind ('null')      command.document.object.layer.kind.create (the + menu's Null)
+ *   select     NemoNativeObjectProject.selectLayerUI             the layer row click (no document write)
  * The lifecycle intents submit through the session's resource command queue (dispatch, then reconcile), the route the
  * playhead cut and the composition controller already use. Nothing here reads or writes state.layers.
  * Every entry resolves { ok, applied?, layerUid? }; a refusal, a stale target or a rejected transport is ok:false.
@@ -53,8 +56,14 @@
     });
   }
   function target(layerUid) { return { contextId: CONTEXT, layerUid: layerUid }; }
+  // A request as the session sends it, for a validation at the call; the id is a long representative one, so the check errs on the safe side.
+  var MAX_REQUEST = 4096, CHECK_ID = 'script-native-check-000000000000000000000000000000';
 
   function create(root, session) {
+    function envelope(operation, payload) {
+      var pin = session.info();
+      return { apiVersion: 2, requestId: CHECK_ID, instanceId: pin.instanceId, documentId: pin.documentId, operation: operation, expectedRevision: pin.contentRevision, payload: payload };
+    }
     var ops = {}, add = root.NemoNativeDrawingAddController, sm = root.SM, comp = root.NemoNativeCompositionController;
     var intent = session ? lifecycle(root, session) : null;
     if (add && typeof add.add === 'function') {
@@ -86,8 +95,34 @@
         });
       };
     }
-    var rows = session && root.NemoNativeLayerRowWrites && typeof root.NemoNativeLayerRowWrites.create === 'function' ? root.NemoNativeLayerRowWrites.create(session, {}) : null;
+    var kindFrame = 0, RowWrites = root.NemoNativeLayerRowWrites;
+    var rows = session && RowWrites && typeof RowWrites.create === 'function' ? RowWrites.create(session, { frame: function () { return kindFrame; } }) : null;
     if (rows) ops.color = function (layerUid, hex) { return guarded(function () { return rows.recolor(layerUid, null, hex); }); };
+    var Rig = root.NemoNativeObjectRigContract;
+    // spec: { name, children, frame } - a Null (the + menu's kind) that adopts `children` at `frame`, in one layer.kind.create.
+    if (rows && typeof rows.createKind === 'function' && Rig && typeof Rig.payload === 'function') {
+      ops.kind = function (spec) {
+        return guarded(function () { kindFrame = spec.frame; return rows.createKind('null', spec.name, spec.children.length ? { children: spec.children } : {}); });
+      };
+      // The kind contract's own validation and the request bound, so a name or adoption list the owner would refuse is refused at the call.
+      ops.kind.check = function (spec) {
+        var body = { command: 'object.layer.kind.create', kind: 'null', name: spec.name, frame: spec.frame };
+        if (spec.children.length) body.children = spec.children.slice();
+        Rig.payload(Rig.KIND_CREATE, body);
+        if (typeof Rig.bytes === 'function' && Rig.bytes(JSON.stringify(envelope(Rig.KIND_CREATE, body))) > MAX_REQUEST) throw new TypeError('request too large');
+      };
+    }
+    var project = root.NemoNativeObjectProject;
+    // The row click on one layer: it becomes the active layer and the whole selection; no document write.
+    if (session && project && typeof project.selectLayerUI === 'function') {
+      ops.select = function (layerUid) {
+        return guarded(function () {
+          var info = session.info(), at = (info.layers || []).map(function (l) { return l.layerUid; }).indexOf(layerUid);
+          if (at < 0) return refused({ code: 'layer-gone' });
+          return project.selectLayerUI(root, at, false, layerUid, info) === true ? { ok: true, applied: true } : refused({ code: 'select-refused' });
+        });
+      };
+    }
     var settings = root.NemoNativeProjectSettingsController, length = root.NemoNativeProjectLength;
     function settled(r) {
       if (r && r.status === 'applied-presented') return { ok: true, applied: r.applied !== false };
@@ -112,6 +147,15 @@
       return property({ command: 'object.property.edit', target: target(spec.layerUid), property: spec.property, action: Object.assign({ frame: spec.frame }, spec.action) });
     };
     // spec: { layerUid, property, frame, preset }
+    // spec: { layerUid, property, action } - an expression intent (setExpression / setExpressionEnabled / removeExpression) has no frame.
+    var App = root.NemoNativeApplicationAdapter;
+    if (property) ops.expression = function (spec) {
+      return property({ command: 'object.property.edit', target: target(spec.layerUid), property: spec.property, action: spec.action });
+    };
+    // The transport adapter's own request validation (code bytes and the 4096-byte request), so the script is refused at the call.
+    if (ops.expression && App && typeof App.validateRequest === 'function') ops.expression.check = function (spec) {
+      App.validateRequest(envelope('command.document.object.property.edit', { command: 'object.property.edit', target: target(spec.layerUid), property: spec.property, action: spec.action }));
+    };
     if (track) ops.track = function (spec) {
       return track({ command: 'object.property.track.edit', selections: [{ target: target(spec.layerUid), property: spec.property, frame: spec.frame }], action: { kind: 'preset', preset: spec.preset } });
     };

@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "66b5393ebd70809090882cc6bd7afc4bfb21ccf5",
-  "describe": "66b5393eb"
+  "head": "78315fa3089b3a14d4d1c1a634e9af87d8d7116a",
+  "describe": "78315fa30"
  },
- "inputsDigest": "41c01dbd57b1b2a223a2008ea152e812f615fedcbb60e816e6728f6a5a9a72d4",
+ "inputsDigest": "411b8405a70d37af04d10efe87ca7712ea5fbc31ad6a06ecfa560a62bc1edc24",
  "states": [
   "inventoried",
   "characterized",
@@ -33559,8 +33559,8 @@
     "animation": 1,
     "history": 2,
     "render": 2,
-    "selection": 2,
     "persist": 2,
+    "selection": 2,
     "native": 3
    },
    "platforms": "browser and desktop",
@@ -33568,7 +33568,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 452
+    "functionsVisited": 450
    },
    "fixtures": [
     "media",
