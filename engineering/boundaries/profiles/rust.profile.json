@@ -1044,6 +1044,7 @@
         "object_project_guide_read.rs",
         "object_project_shadow_read.rs",
         "object_project_camera_read.rs",
+        "object_project_camera_pose.rs",
         "object_project_perspective_read.rs",
         "object_project_symmetry_read.rs",
         "object_component_read.rs",

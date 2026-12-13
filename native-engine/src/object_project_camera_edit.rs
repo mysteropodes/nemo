@@ -16,6 +16,10 @@ use crate::object_snapshot::ObjectSnapshot;
 use crate::request_receipts::DispatchErrorCode as Error;
 use serde::Deserialize;
 
+#[cfg(feature = "evaluation")]
+#[path = "object_project_camera_pose.rs"]
+mod camera_pose;
+
 /// The most keys one camera may hold through this writer.
 const MAX_KEYS: usize = 4096;
 /// `DEFAULT_EASE` of `camera.js` (the component camera writer keeps the same constant).
@@ -115,24 +119,14 @@ fn insert(keys: &mut Vec<ProjectCameraKey>, key: ProjectCameraKey) -> Result<(),
 fn at(keys: &[ProjectCameraKey], frame: u32) -> Option<usize> {
     keys.iter().position(|k| k.frame == f64::from(frame))
 }
-/// The camera evaluated on `frame` (`cameraAtFrame`), through the one camera kernel.
+/// The camera evaluated on `frame` (`cameraAtFrame`), through the one camera kernel (a read-queries adapter).
 #[cfg(feature = "evaluation")]
 fn evaluated(keys: &[ProjectCameraKey], frame: u32) -> Result<Option<(f64, f64, f64, f64)>, Error> {
-    use crate::evaluation::property_camera_eval::{camera_at_frame, CameraKey};
-    let keys: Vec<CameraKey> = keys
-        .iter()
-        .map(|k| CameraKey {
-            frame: k.frame,
-            x: k.x,
-            y: k.y,
-            w: k.w,
-            rot: k.rot.value().copied(),
-            h_out: k.h_out.value().copied(),
-            h_in: k.h_in.value().copied(),
-            ease: k.ease.value().copied(),
-        })
-        .collect();
-    Ok(camera_at_frame(Some(&keys), f64::from(frame)).map(|pose| (pose.x, pose.y, pose.w, pose.rot)))
+    let pose = camera_pose::pose_at(keys, f64::from(frame));
+    if pose.is_some_and(|(x, y, w, rot)| ![x, y, w, rot].iter().all(|v| v.is_finite())) {
+        return Err(Error::Unavailable);
+    }
+    Ok(pose)
 }
 /// Without the camera kernel only a camera with no key can be keyed (the default frame needs no evaluation).
 #[cfg(not(feature = "evaluation"))]
