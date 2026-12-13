@@ -17,6 +17,25 @@
   var REFUSED = 'Scripts run on an open native document only.', PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   // Shadowing is hygiene for ordinary scripts, not isolation (see script-native-api.js).
   var SHADOWED = ['state', 'SM', 'SMScript', 'SMMotion', 'NemoNativeObjectProject', 'window', 'globalThis', 'self'];
+  // Every member a script can reach is declared (script-native-api.js wraps each object it hands out); anything else throws rather than
+  // reading undefined. Hygiene like the shadowing above, not isolation.
+  var INERT = { then: 1, toJSON: 1, constructor: 1, valueOf: 1, toString: 1 };
+  function undeclared(label, key) {
+    var e = new Error('nemo: ' + label + String(key) + ' is not part of the native script API'); e.code = 'unavailable'; e.reason = 'undeclared'; return e;
+  }
+  function guard(target, label) {
+    if (typeof Proxy !== 'function') return target;
+    return new Proxy(target, {
+      get: function (t, key, receiver) {
+        if (typeof key === 'symbol' || key in t || INERT[key]) return Reflect.get(t, key, receiver);
+        throw undeclared(label, key);
+      },
+      set: function (t, key, value, receiver) {
+        if (typeof key === 'symbol' || key in t) return Reflect.set(t, key, value, receiver);
+        throw undeclared(label, key);
+      },
+    });
+  }
   function compile() { return Function.apply(null, ['nemo', '__src'].concat(SHADOWED, ['"use strict";\nreturn eval(__src);'])); }
   function compileBody(source) { return Function.apply(null, ['nemo'].concat(SHADOWED, ['"use strict";\n' + source])); }
   function session(root) {
@@ -58,7 +77,9 @@
         var same = ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (k) { return before[k] === after[k]; });
         if (same) groups.record(before, { start: before.contentRevision, end: after.contentRevision, steps: after.undoDepth - before.undoDepth });
       } } : undefined;
-    return { info: info, reads: reads, history: history,
+    // The effects panel's own tables (effects-panel.js SMEffectKeys): valid types, creation defaults, parameter keys and the value getter.
+    var fx = root.SMEffectKeys, effects = fx ? { types: fx.types, defaults: fx.defaults, paramNames: fx.paramNames, valueAt: fx.valueAt } : undefined;
+    return { info: info, reads: reads, history: history, effects: effects,
       write: { visible: entry('toggleLayerVis'), locked: entry('toggleLayerLock'), shy: entry('toggleLayerShy'), solo: toggleSolo },
       ops: root.NemoScriptNativeWrites ? root.NemoScriptNativeWrites.create(root, s) : {},
       goToFrame: function (f) { if (typeof root.goToFrame === 'function') root.goToFrame(f); },
@@ -112,5 +133,5 @@
   }
   // The ports of the active native session (null without one): the plugin host builds its per-event runs over the same ports a script run uses.
   function portsOf(root) { var s = session(root); return s ? portsFor(root, s) : null; }
-  return Object.freeze({ owns: owns, runOnDesktop: runOnDesktop, execute: execute, portsOf: portsOf });
+  return Object.freeze({ owns: owns, runOnDesktop: runOnDesktop, execute: execute, portsOf: portsOf, guard: guard });
 }));

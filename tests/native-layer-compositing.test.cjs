@@ -256,6 +256,7 @@ function panelHarness(options = {}) {
   const context = { state, console, window: null, SM: { t: (k) => k }, showToast: (m) => toasts.push(m), pushUndo: tripped('pushUndo'), saveActiveLayerFrame: tripped('saveActiveLayerFrame'),
     document: { getElementById: byId, createElement: () => make('div'), readyState: 'complete', addEventListener() {}, body: make('body') },
     NemoNativeObjectProject: { desktop: () => h.session }, NemoNativeObjectLayerCompositing: Compositing, SMEngineBridge: { renderNow: tripped('renderNow') },
+    NemoEffectDefaults: require('../src/js/domain/effects/effect-defaults.js'),
     selectedPaths: [], Path: function Path() {}, CompoundPath: function CompoundPath() {} };
   context.window = context;
   context.window.addEventListener = () => {};

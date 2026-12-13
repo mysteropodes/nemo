@@ -56,8 +56,10 @@ test('Layer.solo is a bound view-fact row: it reads the solo flag, queues one to
 test('unbound and unavailable rows refuse with a typed error and never fall back',()=>{
   const n=Api.createRun(harness(L).ports).nemo,layer=n.layer(0);
   const typed=(fn,row,reason)=>assert.throws(fn,e=>e.code==='unavailable'&&e.row===row&&e.reason===reason);
-  typed(()=>layer.blendMode,'sdk:nemo-script.Layer.blendMode','no-native-blend-matte');
-  typed(()=>{layer.blendMode='add';},'sdk:nemo-script.Layer.blendMode','no-native-blend-matte');
+  typed(()=>layer.motionBlur,'sdk:nemo-script.Layer.motionBlur','no-native-motion-blur');
+  typed(()=>{layer.motionBlur=true;},'sdk:nemo-script.Layer.motionBlur','no-native-motion-blur');
+  typed(()=>{layer.blendMode='multiply';},'sdk:nemo-script.Layer.blendMode','native-entry-absent');
+  typed(()=>layer.addEffect('blur'),'sdk:nemo-script.Layer.addEffect','native-entry-absent');
   typed(()=>layer.get('position'),'sdk:nemo-script.Layer.get','native-entry-absent');
   typed(()=>layer.keys('position'),'sdk:nemo-script.Layer.keys','native-entry-absent');
   typed(()=>layer.strokes,'sdk:nemo-script.Layer.strokes','no-native-stroke-read');
