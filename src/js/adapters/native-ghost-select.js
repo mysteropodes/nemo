@@ -110,6 +110,9 @@
   async function select(root) {
     var st = root.state, why = placeRefusal(root);
     if (why) { notice(root, why); return 'refused'; }
+    // Baseline: a component layer is refused before Ghost All changes (read() says the same once the presentation is readable).
+    var I = intent(root), shown = I.presentedState(root), row = shown && I.layerList(root, shown.pin)[st.activeLayerIdx];
+    if (row && row.kind === 'component') { notice(root, root.SM && typeof root.SM.t === 'function' ? root.SM.t('hsGhostAllNotOnComponent') : 'Ghost All does not work on a component'); return 'refused'; }
     // Baseline: the button turns Ghost All on itself (the ghosts are what is selected) and switches to Select.
     if (!st.ghostAllFrames) {
       st.ghostAllFrames = true;

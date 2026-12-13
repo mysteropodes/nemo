@@ -238,6 +238,7 @@ test('typed refusals: Motion, an entered component, a component layer, a locked 
   const comp = harness({ row: { kind: 'component', componentId: 'c1' } });
   await comp.select();
   assert.deepEqual(comp.toasts, ['hsGhostAllNotOnComponent'], 'the baseline sentence');
+  assert.equal(comp.root.state.ghostAllFrames, false, 'refused before Ghost All changes, as the baseline');
   const locked = harness({ row: { locked: true } });
   await locked.select();
   assert.deepEqual(locked.toasts, ['Show and unlock the layer to select the content of its keys.']);
