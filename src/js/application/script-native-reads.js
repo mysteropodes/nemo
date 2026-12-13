@@ -9,7 +9,10 @@
  *   sample  query.document.object.property.read  rawSample at (layerUid, property, frame)  -> [numbers]
  *   keys    query.document.object.property.read  authoredKeys, every page                  -> [{frame,value,hold}]
  *   cells   query.document.object.layer.timing   whole-row cells                            -> [[start,count,kind,source,content,manual]]
- * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null.
+ *   range   query.document.object.layer.timing   view 'range' at (layerUid, frame)          -> {inPoint, outPoint}
+ *   rows    query.document.object.property.metadata  the layer's listed Motion rows, every page -> [property names]
+ * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
+ * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>.
  */
 (function (root, factory) {
   var api = factory();
@@ -22,7 +25,7 @@
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
   function key(info) { return PIN.map(function (k) { return String(info && info[k]); }).join('|'); }
   // Whether the source can ask for a read that must be fetched first (Object.keys is not one).
-  function needs(source) { return /\.(get|keys)\b|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
+  function needs(source) { return /\.(get|keys|timeLink|inFrame|outFrame)\b|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
   function miss() { var e = new Error('nemo: read not fetched yet'); e.code = 'need-read'; return e; }
   function cache() { return { pin: null, entries: Object.create(null), wanted: Object.create(null), count: 0 }; }
   // True while the cache still belongs to the document in `info`; a new or reset cache binds to it.
@@ -59,6 +62,23 @@
         offset = r.nextOffset;
       }
       throw Object.assign(new Error('too many key pages'), { code: 'too-large' });
+    }
+    if (desc.kind === 'range') {
+      var got = await reads.range(desc.uid, desc.frame), edges = got && got.range;
+      if (!edges || !isFinite(edges.inPoint) || !isFinite(edges.outPoint)) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
+      return { inPoint: edges.inPoint, outPoint: edges.outPoint };
+    }
+    if (desc.kind === 'rows') {
+      var names = [], at = 0;
+      for (var p = 0; p < MAX_PAGES; p++) {
+        var listed = await reads.metadata({ kind: 'properties', target: target(desc), offset: at, limit: PAGE });
+        if (!listed || !Array.isArray(listed.items)) throw Object.assign(new Error('malformed rows'), { code: 'malformed' });
+        listed.items.forEach(function (item) { names.push(item.property); });
+        if (listed.nextOffset === null || listed.nextOffset === undefined) return names;
+        if (!(listed.nextOffset > at)) throw Object.assign(new Error('rows page did not advance'), { code: 'malformed' });
+        at = listed.nextOffset;
+      }
+      throw Object.assign(new Error('too many row pages'), { code: 'too-large' });
     }
     var runs = await reads.cells(desc.uid);
     if (!Array.isArray(runs)) throw Object.assign(new Error('timing unavailable'), { code: 'unavailable' });

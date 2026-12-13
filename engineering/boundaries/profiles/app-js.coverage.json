@@ -6434,6 +6434,18 @@
       ]
     },
     {
+      "path": "src/js/application/script-native-links.js",
+      "moduleId": "app.script.native.api",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2771,
+          "scriptOrdinal": 417
+        }
+      ]
+    },
+    {
       "path": "src/js/application/script-native-api.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",

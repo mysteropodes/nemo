@@ -7,7 +7,8 @@
  * reaches the same handler as the UI and never writes state.layers. A row that is not
  * bound here throws {code:'unavailable', row, reason} before any write is sent.
  * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt, and the
- * blend, matte and effect rows of script-native-compositing.js, which also documents the injected effects port)
+ * blend, matte and effect rows of script-native-compositing.js, which also documents the injected effects port, and the parent, key-lock
+ * and time-link rows of script-native-links.js, which also reads the in/out range through ports.reads.{range,metadata})
  * join the same queue. A handle on a layer the run has not created yet carries a provisional id; the drain learns the id the
  * owner minted from the read model and resolves later steps through it. Every step re-checks the pin, calls one native entry
  * (script-native-writes.js) and counts only what the read model then shows; the first refusal stops the drain.
@@ -26,10 +27,11 @@
 (function (root, factory) {
   var cjs = typeof module === 'object' && module.exports;
   var api = factory(cjs ? require('./script-native-drain.js') : root.NemoScriptNativeDrain, cjs ? require('./script-native-reads.js') : root.NemoScriptNativeReads,
-    cjs ? require('./script-native-run.js') : root.NemoScriptNativeRun, cjs ? require('./script-native-compositing.js') : root.NemoScriptNativeCompositing);
+    cjs ? require('./script-native-run.js') : root.NemoScriptNativeRun, cjs ? require('./script-native-compositing.js') : root.NemoScriptNativeCompositing,
+    cjs ? require('./script-native-links.js') : root.NemoScriptNativeLinks);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoScriptNativeApi = api;
-}(typeof globalThis === 'object' ? globalThis : this, function (Drain, Reads, Run, Compositing) {
+}(typeof globalThis === 'object' ? globalThis : this, function (Drain, Reads, Run, Compositing, Links) {
   'use strict';
   var O = 'command.document.object.', Q = 'query.document.object';
   function op(read, write, bound) { var r = { kind: 'operation', bound: !!bound }; if (read) r.read = read; if (write) r.write = write; return r; }
@@ -47,6 +49,8 @@
   // Blend, matte and the effect stack (script-native-compositing.js): read from the pinned rows, written as one compositing edit per step.
   put(S, ['Layer.blendMode', 'Layer.matte', 'Layer.effects', 'Layer.addEffect', 'Effect.enabled', 'Effect.get', 'Effect.key', 'Effect.keys', 'Effect.params',
     'Effect.remove', 'Effect.set', 'Effect.type'], op(Q, O + 'layer.compositing.edit', true));
+  // Parent, key lock, time link and the in/out range reads: declared by script-native-links.js, which serves them.
+  Links.ROUTES.forEach(function (r) { put(S, r.rows, op(r.read, r.write, true)); });
   put(S, ['comp.setWorkArea', 'comp.trimToWorkArea'], op(null, O + 'project.settings.edit', true));
   put(S, ['isKeyframe'], op(Q + '.layer.timing', null, true));
   put(S, ['addLayer'], op(null, O + 'layer.create', true));
@@ -69,9 +73,8 @@
   var reasons = {
     'no-native-layer-markers': ['Layer.addMarker', 'Layer.markers'],
     'no-native-time-remap': ['Layer.enableTimeRemap', 'Layer.disableTimeRemap'],
-    'no-native-expressions': ['Layer.expression', 'Layer.setExpression'], 'no-native-layer-range': ['Layer.inFrame', 'Layer.outFrame'],
-    'no-native-key-lock': ['Layer.keyLock'], 'no-native-time-link': ['Layer.linkTime', 'Layer.timeLink', 'Layer.unlinkTime'],
-    'no-native-layer-merge': ['Layer.mergeWith'], 'no-native-motion-blur': ['Layer.motionBlur'], 'no-native-parenting': ['Layer.parent'],
+    'no-native-expressions': ['Layer.expression', 'Layer.setExpression'],
+    'no-native-layer-merge': ['Layer.mergeWith'], 'no-native-motion-blur': ['Layer.motionBlur'],
     'no-native-selection-write': ['selection.clear', 'selection.setLayers', 'Layer.select'], 'no-native-stroke-selection': ['selection.strokes'],
     'no-native-stroke-profile': ['Layer.strokeProfile'], 'no-native-stroke-read': ['Layer.strokes'], 'no-native-pivot': ['addPivot'], 'no-native-camera': ['camera.keys'],
   };
@@ -89,6 +92,7 @@
   // A read row needs its port: ports.reads.property (get, keys), .cells (isKeyframe), .composition (markers, beats).
   var READS = { 'Layer.get': 'property', 'Layer.keys': 'property', isKeyframe: 'cells', 'comp.beat': 'composition', 'comp.beats': 'composition',
     'markers.list': 'composition', 'markers.next': 'composition', 'markers.prev': 'composition' };
+  Links.ROUTES.forEach(function (r) { r.rows.forEach(function (n) { if (r.entry) NEEDS[n] = r.entry; if (r.port) READS[n] = r.port; }); });
   var PROPS = { position: 2, anchor: 2, scale: 2, rotation: 1, opacity: 1 };
   // The baseline ease names over the native curve presets; 'strong' has no native preset and is refused rather than approximated.
   var EASES = { linear: 'linear', smooth: 'ease', strong: null, easeIn: 'easeIn', easeOut: 'easeOut' };
@@ -286,6 +290,8 @@
       return pull(row, { kind: 'keys', uid: layerFor(row, this.layerUid, 'property').layerUid, prop: p });
     };
     Compositing.install(Layer, { S: S, find: find, queue: queue, entry: entry, need: need, fail: fail, unavailable: unavailable, here: here, guard: guard, effects: ports.effects });
+    Links.install(Layer, { S: S, find: find, layers: function () { return layers; }, queue: queue, entry: entry, need: need, fail: fail, unavailable: unavailable,
+      here: here, pull: pull, layerFor: layerFor });
     ROUTES.forEach(function (r) {
       var m = /^sdk:nemo-script\.Layer\.(\w+)$/.exec(r.row);
       if (m && !Object.prototype.hasOwnProperty.call(Layer.prototype, m[1]))

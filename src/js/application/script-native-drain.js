@@ -4,7 +4,8 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Errors: document-replaced, layer-gone, effect-moved, write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
+ * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock or time-link step whose layer holds another value
+ * than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
  */
 (function (root, factory) {
@@ -126,6 +127,42 @@
         var x = it.edit.expect, st = Array.isArray(at.row.effects) ? at.row.effects : [];
         if (x && at.row.effectsOversize !== true && (st.length !== x.length || !st[it.edit.at] || st[it.edit.at].type !== x.type)) return 'effect-moved';
         return perform(function () { return ops.compositing(at.row.layerUid, it.edit); }, revised(now));
+      },
+      // A parent, key-lock or time-link step: the layer must still hold the value the script wrote against, then ONE native edit,
+      // confirmed by the row the owner then shows (and, for a time link whose mode the rows do not carry, by the revision).
+      parent: function (it, now) {
+        var at = locate(now, it.uid), to = it.parent === null ? null : real(it.parent);
+        if (!at || (to !== null && !locate(now, to))) return 'layer-gone';
+        var held = at.row.parentLayerUid || null;
+        if (held === to) return SKIP;
+        if (held !== (it.expect === null ? null : real(it.expect))) return 'target-changed';
+        return perform(function () { return ops.parent(at.row.layerUid, to, it.frame); }, function (after) {
+          var r = locate(after, it.uid);
+          return samePin(after) && r && (r.row.parentLayerUid || null) === to ? undefined : 'write-unconfirmed';
+        });
+      },
+      keyLock: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        var held = at.row.keyLock || null;
+        if (held === it.mode) return SKIP;
+        if (held !== it.expect) return 'target-changed';
+        return perform(function () { return ops.keyLock(at.row.layerUid, it.mode); }, function (after) {
+          var r = locate(after, it.uid);
+          return samePin(after) && r && (r.row.keyLock || null) === it.mode ? undefined : 'write-unconfirmed';
+        });
+      },
+      timeLink: function (it, now) {
+        var at = locate(now, it.uid), to = it.source === null ? null : real(it.source);
+        if (!at || (to !== null && !locate(now, to))) return 'layer-gone';
+        var held = at.row.timeLinkUid || null;
+        if (to === null && held === null) return SKIP;
+        if (held !== (it.expect === null ? null : real(it.expect))) return 'target-changed';
+        var confirm = revised(now);
+        return perform(function () { return ops.timeLink(at.row.layerUid, to, it.mode, it.frame); }, function (after, r) {
+          var row = locate(after, it.uid);
+          return samePin(after) && row && (row.row.timeLinkUid || null) === to ? confirm(after, r) : 'write-unconfirmed';
+        });
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));

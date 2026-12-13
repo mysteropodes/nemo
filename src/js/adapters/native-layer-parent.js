@@ -18,6 +18,8 @@
 }(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract) {
   'use strict';
   const LIMIT = 4096, ROOT_CONTEXT = 'scene-root';
+  // The link modes object.layer.timeLink.set stores (the engine's MODES): exported so a script refuses any other at the call.
+  const TIME_LINK_MODES = Object.freeze(['both', 'in', 'out']);
   const text = (v) => typeof v === 'string' && v.length > 0;
   const fault = (code, message, extra) => Command.fault(code, message, extra);
 
@@ -309,5 +311,5 @@
   function parentCleared(host, adapter, li, onChanged) { return pick(host, adapter, li, null, onChanged); }
   function parentChosen(host, adapter, li, parentIndex, onChanged) { return pick(host, adapter, li, parentIndex, onChanged); }
 
-  return Object.freeze({ create, desktop, refusalText, parentMenuItems, timeLinkMenuItems, followPathMenuItems, timeLinkSet, followPathSet, followPathAlignSet, linkRefusalText, parentCleared, parentChosen, cell, startPickwhip });
+  return Object.freeze({ TIME_LINK_MODES, create, desktop, refusalText, parentMenuItems, timeLinkMenuItems, followPathMenuItems, timeLinkSet, followPathSet, followPathAlignSet, linkRefusalText, parentCleared, parentChosen, cell, startPickwhip });
 }));
