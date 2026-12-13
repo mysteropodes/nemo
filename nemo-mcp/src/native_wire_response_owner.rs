@@ -27,6 +27,7 @@ pub(super) fn correlated(
                 | crate::native_contract::perspective::EDIT
                 | crate::native_contract::settings::symmetry::READ
                 | crate::native_contract::settings::symmetry::EDIT
+                | crate::native_contract::settings::camera::EDIT
                 | crate::native_contract::workspace::READ
                 | crate::native_contract::workspace::EDIT
                 | crate::native_contract::custom_brush::READ

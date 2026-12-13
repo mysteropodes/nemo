@@ -102,6 +102,7 @@
     {"src":"js/adapters/native-main-rive-export.js"},
     {"src":"js/adapters/native-camera-contract.js"},
     {"src":"js/adapters/native-main-ae-camera-export.js"},
+    {"src":"js/adapters/native-project-camera-ui.js"},
     {"src":"js/export.js"},
     {"src":"js/render-manager.js"},
     {"src":"js/rive-export.js"},

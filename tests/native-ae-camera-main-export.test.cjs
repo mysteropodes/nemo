@@ -119,11 +119,11 @@ test('inside an entered component the read names that component, so its own came
   assert.throws(() => Contract.payload(READ, Object.assign({}, request.payload, { contextId: 'é'.repeat(128) })), TypeError);
 });
 
-test('the JS lane admits only the aeScriptPage selector and checks every answer against its request', () => {
+test('the JS read lane admits the aeScriptPage and scene keyPage selectors and checks every answer against its request', () => {
   const request = { apiVersion: 2, requestId: 'r1', instanceId: 'i', documentId: 'd', operation: READ,
     payload: { atRevision: 7, documentSnapshotId: 's7', contextId: 'scene-root', selector: { kind: 'aeScriptPage', cursor: 0 } } };
   assert.doesNotThrow(() => Application.validateRequest(request));
-  for (const selector of [{ kind: 'settings' }, { kind: 'keyPage', cursor: 0, limit: 16 }, { kind: 'aeScriptPage' }, { kind: 'aeScriptPage', cursor: -1 }]) {
+  for (const selector of [{ kind: 'settings' }, { kind: 'keyPage', cursor: 0, limit: 17 }, { kind: 'aeScriptPage' }, { kind: 'aeScriptPage', cursor: -1 }]) {
     assert.throws(() => Application.validateRequest(Object.assign({}, request, { payload: Object.assign({}, request.payload, { selector }) })), TypeError);
   }
   assert.throws(() => Application.validateRequest(Object.assign({ expectedRevision: 7 }, request)), TypeError);

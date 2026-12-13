@@ -3244,6 +3244,18 @@
       ]
     },
     {
+      "id": "app.native.project.camera.ui.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-project-camera-ui.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-project-camera-ui.js"
+      ]
+    },
+    {
       "id": "app.native.opacity.preview.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
