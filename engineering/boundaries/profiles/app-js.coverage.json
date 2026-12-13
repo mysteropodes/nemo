@@ -3718,6 +3718,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/canvas-focus-release.js",
+      "moduleId": "app.canvas.focus.release.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2579,
+          "scriptOrdinal": 234
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/edit-menu-history.js",
       "moduleId": "app.edit.menu.history.adapter",
       "executionClass": "document-classic",

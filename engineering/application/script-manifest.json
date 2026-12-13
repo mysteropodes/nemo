@@ -250,6 +250,7 @@
     {"src":"js/project.js"},
     {"src":"js/adapters/project-close-shortcut.js"},
     {"src":"js/adapters/project-save-shortcut.js"},
+    {"src":"js/adapters/canvas-focus-release.js"},
     {"src":"js/adapters/edit-menu-history.js"},
     {"src":"js/adapters/feedback-local.js"},
     {"src":"js/adapters/feedback-remote.js"},
