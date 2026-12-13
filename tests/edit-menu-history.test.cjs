@@ -57,7 +57,7 @@ test('the menu items, events and accelerators are the ones the Rust menu builds'
   assert.match(lib, /Some\("Undo"\) => edits\.push\(\(index, UNDO_MENU_ID, "Undo", "CmdOrCtrl\+Z"\)\)/);
   assert.match(lib, /Some\("Redo"\) => edits\.push\(\(index, REDO_MENU_ID, "Redo", "CmdOrCtrl\+Shift\+Z"\)\)/);
   assert.match(lib, /add_project_save_items\(app\.handle\(\), &menu\)\?;\s*route_edit_history_to_app\(app\.handle\(\), &menu\)\?;/);
-  // SM.undo / SM.redo are the tweens.js functions the page Cmd+Z and the toolbar already run.
+  // SM.undo / SM.redo are the tweens.js functions the page Cmd+Z already runs.
   assert.match(read('src/js/timeline.js'), /undo:undo,redo:redo,/);
   assert.match(read('src/js/timeline.js'), /case'undo':undo\(\);return;\s*case'redo':redo\(\);return;/);
 });
