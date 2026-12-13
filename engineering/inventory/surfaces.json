@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "4a93c250ac92ab148abee6cd2f491d4d1c198c15",
-  "describe": "4a93c250a"
+  "head": "11bd623b3ec0531a259af6697a3b0cfeeab3c95e",
+  "describe": "11bd623b3"
  },
- "inputsDigest": "04dbcf13aa82fd191da6e5e696cbb07b514dfbba901bf6e5831d298838d60985",
+ "inputsDigest": "9a6cef64f017a0e703e7c780aa7d7d8a19739c9c2718652ccc89bf17d40dcd5c",
  "states": [
   "inventoried",
   "characterized",
@@ -22421,7 +22421,7 @@
    "capability": "Chemin : ",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-parent.js:220 followPathMenuItems()"
+    "src/js/adapters/native-layer-parent.js:222 followPathMenuItems()"
    ],
    "events": [
     "click"
@@ -22435,7 +22435,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:220",
+   "source": "src/js/adapters/native-layer-parent.js:222",
    "meta": {
     "i18n": null,
     "functionsVisited": 28
@@ -22449,7 +22449,7 @@
    "capability": "Chemin : Aucun",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-parent.js:216 followPathMenuItems()"
+    "src/js/adapters/native-layer-parent.js:218 followPathMenuItems()"
    ],
    "events": [
     "click"
@@ -22463,7 +22463,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:216",
+   "source": "src/js/adapters/native-layer-parent.js:218",
    "meta": {
     "i18n": null,
     "functionsVisited": 28
@@ -22477,7 +22477,7 @@
    "capability": "Parent A : ",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-parent.js:155 parentMenuItems()"
+    "src/js/adapters/native-layer-parent.js:157 parentMenuItems()"
    ],
    "events": [
     "click"
@@ -22491,7 +22491,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:155",
+   "source": "src/js/adapters/native-layer-parent.js:157",
    "meta": {
     "i18n": null,
     "functionsVisited": 3
@@ -22505,7 +22505,7 @@
    "capability": "Parent A : Aucun (parentage libre)",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-parent.js:151 parentMenuItems()"
+    "src/js/adapters/native-layer-parent.js:153 parentMenuItems()"
    ],
    "events": [
     "click"
@@ -22519,7 +22519,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:151",
+   "source": "src/js/adapters/native-layer-parent.js:153",
    "meta": {
     "i18n": null,
     "functionsVisited": 3
@@ -22533,7 +22533,7 @@
    "capability": "Chemin (Follow Path)…",
    "area": "unclassified",
    "handler": [
-    "src/js/adapters/native-layer-parent.js:237 rowMenu()"
+    "src/js/adapters/native-layer-parent.js:239 rowMenu()"
    ],
    "events": [
     "click"
@@ -22547,7 +22547,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:237",
+   "source": "src/js/adapters/native-layer-parent.js:239",
    "meta": {
     "i18n": null,
     "functionsVisited": 29
@@ -33564,7 +33564,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 430
+    "functionsVisited": 446
    },
    "fixtures": [
     "media",
