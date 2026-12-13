@@ -7,9 +7,10 @@
  * and anything else (a closed record never listed now, a combined group, a texture stroke whose anchor is hidden) is shown but marked unresolved.
  * A transform (canvas drag, Transform fields, arrow keys, flip, align) and Delete of such a selection go out as ONE native `object.vector.batch`
  * (one revision, one undo entry) whose every step names the cell it edits; an unresolved record refuses the whole action before any write. Every
- * other Select action on it (restyle, order, duplicate, group, smooth...) is refused at the Labs batch route with one stable sentence, so a write that
- * would land every record on the presented cell is never sent. Not in Motion and not inside an entered component (typed notices). This module holds no
- * document state and has no fallback writer. */
+ * other Select action that sends a Labs vector batch (restyle, order, duplicate, group, smooth...) is refused by a guard on that route when its steps
+ * do not each name a cell, so such a write never lands every record on the presented cell; an action that re-reads the presented frame first refuses
+ * as stale. Actions on other routes are not covered by that guard. Not in Motion and not inside an entered component (typed notices). This module
+ * holds no document state and has no fallback writer. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -204,6 +205,7 @@
     var before = I.presentedState(root) || await I.presentedSettled(root), fresh = before && await again(root, sel, before.pin);
     if (!fresh) { notice(root, 'The document changed — nothing was deleted.'); return 'stale'; }
     var steps = [], seen = {};
+    // The engine deletes the cell its stable target names; the step's `frame` repeats it only so the Labs route's guard (refuses) lets the batch through.
     var add = function (t, frame) {
       var k = t.frameScope.frame + '|' + t.strokeId;
       if (!seen[k]) { seen[k] = true; steps.push({ delete: t, frame: frame }); }

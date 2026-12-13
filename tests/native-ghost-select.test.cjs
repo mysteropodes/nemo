@@ -10,6 +10,7 @@ const Overlay = require('../src/js/adapters/native-select-overlay.js');
 const Gesture = require('../src/js/adapters/native-select-gesture.js');
 const Transform = require('../src/js/adapters/native-selection-transform.js');
 const Delete = require('../src/js/adapters/native-selection-delete.js');
+const Align = require('../src/js/adapters/native-selection-align.js');
 const Labs = require('../src/js/adapters/native-object-labs.js');
 const Vector = require('../src/js/adapters/native-object-vector.js');
 const Ghost = require('../src/js/adapters/native-ghost-select.js');
@@ -174,6 +175,24 @@ test('a canvas drag of a handle scales every key in one batch (the real gesture 
   assert.equal(h.sent.length, 1);
   assert.deepEqual(h.at('k8a', 8).segments, [[200, 200], [240, 220]]);
   assert.deepEqual(h.at('a', 0).segments, [[0, 0], [40, 0]]);
+});
+
+test('Align on a selection spanning keys moves each copy-key twin by its OWN delta (a copied key keeps the stroke ids)', async () => {
+  const h = harness();
+  await h.select();
+  assert.ok(h.keysOf().includes('c:a') && h.keysOf().includes('4:a'), 'stroke "a" is selected on key 0 and on its copy, key 4');
+  const status = await Align.align(h.root, 'top');
+  assert.equal(status, 'applied');
+  assert.equal(h.sent.length, 1, 'one request');
+  assert.equal(h.history.entries, 1, 'one undo step');
+  assert.deepEqual(h.at('a', 0).segments, [[0, 0], [20, 0]], 'the current "a" is already at the top and stays');
+  assert.deepEqual(h.at('a', 4).segments, [[0, 0], [20, 0]], 'its twin on key 4 moves up by its own 5');
+  assert.deepEqual(h.at('r', 0).segments[0], [40, 0]);
+  assert.deepEqual(h.at('r', 4).segments[0], [50, 0], 'the ribbon twins move by 40 and 50, not one shared delta');
+  assert.deepEqual(h.at('k8b', 8).segments, [[100, 0], [130, 0]]);
+  const ops = h.sent[0].payload.ops.map((o) => [o.frame, o.stableTarget.strokeId, o.matrix[5]]);
+  assert.deepEqual(ops, [[0, 'r', -40], [4, 'a', -5], [4, 'r', -50], [8, 'k8a', -100], [8, 'k8b', -130]]);
+  assert.deepEqual(h.legacy, []);
 });
 
 test('Delete removes the selection from every key as ONE batch, each record with its linked fill in its own cell', async () => {
