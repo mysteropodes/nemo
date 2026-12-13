@@ -61,6 +61,6 @@ mod key_warp_color_tests;
 mod three_d_tests;
 
 // #2520/#2525: the 3D switch refuses where the frame path cannot place it and adds no undo entry.
-#[cfg(test)]
+#[cfg(all(test, feature = "object_expression_runtime"))]
 #[path = "../tests/object_layer_three_d_guard.rs"]
 mod three_d_guard_tests;

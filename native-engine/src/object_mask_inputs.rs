@@ -374,6 +374,6 @@ pub(crate) fn compile_mask(
     })
 }
 
-#[cfg(all(test, feature = "history"))]
+#[cfg(all(test, feature = "history", feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_mask_inputs.rs"]
 mod tests;

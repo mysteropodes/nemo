@@ -337,6 +337,6 @@ pub(crate) fn layer_box(
 }
 
 /// D17: in/out points and contentBox over actual pinned native records.
-#[cfg(all(test, feature = "history"))]
+#[cfg(all(test, feature = "history", feature = "project_media_codec"))]
 #[path = "../tests/property_expression_self_extent.rs"]
 mod tests;
