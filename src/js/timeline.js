@@ -3143,7 +3143,7 @@ function updatePropsContext(){
     show['rig-opts-sec']=true;
     show['layer-sec']=false; // folded into the layer row's context menu (#172)
     if(window.renderRigModeUI)renderRigModeUI();
-    hdrText=(window.SM&&SM.t?SM.t('toolRig'):'Rig')+' — Options';
+    hdrText=SM.t('{tool} — Options').replace('{tool}',SM.t('Rig'));
   }else if(state.tool==='fsselect'&&_fsSel.length){
     // Multi-select (2026-07): show BOTH sections if the selection mixes
     // fill and stroke picks — no Position/Size (this tool doesn't offer
@@ -3212,7 +3212,7 @@ function updatePropsContext(){
     show['fill-sec']=true;
     show['stroke-sec']=state.tool!=='fillbrush';
     if(TOOL_OPTS_TOOLS.indexOf(state.tool)>=0)show['tool-opts-sec']=true;
-    hdrText=(TOOL_LABELS[state.tool]||state.tool)+' — Options';
+    hdrText=SM.t('{tool} — Options').replace('{tool}',SM.t(TOOL_LABELS[state.tool]||state.tool));
   }else{
     ctx='document';
     show['canvas-sec']=true;
