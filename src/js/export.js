@@ -7,22 +7,28 @@ function exportTauriAvailable(){return typeof window.__TAURI__!=='undefined';}
 function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;return authority&&authority.blocksLegacy()?authority:null;}
 // CS4/#2343: native authority is never released to the legacy writer for an export. A format with no native exporter
 // refuses (typed); the SVG and Lottie (#2357) workflows reach their legacy branch only when no native authority is present.
-function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
+// A native-only refusal is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled here; English without a table or row.
+function exportNativeSay(sentence,vars){
+  var out=sentence;
+  try{var v=typeof SM!=='undefined'&&SM&&typeof SM.t==='function'?SM.t(sentence):null;if(typeof v==='string'&&v)out=v;}catch(_){out=sentence;}
+  return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);
+}
+function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:exportNativeSay('{format} export is not available for native projects yet.',{format:format})}:null;}
 // #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
 function exportNativeRive(){return window.NemoNativeMainRiveExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange});}
 // #2375: a native project's raster sequence/video frames come only from the native PNG route (desktop), which honours
 // the export scale and transparent background. What its host would refuse anyway is refused here, before any picker.
 function exportNativeRasterRefusal(format,scale,alpha){
   var native=exportNativeOpacity();if(!native)return null;
-  var why=!exportTauriAvailable()?'is only available in the Nemo desktop app':exportNativeScaleRefusal(native,scale,alpha);
-  return why?{ok:false,unavailable:true,error:format+' export of a native project '+why+'.'}:null;
+  var why=!exportTauriAvailable()?{sentence:'{format} export of a native project is only available in the Nemo desktop app.'}:exportNativeScaleRefusal(native,scale,alpha);
+  return why?{ok:false,unavailable:true,error:exportNativeSay(why.sentence,Object.assign({format:format},why.vars))}:null;
 }
 function exportNativeScaleRefusal(native,scale,alpha){
-  if(!(typeof scale==='number'&&isFinite(scale)&&scale>0))return 'needs a finite scale above 0';
+  if(!(typeof scale==='number'&&isFinite(scale)&&scale>0))return {sentence:'{format} export of a native project needs a finite scale above 0.'};
   var w=Math.max(1,Math.round(state.canvasW*scale)),h=Math.max(1,Math.round(state.canvasH*scale));
-  if(w>4096||h>4096)return 'is limited to 4096 px per side ('+w+'x'+h+' requested)';
+  if(w>4096||h>4096)return {sentence:'{format} export of a native project is limited to 4096 px per side ({size} requested).',vars:{size:w+'x'+h}};
   var n12=typeof native.pngRefusal==='function'?native.pngRefusal(scale,!!alpha):null;
-  return n12?'needs 1× with an opaque background for this project':null;
+  return n12?{sentence:'{format} export of a native project needs 1× with an opaque background for this project.'}:null;
 }
 // Renders the range to PNG frames in a private work directory, hands them to `encode`, and always removes the
 // directory. Native frames land in `<temp>/sm-export-<ts>/<new dir>` — the only unpicked place the host admits.

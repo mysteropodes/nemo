@@ -37,7 +37,7 @@ function harness(options = {}) {
   const window = { NemoNativeOpacityCutover: native };
   if (options.tauri !== false) window.__TAURI__ = tauri;
   const legacy = name => () => { throw new Error('legacy renderer reached: ' + name); };
-  const ctx = { window, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
+  const ctx = { window, SM: options.sm, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
     Date: Object.assign(function () {}, { now: () => 1700000000000 }), Math, Promise, JSON, Array, Object, String, Error, Uint8Array,
     document: { getElementById: () => null, createElement: legacy('document.createElement'), addEventListener() {} },
     paper: new Proxy({}, { get: (_t, key) => legacy('paper.' + String(key)) }),
@@ -144,6 +144,22 @@ test('#2375 a scale the host would refuse is refused before any picker, typed an
     assert.deepEqual(plain(await run(SM)), { ok: false, unavailable: true, error });
     assert.deepEqual(calls, []);
   }
+});
+test('batch 3: the refusal sentences are translated with their slots, and stay English without a table', async () => {
+  const Rows = require('../src/js/adapters/i18n-native-text.js');
+  const sm = { t: key => Rows.fr[key] || key };
+  const cases = [
+    [SM => SM.exportMP4({ scale: 13 }), 'L’export MP4 video d’un projet natif est limité à 4096 px par côté (demandé : 4160x2340).'],
+    [SM => SM.exportGIFToPath('/q/a.gif', { scale: -2 }), 'L’export GIF d’un projet natif exige une échelle finie supérieure à 0.'],
+  ];
+  for (const [run, error] of cases) {
+    const { SM } = harness({ canvas: [320, 180], sm });
+    assert.deepEqual(plain(await run(SM)), { ok: false, unavailable: true, error });
+  }
+  const { SM } = harness({ tauri: false, sm });
+  assert.equal(plain(await SM.exportGIF({})).error, 'L’export GIF d’un projet natif n’est disponible que dans l’application de bureau Nemo.');
+  const english = harness({ canvas: [320, 180], sm: { t: () => { throw new Error('no table'); } } });
+  assert.equal(plain(await english.SM.exportMP4({ scale: 13 })).error, 'MP4 video export of a native project is limited to 4096 px per side (4160x2340 requested).');
 });
 test('ProRes with a transparent background encodes the native frames as ProRes 4444 with alpha, as the base app does', async () => {
   const { SM, calls } = harness();
