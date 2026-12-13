@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "87c627b1415cce744c48d6641990588033cc3a14",
-  "describe": "87c627b14"
+  "head": "edac70c8785037691e26e31e2bc5c2eca8df3543",
+  "describe": "edac70c87"
  },
- "inputsDigest": "d9ece687e1341b3ffb24e3b097354ecb92f305d82d0b0e9a787c3895ffe96a8e",
+ "inputsDigest": "609839ff1702f3727b09efb6c447a744895d71c9ec183d1170a317de45eed221",
  "states": [
   "inventoried",
   "characterized",
@@ -52,7 +52,7 @@
    "storyboard": 17
   },
   "byConsumer": {
-   "native": 245,
+   "native": 246,
    "export": 6,
    "animation": 402,
    "history": 358,
@@ -793,7 +793,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 134,
+    "functionsVisited": 132,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -841,7 +841,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 134,
+    "functionsVisited": 132,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -889,7 +889,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 134,
+    "functionsVisited": 132,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -937,7 +937,7 @@
     "container": "sp-boolean-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 134,
+    "functionsVisited": 132,
     "via": "helper wireBoolBtn()",
     "references": []
    },
@@ -1264,7 +1264,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 129,
+    "functionsVisited": 128,
     "via": "chain",
     "references": []
    },
@@ -1364,7 +1364,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 104,
+    "functionsVisited": 103,
     "via": "chain",
     "references": []
    },
@@ -1877,7 +1877,7 @@
     "container": "duplicator-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 207,
+    "functionsVisited": 205,
     "via": "chain",
     "references": []
    },
@@ -2449,7 +2449,7 @@
     "container": "p-grad-addstop-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 254,
+    "functionsVisited": 252,
     "via": "chain",
     "references": []
    },
@@ -2662,7 +2662,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 259,
+    "functionsVisited": 258,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3270,7 +3270,7 @@
     "container": "assets-view-presets",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 48,
+    "functionsVisited": 46,
     "via": "chain",
     "references": []
    },
@@ -3684,7 +3684,7 @@
     "container": "swatches-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 76,
+    "functionsVisited": 79,
     "via": "variable newBtn",
     "references": [
      "src/js/adapters/native-palette-ui.js:249 render()",
@@ -4326,7 +4326,7 @@
     "container": "rig-assign-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 294,
+    "functionsVisited": 292,
     "via": "chain",
     "references": []
    },
@@ -4374,7 +4374,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 175,
+    "functionsVisited": 173,
     "via": "chain",
     "references": []
    },
@@ -4569,7 +4569,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 297,
+    "functionsVisited": 295,
     "via": "chain",
     "references": []
    },
@@ -5053,7 +5053,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 147,
+    "functionsVisited": 145,
     "via": "variable trigger",
     "references": []
    },
@@ -5782,7 +5782,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 482,
+    "functionsVisited": 480,
     "via": "variable saveBtn",
     "references": []
    },
@@ -6140,7 +6140,7 @@
     "container": "easing-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 67,
+    "functionsVisited": 65,
     "via": "variable savePresetBtn",
     "references": []
    },
@@ -7014,7 +7014,7 @@
     "container": "dup-source-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 61,
+    "functionsVisited": 59,
     "via": "variable addSel",
     "references": []
    },
@@ -9095,8 +9095,10 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
+   "consumers": {
+    "native": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/index.html:122",
@@ -9106,7 +9108,7 @@
     "container": "",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 31,
+    "functionsVisited": 22,
     "via": "helper macBtn()",
     "references": [
      "src/js/updater-bridge.js:138 macBtn()",
@@ -11947,7 +11949,7 @@
     "container": "onion-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 248,
+    "functionsVisited": 244,
     "via": "variable tr",
     "references": []
    },
@@ -14811,7 +14813,7 @@
     "container": "project-tabs-bar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 246,
+    "functionsVisited": 244,
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
@@ -15192,7 +15194,7 @@
     "container": "render-manager-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 29,
+    "functionsVisited": 27,
     "via": "variable addBtn",
     "references": [
      "src/js/render-manager.js:233 setToolbarBusy()"
@@ -18121,7 +18123,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 36,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18160,7 +18162,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 36,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18199,7 +18201,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 36,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18238,7 +18240,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 36,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -23141,7 +23143,7 @@
    "source": "src/js/adapters/native-select-menu.js:66",
    "meta": {
     "i18n": null,
-    "functionsVisited": 7
+    "functionsVisited": 6
    },
    "fixtures": []
   },
@@ -23229,7 +23231,7 @@
    "source": "src/js/adapters/native-select-menu.js:59",
    "meta": {
     "i18n": null,
-    "functionsVisited": 7
+    "functionsVisited": 6
    },
    "fixtures": []
   },
@@ -23315,7 +23317,7 @@
    "source": "src/js/adapters/native-select-menu.js:57",
    "meta": {
     "i18n": null,
-    "functionsVisited": 7
+    "functionsVisited": 6
    },
    "fixtures": []
   },
@@ -23429,7 +23431,7 @@
    "source": "src/js/adapters/native-select-menu.js:65",
    "meta": {
     "i18n": null,
-    "functionsVisited": 7
+    "functionsVisited": 6
    },
    "fixtures": []
   },
@@ -24520,7 +24522,7 @@
    "source": "src/js/layer-inout.js:1572",
    "meta": {
     "i18n": null,
-    "functionsVisited": 40
+    "functionsVisited": 38
    },
    "fixtures": [
     "static-props",
@@ -28059,7 +28061,7 @@
    "source": "src/js/motion.js:11021",
    "meta": {
     "i18n": "ctxInvertSelection",
-    "functionsVisited": 121
+    "functionsVisited": 120
    },
    "fixtures": [
     "static-props",
@@ -34061,7 +34063,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:146",
    "meta": {
-    "functionsVisited": 75
+    "functionsVisited": 74
    },
    "fixtures": [
     "media",
