@@ -504,7 +504,7 @@ pub fn export_pinned_object_lottie<P: StagedArtifactPort>(
 #[path = "native_vector_export_lottie_wire_receipt.rs"]
 mod lottie_wire_receipt;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "application"))]
 #[path = "../tests/native_vector_export_lottie_job_controls.rs"]
 mod controls;
 #[cfg(test)]

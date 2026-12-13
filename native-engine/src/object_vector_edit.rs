@@ -502,6 +502,6 @@ impl ObjectFillOwner {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_vector_edit.rs"]
 mod tests;

@@ -374,6 +374,6 @@ pub fn plan_object_rive(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "application"))]
 #[path = "../tests/native_vector_export_rive_job.rs"]
 mod tests;

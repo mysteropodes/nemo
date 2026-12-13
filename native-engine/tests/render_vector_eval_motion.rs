@@ -398,6 +398,7 @@ fn a_dynamic_shapes_element_lists_its_parametric_rows_by_kind() {
 /// Frozen baseline order at 1065e9d8: stored 20..40 x 60..80 rectangle,
 /// vtx0 [-10, 10] expands the box to 10..40 x 60..90 BEFORE a 5px TL rebuild.
 /// In particular rebuilt anchor 0 is [15,60], never the old order's [15,70].
+#[cfg(all(feature = "application", feature = "project_media_codec"))]
 #[test]
 fn vertex_before_parametric_rebuild_reaches_rest_duplicator_and_paged_hit_geometry() {
     use crate::evaluation::object_vector_kernels::render_vector_eval::{evaluate_vector_rest, duplicator_geometry, painted_record};

@@ -19,13 +19,13 @@ use serde_json::{json, Value};
 #[cfg(feature = "evaluation")]
 #[path = "object_component_read_state.rs"]
 mod state;
-#[cfg(test)]
+#[cfg(all(test, feature = "project_media_codec"))]
 #[path = "../tests/object_component_read.rs"]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "evaluation"))]
 #[path = "../tests/object_component_read_duplicator.rs"]
 mod duplicator_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "evaluation"))]
 #[path = "../tests/object_component_read_instance.rs"]
 mod instance_tests;
 #[cfg(test)]

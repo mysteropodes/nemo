@@ -454,5 +454,6 @@ fn retained_no_chain_fallback_paints_the_original_seed_once_without_persistent_c
     assert_eq!(snapshot.content_revision(), 0);
 }
 
+#[cfg(feature = "object_expression_runtime")]
 #[path = "object_duplicator_scene_three_d.rs"]
 mod three_d;

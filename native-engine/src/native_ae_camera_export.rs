@@ -194,6 +194,6 @@ pub(crate) fn build_ae_camera_script_in(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "project_media_codec"))]
 #[path = "../tests/native_ae_camera_export.rs"]
 mod tests;
