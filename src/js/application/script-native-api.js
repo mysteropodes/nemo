@@ -6,8 +6,8 @@
  * afterwards, in order, through the ordinary UI's native entry points, so a script
  * reaches the same handler as the UI and never writes state.layers. A row that is not
  * bound here throws {code:'unavailable', row, reason} before any write is sent.
- * Blend, matte and effect rows (script-native-compositing.js) read the pinned rows and queue one compositing edit per write.
- * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt)
+ * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt, and the
+ * blend, matte and effect rows of script-native-compositing.js, which also documents the injected effects port)
  * join the same queue. A handle on a layer the run has not created yet carries a provisional id; the drain learns the id the
  * owner minted from the read model and resolves later steps through it. Every step re-checks the pin, calls one native entry
  * (script-native-writes.js) and counts only what the read model then shows; the first refusal stops the drain.
@@ -16,7 +16,7 @@
  * writes; a read the pin cannot give throws a typed unavailable. Layer.strokes stays unavailable (the native reads carry no stroke colours).
  * Injected ports: info(), write.{visible,locked,shy}(index) -> Promise<boolean>, ops.{add,remove,duplicate,split,rename,
  * property,track,marker,compositing} -> Promise<{ok,applied,layerUid}> (a missing one makes its rows unavailable at the call),
- * effects.{types,defaults,paramNames,valueAt} (the effects panel's own tables), goToFrame(frame), frame(), activeIndex(), selection() -> indices, toast(message), history.{depth() -> Promise<pin + undoDepth>, group(before, after)}.
+ * goToFrame(frame), frame(), activeIndex(), selection() -> indices, toast(message), history.{depth() -> Promise<pin + undoDepth>, group(before, after)}.
  * A run is one undo group (I33): commit brackets the drain with history.depth() and hands both reads to history.group; undoGroup(fn) runs fn
  * inline. Once a run has committed or been discarded a late write throws {code:'refused'} instead of queuing for a drain that is over.
  * Undeclared members throw instead of reading undefined. The script body still runs
@@ -101,24 +101,8 @@
   }
   function need(row) { var route = byRow[row]; if (!route || !route.bound) throw unavailable(row); return route; }
   function fail(message) { var e = new Error('nemo: ' + message); e.code = 'refused'; return e; }
-  // Every member a script can reach is declared; anything else throws rather than reading undefined.
-  var INERT = { then: 1, toJSON: 1, constructor: 1, valueOf: 1, toString: 1 };
-  function undeclared(label, key) {
-    var e = new Error('nemo: ' + label + String(key) + ' is not part of the native script API'); e.code = 'unavailable'; e.reason = 'undeclared'; return e;
-  }
-  function guard(target, label) {
-    if (typeof Proxy !== 'function') return target;
-    return new Proxy(target, {
-      get: function (t, key, receiver) {
-        if (typeof key === 'symbol' || key in t || INERT[key]) return Reflect.get(t, key, receiver);
-        throw undeclared(label, key);
-      },
-      set: function (t, key, value, receiver) {
-        if (typeof key === 'symbol' || key in t) return Reflect.set(t, key, value, receiver);
-        throw undeclared(label, key);
-      },
-    });
-  }
+  // Every member a script can reach is declared; anything else throws rather than reading undefined (script-native-run.js).
+  var guard = Run.guard;
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
 
   // One run: a pinned read model, a local model of the queued writes, and the queue. A structural write (add, duplicate,

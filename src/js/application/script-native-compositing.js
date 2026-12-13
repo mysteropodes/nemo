@@ -10,6 +10,7 @@
  * baseline's. Where the native contract is narrower than the baseline field write it is refused at the call, before anything
  * is sent: a blend or matte name outside the native lists, a parameter outside p1..p8 or a non-finite value.
  * install(Layer, ctx) adds the members to the run's Layer; ctx = {S, find, queue, entry, need, fail, unavailable, here, guard, effects}.
+ * ctx.effects is the run's ports.effects, the effects panel's own tables (effects-panel.js SMEffectKeys: types, defaults, paramNames, valueAt).
  */
 (function (root, factory) {
   var api = factory();
