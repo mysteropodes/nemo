@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "7f9caac2367850d644126bbe7a3d9cdf816b7118",
-  "describe": "7f9caac23"
+  "head": "d4d6e0573fafedbd83aef299852cf8f456ba7b38",
+  "describe": "d4d6e0573"
  },
- "inputsDigest": "b416c90b4a2ce7e199fdb44a31f10938dcc6235c4c6eb9d41ce3b96af2c71a64",
+ "inputsDigest": "710e5a204668bdde7e2e79781ed1587bf3634dd2b6ee56077b0d07180a3e50e4",
  "states": [
   "inventoried",
   "characterized",
@@ -56,7 +56,7 @@
    "export": 6,
    "animation": 402,
    "history": 358,
-   "selection": 393,
+   "selection": 394,
    "render": 464,
    "persist": 403
   }
@@ -2311,7 +2311,7 @@
     "container": "footage-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 157,
+    "functionsVisited": 160,
     "via": "chain",
     "references": [
      "src/js/images.js:758",
@@ -2357,9 +2357,10 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 60,
+    "functionsVisited": 61,
     "via": "chain",
     "references": [
+     "src/js/adapters/native-ghost-select.js:121 select()",
      "src/js/timeline.js:537 toggleGhostAll()",
      "src/js/timeline.js:3817 selectGhostAll()"
     ]
@@ -2403,7 +2404,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 97,
+    "functionsVisited": 105,
     "via": "chain",
     "references": []
    },
@@ -5093,7 +5094,7 @@
     "container": "p-toolpreset-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 92,
+    "functionsVisited": 93,
     "via": "variable saveBtn",
     "references": []
    },
@@ -22858,14 +22859,16 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/adapters/native-palette-ui.js:219",
    "meta": {
     "i18n": null,
-    "functionsVisited": 84
+    "functionsVisited": 87
    },
    "fixtures": [
     "static-props",
@@ -25126,7 +25129,7 @@
    "source": "src/js/media-library.js:543",
    "meta": {
     "i18n": "ctxRelinkReplaceFile",
-    "functionsVisited": 119
+    "functionsVisited": 121
    },
    "fixtures": [
     "mesh",
@@ -33565,7 +33568,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 446
+    "functionsVisited": 452
    },
    "fixtures": [
     "media",
