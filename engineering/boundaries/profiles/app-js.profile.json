@@ -2035,6 +2035,7 @@
         "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ],
@@ -2048,6 +2049,7 @@
         "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ]
@@ -2057,11 +2059,13 @@
       "layer": "application",
       "dir": "src/js/application",
       "files": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ]
     },
     {
@@ -2989,6 +2993,7 @@
         "native-shape-tree-ui.js",
         "native-new-return-pin.js",
         "native-selection-delete.js",
+        "native-ghost-select.js",
         "native-layer-list-presenter.js",
         "native-object-ui.js",
         "native-layer-range-desktop.js",
@@ -3792,6 +3797,19 @@
       ]
     },
     {
+      "id": "app.native.motion-graph.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-graph-model.js",
+        "native-motion-graph.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-graph.js"
+      ]
+    },
+    {
       "id": "app.native.motion-connector-drag.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
@@ -3897,6 +3915,18 @@
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-object-text-layout.js"
+      ]
+    },
+    {
+      "id": "app.native.object.vector.receipt",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-object-vector-receipt.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-object-vector-receipt.js"
       ]
     },
     {

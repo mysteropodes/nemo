@@ -4,6 +4,7 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
+ * Expression, Null (addPivot) and layer-selection steps (script-native-rows.js) go through ops.expression, ops.kind and ops.select.
  * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock, time-link or link-offset step whose layer holds
  * another value or link than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
@@ -173,6 +174,30 @@
         return perform(function () {
           return ops.property({ layerUid: at.row.layerUid, property: it.property, frame: it.frame, action: { kind: 'setValue', values: [it.value] } });
         }, revised(now));
+      },
+      // An expression intent (code, enabled, remove): ONE property edit without a frame, confirmed by the revision.
+      expression: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.expression({ layerUid: at.row.layerUid, property: it.property, action: it.action }); }, revised(now));
+      },
+      // addPivot: ONE layer.kind.create (kind null) that appends exactly one layer and parents the adopted layers to it.
+      kind: function (it, now) {
+        var kids = it.children.map(real);
+        if (kids.some(function (u) { return !locate(now, u); })) return 'layer-gone';
+        return perform(function () { return ops.kind({ name: it.name, children: kids, frame: it.frame }); }, function (after, r) {
+          var why = minted({ uid: it.uid }, now, r, after);
+          if (why) return why;
+          return kids.every(function (u) { var c = locate(after, u); return c && c.row.parentLayerUid === real(it.uid); }) ? undefined : 'write-unconfirmed';
+        });
+      },
+      // A layer row click: no revision; confirmed by the editor's active layer and selection (that layer alone).
+      select: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        function shown() { var sel = ports.selection(); return ports.activeIndex() === at.index && sel.length === 1 && sel[0] === at.index; }
+        if (shown()) return SKIP;
+        return perform(function () { return ops.select(at.row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));

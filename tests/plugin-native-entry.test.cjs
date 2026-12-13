@@ -118,7 +118,7 @@ test('a host with no native model (the browser build) mounts as before and keeps
 test('a plugin calling a member with no native operation gets a typed unavailable for that member; the panel keeps working',async()=>{
   const d=desktop();d.ctx.SMPlugin.loadFiles(PACKAGE);
   const nemo=d.ctx.SMPlugin.hostApi('fixture',()=>d.ctx.SMScript.api());
-  assert.throws(()=>nemo.addPivot('x'),e=>e.code==='unavailable'&&e.row==='sdk:nemo-script.addPivot'&&e.reason==='no-native-pivot');
+  assert.throws(()=>nemo.layer('A').mergeWith([nemo.layer('B')]),e=>e.code==='unavailable'&&e.row==='sdk:nemo-script.Layer.mergeWith'&&e.reason==='no-native-layer-merge');
   assert.throws(()=>nemo.layer('A').motionBlur,e=>e.code==='unavailable'&&e.reason==='no-native-motion-blur');
   await turn();
   assert.deepEqual(d.sent,[]);assert.deepEqual(d.legacy,[],'no fallback to the legacy builder');

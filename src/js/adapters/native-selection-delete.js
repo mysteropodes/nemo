@@ -37,6 +37,7 @@
   async function remove(root, sel) {
     var I = root.NemoSelectCanvasIntent, Labs = root.NemoNativeObjectLabs, route = Labs && Labs.desktop(root);
     if (root.NemoNativeSelectionStyle && typeof root.NemoNativeSelectionStyle.flush === 'function') root.NemoNativeSelectionStyle.flush(root);
+    var G = root.NemoNativeGhostSelect; if (G && G.holds(root, sel)) return G.remove(root, sel); // #2372: a selection spanning keys is deleted key by key in one batch
     if (sel.length > MAX_STEPS / 2) { notice(root, 'Too many items to delete at once ({max} at most).', { max: MAX_STEPS / 2 }); return 'refused'; }
     if (!route || sel.some(function (p) { return !Number.isInteger(p.data.nativeLayerIndex); })) { notice(root, 'Deleting is not available right now.'); return 'refused'; }
     var before = I.presentedState(root) || await I.presentedSettled(root), layers = before && await I.reread(root, sel, false), again = I.presentedState(root) || await I.presentedSettled(root);

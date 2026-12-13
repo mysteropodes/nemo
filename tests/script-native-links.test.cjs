@@ -400,12 +400,12 @@ test('without the native entries the rows are typed unavailable at the call; hel
 
 test('the rows with no native route keep their typed refusal', () => {
   const n = Api.createRun(owner().ports).nemo, a = n.layer('A');
-  typed(() => n.camera.keys(), 'camera.keys', 'no-native-camera');
+  typed(() => n.camera.keys(), 'camera.keys', 'no-native-camera-key-read');
   typed(() => a.motionBlur, 'Layer.motionBlur', 'no-native-motion-blur');
   typed(() => a.mergeWith(n.layer('B')), 'Layer.mergeWith', 'no-native-layer-merge');
   typed(() => a.strokes(), 'Layer.strokes', 'no-native-stroke-read');
-  typed(() => a.expression('position'), 'Layer.expression', 'no-native-expressions');
-  typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-time-remap');
+  typed(() => a.addMarker(0, 'x'), 'Layer.addMarker', 'no-native-layer-marker-write');
+  typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-component-time-remap');
 });
 
 // Installed-build report (60c8de00): a script adds a layer and parents the drawing layer to it. The drawing must stay (no write

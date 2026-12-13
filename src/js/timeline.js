@@ -3801,8 +3801,8 @@ function updateFsSelPanel(){
 // edits get routed back to each proxy's own frame instead of the current one).
 var _ghostProxyActive=false;
 function selectGhostAll(){
-  // #2372 UNAVAIL-NOTICES: multi-frame ghost selection has no native owner - one stable notice, before pushUndo / desP / any Paper write.
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'btn-ghost-select'))return;
+  // #2372: on a native project the selection of every key is native-ghost-select.js's (reads + native batches), before pushUndo / desP / any Paper write.
+  if(window.NemoNativeGhostSelect&&window.NemoNativeGhostSelect.handle(window))return;
   // Used to silently no-op unless Ghost All (btn-ghost-all) had already
   // been turned on first — an invisible prerequisite (the button looked
   // identically clickable either way, `disabled` had no CSS styling of its
@@ -3844,7 +3844,7 @@ function selectGhostAll(){
   showToast(count+SM.t('toastElementsOnSuffix')+frameCount+SM.t('toastKeyframeMoveTogetherSuffix'));
 }
 function clearGhostSelection(){
-  if(!_ghostProxyActive)return;
+  if(!_ghostProxyActive){if(window.NemoNativeGhostSelect)window.NemoNativeGhostSelect.clear(window);return;}
   saveActiveLayerFrame(); // flush any move/scale/rotate on the proxies back to their own frames first
   var layer=userLayers[state.activeLayerIdx];
   if(layer)layer.children.slice().forEach(function(c){if(c.data&&c.data.ghostFrame!==undefined)c.remove();});

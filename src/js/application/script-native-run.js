@@ -92,7 +92,9 @@
       frame: function () { return root.state && Number.isInteger(root.state.currentFrame) ? root.state.currentFrame : 0; },
       activeIndex: function () { return root.state ? root.state.activeLayerIdx : undefined; },
       selection: function () { return (root._layerSel || []).slice(); },
-      toast: function (m) { if (typeof root.showToast === 'function') root.showToast(m); } };
+      toast: function (m) { if (typeof root.showToast === 'function') root.showToast(m); },
+      // The app's own strings (SM.t), for texts the baseline showed translated (the expression error of Layer.expression).
+      translate: function (key) { return typeof sm.t === 'function' ? sm.t(key) : key; } };
   }
   // One evaluation of the script. A quiet pass sends nothing; the real pass commits its queued writes in order.
   function pass(make, ports, source, cache, quiet) {

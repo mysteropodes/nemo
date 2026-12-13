@@ -292,11 +292,13 @@
         if(mode&&mode.replace===true&&typeof destination==='string'&&destination)options.replace=true;
         var ticket=saved.begin({saveRequestId:options.requestId,serializerRequestId:options.pinRequestId}),serialization;
         options.isCurrent=function(){return saved.isCurrent(ticket);};
-        var written=await workflow.run({readPresentedObjectSession:presentedForSave,
+        // The refusal that ended the presented-session wait, so the notice can tell a stopped session from a busy one.
+        var refusal=null;
+        var written=await workflow.run({readPresentedObjectSession:function(){return presentedForSave(function(code){refusal=code;});},
           acquirePin:async function(request){serialization=await session.acquirePin(request);return serialization;},
           pickDestination:pick,savePinned:session.savePinned},options);
         var result=await saved.acknowledge(ticket,{written:written,serialization:serialization},options);
-        ports.notice(result,written);
+        ports.notice(result,written,null,{refusal:refusal,active:session.isActive(),replace:options.replace===true});
         if(result.acknowledged&&session.info())discardRecovery(session.info().documentId);
         return written&&written.reason&&!result.acknowledged?Object.assign({},result,{reason:written.reason}):result;
       }catch(error){ports.notice({status:'refused'},null,error);return {status:'refused',reason:error&&error.message||'save-failed'};}
@@ -389,9 +391,15 @@
         return Promise.resolve(root.__TAURI__.dialog.save({title:say(root,'Save Project As'),defaultPath:ports.read().name+'-copy.json',filters:[{name:'Nemo Project',extensions:['json']}]})).then(function(chosen){
           if(chosen&&source&&root.NemoNativeLegacyImport.samePath(source,chosen)){ports.notice('The original file is never overwritten. Choose another name.');return null;}
           return chosen;});},
-      notice:function(result,written,error){
-        ports.notice(result.acknowledged?say(root,'Saved: {name}',null,{name:ports.read().name}):error?say(root,'Save failed: {error}',null,{error:error.message||error}):
-          say(root,written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':'Save cancelled or unavailable. Choose a new file path.'));
+      notice:function(result,written,error,context){
+        var status=written&&written.status,c=context||{};
+        // As in the base app: a picker the user closed is silent, and an in-place Save says "Saved".
+        if(!result.acknowledged&&!error&&written&&written.reason==='picker-cancelled')return;
+        ports.notice(result.acknowledged?(c.replace?say(root,'Saved'):say(root,'Saved: {name}',null,{name:ports.read().name})):error?say(root,'Save failed: {error}',null,{error:error.message||error}):
+          say(root,written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':
+            c.active===false||c.refusal==='inactive'?'This project cannot be saved: its native session stopped after an error. Close the project and reopen its last saved file.':
+            status==='stale-before-dispatch'||status==='cancelled'?'Save cancelled: the project changed during the save. Try again.':
+            status==='unavailable'?'Save unavailable: the project is still updating. Try again in a moment.':'Save cancelled or unavailable. Choose a new file path.'));
       },
       refused:function(error){ports.notice(say(root,'Could not open native project: {error}',null,{error:error.message||error}));},
       closeFailed:function(error){ports.notice(say(root,'Could not close the project: {error}',null,{error:error.message||error}));},

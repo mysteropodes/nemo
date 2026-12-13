@@ -151,6 +151,8 @@
   }
   function refreshKeys(root){
     var w=works.get(root);if(!w)return;
+    // #2371: the Curve editor redraws from the same key read once the timeline has repainted its keys.
+    if(root.NemoNativeMotionGraph&&typeof root.NemoNativeMotionGraph.keysChanged==='function')root.NemoNativeMotionGraph.keysChanged(root);
     try{
       var live=w.node&&root.state.appMode==='motion'&&ready(root,session(root),w.info),value=live?keyViews(root,w):null,fc=root.FC;
       if(!value||!Number.isFinite(fc)||fc<=0){resetKeys(root,w);return;}
@@ -450,5 +452,7 @@
       row.nativeRange=freeze({pin:Object.assign({},info),range:JSON.parse(JSON.stringify(range))});paint(root,row,li);
     }).catch(function(){});
   }
-  return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});
+  // #2371: the property key tracks the timeline draws (the Time Remap lanes left out), current, or null; read by the Curve editor.
+  function keyTracks(root){var w=works.get(root);try{return w&&w.node&&w.node.parentNode&&root.state.appMode==='motion'&&ready(root,session(root),w.info)?propertyViews(root,w):null;}catch(_){return null;}}
+  return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,keyTracks:keyTracks,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});
 }));

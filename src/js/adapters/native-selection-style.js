@@ -250,6 +250,41 @@
     if (root.SMEngineBridge && typeof root.SMEngineBridge.renderNow === 'function') root.SMEngineBridge.renderNow();
     return { status: result.status === 'applied' && count ? 'applied' : 'nomatch', count: result.status === 'applied' ? count : 0 };
   }
+  // #2372 PAL-REPLACE across frames: the Palette's "Replace" with the scope "whole layer" or "selected layers" (baseline palette-panel.js replaceAcrossFrames:
+  // every stored frame of the layers at `layerIdxs`, fill, stroke, remembered texture stroke and gradient stops, ONE undo step). Natively that is ONE
+  // `object.vector.recolour` (one revision, one history entry) the engine applies to every stored frame of the listed layers of the held context; a locked
+  // layer refuses it whole. Resolves { status, count, layers } like recolourLayer: 'applied' (count = colours replaced, layers = layers listed), 'nomatch',
+  // or a refusal ('unavailable' | 'stale' | 'too_large' | 'invalid'; the user was told). A pending Select-panel edit is committed first.
+  async function recolourLayers(root, from, to, layerIdxs) {
+    var I = root.NemoSelectCanvasIntent, S = root.NemoNativeSelectionSteps, O = root.NemoNativeSelectOverlay, V = root.NemoNativeObjectVector;
+    var vector = V && typeof V.desktop === 'function' ? V.desktop(root) : null, a = S && S.key(widen(from)), b = S && S.key(widen(to));
+    if (!I || !S || !vector || typeof vector.recolourLayers !== 'function') { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
+    if (!HEX.test(a) || !HEX.test(b)) return { status: 'invalid', count: 0 };
+    if (a === b) return { status: 'nomatch', count: 0 };
+    await flush(root);
+    var now = I.presentedState(root) || await I.presentedSettled(root), rows = now ? I.layerList(root, now.pin) : null, uids = [];
+    if (!now || !rows) { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
+    (layerIdxs || []).forEach(function (i) { var row = rows[i]; if (row && typeof row.layerUid === 'string' && uids.indexOf(row.layerUid) < 0) uids.push(row.layerUid); });
+    if (!uids.length) { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
+    if (uids.length > MAX_STEPS) { notice(root, 'Too many layers to replace a colour in at once ({max} at most).', { max: MAX_STEPS }); return { status: 'too_large', count: 0 }; }
+    var origin = {}; ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId'].forEach(function (k) { origin[k] = now.pin[k]; });
+    var result;
+    try { result = await vector.recolourLayers(uids, a, b, { origin: origin }); } catch (_) { result = null; }
+    var status = result ? result.status : 'unavailable';
+    if (status === 'noop') return { status: 'nomatch', count: 0, layers: uids.length };
+    if (status !== 'applied') {
+      notice(root, status === 'unavailable' ? 'A layer in the scope is locked or cannot be edited — nothing was replaced.' : status === 'stale' ? 'The document changed — nothing was replaced.' : 'The colours could not be replaced.');
+      return { status: status === 'stale' ? 'stale' : status === 'too_large' ? 'too_large' : 'unavailable', count: 0 };
+    }
+    var kept = selected(root);
+    if (kept.length && owns(root)) await reselect(root, kept.map(function (p) { return p.data.strokeId; }), kept);
+    state(root).commits += 1;
+    if (O && typeof O.show === 'function') O.show(root);
+    if (typeof root.updateUI === 'function') root.updateUI();
+    if (root.SMEngineBridge && typeof root.SMEngineBridge.renderNow === 'function') root.SMEngineBridge.renderNow();
+    var count = Number.isSafeInteger(result.recoloured) ? result.recoloured : 0;
+    return { status: count ? 'applied' : 'nomatch', count: count, layers: uids.length };
+  }
   // True on a native object project (the panel's writes then go through the engine, never a Paper item).
   function native(root) { return !!route(root); }
   // The colours of the selected native items, most used first, as the Selected Colors panel lists them; null when no native item is selected.
@@ -259,5 +294,5 @@
     paths.forEach(function (p) { S.coloursOf(p).forEach(function (c) { (map[c] = map[c] || { hex: c, count: 0 }).count++; }); });
     return Object.keys(map).map(function (c) { return map[c]; }).sort(function (a, b) { return b.count - a.count; });
   }
-  return Object.freeze({ apply: apply, applyRecolor: applyRecolor, recolourLayer: recolourLayer, colours: colours, native: native, flush: flush, handles: handles, shown: shown });
+  return Object.freeze({ apply: apply, applyRecolor: applyRecolor, recolourLayer: recolourLayer, recolourLayers: recolourLayers, colours: colours, native: native, flush: flush, handles: handles, shown: shown });
 }));

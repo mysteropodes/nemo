@@ -148,18 +148,20 @@
       SM.swapStrokeFill(); return true;
     }
     // #2372 PAL-REPLACE: "Replace in layer" (baseline palette-panel.js: arm Replace, click the SOURCE swatch, click the TARGET swatch). Scope "frame" (the active layer at
-    // the current frame) is ONE native restyle batch (NemoNativeSelectionStyle.recolourLayer); "layer" and "selection" span frames, which the engine has no command for
-    // yet, so they are disabled and refuse. Nothing here touches Paper or a legacy writer.
-    var NO_SCOPE = 'Replacing across frames is not available yet';
+    // the current frame) is ONE native restyle batch (NemoNativeSelectionStyle.recolourLayer); "layer" (the active layer) and "selection" (the selected layers, else the
+    // active one: baseline scopeLayers) span every stored frame as ONE native recolour (NemoNativeSelectionStyle.recolourLayers). Nothing here touches Paper or a legacy writer.
     function t(key, fallback) { var SM = root.SM, text = SM && typeof SM.t === 'function' ? SM.t(key) : null; return text && text !== key ? text : (fallback || key); }
     function scope() {
       var node = element('palette-replace-scope'), value = node && node.value;
       if (!value) try { value = root.localStorage.getItem('nemo-palette-replace-scope'); } catch (_) {}
       return value || 'frame';
     }
+    function scopeLayers() {
+      var st = root.state || {}, sel = Array.isArray(root._layerSel) && root._layerSel.length ? root._layerSel : [st.activeLayerIdx];
+      return (scope() === 'selection' ? sel : [st.activeLayerIdx]).filter(function (i) { return Number.isInteger(i) && i >= 0; });
+    }
     function disarm() { armed = false; source = null; render(); }
     function arm(from) {
-      if (scope() !== 'frame') { disarm(); notice(NO_SCOPE); return false; }
       armed = true; source = from; render(); notice(from ? t('hsClickTargetColor') : t('hsPaletteReplaceHint')); return true;
     }
     function toggleReplace() {
@@ -171,12 +173,13 @@
     async function replaceColor(origin, from, to) {
       disarm();
       var Style = root.NemoNativeSelectionStyle;
-      if (scope() !== 'frame') { notice(NO_SCOPE); return { status: 'unavailable' }; }
-      if (!shown(origin) || !Style || typeof Style.recolourLayer !== 'function' || replacing) { notice(); return { status: 'unavailable' }; }
+      var across = scope() !== 'frame', method = across ? 'recolourLayers' : 'recolourLayer';
+      if (!shown(origin) || !Style || typeof Style[method] !== 'function' || replacing) { notice(); return { status: 'unavailable' }; }
       replacing = true;
       try {
-        var res = await Style.recolourLayer(root, from, to);
-        if (res.status === 'applied' && res.count) notice(res.count + t('toastColorsReplacedSuffix', ' colour(s) replaced'));
+        var res = across ? await Style.recolourLayers(root, from, to, scopeLayers()) : await Style.recolourLayer(root, from, to);
+        // Baseline toast: the count, and for the selected-layers scope how many layers it covered.
+        if (res.status === 'applied' && res.count) notice(res.count + t('toastColorsReplacedSuffix', ' colour(s) replaced') + (scope() === 'selection' ? ' (' + res.layers + ' ' + t('paletteScopeLayersWord', 'layers') + ')' : ''));
         else if (res.status === 'nomatch') notice(t('toastColorNoMatchInScope', 'No match in the chosen scope'));
         return res;
       } catch (_) { notice('The colours could not be replaced.'); return { status: 'unavailable' }; } finally { replacing = false; }
@@ -246,7 +249,7 @@
       ['btn-palette-new', 'btn-palette-add-fill', 'btn-palette-add-stroke'].forEach(function (key) {
         var node = element(key); if (node) node.disabled = !ready || key !== 'btn-palette-new' && !active;
       });
-      // Replace needs a shown palette with colours to pick; only the "frame" scope has a native command, the two cross-frame scopes are listed but disabled.
+      // Replace needs a shown palette with colours to pick; each of the three scopes has its native command.
       var replaceNode = element('btn-palette-replace'), scopeNode = element('palette-replace-scope');
       if (!ready && armed) { armed = false; source = null; }
       if (replaceNode) {
@@ -256,7 +259,7 @@
       }
       if (scopeNode) {
         scopeNode.disabled = !ready;
-        Array.prototype.forEach.call(scopeNode.options || [], function (option) { if (option.value !== 'frame') { option.disabled = true; option.title = NO_SCOPE; } });
+        Array.prototype.forEach.call(scopeNode.options || [], function (option) { option.disabled = false; });
       }
       var swapNode = element('btn-palette-swap'); if (swapNode) swapNode.disabled = !ready;
       if (wrap) { wrap.textContent = ''; if (ready) tabs(wrap, origin); }
