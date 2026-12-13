@@ -23,7 +23,9 @@
   'use strict';
   var QUIET = 220, MAX_STEPS = 64, MAX_BYTES = 60000; // under the 65536-byte vector request cap
   var jobs = new WeakMap();
-  function notice(root, text) { if (typeof root.showToast === 'function') try { root.showToast(text); } catch (_) {} }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
+  function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(root, text, vars) { if (typeof root.showToast === 'function') try { root.showToast(say(root, text, vars)); } catch (_) {} }
   function timer(root) { return typeof root.setTimeout === 'function' ? root.setTimeout.bind(root) : setTimeout; }
   function clear(root, id) { return (typeof root.clearTimeout === 'function' ? root.clearTimeout.bind(root) : clearTimeout)(id); }
   function state(root) {
@@ -81,12 +83,12 @@
     // fresh selection of the same items.
     if (job.commits !== state(root).commits) {
       var again = selected(root);
-      if (!sameSelection(again.map(function (p) { return p.data.strokeId; }), job.ids)) { notice(root, 'The selection changed \u2014 nothing was restyled.'); return { status: 'stale' }; }
+      if (!sameSelection(again.map(function (p) { return p.data.strokeId; }), job.ids)) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
       job.paths = again; job.ctx = I && I.pickContext(root); job.pin = now && now.pin; job.frame = now && now.presentation.frame; job.commits = state(root).commits;
     }
     // The edit lands in the cell it was made on: the document must be the one it was read from, whatever frame, layer or tool the app moved to since.
     if (!labs || !I || !job.pin || job.frame === undefined) { notice(root, 'Restyling is not available right now.'); return { status: 'unavailable' }; }
-    if (!samePin(livePin(root), job.pin) || (root.state && (root.state.activeSymbolId || null) !== job.symbol)) { notice(root, 'The selection changed \u2014 nothing was restyled.'); return { status: 'stale' }; }
+    if (!samePin(livePin(root), job.pin) || (root.state && (root.state.activeSymbolId || null) !== job.symbol)) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
     var here = owns(root); // false when the app has left the context the edit was made in (a flushed edit): the stale selection is dropped after the commit
     // A bitmap brush is restyled and re-baked, a texture anchor re-stamps its dabs, by the engine (A-bitmap-brush-edit): every selected item is a step.
     var apply = job.paths;
@@ -94,7 +96,7 @@
     var S = root.NemoNativeSelectionSteps, layerUid = job.layerUid, frame = job.frame, steps;
     if (job.style.smooth !== undefined) {
       // Smooth reads the geometry of the presented cell, so it needs the app still on the context it was made in.
-      if (!now || I.pickContext(root) !== job.ctx) { notice(root, 'The selection changed \u2014 nothing was restyled.'); return { status: 'stale' }; }
+      if (!now || I.pickContext(root) !== job.ctx) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
       var smoothed = null, layerIdxs = [];
       apply.forEach(function (p) { if (layerIdxs.indexOf(p.data.nativeLayerIndex) < 0) layerIdxs.push(p.data.nativeLayerIndex); });
       try {
@@ -106,7 +108,7 @@
         }
       } catch (_) { smoothed = null; }
       if (!smoothed) { notice(root, 'Could not read the strokes to smooth just now.'); return { status: 'unavailable' }; }
-      if (I.pickContext(root) !== job.ctx) { notice(root, 'The selection changed \u2014 nothing was restyled.'); return { status: 'stale' }; }
+      if (I.pickContext(root) !== job.ctx) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
       layerUid = smoothed.layerUid; frame = smoothed.frame; steps = smoothed.steps;
     } else steps = job.recolor ? S.recolourSteps(apply, job.recolor.from, job.recolor.to) : S.restyleSteps(apply, job.style, job.last);
     if (!steps.length) return { status: 'noop' };
@@ -114,7 +116,7 @@
     var result;
     try { result = await labs.batchStrokes(layerUid, frame, steps, { skipUnavailable: true, select: true }); } catch (_) { result = null; }
     if (!result || (result.status !== 'applied' && result.status !== 'noop')) {
-      notice(root, 'The style could not be applied' + (result && result.status === 'unavailable' ? ' to this kind of item.' : '.'));
+      notice(root, result && result.status === 'unavailable' ? 'The style could not be applied to this kind of item.' : 'The style could not be applied.');
       return { status: result ? result.status : 'unavailable' };
     }
     var applied = apply.map(function (p) { return p.data.strokeId; });
@@ -188,10 +190,10 @@
     // The selection must be the one drawn for this frame, layer and tool: a selection that outlived a context change is dropped, never restyled.
     if (!(owns(root) || (pending && pending.ctx === ctx && sameSelection(pending.ids, ids)))) {
       dropSelection(root);
-      notice(root, 'The selection no longer applies here \u2014 select the items again.');
+      notice(root, 'The selection no longer applies here — select the items again.');
       return Promise.resolve({ status: 'unavailable' });
     }
-    if (ids.length > MAX_STEPS) { notice(root, 'Too many items to restyle at once (' + MAX_STEPS + ' at most).'); return Promise.resolve({ status: 'too_large' }); }
+    if (ids.length > MAX_STEPS) { notice(root, 'Too many items to restyle at once ({max} at most).', { max: MAX_STEPS }); return Promise.resolve({ status: 'too_large' }); }
     // A preset and a smooth are edits of their own: whatever is pending is committed first, and the next edit starts afresh.
     if (pending && (!sameSelection(pending.ids, ids) || pending.own !== own)) { flush(root); pending = null; }
     if (!pending) {
@@ -230,7 +232,7 @@
     if (!now) { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
     try { layers = await I.layerPaths(root, null, false, root.state.activeLayerIdx); } catch (_) { layers = null; }
     if (!layers) { notice(root, 'This layer cannot be read right now (locked or hidden).'); return { status: 'unavailable', count: 0 }; }
-    if (I.pickContext(root) !== ctx || !samePin(livePin(root), layers.pin)) { notice(root, 'The document changed \u2014 nothing was replaced.'); return { status: 'stale', count: 0 }; }
+    if (I.pickContext(root) !== ctx || !samePin(livePin(root), layers.pin)) { notice(root, 'The document changed — nothing was replaced.'); return { status: 'stale', count: 0 }; }
     var items = layers.paths.filter(function (p) { return !(p.data.nativeRole === 'fill' && p.data.nativeOwner) && p.data.nativeBrush !== 'copy'; }); // a dab takes the colour of its anchor, which is a step of its own
     var steps = S.recolourSteps(items, a, b);
     if (!steps.length) return { status: 'nomatch', count: 0 };

@@ -180,7 +180,7 @@
     function rowLabel(property){
       var vertex=/^vtx([0-9]+)$/.exec(property);if(vertex)return tr('propVertex','Vertex')+' '+(Number(vertex[1])+1);
       var named=ports.labelProperty&&ports.labelProperty(property),fallback=rowNames[property];
-      return fallback&&(!named||named===property)?(fallback[0]?tr(fallback[0],fallback[1]):fallback[1]):named||property;
+      return fallback&&(!named||named===property)?tr(fallback[0]||fallback[1],fallback[1]):named||property;
     }
     function make(tag,text){var node=doc.createElement(tag);node.textContent=text;return node;}
     function notify(message){if(retired)return;status.textContent=message||'';status.hidden=!message;}
@@ -313,8 +313,8 @@
       });
     }
     function paintRows(){
-      if(!validAccepted()){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
-      if(['errors','effects','mattes'].includes(mode)){clearBody();notify('This Motion filter is unavailable.');return false;}
+      if(!validAccepted()){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
+      if(['errors','effects','mattes'].includes(mode)){clearBody();notify(tr('This Motion filter is unavailable.','This Motion filter is unavailable.'));return false;}
       var fragment=make('div',''),unknown=false,nextBindings=[],nextValues=[],nextExpressions=[],nextRows=new Map(),lastLayer=null,nextLinks=[];
       // The Path and Time rows (baseline Parent/Follow Path/Time block) belong to ONE active layer, never to a multi-layer selection.
       var onlyLayer=new Set(accepted.groups.map(function(g){return key({contextId:g.target.contextId,layerUid:g.target.layerUid});})).size===1;
@@ -346,7 +346,7 @@
                 function isCurrent(){return current(token,ticket,signature)&&body.contains(line);}
                 if(!isCurrent()||fxItem.busy)return;fxItem.busy=true;
                 try{await ports.editProperty({command:'object.property.edit',target:group.target,property:row.property,action:{kind:'bake'}},token.pin,isCurrent);}
-                catch(_){if(isCurrent())notify('Expression could not be baked.');}
+                catch(_){if(isCurrent())notify(tr('Expression could not be baked.','Expression could not be baked.'));}
                 finally{fxItem.busy=false;}
               };
               ports.showContextMenu(event&&event.clientX||0,event&&event.clientY||0,[{label:tr('exprBake','Bake expression'),action:action}]);return true;
@@ -389,13 +389,13 @@
       });
       // Unsupported native families do not become an empty global-U result.
       if(appendRevealLimits(fragment))unknown=true;
-      if(!validAccepted()){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
+      if(!validAccepted()){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       rowBindings.forEach(function(pair){pair[0].removeEventListener(pair[2]||'click',pair[1]);});rowBindings=nextBindings;clearValues();linkRows.forEach(function(item){try{item.dispose();}catch(_){}});linkRows=nextLinks;body.replaceChildren(fragment);rowIndex=nextRows;replaceDrawers();
       nextValues.forEach(function(item){var editor=Value.create(item.container,{document:doc,readContext:ports.readContext,readProperty:ports.readProperty,dimLabels:ports.dimLabels,translate:ports.translate,get editProperty(){return item.row.property==='order'?null:ports.editProperty;},openKeys:item.openKeys},item.target,item.row);valueEditors.push(editor);Promise.resolve(editor.refresh()).catch(function(){editor.cancel();});});
       expressionRows=nextExpressions;refreshExpressionStates();
       notify('');return true;
     }
-    function paint(){try{return paintRows();}catch(_){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}}
+    function paint(){try{return paintRows();}catch(_){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}}
     function setFilter(value){if(retired||!modes.includes(value))return false;mode=value;savePreference();return paint();}
     function refreshPaint(){return refresh(false,true);}
     function reveal(property,add){
@@ -408,7 +408,7 @@
     function revealContent(){if(retired)return Promise.resolve(false);var showing=contentOnly&&!propertySet&&!collapsed;scope=showing?'inspector':'reveal';propertySet=null;contentOnly=!showing;collapsed=false;return refreshPaint();}
     function editable(node){while(node&&node!==container){if(['INPUT','SELECT','TEXTAREA'].includes(node.tagName)||node.isContentEditable)return true;node=node.parentNode;}return false;}
     function onKey(event){if(retired||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||editable(event.target))return;
-      var k=String(event.key||'').toLowerCase();if(shortcuts[k]){event.preventDefault();return reveal(shortcuts[k],!!event.shiftKey);}if(k==='u'){event.preventDefault();return revealContent();}if(k==='e'||k==='m'){event.preventDefault();notify('This Motion reveal is unavailable.');}}
+      var k=String(event.key||'').toLowerCase();if(shortcuts[k]){event.preventDefault();return reveal(shortcuts[k],!!event.shiftKey);}if(k==='u'){event.preventDefault();return revealContent();}if(k==='e'||k==='m'){event.preventDefault();notify(tr('This Motion reveal is unavailable.','This Motion reveal is unavailable.'));}}
     async function yieldControl(){if(ports.yieldControl)await ports.yieldControl();else await new Promise(function(resolve){setTimeout(resolve,0);});}
     async function collect(view,token,ticket,signature,cap){var items=[],seen=new Set(),categories=new Map();
       for(var pageNumber=0;pageNumber<maxPages;pageNumber++){
@@ -422,11 +422,11 @@
     }
     async function refresh(force,repaint){var ticket=serial,token,selection;
       try{token=View.captureContext(ports.readContext());selection=selectionInfo();}catch(_){token=null;}
-      if(!token){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
+      if(!token){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }
-      ticket=++serial;setLoading(true);accepted=null;clearBody();notify('Loading properties…');
+      ticket=++serial;setLoading(true);accepted=null;clearBody();notify(tr('Loading properties…','Loading properties…'));
       try{
         var discovery=await collect({kind:'targets',offset:0,limit:8},token,ticket,selection.signature),targets=discovery.items,wanted=wantedTargets(targets,selection),groups=[],categories=new Map(discovery.categories.map(function(c){return [c.category,c];}));
         for(var t of wanted){var page=await collect({kind:'properties',target:t,offset:0,limit:8},token,ticket,selection.signature),rows=page.items,hasVertices=false,more=false;
@@ -436,19 +436,19 @@
           groups.push(Object.freeze({target:t,rows:rows,hasVertices:hasVertices,moreVertices:more}));page.categories.forEach(function(c){categories.set(c.category,c);});}
         if(!current(token,ticket,selection.signature))throw new Error('Native selection changed');
         accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);return paint();
-      }catch(_){if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify('Native properties are unavailable.');}return false;}
+      }catch(_){if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
     }
     async function select(target,token,ticket,signature,preserve){if(!current(token,ticket,signature)||typeof ports.selectTarget!=='function')return false;
-      try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify('Native selection is unavailable.');return false;}
-        if(retired||ticket!==serial)return false;var selected=selectionInfo();if(!selected.primary||key(selected.primary)!==key(target)){notify('Native selection did not confirm.');return false;}
+      try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}
+        if(retired||ticket!==serial)return false;var selected=selectionInfo();if(!selected.primary||key(selected.primary)!==key(target)){notify(tr('Native selection did not confirm.','Native selection did not confirm.'));return false;}
         scope='inspector';propertySet=null;contentOnly=false;collapsed=false;return refresh(true);
-      }catch(_){if(!retired)notify('Native selection is unavailable.');return false;}}
-    function cancel(){valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify('Property read cancelled.');return true;}
+      }catch(_){if(!retired)notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}}
+    function cancel(){valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify(tr('Property read cancelled.','Property read cancelled.'));return true;}
     function dispose(){if(retired)return;retired=true;serial++;setLoading(false);client.dispose();accepted=null;clearBody();keyEditors.forEach(function(entry){entry.editor.dispose();});keyEditors=[];keyEditor=null;if(exprDrawer){exprDrawer.editor.dispose();exprDrawer.holder.remove&&exprDrawer.holder.remove();}container.removeEventListener('keydown',onKey);controls.forEach(function(pair){pair[0].removeEventListener('click',pair[1]);});if(section.parentNode===container)container.removeChild(section);}
     button('Cancel',cancel);
     function setSearch(value){if(retired)return false;search=String(value||'').toLowerCase();return paint();}
     container.addEventListener('keydown',onKey);readPreference();
-    return Object.freeze({refresh:refresh,notice:notify,setFilter:setFilter,setSearch:setSearch,select:function(target){return validAccepted()?select(target,accepted.token,serial,accepted.selection.signature,false):Promise.resolve(false);},reveal:reveal,revealContent:revealContent,refuseReveal:function(){notify('This Motion reveal is unavailable.');return false;},cancel:cancel,dispose:dispose,element:section,readKeyTimeline:function(){return !retired&&validAccepted()&&keyEditor?keyEditor.readKeyTimeline():null;},readKeyTimelines:readKeyTimelines,captureSelectedKeys:captureSelectedKeys,editKeys:editKeys});
+    return Object.freeze({refresh:refresh,notice:notify,setFilter:setFilter,setSearch:setSearch,select:function(target){return validAccepted()?select(target,accepted.token,serial,accepted.selection.signature,false):Promise.resolve(false);},reveal:reveal,revealContent:revealContent,refuseReveal:function(){notify(tr('This Motion reveal is unavailable.','This Motion reveal is unavailable.'));return false;},cancel:cancel,dispose:dispose,element:section,readKeyTimeline:function(){return !retired&&validAccepted()&&keyEditor?keyEditor.readKeyTimeline():null;},readKeyTimelines:readKeyTimelines,captureSelectedKeys:captureSelectedKeys,editKeys:editKeys});
   }
   function createCaller(ports){var panel=null,retired=false;
     async function update(force){if(retired)return false;if(!ports.isMotion()){if(panel)panel.dispose();panel=null;return false;}if(!panel)panel=create(ports.container,ports);return panel.refresh(force);}

@@ -32,7 +32,9 @@
   // A mask (MASK-NATIVE-REST) is a record like any other: it takes the record-space matrix, keeps its mask tags and its listed mode.
   var MAPPED = ['plain', 'ribbon', 'fill', 'shape', 'brush', 'raster', 'text', 'mask'];
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
-  function notice(root, text) { if (typeof root.showToast === 'function') try { root.showToast(text); } catch (_) {} }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
+  function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(root, text, vars) { if (typeof root.showToast === 'function') try { root.showToast(say(root, text, vars)); } catch (_) {} }
   // The selection's items that have no native transform here, as labels (null when every one can be moved, scaled and rotated).
   function unsupported(paths, dup) {
     var found = [];
@@ -53,9 +55,10 @@
     paths.forEach(function (p) {
       var role = p.data && p.data.nativeRole, own = matrixFor(m, p);
       if (!own || (role !== 'raster' && role !== 'text')) return;
-      if (!own.every(Number.isFinite) || Math.abs(own[0] * own[3] - own[1] * own[2]) < 1e-12) found.push(role === 'text' ? 'Flattening text' : 'Flattening images');
+      if (!own.every(Number.isFinite) || Math.abs(own[0] * own[3] - own[1] * own[2]) < 1e-12) found.push(role === 'text' ? 'text' : 'images');
     });
-    return found.length ? found.filter(function (l, i) { return found.indexOf(l) === i; }).join(', ') : null;
+    var kinds = found.filter(function (l, i) { return found.indexOf(l) === i; });
+    return !kinds.length ? null : kinds.length > 1 ? 'Flattening text and images is not available on native projects yet.' : kinds[0] === 'text' ? 'Flattening text is not available on native projects yet.' : 'Flattening images is not available on native projects yet.';
   }
   // Which handle of the oriented box a world point grabs: the rotate ring first (a band of 7 screen px), then the 8 scale handles
   // (9 px), as the baseline hitHandles did. `wpp` is world units per screen pixel.
@@ -131,13 +134,13 @@
   // send) }. `m` may be a function of the item (see matrixFor): the steps are then one per item that has a matrix. Resolves to 'applied', or to the refusal ('refused' / 'stale' / 'failed' / 'cancelled'); a refusal has already toasted.
   async function commitMatrix(root, sel, m, o) {
     o = o || {};
-    var gone = o.gone || 'The document changed during the drag \u2014 nothing was changed.';
+    var gone = o.gone || 'The document changed during the drag — nothing was changed.';
     var I = root.NemoSelectCanvasIntent, bad = unsupported(sel), ids = sel.map(function (p) { return p.data.strokeId; }), unread = sel.some(function (p) { return !Number.isInteger(p.data.nativeLayerIndex); });
-    if (bad) { notice(root, 'Transforming ' + bad + ' is not available on native projects yet.'); return 'refused'; }
+    if (bad) { notice(root, 'Transforming this item is not available on native projects yet.'); return 'refused'; }
     if (!ids.length || unread) { notice(root, 'Select items to transform them.'); return 'refused'; }
-    if (ids.length > MAX_STEPS) { notice(root, 'Too many items to transform at once (' + MAX_STEPS + ' at most).'); return 'refused'; }
+    if (ids.length > MAX_STEPS) { notice(root, 'Too many items to transform at once ({max} at most).', { max: MAX_STEPS }); return 'refused'; }
     var cannot = unstorable(root, sel, m), route = root.NemoNativeObjectLabs && root.NemoNativeObjectLabs.desktop(root);
-    if (cannot) { notice(root, cannot + ' is not available on native projects yet.'); return 'refused'; }
+    if (cannot) { notice(root, cannot); return 'refused'; }
     if (o.stale && o.stale()) { notice(root, gone); return 'stale'; }
     if (!route) { notice(root, 'Transforming is not available right now.'); return 'refused'; }
     // The queue may still be draining the repaint of the pick that started this gesture: give the presentation a moment to become readable
@@ -150,7 +153,7 @@
     var result, steps;
     try { steps = I.transformSteps(root, layers.paths, m); } catch (_) { steps = null; }
     if (steps && !steps.length) return 'noop'; // every item's matrix was null: nothing to write
-    if (steps && JSON.stringify(steps).length > MAX_BYTES) { notice(root, 'Too much to transform at once \u2014 select fewer items.'); return 'refused'; }
+    if (steps && JSON.stringify(steps).length > MAX_BYTES) { notice(root, 'Too much to transform at once — select fewer items.'); return 'refused'; }
     if (o.cancelled && o.cancelled()) return 'cancelled'; // Escape between the release and the send still cancels; once sent, the write is not cancellable (undo reverts it)
     if (o.release) o.release();
     try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion' }) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
@@ -245,10 +248,10 @@
       }
       if (DRAGS.indexOf(g.kind) < 0) return;
       var bad = unsupported(g.sel, g.dup);
-      if (bad) { g.kind = 'none'; notice(root, 'Transforming ' + bad + ' is not available on native projects yet.'); return; }
+      if (bad) { g.kind = 'none'; notice(root, 'Transforming this item is not available on native projects yet.'); return; }
       g.matrix = g.kind === 'skew' ? root.NemoNativeSelectSkew.matrix(g, at, !!g.last.ctrlKey) : matrixOf(g, at, !!g.last.shiftKey, !!g.last.altKey);
       var cannot = unstorable(root, g.sel, g.matrix);
-      if (cannot) { g.kind = 'none'; if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot + ' is not available on native projects yet.'); return; }
+      if (cannot) { g.kind = 'none'; if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot); return; }
       var m = new Matrix(g.matrix[0], g.matrix[1], g.matrix[2], g.matrix[3], g.matrix[4], g.matrix[5]);
       O.preview(root, { paths: g.sel.map(function (p) {
         var c = p.clone({ insert: false });
@@ -393,13 +396,13 @@
     var idx = st.activeLayerIdx, keep = function (item) { return !(item.role === 'fill' && item.owner) && item.brush !== 'copy'; };
     return (async function () {
       var ctx = I.pickContext(root), s = await I.presentedSettled(root);
-      if (!s) { if (I.pickContext(root) === ctx) notice(root, 'Could not read the canvas just now \u2014 try again.'); return true; }
+      if (!s) { if (I.pickContext(root) === ctx) notice(root, 'Could not read the canvas just now — try again.'); return true; }
       var info = I.layerList(root, s.pin)[idx];
-      if (!info || info.locked === true || info.visible === false) { notice(root, 'The active layer is locked or hidden \u2014 nothing was selected.'); return true; }
+      if (!info || info.locked === true || info.visible === false) { notice(root, 'The active layer is locked or hidden — nothing was selected.'); return true; }
       var layers;
       try { layers = await I.layerPaths(root, keep, false, idx); } catch (_) { layers = null; }
       if (I.pickContext(root) !== ctx) return true; // the tool, frame, layer or revision moved on while reading: the key no longer means this
-      if (!layers) { notice(root, 'Could not read the canvas just now \u2014 try again.'); return true; }
+      if (!layers) { notice(root, 'Could not read the canvas just now — try again.'); return true; }
       if (root.NemoNativeSelectionStyle && typeof root.NemoNativeSelectionStyle.flush === 'function') root.NemoNativeSelectionStyle.flush(root);
       root.selectedPaths = layers.paths; root.state.selectedStrokeIndices = [];
       root._layerActiveExplicit = false; // a canvas selection, not a layer-row one (baseline clearSel)
