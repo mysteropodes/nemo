@@ -172,10 +172,57 @@ test('a refused native edit stops the drain, a replaced document sends nothing, 
   const before = o.pin; o.ports.info = () => Object.assign({}, before, { documentId: 'other' });
   assert.equal((await run.commit()).error, 'document-replaced'); assert.deepEqual(o.sent, []);
   o = owner(); run = Api.createRun(o.ports); run.nemo.layer('A').effects()[0].set('p1', 7);
-  // Another run's edit lands before this one drains: the owner's stack gains an effect.
-  const other = Api.createRun(o.ports); other.nemo.layer('A').addEffect('grain'); await other.commit();
+  // Another run's edit of the SAME effect lands before this one drains: the step edits the stack the owner holds then.
+  const other = Api.createRun(o.ports); other.nemo.layer('A').effects()[0].set('p2', 3); await other.commit();
   assert.deepEqual(await run.commit(), { ok: true, applied: 1, pending: 0 });
-  assert.deepEqual(row(o, 'a').effects.map((e) => [e.type, e.p1]), [['blur', 7], ['grain', 0.08]], 'the queued change is applied to the stack the owner holds at drain');
+  assert.deepEqual(row(o, 'a').effects.map((e) => [e.type, e.p1, e.p2]), [['blur', 7, 3]], 'the queued change is applied to the stack the owner holds at drain');
+});
+
+test('an effect step written against an index whose stack moved before the drain is refused, never applied to another effect', async () => {
+  const twoFx = () => [{ layerUid: 'a', name: 'A', visible: true, effects: [BLUR, Object.assign({}, BLUR, { type: 'glow', p1: 16 })] }];
+  let o = owner({ layers: twoFx() }), run = Api.createRun(o.ports);
+  run.nemo.layer('A').effects()[1].set('p1', 1);
+  const first = Api.createRun(o.ports); first.nemo.layer('A').effects()[0].remove(); await first.commit(); // glow is now at 0, nothing at 1
+  const sent = o.sent.length, r = await run.commit();
+  assert.deepEqual(r, { ok: false, applied: 0, pending: 1, error: 'effect-moved' }); assert.equal(o.sent.length, sent, 'nothing is sent for the stale step');
+  o = owner({ layers: twoFx() }); run = Api.createRun(o.ports); run.nemo.layer('A').effects()[0].remove();
+  const swap = Api.createRun(o.ports); swap.nemo.layer('A').effects()[0].remove(); swap.nemo.layer('A').addEffect('blur'); await swap.commit(); // [glow, blur]
+  assert.equal((await run.commit()).error, 'effect-moved', 'same length, a different effect at the index');
+  assert.deepEqual(row(o, 'a').effects.map((e) => e.type), ['glow', 'blur']);
+  o = owner({ layers: twoFx() }); run = Api.createRun(o.ports); run.nemo.layer('A').effects()[0].enabled = false;
+  const grow = Api.createRun(o.ports); grow.nemo.layer('A').addEffect('grain'); await grow.commit();
+  assert.equal((await run.commit()).error, 'effect-moved', 'a stack that grew meanwhile is not edited either');
+});
+
+test('matte writes are kept step by step: None then a mode clears the old source before the new pick (as two separate edits would)', async () => {
+  const o = owner(), run = Api.createRun(o.ports), c = run.nemo.layer('C');
+  c.matte = 'none'; c.matte = 'luma'; run.nemo.layer('B').blendMode = 'hue'; run.nemo.layer('B').blendMode = 'color';
+  assert.deepEqual(await run.commit(), { ok: true, applied: 3, pending: 0 });
+  assert.deepEqual(o.payloads().map((p) => [p.layerUid, p.edit, p.mode, p.source]), [['c', 'matteClear', undefined, undefined], ['c', 'matteMode', 'luma', 'big'], ['b', 'blend', 'color', undefined]]);
+  assert.equal(row(o, 'c').matteSourceLayerUid, 'big', 'the old source was cleared; the pick froze the adjacent layer, as step by step');
+});
+
+test('values the native stack cannot store are refused at the call: nothing is sent and the run does not stop half applied', async () => {
+  let o = owner(), run = Api.createRun(o.ports), a = run.nemo.layer('A');
+  a.blendMode = 'screen';
+  refused(() => a.effects()[0].set('p1', 2e9), /effect parameter p1 takes a number within ±1000000000 on a native document/);
+  refused(() => a.effects()[0].key('p1', 3, -2e9), /within ±1000000000/);
+  a.matte = 'luma';
+  assert.equal(a.effects()[0].get('p1'), 4, 'the refused write left the local model untouched');
+  assert.deepEqual(await run.commit(), { ok: true, applied: 2, pending: 0 });
+  // A script keying one parameter on 20 frames: the key tracks pass the 2048-byte bound part way, refused at that call.
+  o = owner();
+  const r = await Api.execute(o.ports, 'var fx = nemo.layer("A").effects()[0]; for (var f = 0; f < 20; f++) fx.key("p1", f, f / 2); "done"');
+  assert.equal(r.ok, false); assert.match(r.error, /the key tracks of this effect would exceed 2048 bytes/); assert.deepEqual(o.sent, [], 'nothing is sent');
+  o = owner(); assert.equal((await Api.execute(o.ports, 'var fx = nemo.layer("A").effects()[0]; for (var f = 0; f < 6; f++) fx.key("p1", f, f / 2); "done"')).value, 'done');
+  // A stack that would pass 3840 bytes: many effects, each with keys under its own bound.
+  o = owner({ layers: [{ layerUid: 'k', name: 'K', visible: true }] }); run = Api.createRun(o.ports);
+  const k = run.nemo.layer('K'); let added = 0, err = null;
+  try { for (; added < 32; added++) { const e = k.addEffect('blur'); for (let f = 0; f < 6; f++) e.key('p1', f, 0.5); } } catch (e) { err = e; }
+  assert.ok(err && /the effect stack would exceed 3840 bytes, the most a native layer stores/.test(err.message), err && err.message);
+  assert.ok(added > 0 && added < 32);
+  const result = await run.commit();
+  assert.equal(result.ok, true); assert.ok(JSON.stringify(row(o, 'k').effects).length <= 3840, 'everything accepted at the call was stored');
 });
 
 test('the shared defaults table pads to p1..p8, reads a custom definition, and the write entry exists only over a native compositing owner', () => {

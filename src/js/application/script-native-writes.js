@@ -129,6 +129,8 @@
         return call.then(function (r) { return r && typeof r.applied === 'boolean' ? { ok: true, applied: r.applied } : refused({ code: 'malformed-receipt' }); });
       });
     };
+    // The adapter's own bounds and measure, so the script API refuses at the call what the native stack could not store.
+    if (ops.compositing) { ops.compositing.limits = root.NemoNativeObjectLayerCompositing.LIMITS; ops.compositing.fault = root.NemoNativeObjectLayerCompositing.stackFault; }
     if (comp && typeof comp.readWhenPresented === 'function' && typeof comp.edit === 'function') {
       // spec: { action:'add'|'remove', frame, name } - removal resolves the marker's ordinal from the presented projection.
       ops.marker = function (spec) {

@@ -4,7 +4,7 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Errors: document-replaced, layer-gone, write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
+ * Errors: document-replaced, layer-gone, effect-moved, write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
  */
 (function (root, factory) {
@@ -122,6 +122,9 @@
       compositing: function (it, now) {
         var at = locate(now, it.uid);
         if (!at) return 'layer-gone';
+        // An effect step names the effect it was written against: a stack that moved since then is not edited at a stale index.
+        var x = it.edit.expect, st = Array.isArray(at.row.effects) ? at.row.effects : [];
+        if (x && at.row.effectsOversize !== true && (st.length !== x.length || !st[it.edit.at] || st[it.edit.at].type !== x.type)) return 'effect-moved';
         return perform(function () { return ops.compositing(at.row.layerUid, it.edit); }, revised(now));
       },
       marker: function (it, now) {
