@@ -702,6 +702,18 @@
       ]
     },
     {
+      "id": "app.edit.menu.history.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "edit-menu-history.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "edit-menu-history.js"
+      ]
+    },
+    {
       "id": "app.updater.platform.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
