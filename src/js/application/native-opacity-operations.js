@@ -42,7 +42,7 @@
       'setKeyInterp', 'applyEasyEase'
     ]],
     ['script', 'script-', [
-      'openFile', 'api'
+      'api'
     ]]
   ]);
   var LEGACY_VISIBILITY_FALLBACK = Object.freeze(['toggleLayerVis']);

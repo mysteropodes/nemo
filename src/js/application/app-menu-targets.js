@@ -26,8 +26,14 @@
     // publish renders through the JavaScript exporter.
     'ctx-kitsu-open':NATIVE,
     'ctx-kitsu-publish':off('Kitsu publishing is unavailable in native Nemo.'),
-    // The legacy script API writes state.layers directly; the native script API (#2354) replaces it when loaded.
-    'ctx-nemo-script':function(root){return root.NemoScriptNativeApi?NATIVE:off('Scripts are unavailable in native Nemo.');},
+    // The legacy script API writes state.layers directly; on a native host SMScript.run runs through the native script API (#2354)
+    // and SMScript.openFile only picks the file (script-native-open.js). Same predicate as that host (NemoScriptNativeOpen.ready:
+    // an open and active native document), so the menu and the picker agree.
+    'ctx-nemo-script':function(root){
+      var open=root.NemoScriptNativeOpen;
+      if(!open||!root.NemoScriptNativeApi||typeof open.ready!=='function')return off('Scripts are unavailable in native Nemo.');
+      try{return open.ready(root)?NATIVE:off(NO_DOCUMENT);}catch(_){return off(NO_DOCUMENT);}
+    },
     // The plugin bridge is the native facade over the script API on a native host (script-native-plugin.js, #2354 I34): the panel reaches the
     // document only through it, and nemo-plugin.js refuses to mount without it or without an open native document.
     // Same predicate as the host (NemoScriptNativePlugin.ready: an open and active native document), so the menu and nemo-plugin.js agree.

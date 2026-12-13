@@ -9,8 +9,9 @@ function baseTables(){
   let captured=null;const sandbox={window:{NemoI18nRuntime:{install(_,I){captured=I;}}},document:{},localStorage:{}};
   vm.runInNewContext(fs.readFileSync(path.join(SRC,'i18n.js'),'utf8'),sandbox);return captured;
 }
-// The native adapters, plus the plugin host's native refusals (nemo-plugin.js, #2354 I34), which show sentences from this table too.
-const NATIVE_HOSTS=[path.join(SRC,'nemo-plugin.js')];
+// The native adapters, plus the plugin host's and the script picker's native refusals (nemo-plugin.js #2354 I34, script-native-open.js),
+// which show sentences from this table too.
+const NATIVE_HOSTS=[path.join(SRC,'nemo-plugin.js'),path.join(SRC,'application/script-native-open.js')];
 function adapterSource(){
   return fs.readdirSync(ADAPTERS).filter(f=>/^native-.*\.js$/.test(f)).map(f=>fs.readFileSync(path.join(ADAPTERS,f),'utf8'))
     .concat(NATIVE_HOSTS.map(f=>fs.readFileSync(f,'utf8'))).join('\n');

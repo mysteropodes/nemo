@@ -672,23 +672,10 @@
     }
   }
 
+  // The file picker and its toast live in application/script-native-open.js, which refuses on a native host
+  // without an active native document before any picker; run() then routes the script (CS8-SDK #2354).
   function openFile() {
-    var inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.js,.nemo'; inp.style.display = 'none';
-    document.body.appendChild(inp);
-    inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0];
-      if (!f) { inp.remove(); return; }
-      var rd = new FileReader();
-      rd.onload = function () {
-        Promise.resolve(run(String(rd.result), { name: f.name })).then(function (r) {
-          if (window.showToast) showToast(r.ok ? ('Script « ' + f.name + SM.t('toastExecutedSuffix')) : ('« ' + f.name + ' » : ' + r.error));
-          window.__nemoScriptLast = r; inp.remove();
-        });
-      };
-      rd.readAsText(f);
-    });
-    inp.click();
+    return window.NemoScriptNativeOpen ? NemoScriptNativeOpen.openFile(window, run) : false;
   }
 
   window.SMScript = { run: run, openFile: openFile, api: buildApi, help: function () { return buildApi().help(); } };
