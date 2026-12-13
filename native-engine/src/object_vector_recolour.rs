@@ -8,7 +8,7 @@
 //! effect) refuses the whole command with nothing written; a mask (its paint is never shown) and a bitmap brush anchor (its ink is
 //! baked into its image) are left alone, as the frame-scope restyle leaves them. Colours compare as the panel lists them: lower case,
 //! an opaque alpha byte dropped. Geometry is untouched, so no fill trace regenerates.
-use super::check_drawing_layer;
+use crate::commands::object_fill_owner::vector_edit::{check_drawing_layer, is_vector_record};
 use crate::commands::object_fill_owner::item_commands::{lists, store};
 use crate::object_document::object_text_layout_kernels::object_text_layout_record::TextBlockRecord;
 use crate::object_document::{object_deserialize, FrameScope, FrameScopeKind, ObjectDocument, ObjectTarget, SolidFill};
@@ -97,7 +97,7 @@ pub(super) fn apply(base: &ObjectDocument, request: &Recolour) -> Result<(Object
         }
         u32::from(hit)
     };
-    for record in document.objects.iter_mut().filter(|r| super::is_vector_record(r) && listed(&r.target) && !r.is_mask()) {
+    for record in document.objects.iter_mut().filter(|r| is_vector_record(r) && listed(&r.target) && !r.is_mask()) {
         let bitmap = record.vector_ext.value().is_some_and(|ext| !ext.bitmap_brush.missing());
         if bitmap {
             continue;
