@@ -24,7 +24,6 @@
     'p-strokegrad-to-c': STROKE_GRADIENT,
     // #2371: the Curve editor (motion-graph.js) and the Revision view cycle (timeline.js) read legacy state.layers / a legacy scene filter; their notices are
     // their own sentences (key ease stays editable through the native property-key presets).
-    'btn-mgraph': row('curve-editor', '', 'control', 'Curve editor is not available on native projects yet; use the key ease presets in the property panel'),
     'btn-revision-view': row('revision-view', '', 'control', 'Revision view is not available on native projects'),
     'new-custom-shader': row('custom-shader-library', 'The custom shader library is', 'menu')
   });

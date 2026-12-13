@@ -45,7 +45,8 @@ function rootFor({ native, ids = IDS.filter((id) => id !== 'new-custom-shader') 
 }
 
 test('the table covers every control without a native owner, one stable sentence each, and leaves #btn-grad-add-stop to its own toast', () => {
-  assert.deepEqual(Object.keys(Unavailable.TABLE).sort(), IDS.concat(['btn-mgraph', 'btn-revision-view']).sort());
+  assert.deepEqual(Object.keys(Unavailable.TABLE).sort(), IDS.concat(['btn-revision-view']).sort());
+  assert.equal(Unavailable.noticeFor('btn-mgraph'), null, '#2371: the Curve editor has a native owner (native-motion-graph.js)');
   for (const id of IDS) {
     const notice = Unavailable.noticeFor(id);
     assert.match(notice, /^[A-Z][^.]*not available on this project yet\.$/, id);
