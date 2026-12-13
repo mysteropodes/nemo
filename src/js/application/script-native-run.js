@@ -58,7 +58,9 @@
         var same = ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (k) { return before[k] === after[k]; });
         if (same) groups.record(before, { start: before.contentRevision, end: after.contentRevision, steps: after.undoDepth - before.undoDepth });
       } } : undefined;
-    return { info: info, reads: reads, history: history,
+    // The effects panel's own tables (effects-panel.js SMEffectKeys): valid types, creation defaults, parameter keys and the value getter.
+    var fx = root.SMEffectKeys, effects = fx ? { types: fx.types, defaults: fx.defaults, paramNames: fx.paramNames, valueAt: fx.valueAt } : undefined;
+    return { info: info, reads: reads, history: history, effects: effects,
       write: { visible: entry('toggleLayerVis'), locked: entry('toggleLayerLock'), shy: entry('toggleLayerShy'), solo: toggleSolo },
       ops: root.NemoScriptNativeWrites ? root.NemoScriptNativeWrites.create(root, s) : {},
       goToFrame: function (f) { if (typeof root.goToFrame === 'function') root.goToFrame(f); },

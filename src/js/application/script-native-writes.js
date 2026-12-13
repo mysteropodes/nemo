@@ -14,15 +14,16 @@
  *   color      NemoNativeLayerRowWrites.recolor               command.document.object.layer.color.set
  *   workArea   NemoNativeProjectSettingsController.edit       command.document.object.project.settings.edit (setWorkArea)
  *   trim       NemoNativeProjectLength.trimToWorkArea         command.document.object.project.settings.edit (trimToWorkArea)
+ *   compositing NemoNativeObjectLayerCompositing (pickers, effects panel) command.document.object.layer.compositing.edit
  * The lifecycle intents submit through the session's resource command queue (dispatch, then reconcile), the route the
  * playhead cut and the composition controller already use. Nothing here reads or writes state.layers.
  * Every entry resolves { ok, applied?, layerUid? }; a refusal, a stale target or a rejected transport is ok:false.
  */
 (function (root, factory) {
-  var api = factory();
+  var api = factory(typeof module === 'object' && module.exports ? require('./script-native-compositing.js') : root.NemoScriptNativeCompositing);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoScriptNativeWrites = api;
-}(typeof globalThis === 'object' ? globalThis : this, function () {
+}(typeof globalThis === 'object' ? globalThis : this, function (Compositing) {
   'use strict';
   var CONTEXT = 'scene-root', TRIES = 16, WAIT_MS = 60, PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   function same(a, b) { return !!a && !!b && PIN.every(function (k) { return a[k] === b[k]; }); }
@@ -110,6 +111,23 @@
     // spec: { layerUid, property, frame, preset }
     if (track) ops.track = function (spec) {
       return track({ command: 'object.property.track.edit', selections: [{ target: target(spec.layerUid), property: spec.property, frame: spec.frame }], action: { kind: 'preset', preset: spec.preset } });
+    };
+    var layers = null;
+    try { layers = root.NemoNativeObjectLayerCompositing && session ? root.NemoNativeObjectLayerCompositing.desktop(root) : null; } catch (_) { layers = null; }
+    // edit: {kind:'blend'|'matte', mode} | {kind:'addEffect', effect} | {kind:'removeEffect', at} | {kind:'effect', at, change}.
+    // The adapter builds each request from the pinned row at execution, so a stack edit never overwrites a newer stack.
+    if (layers && Compositing) ops.compositing = function (layerUid, edit) {
+      return guarded(function () {
+        var index = (session.info().layers || []).map(function (l) { return l.layerUid; }).indexOf(layerUid), call;
+        if (index < 0) return refused({ code: 'layer-gone' });
+        if (edit.kind === 'blend') call = layers.setBlend(index, edit.mode);
+        else if (edit.kind === 'matte') call = layers.setMatteMode(index, edit.mode);
+        else if (edit.kind === 'addEffect') call = layers.addEffect(index, edit.effect);
+        else if (edit.kind === 'removeEffect') call = layers.removeEffect(index, edit.at);
+        else if (edit.kind === 'effect') call = layers.editEffect(index, edit.at, function (effect) { Compositing.applyEffectChange(effect, edit.change); });
+        else return refused({ code: 'unknown-edit' });
+        return call.then(function (r) { return r && typeof r.applied === 'boolean' ? { ok: true, applied: r.applied } : refused({ code: 'malformed-receipt' }); });
+      });
     };
     if (comp && typeof comp.readWhenPresented === 'function' && typeof comp.edit === 'function') {
       // spec: { action:'add'|'remove', frame, name } - removal resolves the marker's ordinal from the presented projection.

@@ -11,7 +11,7 @@
 // max) and the old fixed Flou/Ombre-au-sol fields in the Layer section
 // (ordinary layers only, one of each max). Both now read/write the SAME
 // `ld.effects` array — {type, enabled, p1..p8}[] (p5..p8 added 2026-08 —
-// see defaultsArrFor's own comment) — matching AE's
+// see effect-defaults.js) — matching AE's
 // own per-layer effect STACK (any number, independently toggleable,
 // applied in order). See engine.rs's LayerIn::effects doc comment for why
 // one array works for both contexts (ordinary layers run it on their own
@@ -22,7 +22,7 @@
 
   // Single source of truth for "which slot in a defaults array does this
   // param key mean" (2026-08, extended p1..p4 -> p1..p8 — see
-  // defaultsArrFor's own comment) — was inlined as a literal object at its
+  // effect-defaults.js) — was inlined as a literal object at its
   // one call site; pulled out once a second call site needed the exact
   // same map, so the two can't drift out of sync with each other.
   var PARAM_KEY_INDEX = { p1: 0, p2: 1, p3: 2, p4: 3, p5: 4, p6: 5, p7: 6, p8: 7 };
@@ -97,23 +97,6 @@
       { key: 'p3', label: 'fxParamLength', min: 0.1, max: 4, step: 0.05, scale: 1, unit: '×' },
       { key: 'p4', label: 'fxParamOpacity', min: 0, max: 100, step: 1, scale: 100, unit: '%' },
     ],
-  };
-  var EFFECT_DEFAULTS = {
-    blur: [8, 0, 0, 0], colorAdjust: [0, 0, 0, 0], vignette: [0.5, 0.4, 0, 0], glow: [16, 0, 0, 0],
-    hqBloom: [0.55, 28, 1.4, 0.25],
-    sepia: [0, 0, 0, 0], invert: [0, 0, 0, 0], grayscale: [0, 0, 0, 0], posterize: [6, 0, 0, 0],
-    pixelate: [16, 0, 0, 0], chromaticAberration: [4, 0, 0, 0], scanlines: [240, 0.5, 0, 0],
-    grain: [0.08, 0, 0, 0], sharpen: [0.5, 0, 0, 0], edgeDetect: [4, 0, 0, 0],
-    threshold: [0.5, 0.08, 0, 0], halftone: [10, 0.9, 0, 0], contourBrut: [3, 0.4, 0, 0.9],
-    // groundShadow default was [0, 0.75, 1, 0.5] — at ground=75%/length=1 the
-    // shader's inverse-mapped source row only reaches sy≈ground-(1-ground)
-    // ≈49.7% of canvas height, right at the edge of most centered shapes'
-    // own bottom edge: the shadow existed but was a near-invisible sliver
-    // (root cause of "l'effet ombre au sol ne marche pas j'ai l'impression").
-    // Lower ground + shorter length reach much further up the source
-    // regardless of exact shape position, so the effect is visible the
-    // moment it's added instead of requiring manual tuning to find it.
-    groundShadow: [0, 0.62, 0.6, 0.65],
   };
   // Effect type -> i18n key (not resolved text, same reasoning as
   // EFFECT_PARAM_CONFIG's `label` above). Also read by renderLayerList's FX
@@ -234,17 +217,8 @@
     var cd = customDefFor(type);
     return cd ? cd.params : (EFFECT_PARAM_CONFIG[type] || []);
   }
-  // 8 slots (2026-08, "possibilité de sortir plus de paramètres
-  // d'effets" — params struct grew from p1..p4 to p1..p8, engine.rs). A
-  // built-in effect's own EFFECT_DEFAULTS entries are still only ever
-  // 4 long — concat+slice pads them out the same way it already padded a
-  // shorter custom-effect params list, so PARAM_KEY_INDEX below never
-  // reads past the end of either kind of array.
-  function defaultsArrFor(type) {
-    var cd = customDefFor(type);
-    if (cd) return cd.params.map(function (p) { return p.defaultValue !== undefined ? p.defaultValue : p.min; }).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
-    return (EFFECT_DEFAULTS[type] || [0, 0, 0, 0]).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
-  }
+  // Defaults live in one table shared with the native script API (domain/effects/effect-defaults.js).
+  function defaultsArrFor(type) { return NemoEffectDefaults.forType(type, customDefFor(type)); }
 
   // Categorized flyout menu with preview thumbnails (2026-07 rewrite, replaces the plain <select>+<optgroup>): a
   // category list that opens a submenu of preview tiles, like AE's "Add Effect". Built FRESH on every open (not
@@ -503,6 +477,8 @@
       return t;
     },
     paramNames: function (type) { return paramConfigFor(type).map(function (p) { return p.key; }); },
+    // The defaults an effect of this type is created with (p1..p8), so a script's addEffect gets the panel's own values.
+    defaults: defaultsArrFor,
     labelOf: function (type, key) {
       var c = paramConfigFor(type).filter(function (p) { return p.key === key; })[0];
       return c ? window.SM.t(c.label) : key;

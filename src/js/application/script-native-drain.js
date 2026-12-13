@@ -118,6 +118,12 @@
         if (!at) return 'layer-gone';
         return perform(function () { return ops.track({ layerUid: at.row.layerUid, property: it.property, frame: it.frame, preset: it.preset }); }, revised(now));
       },
+      // A blend, matte or effect-stack step: ONE native compositing edit, confirmed by the revision the owner then reports.
+      compositing: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.compositing(at.row.layerUid, it.edit); }, revised(now));
+      },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));
       },
