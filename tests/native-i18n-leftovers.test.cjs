@@ -14,7 +14,7 @@ function baseTables() {
 }
 function loadedNative() {
   const window = {}, sandbox = { window };
-  for (const f of ['i18n-native.js', 'i18n-native-ui.js', 'i18n-native-text.js', 'i18n-native-select.js']) vm.runInNewContext(read(AD, f), sandbox);
+  for (const f of ['i18n-native.js', 'i18n-native-ui.js', 'i18n-native-text.js', 'i18n-native-select.js', 'i18n-native-labels.js']) vm.runInNewContext(read(AD, f), sandbox);
   return window.NemoNativeI18nNative || window.NemoI18nNative;
 }
 // The real runtime, language switchable at run time exactly like SM.setLanguage; applyI18n runs the SM.afterI18n hooks.
