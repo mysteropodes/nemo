@@ -9,13 +9,13 @@
   else root.NemoNativeMainRiveExport = api;
 }(typeof globalThis === 'object' ? globalThis : this, function (root) {
   'use strict';
-  var DESKTOP_ONLY = 'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).';
+  var DESKTOP_ONLY = 'Only available in the Nemo app (not in the browser preview).';
   var MAX_FRAMES = 1200; // The engine job's own cap.
   var UNAVAILABLE = 'Rive export is not available for native projects yet.';
   var TOO_LONG = 'Native Rive export is limited to {n} frames per artboard; shorten the work area.';
   // The baseline's messages (src/js/rive-export.js exportRive).
-  var CONNECTING = 'Connexion à Rive Editor…';
-  var UNREACHABLE = 'Impossible de joindre Rive Editor (MCP sur 127.0.0.1:9791). Ouvre Rive Editor avec le serveur MCP actif, puis réessaie. Détail: ';
+  var CONNECTING = 'Connecting to Rive Editor…';
+  var UNREACHABLE = 'Cannot reach Rive Editor (MCP on 127.0.0.1:9791). Open Rive Editor with its MCP server running, then try again. Detail: ';
   // A failure after the first editor call leaves whatever the editor already built.
   var PARTIAL = '(Rive Editor may hold a partial artboard.)';
   var FAILED = 'Rive export failed';
@@ -34,7 +34,7 @@
       var authority = ports.authority();
       if (!authority) return null;
       if (!authority.isActive() || typeof authority.exportRive !== 'function') return refusal(say(UNAVAILABLE));
-      if (!ports.available()) return { ok: false, error: DESKTOP_ONLY };
+      if (!ports.available()) return { ok: false, error: say(DESKTOP_ONLY) };
       var range = ports.range(opts);
       if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) ||
           range.start < 0 || range.end < range.start) throw new Error('Native Rive export frame range is invalid');
@@ -43,14 +43,14 @@
       var frames = [];
       for (var frame = range.start; frame <= range.end; frame++) frames.push(frame);
       var progress = (opts && typeof opts.onRiveProgress === 'function') ? opts.onRiveProgress : function () {};
-      progress(CONNECTING);
+      progress(say(CONNECTING));
       var receipt;
       try {
         receipt = await authority.exportRive(frames, opts && opts.onProgress, opts && opts.signal);
       } catch (error) {
         // The host opens the editor session before any frame is read: nothing was built.
         if (error && error.details && error.details.reason === 'rive_editor_unavailable') {
-          return { ok: false, error: UNREACHABLE + message(error) };
+          return { ok: false, error: say(UNREACHABLE) + message(error) };
         }
         throw error;
       }

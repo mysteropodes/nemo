@@ -66,14 +66,14 @@
 
   function updateCurrentLabel(){
     var el=document.getElementById('proj-current');if(!el)return;
-    el.textContent=currentPath?(currentName+' — '+currentPath):(currentName+' (not saved)');
+    el.textContent=currentPath?(currentName+' — '+currentPath):(currentName+' '+SM.t('(not saved)'));
     el.title=currentPath||'';
   }
   // Used by the burger menu (timeline.js initAppMenu) now that the old
   // right-panel "Projet" section (and its #proj-current row) is gone —
   // same text updateCurrentLabel used to write there.
   function getCurrentLabel(){
-    return currentPath?(currentName+' — '+currentPath):(currentName+' (not saved)');
+    return currentPath?(currentName+' — '+currentPath):(currentName+' '+SM.t('(not saved)'));
   }
 
 

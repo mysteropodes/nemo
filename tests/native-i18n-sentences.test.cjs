@@ -75,5 +75,5 @@ test('the toast sink translates a listed sentence and shows every other text exa
 });
 test('index.html loads the native rows (and their i18n-native-ui.js companion) before the runtime, and the runtime right before i18n.js',()=>{
   const html=fs.readFileSync(path.join(SRC,'..','index.html'),'utf8');
-  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-native-ui\.js"><\/script>\n<script src="js\/adapters\/i18n-native-text\.js"><\/script>\n<script src="js\/adapters\/i18n-native-select\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
+  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-native-ui\.js"><\/script>\n<script src="js\/adapters\/i18n-native-text\.js"><\/script>\n<script src="js\/adapters\/i18n-native-select\.js"><\/script>\n<script src="js\/adapters\/i18n-native-labels\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
 });
