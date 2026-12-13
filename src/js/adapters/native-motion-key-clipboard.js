@@ -59,7 +59,14 @@
    * with a notice) or null (nothing to do). */
   function create(ports) {
     let busy = false;
-    const say = (key, fallback) => { try { ports.notify(ports.translate ? ports.translate(key, fallback) : fallback); } catch (_) { /* a notice must not break the gesture */ } };
+    // The key is a base i18n.js id when the base app has the notice; otherwise the English sentence is its own key (i18n-native-text.js).
+    // A port that answers with the key itself has no row for it: the sentence is then asked for, and the English stays last.
+    const say = (key, fallback) => {
+      try {
+        const ask = (k) => { const v = ports.translate ? ports.translate(k, fallback) : null; return typeof v === 'string' && v && v !== k ? v : null; };
+        ports.notify(ask(key) || ask(fallback) || fallback);
+      } catch (_) { /* a notice must not break the gesture */ }
+    };
     async function copy() {
       const view = ports.readKeyTimelines();
       const packet = view ? build(view) : null;

@@ -4,14 +4,15 @@
 // app already translates reuses its i18n.js key. With no table, every one of them stays the English it was.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const SRC=path.join(__dirname,'..','src','js'),ADAPTERS=path.join(SRC,'adapters');
-const Controls=require('../src/js/adapters/i18n-native-ui.js'),Native=require('../src/js/adapters/i18n-native.js'),Runtime=require('../src/js/adapters/i18n-runtime.js');
+const Controls=require('../src/js/adapters/i18n-native-ui.js'),Text=require('../src/js/adapters/i18n-native-text.js'),Native=require('../src/js/adapters/i18n-native.js'),Runtime=require('../src/js/adapters/i18n-runtime.js');
 function baseTables(){
   let captured=null;const sandbox={window:{NemoI18nRuntime:{install(_,I){captured=I;}}},document:{},localStorage:{}};
   vm.runInNewContext(fs.readFileSync(path.join(SRC,'i18n.js'),'utf8'),sandbox);return captured;
 }
 // The native adapters, plus the plugin host's and the script picker's native refusals (nemo-plugin.js #2354 I34, script-native-open.js),
 // which show sentences from this table too.
-const NATIVE_HOSTS=[path.join(SRC,'nemo-plugin.js'),path.join(SRC,'application/script-native-open.js')];
+const NATIVE_HOSTS=[path.join(SRC,'nemo-plugin.js'),path.join(SRC,'application/script-native-open.js'),
+  path.join(SRC,'application/app-menu-targets.js'),path.join(SRC,'export.js')];
 function adapterSource(){
   return fs.readdirSync(ADAPTERS).filter(f=>/^native-.*\.js$/.test(f)).map(f=>fs.readFileSync(path.join(ADAPTERS,f),'utf8'))
     .concat(NATIVE_HOSTS.map(f=>fs.readFileSync(f,'utf8'))).join('\n');
@@ -26,7 +27,7 @@ function install(lang,tables,extra){
 // The browser path: i18n-native.js, then this file, both as index.html loads them, into one window.
 function loadedNative(){
   const window={};const sandbox={window};
-  for(const f of ['i18n-native.js','i18n-native-ui.js'])vm.runInNewContext(fs.readFileSync(path.join(ADAPTERS,f),'utf8'),sandbox);
+  for(const f of ['i18n-native.js','i18n-native-ui.js','i18n-native-text.js'])vm.runInNewContext(fs.readFileSync(path.join(ADAPTERS,f),'utf8'),sandbox);
   return window.NemoI18nNative;
 }
 const REUSED={btnCancel:'Cancel',layerEyeTitle:'Show / hide layer',layerLockTitle:'Lock / unlock layer',titleGuideLayerHint:null,textAnimTitle:'Animator',
@@ -95,4 +96,57 @@ test('the adapters route these controls through SM.t and keep the English text w
   assert.equal(say({SM:{t:()=>{throw new Error('x');}}},'Remove'),'Remove');
   assert.equal(say({SM:{t:install('fr',baseTables(),loadedNative())}},'Remove'),'Supprimer');
   assert.equal(say({SM:{t:install('fr',baseTables(),loadedNative())}},'textAnimAdd','Add animator'),'Ajouter un animateur');
+});
+
+// Batch 3: menu refusals, export refusals, key editor notices, the document font panel and the native text tool.
+test('batch 3 rows are translated in fr, ja and es, keep their slots, and are shown by a native file',()=>{
+  assert.deepEqual(Object.keys(Text),['fr','ja','es']);
+  const keys=Object.keys(Text.fr).sort(),base=baseTables(),source=adapterSource();assert.ok(keys.length>=75,'rows: '+keys.length);
+  for(const lang of ['fr','ja','es']){
+    assert.deepEqual(Object.keys(Text[lang]).sort(),keys,lang+' lists the same sentences as fr');
+    for(const key of keys){
+      const value=Text[lang][key];assert.ok(typeof value==='string'&&value.trim()&&value!==key,lang+': '+key);
+      for(const slot of key.match(/\{[a-z]+\}/g)||[])assert.ok(value.includes(slot),lang+' keeps '+slot+' in '+key);
+    }
+  }
+  for(const key of keys){
+    for(const lang of ['en','fr','ja','es'])assert.equal(Object.prototype.hasOwnProperty.call(base[lang],key),false,'i18n.js '+lang+' already has '+key);
+    for(const lang of ['fr','ja','es'])for(const other of [Native,Controls])assert.equal(Object.prototype.hasOwnProperty.call(other[lang],key),false,'another table has '+key);
+    assert.ok(source.includes("'"+key+"'"),'no native file shows '+key);
+  }
+});
+
+test('batch 3: the menu reason, the export refusal and the font panel route through SM.t and keep English without a table',()=>{
+  const extra=loadedNative(),t=install('fr',baseTables(),extra);
+  assert.equal(Text.fr['Open or create a native project first.'],'Ouvrez ou créez d’abord un projet natif.');
+  assert.equal(Text.fr['Scripts are unavailable in native Nemo.'],'Les scripts ne sont pas disponibles dans Nemo natif.');
+  // app-menu-targets: the toast is the translated reason; with no table it is the English sentence.
+  const Menu=require('../src/js/application/app-menu-targets.js');
+  for(const [root,want] of [[{SM:{t}},'Les plugins ne sont pas disponibles dans Nemo natif.'],[{},'Plugins are unavailable in native Nemo.']]){
+    const shown=[];Object.assign(root,{__TAURI__:{core:{}},showToast:m=>shown.push(m),NemoScriptNativeApi:{}});
+    const [item]=Menu.guard(root,[{id:'ctx-nemo-plugin',action(){throw new Error('ran');}}]);item.action();assert.deepEqual(shown,[want]);
+  }
+  // The font panel: its own say() asks the translate port, fills {slots}, and keeps the English when the port is absent.
+  const Panel=require('../src/js/adapters/native-font-panel.js');
+  const made=[];const el=()=>({children:[],style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){},appendChild(c){this.children.push(c);return c;},replaceChildren(){this.children=[];},remove(){},get parentNode(){return this.owner;}});
+  const doc={createElement(tag){const n=el();n.tag=tag;made.push(n);return n;}};
+  for(const [translate,want] of [[k=>t(k),'Polices'],[undefined,'Fonts']]){
+    made.length=0;const container=el();const section=()=>made.find(n=>n.id==='native-fonts-toggle');
+    Panel.create(container,{document:doc,readInfo:()=>null,resources:()=>null,translate});
+    assert.equal(section().textContent,want);
+  }
+  assert.equal(Panel.label('native-font-0123456789ab'),'Imported font');assert.equal(Panel.label('native-font-0123456789ab',t),'Police importée');
+});
+
+test('batch 3: the key editor asks the base id first, then the English sentence, then keeps the English',async()=>{
+  const Edit=require('../src/js/adapters/native-motion-key-edit.js'),t=install('fr',baseTables(),loadedNative());
+  const run=async(translate)=>{
+    const said=[];
+    const ed=Edit.createEditor({notify:m=>said.push(m),translate,readKeyTimelines:()=>({pin:{},tracks:[{target:{},property:'p',items:[{frame:1,selected:true}]}]}),
+      localKeys:()=>[],editPropertyTrack:async()=>{throw new Error('no');},reopen:async()=>{}});
+    await ed.edit({kind:'flip'});await ed.edit({kind:'shift',delta:1});return said;
+  };
+  assert.deepEqual(await run(k=>t(k)),['Sélectionne au moins 2 clés','Ces clés ne peuvent pas être déplacées là.']);
+  assert.deepEqual(await run(k=>k),['Select at least 2 keys','These keys cannot move there.']);
+  assert.deepEqual(await run(undefined),['Select at least 2 keys','These keys cannot move there.']);
 });

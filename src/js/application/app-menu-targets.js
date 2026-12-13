@@ -60,7 +60,11 @@
     'ctx-settings':UI,'ctx-shortcuts':UI,'ctx-about':UI
   });
   function target(root,id){var t=Object.prototype.hasOwnProperty.call(TARGETS,id)?TARGETS[id]:null;return typeof t==='function'?t(root):t;}
-  function notice(root,reason){try{if(root.showToast)root.showToast(reason);}catch(_){}}
+  // A reason is its own SM.t key (rows in adapters/i18n-native-text.js); without a table, or a row, it stays the English sentence.
+  function say(root,reason){
+    try{var v=root.SM&&typeof root.SM.t==='function'?root.SM.t(reason):null;return typeof v==='string'&&v?v:reason;}catch(_){return reason;}
+  }
+  function notice(root,reason){try{if(root.showToast)root.showToast(say(root,reason));}catch(_){}}
   // The menu items as the desktop host may run them: an unavailable action shows its reason and calls nothing else.
   function guard(root,items){
     if(!native(root))return items;

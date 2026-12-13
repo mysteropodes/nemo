@@ -19,12 +19,14 @@
   };
   var RAW_ID = /^native-font-[0-9a-f]{8,}$/i;
   // The label of a font resource name; falls back to a generic word when the name is itself the raw id.
-  function label(name) {
-    if (typeof name !== 'string' || !name.trim()) return 'Imported font';
+  // `tr` (optional) translates the generic word; without it the English stays.
+  function label(name, tr) {
+    var generic = typeof tr === 'function' ? tr('Imported font') : 'Imported font';
+    if (typeof name !== 'string' || !name.trim()) return generic;
     var n = name.trim();
     if (Object.prototype.hasOwnProperty.call(KNOWN, n)) return KNOWN[n];
-    if (RAW_ID.test(n)) return 'Imported font';
-    return n.replace(/\.(ttf|otf|woff2?|ttc)$/i, '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim() || 'Imported font';
+    if (RAW_ID.test(n)) return generic;
+    return n.replace(/\.(ttf|otf|woff2?|ttc)$/i, '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim() || generic;
   }
   var Label = {label: label};
   function owner(a, b) {
@@ -37,6 +39,17 @@
     var doc = ports && ports.document;
     if (!container || !doc || typeof ports.readInfo !== 'function' || typeof ports.resources !== 'function')
       throw new TypeError('Native font panel ports are unavailable');
+    // A sentence is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled from `vars`. Without the optional
+    // translate port, or without a row, the English sentence stays.
+    function say(sentence, vars) {
+      var out = sentence;
+      try {
+        var v = typeof ports.translate === 'function' ? ports.translate(sentence) : null;
+        if (typeof v === 'string' && v) out = v;
+      } catch (_) { out = sentence; }
+      Object.keys(vars || {}).forEach(function (k) { out = out.split('{' + k + '}').join(vars[k]); });
+      return out;
+    }
     var retired = false, opened = false, epoch = 0, serial = 0, listing = 0;
     var identity = null, busy = false, listBusy = false, unknown = false, selected = null, rows = [], abort = null;
     function node(tag, text, id) {
@@ -49,7 +62,7 @@
     }
     var section = node('section', undefined, 'native-font-resources');
     section.className = 'psec';
-    var toggle = button('Fonts', 'native-fonts-toggle', function () {
+    var toggle = button(say('Fonts'), 'native-fonts-toggle', function () {
       if (!alive()) return; opened = !opened; body.hidden = !opened;
       toggle.setAttribute('aria-expanded', String(opened));
       if (opened) return reload();
@@ -57,39 +70,39 @@
     toggle.setAttribute('aria-expanded', 'false');
     var body = node('div', undefined, 'native-fonts-panel'); body.hidden = true;
     body.className = 'pbdy';
-    body.setAttribute('role', 'region'); body.setAttribute('aria-label', 'Document fonts');
-    var status = node('div', 'Open Fonts to inspect this document.', 'native-fonts-status');
+    body.setAttribute('role', 'region'); body.setAttribute('aria-label', say('Document fonts'));
+    var status = node('div', say('Open Fonts to inspect this document.'), 'native-fonts-status');
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     var list = node('div', undefined, 'native-fonts-list'); list.setAttribute('role', 'list');
-    var loadButton = button('Load selected resource', 'native-fonts-load', function () {
+    var loadButton = button(say('Load selected resource'), 'native-fonts-load', function () {
       var row = rows.find(function (r) { return r.assetId === selected; });
       if (row && row.available) return loadFont(row.assetId);
     });
-    var refreshButton = button('Refresh', 'native-fonts-refresh', function () { return reload(); });
+    var refreshButton = button(say('Refresh'), 'native-fonts-refresh', function () { return reload(); });
     var bundledSelect = node('select', undefined, 'native-fonts-bundled');
     bundledSelect.className = 'psel';
-    bundledSelect.setAttribute('aria-label', 'Bundled font');
+    bundledSelect.setAttribute('aria-label', say('Bundled font'));
     bundled.forEach(function (key) { var option = node('option', key); option.value = key; bundledSelect.appendChild(option); });
     bundledSelect.value = bundled[0];
-    var bundledButton = button('Import bundled font', 'native-fonts-import-bundled', function () {
+    var bundledButton = button(say('Import bundled font'), 'native-fonts-import-bundled', function () {
       if (!bundled.includes(bundledSelect.value)) return;
       return importFont({kind: 'bundled', fontKey: bundledSelect.value});
     });
     var family = node('input', undefined, 'native-fonts-google-family'); family.type = 'text'; family.maxLength = 255;
     family.className = 'pi'; family.style.maxWidth = '100%';
-    family.placeholder = 'Google Fonts family'; family.setAttribute('aria-label', 'Google Fonts family');
-    var weight = node('select', undefined, 'native-fonts-google-weight'); weight.setAttribute('aria-label', 'Google font weight');
+    family.placeholder = say('Google Fonts family'); family.setAttribute('aria-label', say('Google Fonts family'));
+    var weight = node('select', undefined, 'native-fonts-google-weight'); weight.setAttribute('aria-label', say('Google font weight'));
     weight.className = 'psel';
     [['400', 'Regular'], ['700', 'Bold']].forEach(function (pair) {
-      var option = node('option', pair[1]); option.value = pair[0]; weight.appendChild(option);
+      var option = node('option', say(pair[1])); option.value = pair[0]; weight.appendChild(option);
     });
     weight.value = '400';
-    var googleButton = button('Import Google font', 'native-fonts-import-google', function () {
+    var googleButton = button(say('Import Google font'), 'native-fonts-import-google', function () {
       var value = (family.value || '').trim();
-      if (!value || !['400', '700'].includes(weight.value)) { status.textContent = 'Enter a Google Fonts family.'; return; }
+      if (!value || !['400', '700'].includes(weight.value)) { status.textContent = say('Enter a Google Fonts family.'); return; }
       return importFont({kind: 'google', family: value, weight: Number(weight.value), italic: false});
     });
-    var useNotice = node('div', 'Document font resources.');
+    var useNotice = node('div', say('Document font resources.'));
     [status, refreshButton, list, loadButton, bundledSelect, bundledButton, family, weight, googleButton, useNotice]
       .forEach(function (n) { body.appendChild(n); });
     section.appendChild(toggle); section.appendChild(body); container.appendChild(section);
@@ -120,7 +133,7 @@
       if (!owner(identity, next)) {
         epoch++; serial++; listing++; if (abort) abort.abort(); abort = null;
         busy = false; listBusy = false; unknown = false; selected = null; rows = [];
-        status.textContent = next ? 'Document changed. Refresh to inspect its fonts.' : 'Native font document is unavailable.';
+        status.textContent = next ? say('Document changed. Refresh to inspect its fonts.') : say('Native font document is unavailable.');
       }
       identity = next; return changed;
     }
@@ -130,21 +143,21 @@
     }
     function nameOf(id) {
       var row = rows.find(function (r) { return r.assetId === id; });
-      return row ? Label.label(row.name) : 'font';
+      return row ? Label.label(row.name, say) : say('font');
     }
     function renderRows() {
       list.replaceChildren();
       rows.forEach(function (row) {
         var item = node('div'); item.setAttribute('role', 'listitem'); item.setAttribute('data-asset-id', row.assetId);
         item.style.overflowWrap = 'anywhere';
-        item.title = row.assetId; item.appendChild(node('span', Label.label(row.name)));
-        if (!row.available) item.appendChild(node('span', ' Unavailable: ' + row.reason));
-        var choose = button('Select', null, function () {
+        item.title = row.assetId; item.appendChild(node('span', Label.label(row.name, say)));
+        if (!row.available) item.appendChild(node('span', ' ' + say('Unavailable: {reason}', {reason: row.reason})));
+        var choose = button(say('Select'), null, function () {
           if (!alive()) return; var previous = identity; sync();
           if (!pin(previous, identity)) { controls(); if (opened && !busy) return reload(); return; }
           if (busy || listBusy || !rows.includes(row)) { controls(); return; }
-          selected = row.assetId; status.textContent = 'Selected resource: ' + nameOf(selected);
-          if (unknown) status.textContent += ' Import outcome unknown; do not repeat the import.'; controls();
+          selected = row.assetId; status.textContent = say('Selected resource: {name}', {name: nameOf(selected)});
+          if (unknown) status.textContent += ' ' + say('Import outcome unknown; do not repeat the import.'); controls();
         });
         choose.setAttribute('data-select-asset-id', row.assetId); choose.setAttribute('aria-pressed', String(selected === row.assetId));
         choose.disabled = busy || listBusy || !identity;
@@ -154,9 +167,9 @@
     async function reload() {
       if (!alive()) return; sync();
       var api = resources();
-      if (!identity || !api) { status.textContent = 'Native font resources are unavailable.'; controls(); return; }
+      if (!identity || !api) { status.textContent = say('Native font resources are unavailable.'); controls(); return; }
       var t = token(), ticket = ++listing; listBusy = true; controls();
-      status.textContent = 'Reading document fonts…';
+      status.textContent = say('Reading document fonts…');
       try {
         var result = await api.list();
         if (!current(t, true) || ticket !== listing) return;
@@ -168,10 +181,10 @@
         })) throw new Error('Native font catalog is invalid');
         rows = result.map(function (r) { return Object.freeze(Object.assign({}, r)); });
         if (selected !== null && !seen.has(selected)) selected = null;
-        status.textContent = rows.length ? rows.length + ' font resource(s) in this document.' : 'No fonts in this document.';
-        if (unknown) status.textContent += ' Import outcome unknown; do not repeat the import.';
+        status.textContent = rows.length ? say('{count} font resource(s) in this document.', {count: rows.length}) : say('No fonts in this document.');
+        if (unknown) status.textContent += ' ' + say('Import outcome unknown; do not repeat the import.');
       } catch (error) {
-        if (current(t, true) && ticket === listing) { rows = []; status.textContent = error.message || 'Font refresh failed.'; }
+        if (current(t, true) && ticket === listing) { rows = []; status.textContent = error.message || say('Font refresh failed.'); }
       } finally {
         if (alive() && ticket === listing) { listBusy = false; controls(); }
       }
@@ -183,7 +196,7 @@
       if (!identity || !api || busy || listBusy || importing && unknown) { controls(); return; }
       busy = true; serial++; var t = token(), done = null;
       abort = typeof AbortController === 'function' ? new AbortController() : null;
-      var signal = abort && abort.signal; status.textContent = importing ? 'Importing font resource…' : 'Loading font resource…'; controls();
+      var signal = abort && abort.signal; status.textContent = importing ? say('Importing font resource…') : say('Loading font resource…'); controls();
       try {
         var value = await action(api, signal);
         if (!current(t, !importing)) return;
@@ -191,17 +204,17 @@
           if (!value || typeof value.assetId !== 'string' || !value.assetId) throw new Error('Imported font identity is unavailable');
           selected = value.assetId;
         }
-        status.textContent = (importing ? 'Imported resource: ' : 'Loaded resource: ') + nameOf(selected); done = importing ? 'Imported resource: ' : 'Loaded resource: ';
-        if (unknown) status.textContent += ' Import outcome unknown; do not repeat the import.';
+        done = importing ? 'Imported resource: {name}' : 'Loaded resource: {name}'; status.textContent = say(done, {name: nameOf(selected)});
+        if (unknown) status.textContent += ' ' + say('Import outcome unknown; do not repeat the import.');
       } catch (error) {
         if (current(t, false)) {
           if (error.code === 'font_import_indeterminate') unknown = true;
-          status.textContent = unknown ? 'Import outcome unknown. Refresh the catalog; do not repeat the import.' : error.message || 'Font resource operation failed.';
+          status.textContent = unknown ? say('Import outcome unknown. Refresh the catalog; do not repeat the import.') : error.message || say('Font resource operation failed.');
         }
       } finally {
         if (alive() && t.epoch === epoch && t.serial === serial) {
           busy = false; abort = null; var message = status.textContent;
-          sync(); if (opened && importing && !unknown) { await reload(); if (owner(t.pin, info())) status.textContent = done ? done + nameOf(selected) + (unknown ? ' Import outcome unknown; do not repeat the import.' : '') : message; }
+          sync(); if (opened && importing && !unknown) { await reload(); if (owner(t.pin, info())) status.textContent = done ? say(done, {name: nameOf(selected)}) + (unknown ? ' ' + say('Import outcome unknown; do not repeat the import.') : '') : message; }
           controls();
         }
       }
