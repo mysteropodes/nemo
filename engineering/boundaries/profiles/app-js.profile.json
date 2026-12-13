@@ -3794,6 +3794,19 @@
       ]
     },
     {
+      "id": "app.native.motion-graph.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-graph-model.js",
+        "native-motion-graph.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-graph.js"
+      ]
+    },
+    {
       "id": "app.native.motion-connector-drag.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

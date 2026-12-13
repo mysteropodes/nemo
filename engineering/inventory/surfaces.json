@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "60c8de00d7503658a452d4ea449cb5e03e2dfcbf",
-  "describe": "60c8de00d-dirty"
+  "head": "2cc3967b5fd5505d45344f606e51bd97690db8ef",
+  "describe": "2cc3967b5"
  },
- "inputsDigest": "8300597f27f3358abd20ec5e9759a2bbb282482f8cc17e468adfbea18c2d56bf",
+ "inputsDigest": "571e3996affb9c8ebb0b20dd86a6b092f616dfebdd7e073749789a374511812b",
  "states": [
   "inventoried",
   "characterized",
@@ -232,7 +232,7 @@
   "SMMotionGraph": {
    "file": "src/js/motion-graph.js",
    "line": 512,
-   "members": 3
+   "members": 7
   },
   "SMMotion": {
    "file": "src/js/motion.js",
@@ -3196,8 +3196,8 @@
    "capability": "Éditeur de courbes (Maj+F3) — clic droit : valeur/vitesse · Alt+clic : figer l'échelle",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/motion-graph.js:477",
-    "src/js/motion-graph.js:481"
+    "src/js/motion-graph.js:475",
+    "src/js/motion-graph.js:479"
    ],
    "events": [
     "click",
@@ -3224,10 +3224,11 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 67,
+    "functionsVisited": 64,
     "via": "variable b",
     "references": [
-     "src/js/motion-graph.js:457 toggle()",
+     "src/js/adapters/native-motion-graph.js:226 toggle()",
+     "src/js/motion-graph.js:455 toggle()",
      "src/js/motion.js:13215 setAppMode()"
     ]
    },
@@ -21485,7 +21486,7 @@
    "nextGate": "R03/R18.6: decide ship, keep as Labs, or retire; Labs are not release surfaces",
    "source": "src/js/labs/canvas-grid.js:132",
    "meta": {
-    "functionsVisited": 4
+    "functionsVisited": 7
    },
    "fixtures": []
   },
@@ -23109,7 +23110,7 @@
    "source": "src/js/adapters/native-select-menu.js:41",
    "meta": {
     "i18n": null,
-    "functionsVisited": 44
+    "functionsVisited": 19
    },
    "fixtures": []
   },
@@ -28851,7 +28852,7 @@
    "source": "src/js/select-bridge.js:2991",
    "meta": {
     "i18n": null,
-    "functionsVisited": 126
+    "functionsVisited": 115
    },
    "fixtures": [
     "static-props",
@@ -28890,7 +28891,7 @@
    "source": "src/js/select-bridge.js:3027",
    "meta": {
     "i18n": null,
-    "functionsVisited": 126
+    "functionsVisited": 115
    },
    "fixtures": [
     "static-props",
@@ -33331,7 +33332,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:209",
    "meta": {
-    "functionsVisited": 2
+    "functionsVisited": 13
    },
    "fixtures": [
     "media",
