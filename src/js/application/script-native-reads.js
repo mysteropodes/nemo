@@ -11,6 +11,9 @@
  *   cells   query.document.object.layer.timing   whole-row cells                            -> [[start,count,kind,source,content,manual]]
  *   range   query.document.object.layer.timing   view 'range' at (layerUid, frame)          -> {inPoint, outPoint, rawInPoint, rawOutPoint}
  *   rows    query.document.object.property.metadata  the layer's listed Motion rows, every page -> [property names]
+ *   expression   query.document.object.property.read  expressionSource at (layerUid, property)  -> {enabled, code} | null
+ *   exprState    query.document.object.property.read  expressionState at (layerUid, property, frame) -> its diagnostic | null
+ *   layerMarkers query.document.object.layer.timing   view 'range' at (layerUid, frame): the stored layer markers -> [{frame, name}]
  * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
  * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>.
  */
@@ -25,7 +28,7 @@
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
   function key(info) { return PIN.map(function (k) { return String(info && info[k]); }).join('|'); }
   // Whether the source can ask for a read that must be fetched first (Object.keys is not one).
-  function needs(source) { return /\.(get|keys|timeLink|inFrame|outFrame)\b|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
+  function needs(source) { return /\.(get|keys|timeLink|inFrame|outFrame|expression)\b|\.markers\s*\(|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
   function miss() { var e = new Error('nemo: read not fetched yet'); e.code = 'need-read'; return e; }
   function cache() { return { pin: null, entries: Object.create(null), wanted: Object.create(null), count: 0 }; }
   // True while the cache still belongs to the document in `info`; a new or reset cache binds to it.
@@ -80,6 +83,22 @@
         at = listed.nextOffset;
       }
       throw Object.assign(new Error('too many row pages'), { code: 'too-large' });
+    }
+    if (desc.kind === 'expression') {
+      var x = await reads.property({ kind: 'expressionSource', target: target(desc), property: desc.prop }), e = x && x.expression;
+      if (!x || x.kind !== 'expressionSource' || (e !== null && (!e || typeof e.code !== 'string'))) throw Object.assign(new Error('malformed expression'), { code: 'malformed' });
+      return e === null ? null : { enabled: e.enabled === true, code: e.code };
+    }
+    if (desc.kind === 'exprState') {
+      var st = await reads.property({ kind: 'expressionState', target: target(desc), property: desc.prop, frame: desc.frame }), ev = st && st.evaluation;
+      if (!st || st.kind !== 'expressionState') throw Object.assign(new Error('malformed expression state'), { code: 'malformed' });
+      // A native evaluation that has not run yet ('not-evaluated') reports no error, as a baseline expression not yet evaluated had none.
+      return ev && ev.state === 'evaluated' && ev.diagnostic ? detached(ev.diagnostic) : null;
+    }
+    if (desc.kind === 'layerMarkers') {
+      var lr = await reads.range(desc.uid, desc.frame), span = lr && lr.range;
+      if (!span) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
+      return (Array.isArray(span.markers) ? span.markers : []).map(function (m) { return { frame: m.frame, name: typeof m.name === 'string' ? m.name : '' }; });
     }
     var runs = await reads.cells(desc.uid);
     if (!Array.isArray(runs)) throw Object.assign(new Error('timing unavailable'), { code: 'unavailable' });
