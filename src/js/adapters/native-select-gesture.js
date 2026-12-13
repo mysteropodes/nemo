@@ -134,6 +134,7 @@
   // send) }. `m` may be a function of the item (see matrixFor): the steps are then one per item that has a matrix. Resolves to 'applied', or to the refusal ('refused' / 'stale' / 'failed' / 'cancelled'); a refusal has already toasted.
   async function commitMatrix(root, sel, m, o) {
     o = o || {};
+    var G = root.NemoNativeGhostSelect; if (G && G.holds(root, sel)) return G.commitMatrix(root, sel, m, o); // #2372: a selection spanning keys is one batch naming each cell
     var gone = o.gone || 'The document changed during the drag — nothing was changed.';
     var I = root.NemoSelectCanvasIntent, bad = unsupported(sel), ids = sel.map(function (p) { return p.data.strokeId; }), unread = sel.some(function (p) { return !Number.isInteger(p.data.nativeLayerIndex); });
     if (bad) { notice(root, 'Transforming this item is not available on native projects yet.'); return 'refused'; }

@@ -67,8 +67,9 @@
   }
   // The shared body: `kind` 'align' | 'distribute', `mode` the button's value. Resolves to 'applied', 'noop', or a refusal ('refused' / 'stale' / 'failed' / 'cancelled' /
   // 'unavailable'); a refusal has already toasted. Never throws.
-  // A stroke id is unique within its layer only: a selection spanning layers keys each item by layer and id (as select-canvas-intent does).
-  function key(p) { return p.data.nativeLayerIndex + '|' + p.data.strokeId; }
+  // A stroke id is unique within its layer only: a selection spanning layers keys each item by layer and id (as select-canvas-intent does). A selection
+  // spanning keys (#2372) also keys by the record's own key: a key made by copying keeps the stroke ids, so twins on two keys must not share one delta.
+  function key(p) { var g = p.data.nativeGhostFrame; return (g === undefined || g === null ? '' : g) + '|' + p.data.nativeLayerIndex + '|' + p.data.strokeId; }
   async function run(root, kind, mode) {
     try {
       var need = kind === 'align' ? 2 : 3, modes = kind === 'align' ? ALIGN : DISTRIBUTE;

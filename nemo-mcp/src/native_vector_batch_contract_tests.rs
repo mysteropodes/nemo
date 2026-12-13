@@ -317,3 +317,37 @@ fn the_select_move_as_the_desktop_sends_it_passes_the_host_gate() {
         "stableTarget":{"contextId":"scene-root","frameScope":{"frame":0,"kind":"authored"},"layerUid":"layer-1","strokeId":"native-stroke:2:0"}}]});
     assert!(vector_request(VECTOR, &moved));
 }
+
+fn recolour(layers: Value) -> Value {
+    json!({"command":"object.vector.recolour","recolour":{"contextId":"scene-root","layerUids":layers,"from":"#445566","to":"#abcdef80"}})
+}
+
+#[test]
+fn a_recolour_names_one_context_its_layers_and_two_colours_and_its_receipt_counts() {
+    let payload = recolour(json!(["L1", "L2"]));
+    assert!(vector_request(VECTOR, &payload));
+    let many: Vec<String> = (0..65).map(|n| format!("L{n}")).collect();
+    let mut bad: Vec<Value> = vec![recolour(json!([])), recolour(json!(many)), recolour(json!(["L1", "L1"])), recolour(json!([""])), recolour(json!("L1"))];
+    for (key, value) in [("from", json!("445566")), ("to", json!("#abc")), ("contextId", json!("")), ("frame", json!(0))] {
+        let mut p = payload.clone();
+        p["recolour"][key] = value;
+        bad.push(p);
+    }
+    let mut extra = payload.clone();
+    extra["keyframe"] = json!("copy");
+    bad.extend([extra, json!({"command":"object.vector.recolour"}), json!({"command":"object.vector.batch","recolour":payload["recolour"].clone()})]);
+    for p in bad {
+        assert!(!vector_request(VECTOR, &p), "{p}");
+    }
+    let receipt = json!({"applied":true,"historyEntriesAdded":1,"operation":"recolour","strokeId":"L1","recoloured":5});
+    assert!(vector_result(VECTOR, &payload, &receipt));
+    assert!(vector_result(VECTOR, &payload, &json!({"applied":false,"historyEntriesAdded":0,"operation":"recolour","strokeId":"L1","recoloured":0})));
+    for (key, value) in [("strokeId", json!("L2")), ("recoloured", json!(0)), ("recoloured", json!(-1)), ("operation", json!("batch")), ("historyEntriesAdded", json!(0))] {
+        let mut v = receipt.clone();
+        v[key] = value;
+        assert!(!vector_result(VECTOR, &payload, &v), "{key}");
+    }
+    let mut v = receipt.clone();
+    v.as_object_mut().unwrap().remove("recoloured");
+    assert!(!vector_result(VECTOR, &payload, &v), "the count is part of the receipt");
+}

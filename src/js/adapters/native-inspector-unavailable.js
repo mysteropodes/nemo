@@ -14,11 +14,9 @@
   'use strict';
   function row(reason, what, kind, notice) { return Object.freeze({ reason: reason, kind: kind || 'control', notice: notice || (what + ' not available on this project yet.') }); }
   var PROPAGATE = row('propagate-across-frames', 'Propagating a fill across frames is');
-  var GHOST = row('multi-frame-ghost-selection', 'Selecting the content of several keyframes at once is');
   var STROKE_GRADIENT = row('stroke-gradient-along-path', 'A gradient along a stroke is');
   var TABLE = Object.freeze({
     'btn-fill-propagate': PROPAGATE,
-    'btn-ghost-select': GHOST,
     'p-strokegrad-along': STROKE_GRADIENT,
     'p-strokegrad-from': STROKE_GRADIENT,
     'p-strokegrad-from-c': STROKE_GRADIENT,
@@ -26,7 +24,6 @@
     'p-strokegrad-to-c': STROKE_GRADIENT,
     // #2371: the Curve editor (motion-graph.js) and the Revision view cycle (timeline.js) read legacy state.layers / a legacy scene filter; their notices are
     // their own sentences (key ease stays editable through the native property-key presets).
-    'btn-mgraph': row('curve-editor', '', 'control', 'Curve editor is not available on native projects yet; use the key ease presets in the property panel'),
     'btn-revision-view': row('revision-view', '', 'control', 'Revision view is not available on native projects'),
     'new-custom-shader': row('custom-shader-library', 'The custom shader library is', 'menu')
   });

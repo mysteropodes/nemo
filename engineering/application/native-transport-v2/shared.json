@@ -593,7 +593,8 @@
               "delete",
               "mask.edit",
               "createMany",
-              "batch"
+              "batch",
+              "recolour"
             ]
           },
           "strokeId": {
@@ -610,6 +611,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "Batch only, and only when the request set skipUnavailable: how many restyle steps were skipped (their ids are still listed, naming their targets)."
+          },
+          "recoloured": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "object.vector.recolour only: how many colours were replaced (fill, stroke, remembered texture stroke, gradient stop or text colour, each once); 0 is no revision. strokeId then names the first listed layer."
           }
         },
         "description": "Compact vector edit receipt: the stroke an owner allocated (create) or the stable target named (replace, delete, mask.edit). Parameter and path-effect edits answer with the compact CommandResult."

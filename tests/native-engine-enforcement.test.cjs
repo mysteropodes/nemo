@@ -5855,9 +5855,13 @@ test('L01-G parameter edit and path-effect stack edit stay sealed owner children
   assert.equal((dispatchText.match(/Self::vector_param_operation\(&request\.operation\)/g) || []).length, 3, 'gate, message and dispatch branch');
   const vectorEditText = fs.readFileSync(path.join(ROOT, 'native-engine/src/object_vector_edit.rs'), 'utf8');
   assert.match(vectorEditText, /layer_has_active_path_fx\(layer\)/, 'drawing guard parity with the baseline editRefusalReason');
-  for (const fn of ['check_target', 'check_drawing_layer', 'is_vector_record', 'same_value', 'same_record']) {
+  for (const fn of ['check_target', 'check_drawing_layer', 'is_vector_record']) {
     assert.match(vectorEditText, new RegExp(`pub\\(super\\) fn ${fn}\\(`), `${fn} is shared with the L01-G siblings`);
   }
+  // #2372: the structural equality moved to one sibling file (size ceiling) and is re-exported unchanged.
+  assert.match(vectorEditText, /pub\(super\) use same::\{same_record, same_value\};/, 'same_value and same_record are shared with the L01-G siblings');
+  const sameText = fs.readFileSync(path.join(ROOT, 'native-engine/src/object_vector_edit_same.rs'), 'utf8');
+  for (const fn of ['same_value', 'same_record']) assert.match(sameText, new RegExp(`pub\\(in crate::commands::object_fill_owner\\) fn ${fn}\\(`), `${fn} has one definition`);
   const historyText = fs.readFileSync(path.join(ROOT, 'native-engine/src/object_parametric_edit_history.rs'), 'utf8');
   assert.match(historyText, /#\[cfg\(test\)\]\s*#\[path = "\.\.\/tests\/object_parametric_edit\.rs"\]\s*mod parametric_edit_tests;/);
   const transformText = fs.readFileSync(path.join(ROOT, 'native-engine/src/object_parametric_transform.rs'), 'utf8');
