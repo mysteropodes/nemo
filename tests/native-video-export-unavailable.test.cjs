@@ -37,7 +37,7 @@ function harness(options = {}) {
   const window = { NemoNativeOpacityCutover: native };
   if (options.tauri !== false) window.__TAURI__ = tauri;
   const legacy = name => () => { throw new Error('legacy renderer reached: ' + name); };
-  const ctx = { window, SM: options.sm, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
+  const ctx = { window, SM: options.sm || { t: (k) => k }, state: { fps: 24, waIn: 2, waOut: 4, canvasW: (options.canvas || [])[0], canvasH: (options.canvas || [])[1] }, console, setTimeout, atob,
     Date: Object.assign(function () {}, { now: () => 1700000000000 }), Math, Promise, JSON, Array, Object, String, Error, Uint8Array,
     document: { getElementById: () => null, createElement: legacy('document.createElement'), addEventListener() {} },
     paper: new Proxy({}, { get: (_t, key) => legacy('paper.' + String(key)) }),

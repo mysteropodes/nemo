@@ -423,7 +423,7 @@ async function exportPickDir(title){
 }
 async function exportPickSaveFile(title,defaultName,filters){
   var t=exportTauri();
-  return await t.dialog.save({title:title||'Enregistrer',defaultPath:defaultName,filters:filters});
+  return await t.dialog.save({title:SM.t(title||'Save'),defaultPath:defaultName,filters:filters});
 }
 async function exportWriteBytes(path,bytes){
   var t=exportTauri();
@@ -1271,7 +1271,7 @@ async function exportProResToPath(outPath,opts){
     await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
   })||{ok:true,path:outPath};
 }
-function exportNativeLottie(){return window.NemoNativeMainLottieExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange,pick:function(){return exportPickSaveFile('Exporter en Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);},readText:function(path){return exportTauri().fs.readTextFile(path);},includeShadowGuides:function(){return state.exportIncludeShadowGuides===true;}});}
+function exportNativeLottie(){return window.NemoNativeMainLottieExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange,pick:function(){return exportPickSaveFile('Export as Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);},readText:function(path){return exportTauri().fs.readTextFile(path);},includeShadowGuides:function(){return state.exportIncludeShadowGuides===true;}});}
 async function exportLottieToPath(outPath,opts){
   var native=await exportNativeLottie().toPath(outPath,opts);if(native)return native;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportLottie (repli navigateur).'};var r=exportFrameRange(opts);
@@ -1333,7 +1333,7 @@ window.SMExport={
   exportGIF:async function(opts){
     var bGif=exportNativeRasterRefusal('GIF',(opts&&opts.scale)||1,false);if(bGif)return bGif;
     if(!exportTauriAvailable())return exportGifBrowser(opts);
-    var outPath=await exportPickSaveFile('Exporter en GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
+    var outPath=await exportPickSaveFile('Export as GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
     if(!outPath)return{cancelled:true};
     return exportGIFToPath(outPath,opts);
   },
@@ -1341,7 +1341,7 @@ window.SMExport={
   exportMP4:async function(opts){
     var bMp4=exportNativeRasterRefusal('MP4 video',(opts&&opts.scale)||1,false);if(bMp4)return bMp4;
     if(!exportTauriAvailable())return exportVideoBrowser(opts);
-    var outPath=await exportPickSaveFile('Exporter en MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
+    var outPath=await exportPickSaveFile('Export as MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
     if(!outPath)return{cancelled:true};
     return exportMP4ToPath(outPath,opts);
   },
@@ -1364,7 +1364,7 @@ window.SMExport={
   exportProRes:async function(opts){
     var bPro=exportNativeRasterRefusal('ProRes video',(opts&&opts.scale)||1,!!(opts&&opts.alpha));if(bPro)return bPro;
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var outPath=await exportPickSaveFile('Exporter en ProRes','animation.mov',[{name:'QuickTime',extensions:['mov']}]);
+    var outPath=await exportPickSaveFile('Export as ProRes','animation.mov',[{name:'QuickTime',extensions:['mov']}]);
     if(!outPath)return{cancelled:true};
     return exportProResToPath(outPath,opts);
   },
@@ -1374,7 +1374,7 @@ window.SMExport={
     var json=lottieBuild(r.start,r.end);
     var text=JSON.stringify(json);
     if(exportTauriAvailable()){
-      var outPath=await exportPickSaveFile('Exporter en Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);
+      var outPath=await exportPickSaveFile('Export as Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);
       if(!outPath)return{cancelled:true};
       await exportWriteText(outPath,text);
       return{ok:true,path:outPath,json:json};

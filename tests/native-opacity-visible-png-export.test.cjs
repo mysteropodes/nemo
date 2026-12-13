@@ -24,7 +24,7 @@ function harness(native, options = {}) {
   const pngOptions = [];
   const elements = { 'exp-alpha': { checked: !!options.alpha },
     'exp-include-shadow': { checked: false } };
-  const ctx = {
+  const ctx = { SM: { t: (k) => k },
     console, Date, Math, Promise, Error, AbortController, parseFloat, setTimeout() {},
     Blob: class { constructor(parts, meta) { calls.push(['browser-blob',parts[0],meta.type]); } },
     URL: { createObjectURL: () => 'blob:svg-fixture', revokeObjectURL: (url) => calls.push(['browser-revoke',url]) },

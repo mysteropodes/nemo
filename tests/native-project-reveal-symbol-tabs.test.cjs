@@ -48,7 +48,7 @@ function fixture() {
   // The real renderSymbolTabs of timeline.js (window = the host).
   const text = fs.readFileSync(path.join(SRC, 'timeline.js'), 'utf8'), start = text.indexOf('function renderSymbolTabs(){'), end = text.indexOf('// Footage panel', start);
   assert.ok(start > 0 && end > start, 'renderSymbolTabs located');
-  const context = vm.createContext({ window: root, document: doc, state: root.state });
+  const context = vm.createContext({ window: root, document: doc, SM: { t: (k) => k }, state: root.state });
   vm.runInContext(text.slice(start, end), context);
   root.renderSymbolTabs = vm.runInContext('renderSymbolTabs', context);
   const ports = { read: () => ({ name: 'B', tabId: 'tab' }), show() {}, hide() {}, touchRecent() {}, commit() {}, renderRecents() {}, opened() {}, notice() {}, repaint() {} };
