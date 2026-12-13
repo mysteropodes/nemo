@@ -24,7 +24,10 @@
   const isRemap = (a) => !!a && !!a.target && a.target.property === PROP && !!a.target.target && typeof a.target.target.layerUid === 'string';
   function clear(s) { if (s.frames.size || s.uid !== null) { s.uid = null; s.frames = new Set(); s.version++; } }
   const say = (host, key, fallback) => {
-    try { const t = host.SM && host.SM.t; const v = typeof t === 'function' ? t(key) : null; if (typeof host.showToast === 'function') host.showToast(typeof v === 'string' && v && v !== key ? v : fallback); } catch (_) { /* a notice must not break the edit */ }
+    try {
+      const t = host.SM && host.SM.t, ask = (k) => { const v = typeof t === 'function' ? t(k) : null; return typeof v === 'string' && v && v !== k ? v : null; };
+      if (typeof host.showToast === 'function') host.showToast(ask(key) || ask(fallback) || fallback);
+    } catch (_) { /* a notice must not break the edit */ }
   };
   /* The lanes: one track per layer of `info` whose placement lists remap keys, items {frame, selected, v, color?, hold?}. */
   function lanes(host, info) {
