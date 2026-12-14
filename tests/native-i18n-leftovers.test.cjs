@@ -138,3 +138,24 @@ test('the Select frames button follows a language switch (strip reused, and whil
     SM.setLanguage('es');
   });
 });
+
+// ---- "(not saved)" is read on render: project.js has no hook and the only live reader (the burger menu) calls getCurrentLabel on each open
+test('the "(not saved)" label is re-read on every menu open, so a language switch needs no hook', () => {
+  assert.ok(!/afterI18n/.test(read(SRC, 'project.js')) && !/watchLanguage/.test(read(AD, 'project-native-save.js')));
+  const open = read(SRC, 'timeline.js').match(/label:\(window\.SMProject&&window\.SMProject\.getCurrentLabel\)\?window\.SMProject\.getCurrentLabel\(\)/);
+  assert.ok(open, 'menu row calls the getter at open time');
+});
+
+// ---- the native Save As dialog title goes through SM.t
+test('the native Save Project As dialog title follows the language and falls back to English', () => {
+  const src = read(AD, 'project-native-save.js');
+  assert.ok(!/title:'Save Project As'/.test(src), 'no raw English title');
+  const fn = src.match(/function saveTitle\(root\)\{[^\n]*\}/)[0];
+  const title = (root) => vm.runInNewContext(`${fn};saveTitle(root)`, { root });
+  assert.equal(title({ SM: page('en') }), 'Save Project As');
+  assert.equal(title({ SM: page('fr') }), 'Enregistrer le projet sous');
+  assert.equal(title({ SM: page('ja') }), 'プロジェクトを別名で保存');
+  assert.equal(title({ SM: page('es') }), 'Guardar proyecto como');
+  assert.equal(title({}), 'Save Project As');
+  assert.equal(title({ SM: { t() { throw new Error('x'); } } }), 'Save Project As');
+});
