@@ -136,8 +136,7 @@ fn the_catalog_declares_each_operation_once_under_five_owner_descriptors() {
         | "layer.color.set"
         | "layer.kind.create"
         | "layer.folder.reparent"
-        | "layer.range.arrange"
-        | "layer.marker.add" => "native.object.layer-parent",
+        | "layer.range.arrange" => "native.object.layer-parent",
         _ => "native.object.rig",
     };
     for &suffix in OPERATIONS.iter().chain(&LABS).chain(&TWEEN).chain(&PRESET) {

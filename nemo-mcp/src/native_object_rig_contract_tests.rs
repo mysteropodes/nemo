@@ -32,7 +32,7 @@ pub(super) const TWEEN: [&str; 4] = [
 ];
 
 /// G39 (#2376): the Motion preset apply shares the table; its own shapes are pinned in the preset tests.
-pub(super) const PRESET: [&str; 12] = [
+pub(super) const PRESET: [&str; 11] = [
     "property.preset.apply", "property.keys.paste", "property.batch",
     "layer.compositing.edit",
     "layer.parent.set",
@@ -42,7 +42,6 @@ pub(super) const PRESET: [&str; 12] = [
     "layer.kind.create",
     "layer.folder.reparent",
     "layer.range.arrange",
-    "layer.marker.add",
 ];
 
 pub(super) fn corpus() -> Value {

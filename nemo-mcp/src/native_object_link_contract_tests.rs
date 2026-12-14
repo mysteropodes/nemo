@@ -202,4 +202,17 @@ fn the_layer_marker_add_is_a_closed_shape() {
     let mut unframed = mark();
     unframed.as_object_mut().unwrap().remove("frame");
     assert!(!ok(unframed));
+    // Its receipt is the compact command result (an existing marker is an unchanged no-op) under the layer-parent family.
+    let operation = format!("{P}layer.marker.add");
+    assert!(super::admitted(&operation));
+    assert!(super::result(&operation, &json!({"applied":true,"historyEntriesAdded":1})));
+    assert!(super::result(&operation, &json!({"applied":false,"historyEntriesAdded":0})));
+    assert!(!super::result(&operation, &json!({"applied":true,"historyEntriesAdded":0})));
+    assert!(!super::result(&operation, &json!({"applied":true,"historyEntriesAdded":1,"layerUid":"x"})));
+    let descriptor = crate::capabilities::native_catalog()
+        .capability_for_operation(&operation)
+        .expect("declared");
+    assert_eq!(descriptor["id"], "native.object.layer-parent");
+    assert_eq!(descriptor["authority"]["fallback"], "none");
+    assert_eq!(descriptor["resourceBoundary"]["maxRequestBytes"], 4096);
 }
