@@ -15,6 +15,8 @@
   var TOO_LONG = 'Native Lottie export is limited to {n} frames per file; shorten the work area.';
   var TOO_LARGE = 'The Lottie file would exceed {n} MB; shorten the work area or simplify the drawing.';
   var MAX_MEGABYTES = 64;
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-labels.js); English without a table or row.
+  var FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved.';
   function localized(root, key, fallback, n) {
     var text = fallback;
     try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t(key); if (typeof t === 'string' && t && t !== key) text = t; } catch (_) { /* English */ }
@@ -53,6 +55,10 @@
       } catch (error) {
         // The job refused an over-budget file and removed its staging: nothing was published.
         if (error && error.code === 'lottie_too_large') return refusal(localized(root, 'exportLottieTooLarge', TOO_LARGE, MAX_MEGABYTES));
+        // The job stopped before writing anything: a clear refusal, with the engine's own words kept as the detail.
+        if (error && error.code === 'lottie_frame_failed') {
+          return Object.assign(refusal(localized(root, FRAME_FAILED, FRAME_FAILED)), { detail: error.message });
+        }
         throw error;
       }
       // Reachable: the request adapter answers cancelled when the signal aborts while the job waits in the owner queue.

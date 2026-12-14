@@ -330,3 +330,62 @@ fn a_v1_closed_solid_fill_plans_as_its_fill_only_vector_record() {
     assert_eq!(legacy[0].len(), 2);
     assert_eq!(legacy, planned(false));
 }
+
+#[test]
+fn a_path_with_several_subpaths_plans_one_lane_per_subpath() {
+    // The baseline never refuses a stroke; a drawn path of two subpaths is two filled lanes, the second `#path1`.
+    use super::shapes::{filled, geometry, per_subpath};
+    let ring = kurbo::BezPath::from_svg("M0 0 L30 0 L30 30 Z M10 10 L20 10 L20 20 Z M5 5").unwrap();
+    let parts = geometry(&ring).unwrap();
+    assert_eq!(parts.len(), 3, "a lone move-to is a one-anchor subpath");
+    let lanes = per_subpath("s", parts, |id, part| filled(&id, part, [1.0, 0.0, 0.0, 1.0], 1.0));
+    let ids = lanes.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids, ["s", "s#path1", "s#path2"]);
+    assert_eq!(lanes[1].v, [[10.0, 10.0], [20.0, 10.0], [20.0, 20.0]]);
+    assert!(lanes[1].closed && !lanes[2].closed);
+    assert!(geometry(&kurbo::BezPath::new()).unwrap().is_empty(), "an empty path places nothing");
+}
+
+#[test]
+fn a_record_of_another_family_plans_nothing_instead_of_refusing() {
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let history = history_of(&oracle["cases"][0]);
+    let painted = plan(&history.acquire_snapshot(history.content_revision()).unwrap(), 0);
+    let mut record = painted.packet().source_objects()[0].clone();
+    // The exporter's own record reading, at the scope it is written in.
+    use super::shapes::*;
+    use super::*;
+    let path = BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap();
+    type Planned = Result<Vec<Stroke>, RiveExportError>;
+    let planned = |record: &crate::object_document::ObjectRecord| -> Planned { stroke_of!(record, &path, 0) };
+    assert_eq!(planned(&record).unwrap().len(), 1);
+    record.family = "some-later-family".into();
+    assert!(planned(&record).unwrap().is_empty());
+}
+
+#[test]
+#[cfg(feature = "font_asset_admission")]
+fn text_on_a_fully_transparent_layer_plans_at_its_glyph_opacity() {
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let mut with_text = oracle["cases"][0]["document"].clone();
+    with_text["items"] = serde_json::json!({"text":[{"target":{"contextId":"scene-root","layerUid":"L0",
+        "strokeId":"words","frameScope":{"kind":"authored","frame":0}},"block":{"text":"Hi",
+        "font":{"kind":"bundled","fontKey":"Roboto-Regular"},"size":48,"color":"#336699","align":"left",
+        "anchorTopLeft":{"x":10,"y":20}}}]});
+    let scope = &mut with_text["compositionOrder"]["contexts"][0]["scopes"][0]["elements"];
+    let next = scope.as_array().unwrap().iter().filter(|e| e["layerUid"] == "L0").count();
+    scope.as_array_mut().unwrap().push(serde_json::json!(
+        {"layerUid":"L0","strokeId":"words","naturalPosition":next,"order":{}}));
+    let mut hidden = with_text.clone();
+    hidden["propertyHolders"] = serde_json::json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
+        "properties":[{"property":"opacity","static":[0]}]}]);
+    let planned = |doc: &Value| {
+        let project = decode_storage_project(&serde_json::to_vec(doc).unwrap()).unwrap();
+        let history = NativeObjectHistory::new("rive", project).unwrap();
+        let painted = plan(&history.acquire_snapshot(history.content_revision()).unwrap(), 0);
+        super::strokes_by_layer(&painted, painted.packet().source_layers().len()).unwrap()
+    };
+    let shown = planned(&with_text);
+    assert!(shown[0].len() > 2, "the stroke and the glyphs");
+    assert_eq!(planned(&hidden), shown);
+}

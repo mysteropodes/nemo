@@ -24,6 +24,10 @@
 //! Dropped as the baseline drops them: zero-opacity strokes without a texture. Refused, until later increments admit
 //! them with oracle rows: rasters and bitmap brush (the baseline throws on them); a v1 closed solid fill is a fill-only path. A layer's
 //! own opacity is not written (the baseline reads none); video frames write nothing (they are never stroke dicts).
+//! Nothing else refuses a frame (#2357 parity): a drawn path with several subpaths is one lane per subpath, a combined
+//! group's island styled with a stroke or gradient is the dict `applyCombinesToStrokes` makes, text on a transparent
+//! layer writes at its glyph opacity, and a record the baseline could not store (another family) is skipped.
+use crate::export_job::native_vector_export::native_vector_export_lottie::text_layer_factor;
 use crate::object_render_scene::{ordered_entries, ObjectPaintPlan, PaintEntry};
 use kurbo::BezPath;
 use serde_json::{Number, Value};
@@ -36,8 +40,8 @@ pub(crate) mod frames;
 #[path = "native_vector_export_rive_shapes.rs"]
 pub(crate) mod shapes;
 use shapes::{
-    apply_wobble, cubic_vertices, filled, float, geometry, hash_seed, paints, point_command, rgba,
-    straight, translation, wobble_params,
+    apply_wobble, combine_result, cubic_vertices, filled, float, geometry, hash_seed, paints, per_subpath,
+    point_command, rgba, straight, translation, wobble_params,
 };
 pub(crate) use shapes::{color_hex, num};
 
@@ -62,10 +66,6 @@ pub(crate) enum RiveExportError {
     MixedSnapshot,
     Unsupported {
         source_object_index: usize,
-        reason: &'static str,
-    },
-    UnsupportedLayer {
-        source_layer_index: usize,
         reason: &'static str,
     },
     NonFinite,
@@ -113,28 +113,23 @@ fn same(a: &Stroke, b: &Stroke) -> bool {
         && a.opacity == b.opacity
 }
 
-/// One drawn stroke dict, or `None` when the baseline filter drops it. A macro, not a function: the
-/// record type belongs to the evaluation layer, which this export layer may read but not name.
+/// One drawn stroke dict, one per subpath of its drawn path, or none when the baseline filter drops it. A macro, not a
+/// function: the record type belongs to the evaluation layer, which this export layer may read but not name.
 macro_rules! stroke_of {
     ($record:expr, $path:expr, $index:expr) => {{
         let (record, path, index): (_, &BezPath, usize) = ($record, $path, $index);
-        let stroke: Result<Option<Stroke>, RiveExportError> = 'stroke: {
-            // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one.
+        let stroke: Result<Vec<Stroke>, RiveExportError> = 'stroke: {
+            // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one. One
+            // without a solid fill, or another family, is no dict the baseline stores: skipped, as the export
+            // writes what it can represent.
             if record.family == LEGACY_FAMILY {
-                let Some(p) = record.solid_fill() else {
-                    break 'stroke Err(RiveExportError::Unsupported {
-                        source_object_index: index,
-                        reason: "a legacy fill record without a solid fill has no Rive representation",
-                    });
-                };
+                let Some(p) = record.solid_fill() else { break 'stroke Ok(Vec::new()) };
                 let fill = rgba(&p.r, &p.g, &p.b, &p.a)?;
-                break 'stroke Ok(Some(filled(&record.target.stroke_id, geometry(path, index)?, fill, 1.0)));
+                let id = &record.target.stroke_id;
+                break 'stroke Ok(per_subpath(id, geometry(path)?, |id, part| filled(&id, part, fill, 1.0)));
             }
             if record.family != VECTOR_FAMILY {
-                break 'stroke Err(RiveExportError::Unsupported {
-                    source_object_index: index,
-                    reason: "this record family has no admitted Rive representation",
-                });
+                break 'stroke Ok(Vec::new());
             }
             let texture = record
                 .vector_ext
@@ -155,7 +150,7 @@ macro_rules! stroke_of {
             // `sd.opacity !== 0 || sd.brushTexturePreset`: a camouflaged brush-texture anchor stays.
             let opacity = float(&body.opacity)?;
             if opacity == 0.0 && preset.is_none() {
-                break 'stroke Ok(None);
+                break 'stroke Ok(Vec::new());
             }
             let stroke = match body.stroke.value().and_then(|paint| paint.as_ref()) {
                 Some(p) => Some(rgba(&p.r, &p.g, &p.b, &p.a)?),
@@ -165,19 +160,19 @@ macro_rules! stroke_of {
                 Some(p) => Some(rgba(&p.r, &p.g, &p.b, &p.a)?),
                 None => None,
             };
-            let (v, i, o, closed) = geometry(path, index)?;
-            Ok(Some(Stroke {
-                id: record.target.stroke_id.clone(),
+            let width = float(&body.stroke_width)?;
+            Ok(per_subpath(&record.target.stroke_id, geometry(path)?, |id, (v, i, o, closed)| Stroke {
+                id,
                 v,
                 i,
                 o,
                 closed,
                 fill,
                 stroke,
-                width: float(&body.stroke_width)?,
+                width,
                 real: body.has_real_stroke,
                 opacity,
-                texture: preset,
+                texture: preset.clone(),
                 pre_texture_opacity,
             }))
         };
@@ -208,22 +203,8 @@ fn strokes_by_layer(
             }
             // The baseline's vector text: each painted contour a filled glyph path on its own lane.
             PaintEntry::Text(text) => {
-                let host = plan.packet().layer_opacity(text.layer_index).map_err(|_| {
-                    RiveExportError::UnsupportedLayer {
-                        source_layer_index: text.layer_index,
-                        reason: "text host opacity is unavailable",
-                    }
-                })?;
-                let strokes = shapes::text_strokes(text)?;
-                // A scene block's glyph opacity carries its layer's factor, which the dict never has.
-                if host == 0.0 && text.item.painted().next().is_some() {
-                    return Err(RiveExportError::UnsupportedLayer {
-                        source_layer_index: text.layer_index,
-                        reason: "text on a fully transparent layer has no recoverable glyph opacity",
-                    });
-                }
-                for mut stroke in strokes {
-                    stroke.opacity /= host;
+                let host = text_layer_factor(plan, text);
+                for stroke in shapes::text_strokes(text, host)? {
                     push(&mut out, text.layer_index, stroke)?;
                 }
                 continue;
@@ -231,14 +212,14 @@ fn strokes_by_layer(
             // The `symbolId` branch's dicts: inner strokes under camera then symMatrix, inner order.
             PaintEntry::Component(component) => {
                 let host = component.host_layer_index;
-                if let Some(stroke) = stroke_of!(&component.record, &component.path, host)? {
+                for stroke in stroke_of!(&component.record, &component.path, host)? {
                     push(&mut out, host, stroke)?;
                 }
                 continue;
             }
             // `applyLayerDuplicator`'s dicts: clone-outer/source-inner, each keeping its source's stroke id.
             PaintEntry::Duplicator(copy) => {
-                if let Some(stroke) = stroke_of!(&copy.record, &copy.path, copy.source_index)? {
+                for stroke in stroke_of!(&copy.record, &copy.path, copy.source_index)? {
                     push(&mut out, copy.layer_index, stroke)?;
                 }
                 continue;
@@ -247,14 +228,24 @@ fn strokes_by_layer(
             // A combined group's result island is a filled shape; a brush dab stays out (its anchor is written).
             PaintEntry::Dab(dab) => {
                 let Some(tag) = &dab.combine else { continue };
+                if dab.opacity == 0.0 {
+                    continue;
+                }
+                let id = format!("{}#combine{}", tag.stroke_id, tag.island);
+                let parts = geometry(&dab.path)?;
+                // Styled with a stroke or a gradient: the dict `applyCombinesToStrokes` writes from its style source's.
                 let Some(fill) = dab.svg_rgba else {
-                    let reason = "a combined group result styled with a stroke or gradient has no admitted Rive representation";
-                    return refuse(dab.source_index, reason);
+                    let Some(record) = plan.packet().source_objects().get(dab.source_index) else { continue };
+                    let sources = stroke_of!(record, &dab.path, dab.source_index)?;
+                    let Some(source) = sources.into_iter().next() else { continue };
+                    let combined = |id: String, part| combine_result(source.clone(), id, part, dab.opacity);
+                    for stroke in per_subpath(&id, parts, combined) {
+                        push(&mut out, dab.layer_index, stroke)?;
+                    }
+                    continue;
                 };
-                if dab.opacity != 0.0 {
-                    let id = format!("{}#combine{}", tag.stroke_id, tag.island);
-                    let shape = geometry(&dab.path, dab.source_index)?;
-                    push(&mut out, dab.layer_index, filled(&id, shape, fill, dab.opacity))?;
+                for stroke in per_subpath(&id, parts, |id, part| filled(&id, part, fill, dab.opacity)) {
+                    push(&mut out, dab.layer_index, stroke)?;
                 }
                 continue;
             }
@@ -270,7 +261,7 @@ fn strokes_by_layer(
         };
         let source = command.source();
         let layer = source.source_layer_index();
-        if let Some(stroke) = stroke_of!(source.record(), command.path(), source.source_object_index())? {
+        for stroke in stroke_of!(source.record(), command.path(), source.source_object_index())? {
             push(&mut out, layer, stroke)?;
         }
     }
