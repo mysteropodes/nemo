@@ -105,3 +105,56 @@ fn text_sharing_a_3d_layer_with_a_vector_and_an_image_projects_around_the_union(
         }
     }
 }
+
+/// #2357: the A behind an animator that halves every glyph (opacity 50 at amount 100), moved by its layer Motion, at
+/// `opacity` percent: the glyphs pass the animator, the chain and, under the 3D switch, the projection.
+fn faded(three_d: bool, opacity: f64) -> Value {
+    let mut doc = text_only(three_d, 0.0, 0.0);
+    doc["layers"][0]["textAnimators"] = json!([{"id":"fade","selector":{},"props":{"opacity":50},
+        "properties":[{"property":"amount","static":[100]}]}]);
+    let properties = doc["propertyHolders"][0]["properties"].as_array_mut().unwrap();
+    properties[0] = json!({"property":"opacity","static":[opacity]});
+    properties.push(json!({"property":"position","static":[7,9]}));
+    doc
+}
+/// What the vector exporters write for the glyphs: every Lottie `fl` opacity, and every Rive shape's paints.
+fn written(doc: &Value) -> (Vec<f64>, Value) {
+    use crate::export_job::native_vector_export::native_vector_export_lottie::{build_lottie, LottieSpec};
+    use crate::export_job::native_vector_export::native_vector_export_rive::{plan_rive, RiveSpec};
+    let p = motion_plan(&owner(doc));
+    let (start, end, fps, width, height, background) = (0, 0, 24.into(), 320, 180, "#ffffff".to_string());
+    let lottie = LottieSpec { start, end, fps, width, height, background, include_shadow_guides: false };
+    let built = build_lottie(std::slice::from_ref(&p), &lottie).unwrap();
+    let items = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let fills = items(&built["layers"])
+        .iter()
+        .flat_map(|layer| items(&layer["shapes"]))
+        .flat_map(|group| items(&group["it"]))
+        .filter(|item| item["ty"] == "fl")
+        .map(|item| item["o"]["k"].as_f64().unwrap())
+        .collect();
+    let rive = RiveSpec {
+        start, end, fps: 24.into(), width, height, background: "#ffffff".into(), artboard_name: "A".into(),
+    };
+    let planned = plan_rive(std::slice::from_ref(&p), &rive).unwrap();
+    (fills, json!(planned.shapes.iter().map(|s| s.paints.clone()).collect::<Vec<_>>()))
+}
+
+#[test]
+fn an_animated_moved_text_writes_its_animator_opacity_on_a_transparent_layer() {
+    // The chain re-places every contour after the animator: its factor survives and, at layer opacity 0 (nothing
+    // to divide out), is what the glyph dicts hold, as at 40 and 100.
+    let full = written(&faded(false, 100.0));
+    assert_eq!(full.0, [50.0; 3], "the animator's half, in Lottie percent");
+    assert_eq!(written(&faded(false, 0.0)), full);
+    assert_eq!(written(&faded(false, 40.0)), full);
+}
+
+#[test]
+fn a_3d_text_layer_writes_its_animator_opacity_whatever_its_2d_opacity() {
+    // The projection re-places every contour again, and a 3D layer ignores its 2D opacity: never divided out.
+    let full = written(&faded(true, 100.0));
+    assert_eq!(full, written(&faded(false, 100.0)), "the same glyph dicts as the 2D layer");
+    assert_eq!(written(&faded(true, 0.0)), full);
+    assert_eq!(written(&faded(true, 40.0)), full);
+}

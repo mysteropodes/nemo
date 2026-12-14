@@ -299,6 +299,8 @@ pub fn plan_object_rive(
     let mut read = u64::from(first - start);
     let mut witness = first_witness;
     for frame in first..=through {
+        // A frame whose content the plan refuses carries the same stable reason as a refused range.
+        let mut refused = false;
         match invoke(|| Ok(cancelled())) {
             Ok(false) => {}
             Ok(true) => {
@@ -318,7 +320,10 @@ pub fn plan_object_rive(
                 .as_mut()
                 .ok_or("Rive frames already consumed")?
                 .push(live.prepared().composition().plan())
-                .map_err(|error| format!("Rive plan refused: {error:?}"))?;
+                .map_err(|error| {
+                    refused = true;
+                    format!("Rive plan refused: {error:?}")
+                })?;
             read += 1;
             if frame < end {
                 run.scheduler
@@ -329,7 +334,7 @@ pub fn plan_object_rive(
             Ok::<(), String>(())
         })();
         if let Err(error) = step {
-            return run.end(failed, "frame_failed", error, None).into();
+            return run.end(failed, "frame_failed", error, refused.then_some(PLAN_REFUSED)).into();
         }
         // The last tenth is the editor conversation.
         run.receipt.progress = 0.9 * read as f64 / count as f64;

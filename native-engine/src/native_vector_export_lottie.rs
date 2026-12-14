@@ -22,6 +22,11 @@
 //! the dabs the baseline stores for it: each a fill-only shape at the dab opacity, its colour through
 //! the hex Paper stores (`toCSS(true)`) and its outline through the three-decimal rounding `serP`
 //! stores (`_r3`), right after the anchor's own slot.
+//!
+//! Like `lottieBuild`, the writer never refuses a frame over its content (#2357 parity): a drawn path with several
+//! subpaths writes one `sh` per subpath, a dab no closed contour admits writes its drawn segments, a combined group's
+//! island styled with a stroke or gradient writes the dict `applyCombinesToStrokes` makes, text on a transparent layer
+//! writes at its glyph opacity, and a record the baseline could not store (another family) is skipped.
 use crate::object_render_scene::object_scene_producer_text::fill_rgba;
 use crate::object_render_scene::{ordered_entries, ObjectPaintPlan, PaintEntry};
 use kurbo::BezPath;
@@ -55,10 +60,6 @@ pub(crate) enum LottieExportError {
         source_object_index: usize,
         reason: &'static str,
     },
-    UnsupportedLayer {
-        source_layer_index: usize,
-        reason: &'static str,
-    },
     /// A coordinate or paint value is not a finite number.
     NonFinite,
 }
@@ -68,8 +69,9 @@ const VECTOR_FAMILY: &str = "editable-vector-path";
 const LEGACY_FAMILY: &str = "closed-solid-fill-cubic-path";
 
 /// One stroke shown on one frame: its keyed path value and its paint, as `lottiePathLayer` reads them.
-struct Shown {
-    shape: Value,
+pub(crate) struct Shown {
+    /// One path value per subpath of the drawn path (one for every stroke the baseline stores).
+    shape: Vec<Value>,
     /// `st` colour, width, line cap and line join, present exactly for `hasRealStroke`.
     stroke: Option<(Value, f64, u32, u32)>,
     /// `fl` colour, present exactly when the stroke has a fill.
@@ -78,8 +80,8 @@ struct Shown {
 }
 
 #[path = "native_vector_export_lottie_shapes.rs"]
-mod shapes;
-use shapes::{number, float, shape_value, dab_shape, rgb, blend_code, identity_ks};
+pub(crate) mod shapes;
+use shapes::{blend_code, combine_result, dab_shape, float, identity_ks, number, path_items, rgb, shape_value};
 
 
 /// `lottiePathLayer` for one slot run: the path keyed per frame, then stroke, fill and the identity transform.
@@ -90,13 +92,9 @@ fn path_layer(
     bm: u32,
 ) -> Result<Value, LottieExportError> {
     let first = run[0];
-    let keys = run
-        .iter()
-        .enumerate()
-        .map(|(k, shown)| json!({"t": start + k as u32, "s": [shown.shape.clone()], "i": {"x":[1],"y":[1]}, "o": {"x":[0],"y":[0]}}))
-        .collect::<Vec<_>>();
     let opacity = number(first.opacity * 100.0)?;
-    let mut items = vec![json!({"ty":"sh","ks":{"a":1,"k":keys}})];
+    let shapes = run.iter().map(|shown| &shown.shape).collect::<Vec<_>>();
+    let mut items = path_items(&shapes, start);
     if let Some((colour, width, cap, join)) = &first.stroke {
         // `first.strokeWidth || 2`.
         let width = if *width == 0.0 {
@@ -123,25 +121,20 @@ macro_rules! shown_of {
         let (record, path, index, camera): (_, &BezPath, usize, _) = ($record, $path, $index, $camera);
         let shown: Result<Option<Shown>, LottieExportError> = 'shown: {
                 // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one.
+                // One the codec would not admit (no solid fill) has no paint to write and is skipped, as is
+                // any other record family: the baseline stores no such dict, and the export writes what it
+                // can represent.
                 if record.family == LEGACY_FAMILY {
-                    let Some(p) = record.solid_fill() else {
-                        break 'shown Err(LottieExportError::Unsupported {
-                            source_object_index: index,
-                            reason: "a legacy fill record without a solid fill has no Lottie representation",
-                        });
-                    };
+                    let Some(p) = record.solid_fill() else { break 'shown Ok(None) };
                     break 'shown Ok(Some(Shown {
-                        shape: shape_value(path, camera, index)?,
+                        shape: shape_value(path, camera)?,
                         stroke: None,
                         fill: Some(rgb(&p.r, &p.g, &p.b)?),
                         opacity: 1.0,
                     }));
                 }
                 if record.family != VECTOR_FAMILY {
-                    break 'shown Err(LottieExportError::Unsupported {
-                        source_object_index: index,
-                        reason: "this record family has no admitted Lottie representation",
-                    });
+                    break 'shown Ok(None);
                 }
                 // `state.exportIncludeShadowGuides || sd.channelTag !== 'shadow'`.
                 let shadow = record
@@ -186,7 +179,7 @@ macro_rules! shown_of {
                     None => None,
                 };
                 Ok(Some(Shown {
-                    shape: shape_value(path, camera, index)?,
+                    shape: shape_value(path, camera)?,
                     stroke,
                     fill,
                     opacity,
@@ -196,15 +189,6 @@ macro_rules! shown_of {
     }};
 }
 
-fn host_opacity(plan: &ObjectPaintPlan, host: usize) -> Result<f64, LottieExportError> {
-    plan.packet()
-        .layer_opacity(host)
-        .map_err(|_| LottieExportError::UnsupportedLayer {
-            source_layer_index: host,
-            reason: "the host layer opacity is unavailable",
-        })
-}
-
 /// A layer's own opacity is never written: `lottieBuild` gives every layer `ks.o` 100 and each shape the
 /// stroke dict's own opacity, which no layer factor reaches.
 fn push(out: &mut [Vec<Shown>], layer: usize, shown: Shown) -> Result<(), LottieExportError> {
@@ -212,6 +196,19 @@ fn push(out: &mut [Vec<Shown>], layer: usize, shown: Shown) -> Result<(), Lottie
         .ok_or(LottieExportError::InvalidRange)?
         .push(shown);
     Ok(())
+}
+
+/// The layer factor a text block's scene opacity carries (the join's `item_opacity`): its layer's opacity, or
+/// one for a 3D layer's own block, which ignores its 2D Motion opacity. `None` when it cannot be read.
+pub(crate) fn text_layer_factor(
+    plan: &ObjectPaintPlan,
+    text: &crate::object_render_scene::text_scene::TextSource,
+) -> Option<f64> {
+    let layer = plan.packet().source_layers().get(text.layer_index)?;
+    if !text.placed && layer.three_d.value() == Some(&true) {
+        return Some(1.0);
+    }
+    plan.packet().layer_opacity(text.layer_index).ok()
 }
 
 /// Every layer's shown strokes on one frame, in paint order.
@@ -234,7 +231,6 @@ fn shown_by_layer(
             // Native text is the baseline's vector text: `buildGlyphPaths` makes each painted contour a
             // closed path filled with the block colour, no stroke, at its own opacity, in painted order.
             PaintEntry::Text(text) => {
-                let host = host_opacity(plan, text.layer_index)?;
                 let [r, g, b, _] = fill_rgba(text.item.color(), 1.0).map_err(|_| {
                     LottieExportError::Unsupported {
                         source_object_index: text.source_index,
@@ -242,23 +238,19 @@ fn shown_by_layer(
                     }
                 })?;
                 let channel = |c: u8| number(f64::from(c) / 255.0);
-                // A scene block's glyph opacity carries its layer's factor, which the dict never has.
-                if host == 0.0 && text.item.painted().next().is_some() {
-                    return Err(LottieExportError::UnsupportedLayer {
-                        source_layer_index: text.layer_index,
-                        reason: "text on a fully transparent layer has no recoverable glyph opacity",
-                    });
-                }
+                let host = text_layer_factor(plan, text);
                 for (contour, _) in text.item.painted() {
                     // `sd.opacity !== 0`; a placed or animated glyph carries its own factor.
-                    if contour.opacity == 0.0 {
+                    let opacity =
+                        shapes::glyph_opacity(contour.opacity, contour.stage_opacity, host);
+                    if opacity == 0.0 {
                         continue;
                     }
                     let shown = Shown {
-                        shape: shape_value(contour.contour.path(), camera, text.source_index)?,
+                        shape: shape_value(contour.contour.path(), camera)?,
                         stroke: None,
                         fill: Some(Value::Array(vec![channel(r)?, channel(g)?, channel(b)?, json!(1)])),
-                        opacity: contour.opacity / host,
+                        opacity,
                     };
                     push(&mut out, text.layer_index, shown)?;
                 }
@@ -285,22 +277,25 @@ fn shown_by_layer(
                 if dab.opacity == 0.0 {
                     continue;
                 }
-                let Some([r, g, b, _]) = dab.svg_rgba else {
-                    return Err(if dab.combine.is_some() {
-                        LottieExportError::Unsupported {
-                            source_object_index: dab.source_index,
-                            reason: "a combined group result styled with a stroke or gradient has no admitted Lottie representation",
-                        }
-                    } else {
-                        LottieExportError::NonFinite
-                    });
-                };
                 let hex = |c: f64| number((c.clamp(0.0, 1.0) * 255.0).round() / 255.0);
-                let shown = Shown {
-                    shape: dab_shape(dab.svg_contour.as_ref(), dab.closed, dab.source_index, camera)?,
-                    stroke: None,
-                    fill: Some(Value::Array(vec![hex(r)?, hex(g)?, hex(b)?, json!(1)])),
-                    opacity: dab.opacity,
+                let shown = match (dab.svg_rgba, &dab.combine) {
+                    // A combined island styled with a stroke or a gradient is the dict `applyCombinesToStrokes` writes
+                    // from its style source's dict (the stored fill colour, a gradient's included).
+                    (None, Some(_)) => {
+                        let record = plan.packet().source_objects().get(dab.source_index);
+                        let Some(record) = record else { continue };
+                        let source = shown_of!(record, &dab.path, dab.source_index, camera, true)?;
+                        let Some(source) = source else { continue };
+                        combine_result(source, shape_value(&dab.path, camera)?, dab.opacity)
+                    }
+                    // A brush-texture dab always carries the finite solid colour it was stamped with.
+                    (None, None) => return Err(LottieExportError::NonFinite),
+                    (Some([r, g, b, _]), _) => Shown {
+                        shape: dab_shape(dab.svg_contour.as_ref(), &dab.path, dab.closed, camera)?,
+                        stroke: None,
+                        fill: Some(Value::Array(vec![hex(r)?, hex(g)?, hex(b)?, json!(1)])),
+                        opacity: dab.opacity,
+                    },
                 };
                 out.get_mut(dab.layer_index)
                     .ok_or(LottieExportError::InvalidRange)?

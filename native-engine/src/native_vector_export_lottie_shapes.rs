@@ -1,7 +1,7 @@
 //! Path values, keyed properties and paint helpers of the native Lottie writer (#2357): `lottieShapeValue`,
 //! `lottieCamPoint`/`lottieCamVector`, `lottieHexToRGBA`, `lottieBmCode` and the dab outline
 //! (`src/js/export.js` @1065e9d8).
-use crate::export_job::native_vector_export::native_vector_export_lottie::LottieExportError;
+use crate::export_job::native_vector_export::native_vector_export_lottie::{LottieExportError, Shown};
 use crate::render_geometry::ClosedCubicPath;
 use kurbo::{BezPath, PathEl, Point};
 use serde_json::{json, Number, Value};
@@ -21,90 +21,92 @@ pub(crate) fn float(value: &Number) -> Result<f64, LottieExportError> {
         .ok_or(LottieExportError::NonFinite)
 }
 
-/// `lottieShapeValue`: `i`, `o`, `v` and `c` from the drawn path (one subpath of cubic segments, as
-/// `build_path` writes it; a closed path's closing curve ends on its first point), through the
-/// frame's camera matrix `[a, b, c, d, e, f]` when one is stored (`lottieCamPoint`/`lottieCamVector`).
-pub(crate) fn shape_value(
-    path: &BezPath,
-    camera: Option<[f64; 6]>,
-    source_object_index: usize,
-) -> Result<Value, LottieExportError> {
-    let unsupported = |reason| LottieExportError::Unsupported {
-        source_object_index,
-        reason,
-    };
-    let (mut v, mut i, mut o): (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>) =
-        (vec![], vec![], vec![]);
-    let mut closed = false;
-    let rel = |c: Point, p: [f64; 2]| [c.x - p[0], c.y - p[1]];
+/// One subpath as the baseline stores a stroke: anchors, relative handles in and out, and closure.
+pub(crate) type Subpath = (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>, bool);
+
+/// The drawn path as stored subpaths (`build_path` writes one cubic subpath; a closed one's closing curve ends on its
+/// first point, so that anchor is folded back). Every subpath is kept, as many as the path holds, and a straight or
+/// quadratic piece becomes its exact cubic: the baseline keys whatever segments a stroke has and never refuses one.
+pub(crate) fn subpaths(path: &BezPath) -> Vec<Subpath> {
+    let mut out: Vec<Subpath> = Vec::new();
+    let start = |out: &mut Vec<Subpath>, p: Point| out.push((vec![[p.x, p.y]], vec![[0.0; 2]], vec![[0.0; 2]], false));
+    let mut open = false;
     for element in path.elements() {
-        if closed {
-            return Err(unsupported(
-                "a drawn path with several subpaths has no single Lottie shape",
-            ));
-        }
         match *element {
-            PathEl::MoveTo(p) if v.is_empty() => {
-                v.push([p.x, p.y]);
-                i.push([0.0, 0.0]);
-                o.push([0.0, 0.0]);
-            }
-            PathEl::LineTo(p) if !v.is_empty() => {
-                v.push([p.x, p.y]);
-                i.push([0.0, 0.0]);
-                o.push([0.0, 0.0]);
-            }
-            PathEl::CurveTo(c1, c2, p) if !v.is_empty() => {
-                let last = v.len() - 1;
-                o[last] = rel(c1, v[last]);
-                let to = [p.x, p.y];
-                v.push(to);
-                i.push(rel(c2, to));
-                o.push([0.0, 0.0]);
-            }
-            PathEl::ClosePath if v.len() > 1 => {
-                // The closing curve's end repeats the first anchor: its handle-in belongs to anchor 0.
-                let first = v[0];
-                let last = v.len() - 1;
-                if v[last] == first {
-                    v.pop();
-                    o.pop();
-                    i[0] = i.pop().unwrap_or([0.0, 0.0]);
+            PathEl::MoveTo(p) => start(&mut out, p),
+            // A piece with no current subpath starts one at its own end.
+            PathEl::LineTo(p) | PathEl::QuadTo(_, p) | PathEl::CurveTo(_, _, p) if !open => start(&mut out, p),
+            PathEl::ClosePath => {
+                if let Some((v, i, o, closed)) = out.last_mut().filter(|_| open) {
+                    // The closing curve's end repeats the first anchor: its handle-in belongs to anchor 0.
+                    if v.len() > 1 && v[v.len() - 1] == v[0] {
+                        v.pop();
+                        o.pop();
+                        i[0] = i.pop().unwrap_or([0.0, 0.0]);
+                    }
+                    *closed = true;
                 }
-                closed = true;
+                open = false;
+                continue;
             }
-            _ => return Err(unsupported("the drawn path is not one cubic subpath")),
+            piece => {
+                let Some((v, i, o, _)) = out.last_mut() else { continue };
+                let last = v.len() - 1;
+                let from = Point::new(v[last][0], v[last][1]);
+                let (c1, c2, p) = match piece {
+                    PathEl::QuadTo(q, p) => (from + (q - from) * (2.0 / 3.0), p + (q - p) * (2.0 / 3.0), p),
+                    PathEl::CurveTo(c1, c2, p) => (c1, c2, p),
+                    PathEl::LineTo(p) => (from, p, p),
+                    _ => continue,
+                };
+                o[last] = [c1.x - from.x, c1.y - from.y];
+                v.push([p.x, p.y]);
+                i.push([c2.x - p.x, c2.y - p.y]);
+                o.push([0.0, 0.0]);
+                continue;
+            }
         }
+        open = true;
     }
-    if v.len() < 2 {
-        return Err(unsupported("the drawn path has fewer than two anchors"));
-    }
-    keyed(v, i, o, closed, camera)
+    out
+}
+
+/// `lottieShapeValue` for every subpath of the drawn path, through the frame's camera matrix `[a, b, c, d, e, f]` when
+/// one is stored (`lottieCamPoint`/`lottieCamVector`). A one-subpath stroke is one value, as before.
+pub(crate) fn shape_value(path: &BezPath, camera: Option<[f64; 6]>) -> Result<Vec<Value>, LottieExportError> {
+    subpaths(path)
+        .into_iter()
+        .map(|(v, i, o, closed)| keyed(v, i, o, closed, camera))
+        .collect()
 }
 /// `_r3` (app.js): the baseline stores outline coordinates rounded to three decimals, halves toward +∞.
 pub(crate) fn r3(value: f64) -> f64 {
     (value * 1000.0 + 0.5).floor() / 1000.0
 }
-/// A produced dab as the baseline stores it (`serP`): its own anchors and relative handles through `_r3`.
+/// A produced dab as the baseline stores it (`serP`): its own anchors and relative handles through `_r3`. A dab no
+/// single closed contour admits (too few or too many anchors) is still the stored dict: its drawn segments, rounded.
 pub(crate) fn dab_shape(
     contour: Option<&ClosedCubicPath>,
+    path: &BezPath,
     closed: bool,
-    source_object_index: usize,
     camera: Option<[f64; 6]>,
-) -> Result<Value, LottieExportError> {
-    let contour = contour.ok_or(LottieExportError::Unsupported {
-        source_object_index,
-        reason: "a brush-texture dab has no single outline",
-    })?;
+) -> Result<Vec<Value>, LottieExportError> {
     let rounded = |p: [f64; 2]| [r3(p[0]), r3(p[1])];
+    let Some(contour) = contour else {
+        let round = |list: Vec<[f64; 2]>| list.into_iter().map(rounded).collect::<Vec<_>>();
+        return subpaths(path)
+            .into_iter()
+            .map(|(v, i, o, c)| keyed(round(v), round(i), round(o), c, camera))
+            .collect();
+    };
     let segments = contour.segments();
-    keyed(
+    Ok(vec![keyed(
         segments.iter().map(|s| rounded(s.point)).collect(),
         segments.iter().map(|s| rounded(s.handle_in)).collect(),
         segments.iter().map(|s| rounded(s.handle_out)).collect(),
         closed,
         camera,
-    )
+    )?])
 }
 /// The keyed shape value through the frame's camera matrix (`lottieCamPoint`/`lottieCamVector`).
 pub(crate) fn keyed(
@@ -170,4 +172,51 @@ pub(crate) fn blend_code(mode: Option<&str>) -> u32 {
 
 pub(crate) fn identity_ks() -> Value {
     json!({"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[0,0,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}})
+}
+
+/// One `sh` per subpath of the run's strokes, each keyed on every frame of the run (`lottiePathLayer`); a frame
+/// with fewer subpaths than the run's most keys an empty path in that slot. A one-subpath run is one `sh`, as the
+/// baseline's.
+pub(crate) fn path_items(run: &[&Vec<Value>], start: u32) -> Vec<Value> {
+    let count = run.iter().map(|shapes| shapes.len()).max().unwrap_or(0).max(1);
+    let empty = json!({"i": [], "o": [], "v": [], "c": false});
+    (0..count)
+        .map(|k| {
+            let keys = run
+                .iter()
+                .enumerate()
+                .map(|(n, shapes)| json!({"t": start + n as u32, "s": [shapes.get(k).unwrap_or(&empty).clone()],
+                    "i": {"x":[1],"y":[1]}, "o": {"x":[0],"y":[0]}}))
+                .collect::<Vec<_>>();
+            json!({"ty":"sh","ks":{"a":1,"k":keys}})
+        })
+        .collect()
+}
+
+/// The dict `applyCombinesToStrokes` writes for one island, from its style source's dict: filled with the source's
+/// fill, else with its real stroke's colour; stroked only when the source has both, at the source's width and with
+/// no cap or join of its own (butt and miter, `lottiePathLayer`'s defaults), at the source's opacity.
+pub(crate) fn combine_result(source: Shown, shape: Vec<Value>, opacity: f64) -> Shown {
+    let stroke = match (&source.fill, &source.stroke) {
+        (Some(_), Some((colour, width, _, _))) => Some((colour.clone(), *width, 1, 1)),
+        _ => None,
+    };
+    let fill = source.fill.or_else(|| source.stroke.map(|(colour, ..)| colour));
+    Shown {
+        shape,
+        stroke,
+        fill,
+        opacity,
+    }
+}
+
+/// The opacity a vector-text glyph dict holds (`buildGlyphPaths`), which never carries its layer's: the scene
+/// contour's opacity with the layer factor (`text_layer_factor`) divided out. On a fully transparent (or unreadable)
+/// layer nothing can be divided, so the contour's stage factors alone are written (an inner layer factor of a placed
+/// block is not recovered).
+pub(crate) fn glyph_opacity(opacity: f64, stage_opacity: f64, host: Option<f64>) -> f64 {
+    match host.filter(|host| *host != 0.0 && host.is_finite()) {
+        Some(host) => opacity / host,
+        None => stage_opacity,
+    }
 }
