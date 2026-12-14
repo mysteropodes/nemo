@@ -1,6 +1,6 @@
 /* Edit > Undo / Redo in the desktop menu bar run the app's own undo and redo (SM.undo / SM.redo: the native history on a native
  * project, the same route as Cmd+Z on the page and the History panel), except while a text field has focus, where the field keeps
- * its own text undo. The menu items are custom (src-tauri lib.rs) because the predefined ones sent the webview's text undo even after
+ * its own text undo (text-entry fields only). The menu items are custom (src-tauri lib.rs) because the predefined ones sent the webview's text undo even after
  * the field lost focus, and the stale value then reached the document through the field's change event. */
 (function(root,factory){
   var api=factory();
@@ -14,11 +14,15 @@
     var z=typeof e.key==='string'&&e.key.toLowerCase()==='z'||e.code==='KeyZ';
     return z?(e.shiftKey?'redo':'undo'):null;
   }
-  // The same field rule as the page keydown (application/keyboard-arbiter.js), so the menu and Cmd+Z agree.
-  function inField(root,target){
-    var arbiter=root.NemoKeyboardArbiter;
-    if(arbiter&&typeof arbiter.inField==='function')return arbiter.inField(target);
-    return !!target&&(target.tagName==='INPUT'||target.tagName==='SELECT'||target.tagName==='TEXTAREA'||target.isContentEditable===true);
+  // Only a field that holds typed text has a text undo of its own. A focused slider, checkbox, colour well, select or button has
+  // none: there the menu moves the app history (the page keydown leaves those to the browser, so the menu runs once).
+  var TEXT_TYPES={'':1,text:1,number:1,search:1,email:1,url:1,tel:1,password:1};
+  function textEntry(target){
+    if(!target)return false;
+    if(target.isContentEditable===true||target.tagName==='TEXTAREA')return true;
+    if(target.tagName!=='INPUT')return false;
+    var type=typeof target.type==='string'?target.type.toLowerCase():'';
+    return TEXT_TYPES[type]===1;
   }
   function install(root){
     var lastKey=null,lastKeyAt=-Infinity;
@@ -31,7 +35,7 @@
       // A key press the page already turned into an app undo must not run a second time from the menu accelerator.
       if(lastKey&&lastKey.defaultPrevented&&chordKind(lastKey)===kind&&Date.now()-lastKeyAt<DEDUPE_MS){lastKey=null;return 'deduped';}
       var doc=root.document;
-      if(doc&&inField(root,doc.activeElement)){
+      if(doc&&textEntry(doc.activeElement)){
         try{if(typeof doc.execCommand==='function')doc.execCommand(kind);}catch(_){}
         return 'field';
       }
@@ -46,5 +50,5 @@
     }
     return Object.freeze({run:run});
   }
-  return Object.freeze({install:install,chordKind:chordKind,UNDO_EVENT:UNDO_EVENT,REDO_EVENT:REDO_EVENT});
+  return Object.freeze({install:install,chordKind:chordKind,textEntry:textEntry,UNDO_EVENT:UNDO_EVENT,REDO_EVENT:REDO_EVENT});
 }));

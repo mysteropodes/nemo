@@ -702,6 +702,18 @@
       ]
     },
     {
+      "id": "app.canvas.focus.release.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "canvas-focus-release.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "canvas-focus-release.js"
+      ]
+    },
+    {
       "id": "app.edit.menu.history.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
