@@ -139,7 +139,20 @@
     var status = grid && grid.querySelector ? grid.querySelector('.native-object-timing-unavailable') : null;
     if (status) Object.keys(OFFSCREEN).forEach(function (key) { status.style[key] = covered ? OFFSCREEN[key] : ''; });
   }
-  function sceneCovered(rows) { return rows.length > 0 && rows.every(function (r) { return r.hidden || r.nativeRuns === true; }); }
+  function sceneCovered(rows) { return rows.length > 0 && rows.every(function (r) { return r.hidden || r.nativeRuns === true || r.nativeProvisional === true; }); }
+  // A new revision (an undo, a commit) rebuilds the rows, and their cells are read again once the revision is presented. Meanwhile each row of a layer
+  // that still exists keeps the last answer read for that layer uid in the same document and frame count, marked provisional: it is replaced by the
+  // new answer, or blanked as before if that read is finally refused, so a stale row never stays. Without it the key cells blink out for every rebuild.
+  function memoKey(info) { return [info.documentId, info.instanceId, info.totalFrames].join('|'); }
+  function memoRuns(view, info) { var m = view.nativeRunsMemo; return m && m.key === memoKey(info) ? m.byUid : null; }
+  function remember(view, info, layerUid, runs) {
+    if (!view.nativeRunsMemo || view.nativeRunsMemo.key !== memoKey(info)) view.nativeRunsMemo = { key: memoKey(info), byUid: Object.create(null) };
+    view.nativeRunsMemo.byUid[layerUid] = runs;
+  }
+  function dropProvisional(view, rows, row) {
+    if (row.nativeProvisional !== true) return;
+    row.nativeProvisional = false; applyRuns(row.nativeCells, []); sceneStatus(view.grid, sceneCovered(rows));
+  }
   function paintScene(host, view, session) {
     var info = view && view.info, rows = view && view.rows, s = host.state;
     if (!info || !Array.isArray(rows) || !s || !session || typeof session.readLayerCells !== 'function') return false;
@@ -160,7 +173,8 @@
           if (layer.color) cell.style.setProperty('--dot-color', layer.color);
           cells.push(cell);
         }
-        row.nativeCells = cells; row.nativeCellFrame = -1;
+        row.nativeCells = cells; row.nativeCellFrame = -1; row.nativeProvisional = false;
+        var kept = memoRuns(view, info); if (kept && kept[layer.layerUid]) { applyRuns(cells, kept[layer.layerUid]); row.nativeProvisional = true; }
         // Under the bar and the key nodes the range grid puts in the row.
         var first = row.firstChild; cells.forEach(function (c) { row.insertBefore(c, first); });
       }
@@ -173,10 +187,16 @@
           row.nativeAsking = false;
           if (view.info !== info || view.rows !== rows || row.nativeCells !== held) return;
           // Still refused after the wait (a project just opened, a long repaint): asked again a few times on its own, since a still timeline has no next paint.
-          if (!runs) { row.nativeTries = (row.nativeTries || 0) + 1; if (row.nativeTries <= 8 && typeof host.setTimeout === 'function') host.setTimeout(function () { if (view.rows === rows) paintScene(host, view, session); }, 250); return; }
-          applyRuns(held, runs); row.nativeRuns = true; if (held[row.nativeCellFrame]) held[row.nativeCellFrame].classList.add('cur');
+          if (!runs) {
+            row.nativeTries = (row.nativeTries || 0) + 1;
+            if (row.nativeTries <= 8 && typeof host.setTimeout === 'function') host.setTimeout(function () { if (view.rows === rows) paintScene(host, view, session); }, 250);
+            else dropProvisional(view, rows, row);
+            return;
+          }
+          applyRuns(held, runs); row.nativeRuns = true; row.nativeProvisional = false; remember(view, info, layer.layerUid, runs);
+          if (held[row.nativeCellFrame]) held[row.nativeCellFrame].classList.add('cur');
           sceneStatus(view.grid, sceneCovered(rows));
-        }).catch(function () { row.nativeAsking = false; /* a refused read leaves the row blank */ });
+        }).catch(function () { row.nativeAsking = false; if (view.rows === rows && row.nativeCells === held) dropProvisional(view, rows, row); /* a refused read leaves the row blank */ });
       }
       if (row.nativeCellFrame !== frame) {
         if (row.nativeCells[row.nativeCellFrame]) row.nativeCells[row.nativeCellFrame].classList.remove('cur');
