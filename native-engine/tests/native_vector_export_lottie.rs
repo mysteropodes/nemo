@@ -435,8 +435,8 @@ fn a_path_with_several_subpaths_writes_one_sh_per_subpath() {
 
 #[test]
 fn a_dab_no_closed_contour_admits_writes_its_drawn_segments_rounded() {
-    // `serP` stores every dab as its segments through `_r3`; a dab outside `ClosedCubicPath`'s 2..=256 anchors (here one
-    // anchor) is still that dict, read from the path the compositor draws.
+    // `serP` stores every dab as its segments through `_r3`; a dab outside `ClosedCubicPath`'s 2..=256 anchors
+    // (here one anchor) is still that dict, read from the path the compositor draws.
     use super::shapes::dab_shape;
     use crate::object_render_scene::render_vector_path::build_path;
     use crate::render_geometry::CubicSegment;
@@ -461,7 +461,10 @@ fn a_record_of_another_family_is_skipped_not_refused() {
     use super::shapes::*;
     use super::*;
     let path = BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap();
-    let written = |record: &crate::object_document::ObjectRecord| -> Result<Option<Shown>, LottieExportError> { shown_of!(record, &path, 0, None, false) };
+    type Written = Result<Option<Shown>, LottieExportError>;
+    let written = |record: &crate::object_document::ObjectRecord| -> Written {
+        shown_of!(record, &path, 0, None, false)
+    };
     assert!(written(&record).unwrap().is_some(), "the vector record itself is written");
     record.family = "some-later-family".into();
     assert!(written(&record).unwrap().is_none());

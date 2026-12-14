@@ -249,7 +249,7 @@ test('an over-budget file is a typed, localized refusal that says how to get und
   await assert.rejects(project.exportSvg('/out/svg', [0, 1]), /publication is unconfirmed/);
 });
 
-const FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved; try again.';
+const FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved.';
 test('a job that stops on a frame before writing is a clear, translated refusal that keeps the engine detail', async () => {
   const detail = 'object export permit refused: Stale';
   const { project } = await session({ overBudget: true, reason: null, message: detail });

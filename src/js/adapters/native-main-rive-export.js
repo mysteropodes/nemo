@@ -20,7 +20,7 @@
   var PARTIAL = '(Rive Editor may hold a partial artboard.)';
   var FAILED = 'Rive export failed';
   // The range holds content the native Rive plan does not admit yet (#2357); the plan is refused before anything is built.
-  var PLAN_REFUSED = 'Rive export failed: this range holds content the Rive export does not support yet, such as images or bitmap brush strokes.';
+  var PLAN_REFUSED = 'Rive export failed: this range holds content the Rive export does not support yet.';
   var RESULT_FIELDS = ['artboardId', 'artboardName', 'animationId', 'shapeCount', 'keyframeCount', 'cameraNested'];
 
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.

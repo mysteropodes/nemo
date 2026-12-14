@@ -174,7 +174,7 @@ impl TextGlyphScene {
                 c.key.clone(),
                 &ring,
                 &stages,
-                c.opacity,
+                (c.opacity, c.stage_opacity),
                 admission,
             )?);
             kept.push(index);
@@ -215,7 +215,7 @@ impl TextGlyphScene {
                         }
                     })
                     .collect();
-                placed(k.role, k.key.clone(), &ring, &[], k.opacity, admission)
+                placed(k.role, k.key.clone(), &ring, &[], (k.opacity, k.stage_opacity), admission)
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
@@ -253,7 +253,7 @@ impl TextGlyphScene {
             if !finite {
                 return Err(TextSceneError::UnsupportedGeometry { role: k.role, flag: None, reason: "text 3D projection must remain finite" });
             }
-            match placed(k.role, k.key.clone(), &ring, &[], k.opacity, admission) {
+            match placed(k.role, k.key.clone(), &ring, &[], (k.opacity, k.stage_opacity), admission) {
                 Ok(contour) => {
                     contours.push(contour);
                     kept.push(index);
@@ -313,7 +313,9 @@ fn placed(
     key: String,
     ring: &[GlyphSegment],
     stages: &[ChainEntry],
-    base_opacity: f64,
+    // The contour's (drawn, stage-only) opacities so far: a first placement starts the stage product at
+    // one, a re-placement (element/chain pass, component affine, 3D projection) continues both products.
+    (base_opacity, base_stage): (f64, f64),
     admission: GeometryAdmission,
 ) -> Result<SceneContour, TextSceneError> {
     let stored: Vec<Segment> = ring
@@ -352,7 +354,7 @@ fn placed(
     let contour = ClosedCubicPath::new(cubic).map_err(refuse)?;
     let envelope = contour.transformed_envelope(IDENTITY).map_err(refuse)?;
     // Two products, so the drawn opacity stays the exact sequential one.
-    let (mut opacity, mut stage_opacity) = (base_opacity, 1.0);
+    let (mut opacity, mut stage_opacity) = (base_opacity, base_stage);
     for stage in stages {
         opacity *= stage.mat.op;
         stage_opacity *= stage.mat.op;
@@ -400,7 +402,7 @@ pub(crate) fn prepare_text_glyph_scene(
                 key,
                 &ring,
                 &block_stages,
-                input.item_opacity,
+                (input.item_opacity, 1.0),
                 input.admission,
             )?);
         }
@@ -443,7 +445,7 @@ pub(crate) fn prepare_text_glyph_scene(
                     key,
                     &path.segments,
                     &stages,
-                    input.item_opacity,
+                    (input.item_opacity, 1.0),
                     input.admission,
                 )?);
             }

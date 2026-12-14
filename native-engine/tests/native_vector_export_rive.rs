@@ -356,7 +356,8 @@ fn a_record_of_another_family_plans_nothing_instead_of_refusing() {
     use super::shapes::*;
     use super::*;
     let path = BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap();
-    let planned = |record: &crate::object_document::ObjectRecord| -> Result<Vec<Stroke>, RiveExportError> { stroke_of!(record, &path, 0) };
+    type Planned = Result<Vec<Stroke>, RiveExportError>;
+    let planned = |record: &crate::object_document::ObjectRecord| -> Planned { stroke_of!(record, &path, 0) };
     assert_eq!(planned(&record).unwrap().len(), 1);
     record.family = "some-later-family".into();
     assert!(planned(&record).unwrap().is_empty());
@@ -379,8 +380,8 @@ fn text_on_a_fully_transparent_layer_plans_at_its_glyph_opacity() {
     hidden["propertyHolders"] = serde_json::json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
         "properties":[{"property":"opacity","static":[0]}]}]);
     let planned = |doc: &Value| {
-        let history =
-            NativeObjectHistory::new("rive", decode_storage_project(&serde_json::to_vec(doc).unwrap()).unwrap()).unwrap();
+        let project = decode_storage_project(&serde_json::to_vec(doc).unwrap()).unwrap();
+        let history = NativeObjectHistory::new("rive", project).unwrap();
         let painted = plan(&history.acquire_snapshot(history.content_revision()).unwrap(), 0);
         super::strokes_by_layer(&painted, painted.packet().source_layers().len()).unwrap()
     };

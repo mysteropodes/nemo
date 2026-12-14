@@ -16,7 +16,7 @@
   var TOO_LARGE = 'The Lottie file would exceed {n} MB; shorten the work area or simplify the drawing.';
   var MAX_MEGABYTES = 64;
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-labels.js); English without a table or row.
-  var FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved; try again.';
+  var FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved.';
   function localized(root, key, fallback, n) {
     var text = fallback;
     try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t(key); if (typeof t === 'string' && t && t !== key) text = t; } catch (_) { /* English */ }

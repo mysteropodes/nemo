@@ -120,9 +120,10 @@ macro_rules! shown_of {
     ($record:expr, $path:expr, $index:expr, $camera:expr, $shadows:expr) => {{
         let (record, path, index, camera): (_, &BezPath, usize, _) = ($record, $path, $index, $camera);
         let shown: Result<Option<Shown>, LottieExportError> = 'shown: {
-                // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one. One the codec
-                // would not admit (no solid fill) has no paint to write and is skipped, as is any other record family:
-                // the baseline stores no such dict, and the export writes what it can represent.
+                // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one.
+                // One the codec would not admit (no solid fill) has no paint to write and is skipped, as is
+                // any other record family: the baseline stores no such dict, and the export writes what it
+                // can represent.
                 if record.family == LEGACY_FAMILY {
                     let Some(p) = record.solid_fill() else { break 'shown Ok(None) };
                     break 'shown Ok(Some(Shown {
@@ -197,6 +198,19 @@ fn push(out: &mut [Vec<Shown>], layer: usize, shown: Shown) -> Result<(), Lottie
     Ok(())
 }
 
+/// The layer factor a text block's scene opacity carries (the join's `item_opacity`): its layer's opacity, or
+/// one for a 3D layer's own block, which ignores its 2D Motion opacity. `None` when it cannot be read.
+pub(crate) fn text_layer_factor(
+    plan: &ObjectPaintPlan,
+    text: &crate::object_render_scene::text_scene::TextSource,
+) -> Option<f64> {
+    let layer = plan.packet().source_layers().get(text.layer_index)?;
+    if !text.placed && layer.three_d.value() == Some(&true) {
+        return Some(1.0);
+    }
+    plan.packet().layer_opacity(text.layer_index).ok()
+}
+
 /// Every layer's shown strokes on one frame, in paint order.
 fn shown_by_layer(
     plan: &ObjectPaintPlan,
@@ -224,10 +238,11 @@ fn shown_by_layer(
                     }
                 })?;
                 let channel = |c: u8| number(f64::from(c) / 255.0);
-                let host = plan.packet().layer_opacity(text.layer_index).ok();
+                let host = text_layer_factor(plan, text);
                 for (contour, _) in text.item.painted() {
                     // `sd.opacity !== 0`; a placed or animated glyph carries its own factor.
-                    let opacity = shapes::glyph_opacity(contour.opacity, contour.stage_opacity, host);
+                    let opacity =
+                        shapes::glyph_opacity(contour.opacity, contour.stage_opacity, host);
                     if opacity == 0.0 {
                         continue;
                     }
@@ -267,17 +282,18 @@ fn shown_by_layer(
                     // A combined island styled with a stroke or a gradient is the dict `applyCombinesToStrokes` writes
                     // from its style source's dict (the stored fill colour, a gradient's included).
                     (None, Some(_)) => {
-                        let Some(record) = plan.packet().source_objects().get(dab.source_index) else { continue };
-                        let Some(source) = shown_of!(record, &dab.path, dab.source_index, camera, true)? else { continue };
+                        let record = plan.packet().source_objects().get(dab.source_index);
+                        let Some(record) = record else { continue };
+                        let source = shown_of!(record, &dab.path, dab.source_index, camera, true)?;
+                        let Some(source) = source else { continue };
                         combine_result(source, shape_value(&dab.path, camera)?, dab.opacity)
                     }
-                    (rgba, _) => Shown {
+                    // A brush-texture dab always carries the finite solid colour it was stamped with.
+                    (None, None) => return Err(LottieExportError::NonFinite),
+                    (Some([r, g, b, _]), _) => Shown {
                         shape: dab_shape(dab.svg_contour.as_ref(), &dab.path, dab.closed, camera)?,
                         stroke: None,
-                        fill: match rgba {
-                            Some([r, g, b, _]) => Some(Value::Array(vec![hex(r)?, hex(g)?, hex(b)?, json!(1)])),
-                            None => None,
-                        },
+                        fill: Some(Value::Array(vec![hex(r)?, hex(g)?, hex(b)?, json!(1)])),
                         opacity: dab.opacity,
                     },
                 };

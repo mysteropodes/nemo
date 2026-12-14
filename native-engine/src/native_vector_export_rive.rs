@@ -27,6 +27,7 @@
 //! Nothing else refuses a frame (#2357 parity): a drawn path with several subpaths is one lane per subpath, a combined
 //! group's island styled with a stroke or gradient is the dict `applyCombinesToStrokes` makes, text on a transparent
 //! layer writes at its glyph opacity, and a record the baseline could not store (another family) is skipped.
+use crate::export_job::native_vector_export::native_vector_export_lottie::text_layer_factor;
 use crate::object_render_scene::{ordered_entries, ObjectPaintPlan, PaintEntry};
 use kurbo::BezPath;
 use serde_json::{Number, Value};
@@ -118,8 +119,9 @@ macro_rules! stroke_of {
     ($record:expr, $path:expr, $index:expr) => {{
         let (record, path, index): (_, &BezPath, usize) = ($record, $path, $index);
         let stroke: Result<Vec<Stroke>, RiveExportError> = 'stroke: {
-            // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one. One without a solid
-            // fill, or another family, is no dict the baseline stores: skipped, as the export writes what it can represent.
+            // A v1 closed solid fill is the dict of a fill-only path: its fill, no stroke, opacity one. One
+            // without a solid fill, or another family, is no dict the baseline stores: skipped, as the export
+            // writes what it can represent.
             if record.family == LEGACY_FAMILY {
                 let Some(p) = record.solid_fill() else { break 'stroke Ok(Vec::new()) };
                 let fill = rgba(&p.r, &p.g, &p.b, &p.a)?;
@@ -201,7 +203,7 @@ fn strokes_by_layer(
             }
             // The baseline's vector text: each painted contour a filled glyph path on its own lane.
             PaintEntry::Text(text) => {
-                let host = plan.packet().layer_opacity(text.layer_index).ok();
+                let host = text_layer_factor(plan, text);
                 for stroke in shapes::text_strokes(text, host)? {
                     push(&mut out, text.layer_index, stroke)?;
                 }
@@ -234,8 +236,10 @@ fn strokes_by_layer(
                 // Styled with a stroke or a gradient: the dict `applyCombinesToStrokes` writes from its style source's.
                 let Some(fill) = dab.svg_rgba else {
                     let Some(record) = plan.packet().source_objects().get(dab.source_index) else { continue };
-                    let Some(source) = stroke_of!(record, &dab.path, dab.source_index)?.into_iter().next() else { continue };
-                    for stroke in per_subpath(&id, parts, |id, part| combine_result(source.clone(), id, part, dab.opacity)) {
+                    let sources = stroke_of!(record, &dab.path, dab.source_index)?;
+                    let Some(source) = sources.into_iter().next() else { continue };
+                    let combined = |id: String, part| combine_result(source.clone(), id, part, dab.opacity);
+                    for stroke in per_subpath(&id, parts, combined) {
                         push(&mut out, dab.layer_index, stroke)?;
                     }
                     continue;

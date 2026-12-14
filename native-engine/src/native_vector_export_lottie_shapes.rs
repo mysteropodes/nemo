@@ -174,8 +174,9 @@ pub(crate) fn identity_ks() -> Value {
     json!({"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[0,0,0]},"a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}})
 }
 
-/// One `sh` per subpath of the run's strokes, each keyed on every frame of the run (`lottiePathLayer`); a frame with
-/// fewer subpaths than the run's most keys an empty path in that slot. A one-subpath run is one `sh`, as the baseline's.
+/// One `sh` per subpath of the run's strokes, each keyed on every frame of the run (`lottiePathLayer`); a frame
+/// with fewer subpaths than the run's most keys an empty path in that slot. A one-subpath run is one `sh`, as the
+/// baseline's.
 pub(crate) fn path_items(run: &[&Vec<Value>], start: u32) -> Vec<Value> {
     let count = run.iter().map(|shapes| shapes.len()).max().unwrap_or(0).max(1);
     let empty = json!({"i": [], "o": [], "v": [], "c": false});
@@ -192,9 +193,9 @@ pub(crate) fn path_items(run: &[&Vec<Value>], start: u32) -> Vec<Value> {
         .collect()
 }
 
-/// The dict `applyCombinesToStrokes` writes for one island, from its style source's dict: filled with the source's fill,
-/// else with its real stroke's colour; stroked only when the source has both, at the source's width and with no cap or
-/// join of its own (butt and miter, `lottiePathLayer`'s defaults), at the source's opacity.
+/// The dict `applyCombinesToStrokes` writes for one island, from its style source's dict: filled with the source's
+/// fill, else with its real stroke's colour; stroked only when the source has both, at the source's width and with
+/// no cap or join of its own (butt and miter, `lottiePathLayer`'s defaults), at the source's opacity.
 pub(crate) fn combine_result(source: Shown, shape: Vec<Value>, opacity: f64) -> Shown {
     let stroke = match (&source.fill, &source.stroke) {
         (Some(_), Some((colour, width, _, _))) => Some((colour.clone(), *width, 1, 1)),
@@ -209,9 +210,10 @@ pub(crate) fn combine_result(source: Shown, shape: Vec<Value>, opacity: f64) -> 
     }
 }
 
-/// The opacity a vector-text glyph dict holds (`buildGlyphPaths`), which never carries its layer's: the scene contour's
-/// opacity with the host layer's factor divided out. On a fully transparent (or unreadable) host layer nothing can be
-/// divided, so the contour's stage factors alone are written (an inner layer factor of a placed block is not recovered).
+/// The opacity a vector-text glyph dict holds (`buildGlyphPaths`), which never carries its layer's: the scene
+/// contour's opacity with the layer factor (`text_layer_factor`) divided out. On a fully transparent (or unreadable)
+/// layer nothing can be divided, so the contour's stage factors alone are written (an inner layer factor of a placed
+/// block is not recovered).
 pub(crate) fn glyph_opacity(opacity: f64, stage_opacity: f64, host: Option<f64>) -> f64 {
     match host.filter(|host| *host != 0.0 && host.is_finite()) {
         Some(host) => opacity / host,

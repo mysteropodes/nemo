@@ -1,7 +1,8 @@
 //! Evidence defect 1 follow-up (#2108): the vector exporters write a combined group's result island, never nothing.
-//! The islands are paint-plan `Dab` entries; the Rive exporter used to skip every `Dab`, so a combined group vanished from
-//! the `.riv`. A result styled with a stroke or a gradient is, in Lottie and Rive, the dict `applyCombinesToStrokes` writes
-//! from its style source's dict (#2357 parity: `lottieBuild` never refuses it); SVG still refuses it with a combine reason.
+//! The islands are paint-plan `Dab` entries; the Rive exporter used to skip every `Dab`, so a combined group vanished
+//! from the `.riv`. A result styled with a stroke or a gradient is, in Lottie and Rive, the dict
+//! `applyCombinesToStrokes` writes from its style source's dict (#2357 parity: `lottieBuild` never refuses it); SVG
+//! still refuses it with a combine reason.
 use crate::export_job::native_vector_export::native_vector_export_lottie::{
     build_lottie, LottieSpec,
 };

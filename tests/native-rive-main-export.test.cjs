@@ -104,7 +104,7 @@ test('an abort while the host holds the conversation asks the host to cancel tha
 });
 
 test('a range the Rive plan refuses is a clear, translated refusal decided by its stable reason, not its wording', async () => {
-  const PLAN = 'Rive export failed: this range holds content the Rive export does not support yet, such as images or bitmap brush strokes.';
+  const PLAN = 'Rive export failed: this range holds content the Rive export does not support yet.';
   const detail = 'Rive plan refused: Unsupported { source_object_index: 2, reason: "rasters have no admitted Rive representation" }';
   const refused = main(async () => ({ status: 'failed', externalEffectDisposition: 'contained', errorCode: 'frame_failed',
     errorReason: 'rive_plan_refused', errorMessage: detail }));
