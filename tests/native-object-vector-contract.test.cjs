@@ -36,6 +36,7 @@ const COMMANDS = [
   [C.PARAMETRIC, { command: 'object.parametric.set', stableTarget: target('native-stroke:8:0'), paramShape: { kind: 'star', pointCount: 5, innerRatio: 0.5 } }],
   [C.PARAMETRIC, { command: 'object.parametric.translate', stableTarget: target('native-stroke:8:0'), delta: [3, -4.5] }],
   [C.PARAMETRIC, { command: 'object.parametric.scale', stableTarget: target('native-stroke:8:0'), scale: [2, -1], anchor: [10, 20] }],
+  [C.PARAMETRIC, { command: 'object.parametric.convert', stableTarget: target('native-stroke:8:0') }], // #2372 Rendre dynamique
   [C.EFFECTS, { command: 'object.path.effects.set', layerUid: 'L1', stack: [{ type: 'zigzag', enabled: true, p1: 12, p2: 4, p3: 0 }, { type: 'roughen', p1: null }] }],
 ];
 const accepts = (operation, payload) => { try { C.payload(operation, payload); return true; } catch (error) { assert.ok(error instanceof TypeError, String(error)); return false; } };
@@ -174,6 +175,7 @@ test('parameter and effect payloads keep their own member sets', () => {
   assert.equal(accepts(PM, { command: 'object.parametric.set', stableTarget: st, paramShape: { kind: 'rect', startAngle: 1 } }), false, 'a member of another kind');
   assert.equal(accepts(PM, { command: 'object.parametric.set', stableTarget: st, paramShape: { kind: 'rect' } }), true, 'every member is optional: absent stays absent');
   assert.equal(accepts(PM, { command: 'object.parametric.set', stableTarget: st, paramShape: { kind: 'rect', tl: null } }), false);
+  assert.equal(accepts(PM, { command: 'object.parametric.convert', stableTarget: st, paramShape: { kind: 'ellipse' } }), false, 'a convert carries its target only');
   for (const delta of [[1], [1, 2, 3], ['1', 2], [1, NaN], 'ab', null]) assert.equal(accepts(PM, { command: 'object.parametric.translate', stableTarget: st, delta }), false, JSON.stringify(delta));
   assert.equal(accepts(PM, { command: 'object.parametric.scale', stableTarget: st, scale: [1, 1] }), false, 'a scale names its anchor');
   assert.equal(accepts(PM, { command: 'object.parametric.scale', stableTarget: st, scale: [1, 1], anchor: [0] }), false);

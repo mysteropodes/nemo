@@ -142,6 +142,15 @@ test('without a native session, route or active project every intent is typed un
   assert.equal(Vector.desktop({ NemoNativeObjectProject: { desktop: () => ({ blocksLegacy: () => false }) } }), null, 'a host that still runs the legacy writers does not get a native client');
 });
 
+test('#2372 Rendre dynamique sends the closed convert payload: the target only, on the parameter-edit operation', async () => {
+  const a = adapter();
+  seeded(a, 'native-stroke:3:0');
+  const stable = { contextId: 'scene-root', frameScope: { kind: 'authored', frame: 3 }, layerUid: 'L1', strokeId: 'native-stroke:3:0' };
+  await a.vector.convertParametric({ layerUid: 'L1', frame: 3, strokeId: 'native-stroke:3:0' });
+  assert.deepEqual(a.owner.log.received.map((r) => [r.operation, r.payload]),
+    [['command.document.object.parametric.edit', { command: 'object.parametric.convert', stableTarget: stable }]]);
+});
+
 test('desktop() binds one client per host window', () => {
   const session = createFixture().session;
   session.blocksLegacy = () => true;
@@ -150,7 +159,7 @@ test('desktop() binds one client per host window', () => {
   assert.ok(client && typeof client.createStroke === 'function');
   assert.equal(Vector.desktop(host), client);
   assert.notEqual(Vector.desktop({ NemoNativeObjectProject: { desktop: () => session } }), client);
-  assert.deepEqual(Object.keys(client).sort(), ['batchStrokes', 'createStroke', 'createStrokes', 'defaultEffect', 'deleteStroke', 'editMask', 'recolourLayers', 'replaceStroke', 'scaleParametric', 'setParametric', 'setPathEffects', 'translateParametric']);
+  assert.deepEqual(Object.keys(client).sort(), ['batchStrokes', 'convertParametric', 'createStroke', 'createStrokes', 'defaultEffect', 'deleteStroke', 'editMask', 'recolourLayers', 'replaceStroke', 'scaleParametric', 'setParametric', 'setPathEffects', 'translateParametric']);
 });
 
 test('a stroke the record cannot carry, or the owner could not store, is named and never sent', async () => {

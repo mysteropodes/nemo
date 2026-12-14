@@ -17,12 +17,19 @@
 //! - [`translate`] is `p.translate(delta)` + `syncParamShapeBoxOnTranslate`.
 //! - [`scale`] is `p.scale(sx, sy, anchor)` + `syncParamShapeBoxOnScale` (a rect with a box is rebuilt from the
 //!   scaled box with its unchanged radii; every other kind keeps the scaled anchors).
+//! - [`stamped_frame`] is `stampParamShapeBox(path)` of a curved or straight path: `path.bounds` through the Paper
+//!   curve-extrema port the bitmap-brush stamp plan already uses (#2372 "Rendre dynamique").
 use crate::request_receipts::DispatchErrorCode;
 
 #[cfg(feature = "evaluation")]
+use crate::evaluation::object_scene_style_kernels::bitmap_brush_resources_stamp_bounds::path_bounds;
+#[cfg(feature = "evaluation")]
 use crate::evaluation::object_vector_kernels::object_parametric_geometry::boxed::{
     apply_param_shape, straight_bounds, sync_box_on_translate, sync_on_scale, ParamBox, ParamShape,
+    PathBounds,
 };
+#[cfg(feature = "evaluation")]
+use crate::evaluation::property_follow_path_sample::SegmentIn;
 #[cfg(feature = "evaluation")]
 use crate::evaluation::object_vector_kernels::object_parametric_geometry::{
     ParamGeomError, ParamSegment,
@@ -294,6 +301,41 @@ pub(crate) fn scale(
     #[cfg(not(feature = "evaluation"))]
     {
         let _ = (intent, anchors, stored, box_angle, factors, pivot);
+        Err(ShapeRefusal::KernelUnavailable)
+    }
+}
+
+/// `stampParamShapeBox(path)`: `ps.box = {x1: b.left, y1: b.top, x2: b.right, y2: b.bottom}` of the Paper
+/// `path.bounds` of these anchors (curve extrema included, no stroke padding; `right` is `x + width`).
+pub(crate) fn stamped_frame(anchors: &[Anchor], closed: bool) -> Result<Frame, ShapeRefusal> {
+    #[cfg(feature = "evaluation")]
+    {
+        let segments: Vec<SegmentIn> = anchors
+            .iter()
+            .map(|anchor| SegmentIn {
+                point: anchor.point,
+                handle_in: Some(anchor.handle_in),
+                handle_out: Some(anchor.handle_out),
+            })
+            .collect();
+        if segments.is_empty() {
+            return Err(ShapeRefusal::EmptyGeometry);
+        }
+        let b = path_bounds(&segments, closed);
+        let frame = frame_of(ParamBox::stamp(PathBounds {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+        }));
+        if ![frame.x1, frame.y1, frame.x2, frame.y2].iter().all(|value| value.is_finite()) {
+            return Err(ShapeRefusal::NonFinite);
+        }
+        Ok(frame)
+    }
+    #[cfg(not(feature = "evaluation"))]
+    {
+        let _ = (anchors, closed);
         Err(ShapeRefusal::KernelUnavailable)
     }
 }

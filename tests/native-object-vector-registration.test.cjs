@@ -54,7 +54,7 @@ test('the descriptor is embedded exactly once and declares the three operations,
   assert.equal(vector.resourceBoundary.maxRequestBytes, 65536);
   assert.deepEqual(vector.resourceBoundary.requestBytesByOperation, { [OPERATIONS[0]]: 65536, [OPERATIONS[1]]: 4096, [OPERATIONS[2]]: 4096 });
   assert.equal(vector.resourceBoundary.maxReadResponseBytes, 4096);
-  assert.equal(vector.examples.length, 7);
+  assert.equal(vector.examples.length, 8); // #2372: + make a plain ellipse dynamic (object.parametric.convert)
   assert.deepEqual(descriptors.find((entry) => entry.id === 'native.layer-policy').operations, ['command.document.object.layer.policy.edit'], 'the F06 declaration is untouched');
 });
 

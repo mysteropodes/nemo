@@ -17,7 +17,7 @@ const shapeItem = (id, paramShape) => ({ stableTarget: target(id), closed: true,
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((done) => setTimeout(done, 0)); };
 
 function harness(paramShape, over) {
-  const paper = Paper.load(), toasts = [], sets = [], pushes = [];
+  const paper = Paper.load(), toasts = [], sets = [], pushes = [], converts = [];
   let item = shapeItem('s1', paramShape), verdict = { status: 'applied' };
   const pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 1, documentSnapshotId: 's1', canvasW: 400, canvasH: 400, layers: [{ layerUid: 'L' }] };
   const session = { info: () => pin, isActive: () => true, blocksLegacy: () => true, readPresentedObjectSession: () => ({ presentation: { ...pin, frame: 3 } }),
@@ -30,10 +30,14 @@ function harness(paramShape, over) {
     NemoNativeObjectVector: { desktop: () => ({ setParametric: async (at, body, options) => {
       sets.push({ at: JSON.parse(JSON.stringify(at)), body: JSON.parse(JSON.stringify(body)), origin: options && options.origin });
       if (verdict.status === 'applied') item = { ...item, paramShape: JSON.parse(JSON.stringify(body)) }; // the engine stores what it rebuilt from
+      return verdict; },
+    convertParametric: async (at, options) => {
+      converts.push({ at: JSON.parse(JSON.stringify(at)), origin: options && options.origin });
+      if (verdict.status === 'applied') item = { ...item, paramShape: { kind: 'ellipse', startAngle: 0, sweep: 359.9, innerRadius: 0 } }; // what the engine stores
       return verdict; } }) },
     NemoSelectCanvasIntent: Intent, NemoNativeSelectOverlay: overlayStub(Intent), NemoNativeParametricPanel: Panel };
   Object.assign(root, over);
-  return { root, toasts, sets, pushes, verdict: (v) => { verdict = v; },
+  return { root, toasts, sets, pushes, converts, verdict: (v) => { verdict = v; },
     select: async () => { root.selectedPaths = [await Intent.pick(root, 200, 200)]; root.NemoNativeSelectOverlay.show(root); return root.selectedPaths[0]; } };
 }
 
@@ -184,15 +188,52 @@ test('a throwing route is a toast too, and a stale selection (another frame or t
   assert.match(h.toasts[1], /no longer applies/);
 });
 
-test('"Rendre dynamique" on a native shape is a notice, never a Paper conversion; a legacy shape still converts', async () => {
-  const h = harness(RECT), calls = [], ui = panels(h, calls);
+test('"Rendre dynamique" on a plain native path is ONE object.parametric.convert, then the arc fields edit the stored ellipse', async () => {
+  const h = harness(undefined), calls = [], ui = panels(h, calls);
   const p = await h.select(); ui.update();
+  assert.equal(p.data.paramShape, undefined);
+  assert.equal(ui.visible('ellipse-arc-sec'), true, 'a plain closed 4-anchor path is offered the convert button (looksLikePlainEllipse)');
+  assert.equal(ui.visible('ellipse-arc-convert-row'), true);
+  assert.equal(ui.visible('ellipse-arc-sweep-row'), false);
   ui.fire('btn-ellipse-arc-convert', 'click');
   await settle();
-  assert.deepEqual(calls, [], 'no pushUndo (which a native project refuses), no convert');
-  assert.deepEqual(h.toasts, ['Making a shape dynamic is not available on native projects yet.']);
-  assert.ok(p);
-  // a legacy (non-native) selection keeps the baseline path
+  assert.deepEqual(calls, [], 'no pushUndo (which a native project refuses), no Paper conversion');
+  assert.equal(h.converts.length, 1, 'one native edit (one history entry)');
+  assert.deepEqual(h.converts[0].at, { layerUid: 'L', frame: 3, strokeId: 's1' }, 'the same strokeId');
+  assert.equal(h.converts[0].origin.contentRevision, 1, 'pinned to the presented revision');
+  Contract.payload(Contract.PARAMETRIC, { command: 'object.parametric.convert', stableTarget: target('s1') });
+  assert.deepEqual(h.toasts, []);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.root.selectedPaths[0].data.paramShape)), { kind: 'ellipse', startAngle: 0, sweep: 359.9, innerRadius: 0 },
+    'the selection is read again: it now carries the stored ellipse');
+  ui.update();
+  assert.equal(ui.visible('ellipse-arc-convert-row'), false);
+  assert.deepEqual([ui.shown('p-arc-start'), ui.shown('p-arc-sweep'), ui.shown('p-arc-inner')], [0, 359.9, 0]);
+  ui.fire('p-arc-sweep', 'change', 180);
+  await settle();
+  assert.deepEqual(h.sets[0].body, { kind: 'ellipse', startAngle: 0, sweep: 180, innerRadius: 0 }, 'the converted ellipse takes the panel edit');
+});
+
+test('a refused or stale convert is a toast and the selection stands; a dynamic shape is never sent to convert', async () => {
+  const h = harness(undefined), calls = [], ui = panels(h, calls);
+  const p = await h.select(); ui.update();
+  h.verdict({ status: 'refused', code: 'unavailable' });
+  ui.fire('btn-ellipse-arc-convert', 'click');
+  await settle();
+  assert.deepEqual(h.toasts, ['The shape could not be changed.']);
+  assert.equal(h.root.selectedPaths[0], p);
+  h.verdict({ status: 'stale' });
+  ui.fire('btn-ellipse-arc-convert', 'click');
+  await settle();
+  assert.match(h.toasts[1], /document moved on/);
+  assert.equal(h.converts.length, 2);
+  const dyn = harness(RECT), dui = panels(dyn, calls);
+  const shaped = await dyn.select(); dui.update();
+  assert.equal(await Panel.convert(dyn.root, shaped).then((r) => r.status), 'unavailable');
+  assert.equal(dyn.converts.length, 0);
+  assert.deepEqual(calls, [], 'nothing reached a legacy writer');
+});
+
+test('off the native route the baseline convert click is unchanged', () => {
   const legacy = harness(RECT), lcalls = [], lui = panels(legacy, lcalls);
   legacy.root.selectedPaths = [{ data: { paramShape: { kind: 'ellipse' } }, segments: [], closed: true }];
   assert.equal(Panel.owns(legacy.root, legacy.root.selectedPaths[0]), false);

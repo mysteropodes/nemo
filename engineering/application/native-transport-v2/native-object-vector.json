@@ -1198,6 +1198,25 @@
         }
       }
     },
+    "ObjectParametricConvertPayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "stableTarget"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.parametric.convert"
+          },
+          "stableTarget": {
+            "$ref": "#/$defs/ObjectTarget"
+          }
+        },
+        "description": "#2372 Rendre dynamique: the baseline convertToDynamicEllipse of one plain closed path of 4 to 8 anchors (no paramShape, no derived outline). The engine stores {kind: ellipse, startAngle: 0, sweep: 359.9, innerRadius: 0} with the box stamped from the path bounds and rebuilds the anchors; the strokeId is kept, one revision."
+      }
+    },
     "ObjectParametricPayload": {
       "order": 47,
       "schema": {
@@ -1210,6 +1229,9 @@
           },
           {
             "$ref": "#/$defs/ObjectParametricScalePayload"
+          },
+          {
+            "$ref": "#/$defs/ObjectParametricConvertPayload"
           }
         ]
       }
