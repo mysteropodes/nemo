@@ -88,3 +88,50 @@ test('the range grid paints the cells on a rebuild and on a frame-only reuse, an
   assert.equal(source.split('sceneCells(root,w,s);').length - 1, 2); assert.match(source, /function sceneCells\(root,w,s\)\{try\{[^\n]*paintScene\(root,w,s\);\}catch/);
   assert.equal(Grid.paintScene({ state: {} }, null, null), false);
 });
+// An undo (any new revision) rebuilds the range rows (native-layer-range-desktop.js mount), and the new cells are read once that revision is
+// presented. The rows of layers that still exist keep the last answer meanwhile, provisionally, instead of blinking blank.
+function rebuild(b, layers, extra) {
+  const info = Object.assign({}, b.view.info, { contentRevision: b.view.info.contentRevision + 1, layers }, extra || {});
+  const rows = layers.map(() => { const row = new El('div'), bar = new El('div'); bar.className = 'layer-inout-bar'; row.appendChild(bar); return row; });
+  b.view.info = info; b.view.rows = rows; return info;
+}
+function gated(b) {
+  const gates = []; b.session.readLayerCells = (uid) => { b.asked.push(uid); return new Promise((resolve, reject) => gates.push({ uid, resolve, reject })); };
+  return gates;
+}
+const OTHER = [[0, 1, 'key', 0, false, false], [1, 5, 'held', 0, false, false]];
+test('after a rebuild the rows keep their last cells until the new answer replaces them (no blink on undo)', async () => {
+  const b = bench({ A: KEY_HELD, B: OTHER }); Grid.paintScene(b.host, b.view, b.session); await turn();
+  rebuild(b, b.view.info.layers); const gates = gated(b);
+  Grid.paintScene(b.host, b.view, b.session); await turn();
+  const [a, other] = b.view.rows;
+  assert.equal(a.nativeCells[0].className, 'fc kf-full', 'the key cell of frame 1 is still painted while the new read is pending');
+  assert.equal(other.nativeCells[0].className, 'fc kf-empty'); assert.equal(b.status.style.position, 'absolute', 'the timing text does not push the rows down meanwhile');
+  assert.deepEqual(gates.map((g) => g.uid), ['A', 'B']);
+  gates[0].resolve(OTHER); gates[1].resolve(KEY_HELD); await turn();
+  assert.equal(a.nativeCells[0].className, 'fc kf-empty', 'the new answer replaces the kept one'); assert.equal(other.nativeCells[4].className, 'fc tw');
+  assert.equal(a.nativeRuns, true); assert.equal(a.nativeProvisional, false);
+});
+test('kept cells never stay: a finally refused or thrown read blanks the row as before', async () => {
+  const b = bench({ A: KEY_HELD, B: OTHER }); Grid.paintScene(b.host, b.view, b.session); await turn();
+  rebuild(b, b.view.info.layers); const timers = []; b.host.setTimeout = (fn) => timers.push(fn);
+  b.session.readLayerCells = async (uid) => { if (uid === 'B') throw new Error('refused'); return null; };
+  Grid.paintScene(b.host, b.view, b.session); await turn();
+  const [a, other] = b.view.rows;
+  assert.equal(other.nativeCells[0].className, 'fc', 'a thrown read blanks the kept row');
+  assert.equal(a.nativeCells[0].className, 'fc kf-full', 'kept while the refused read is still being asked again');
+  for (let i = 0; i < 20 && timers.length; i++) { timers.shift()(); await turn(); }
+  assert.equal(a.nativeCells[0].className, 'fc', 'blank once the bounded retries are spent'); assert.equal(a.nativeProvisional, false);
+  assert.equal(b.status.style.position, '', 'the timing text is the display again');
+});
+test('no kept cells for a layer that is gone, a new layer, another document or another frame count', async () => {
+  const b = bench({ A: KEY_HELD, B: OTHER }); Grid.paintScene(b.host, b.view, b.session); await turn();
+  rebuild(b, [{ layerUid: 'C' }, { layerUid: 'A' }]); gated(b); Grid.paintScene(b.host, b.view, b.session); await turn();
+  assert.equal(b.view.rows[0].nativeCells[0].className, 'fc', 'the new layer C has no cells before its read');
+  assert.equal(b.view.rows[1].nativeCells[0].className, 'fc kf-full', 'A keeps its own cells at its new position');
+  rebuild(b, [{ layerUid: 'A' }], { documentId: 'other' }); gated(b); Grid.paintScene(b.host, b.view, b.session); await turn();
+  assert.equal(b.view.rows[0].nativeCells[0].className, 'fc', 'another document starts blank');
+  const c = bench({ A: KEY_HELD, B: OTHER }); Grid.paintScene(c.host, c.view, c.session); await turn();
+  rebuild(c, c.view.info.layers, { totalFrames: 8 }); gated(c); Grid.paintScene(c.host, c.view, c.session); await turn();
+  assert.equal(c.view.rows[0].nativeCells[0].className, 'fc', 'another frame count starts blank');
+});
