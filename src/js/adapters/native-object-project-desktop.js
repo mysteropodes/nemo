@@ -393,6 +393,8 @@
       },
       changed:function(info,lease){if(root.NemoNativeObjectProjectFile&&root.NemoNativeObjectProjectFile.hasProjection(root))return publishRevision(info,lease);
         else{if(root.SMReference)root.SMReference.refreshNative();if(root.SMProject)root.SMProject.refreshActiveTabDirtyDot();}},
+      // #2372: after a confirmed Undo/Redo or History jump the held Select selection is read again at the restored revision (its panel values, its box).
+      historyMoved:function(){var O=root.NemoNativeSelectOverlay;if(O&&typeof O.follow==='function')Promise.resolve(O.follow(root)).catch(function(){});},
       notice:function(message){if(root.showToast)root.showToast(message);},historyGroups:root.NemoScriptNativeGroups?root.NemoScriptNativeGroups.shared:null,
       failed:function(){if(root.showToast)root.showToast('Native project state is unconfirmed. Reopen Nemo before continuing.');}});
   }

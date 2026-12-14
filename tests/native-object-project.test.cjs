@@ -1130,3 +1130,16 @@ test('a Save As does not wait out a refusal that is not about the presentation c
   const result=await files(gone).ui.saveAs('/requested.json');
   assert.equal(result.acknowledged,false);assert.equal(h.copies.length,0);assert.ok(Date.now()-started<2000,'refused at once, not after the bound');
 });
+// #2372 (parametric Undo): a confirmed Undo/Redo or History jump tells the desktop (historyMoved) so the held Select selection is read again at the
+// restored revision; a refused move tells nothing, and a throwing port never turns a confirmed move into a failure.
+test('a confirmed history move calls historyMoved once with its action; a refused one does not',async()=>{
+  const h=host(),moved=[];let boom=false;
+  const s=Project.create({invoke:h.invoke,historyMoved:a=>{moved.push(a);if(boom)throw new Error('port fault');},mapping:info=>({cssBounds:{x:0,y:0,width:320,height:180},
+    physicalExtent:{width:320,height:180},compositionExtent:{width:info.canvasW,height:info.canvasH},reportedDpr:1}),frame:()=>0});
+  await s.openPath('/project.json');await s.reference({kind:'attach',id:'ref',sourcePath:'/image.png'});
+  await s.historyFromUi('undo');await s.jumpHistory('redo',1);
+  assert.deepEqual(moved,['undo','redo']);
+  boom=true;await s.historyFromUi('undo');assert.deepEqual(moved,['undo','redo','undo'],'a throwing port leaves the move confirmed');
+  h.fail('refused');await assert.rejects(s.historyFromUi('redo'));
+  assert.deepEqual(moved,['undo','redo','undo'],'a refused move reads nothing again');
+});
