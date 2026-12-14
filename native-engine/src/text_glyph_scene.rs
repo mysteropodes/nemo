@@ -101,6 +101,9 @@ pub(crate) struct SceneContour {
     pub(crate) contour: ClosedCubicPath,
     pub(crate) envelope: [f64; 4],
     pub(crate) opacity: f64,
+    /// The stage factors alone (glyph animator, then chain), without the block's base opacity: what a
+    /// vector exporter writes when a fully transparent layer leaves no factor to divide out.
+    pub(crate) stage_opacity: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -348,11 +351,13 @@ fn placed(
         .collect();
     let contour = ClosedCubicPath::new(cubic).map_err(refuse)?;
     let envelope = contour.transformed_envelope(IDENTITY).map_err(refuse)?;
-    let mut opacity = base_opacity;
+    // Two products, so the drawn opacity stays the exact sequential one.
+    let (mut opacity, mut stage_opacity) = (base_opacity, 1.0);
     for stage in stages {
         opacity *= stage.mat.op;
+        stage_opacity *= stage.mat.op;
     }
-    if !opacity.is_finite() {
+    if !opacity.is_finite() || !stage_opacity.is_finite() {
         return Err(TextSceneError::InvalidOpacity);
     }
     Ok(SceneContour {
@@ -361,6 +366,7 @@ fn placed(
         contour,
         envelope,
         opacity,
+        stage_opacity,
     })
 }
 

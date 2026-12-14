@@ -2,7 +2,8 @@
 //! `riveBuildPaints`, the placeholder, straight and cubic vertex commands and `riveDetectTranslation`
 //! (`src/js/rive-export.js` and `src/js/export.js` @1065e9d8), bit for bit.
 use crate::export_job::native_vector_export::native_vector_export_rive::{RiveExportError, Stroke};
-use kurbo::{BezPath, PathEl, Point};
+use crate::export_job::native_vector_export::native_vector_export_lottie::shapes::{glyph_opacity, subpaths};
+use kurbo::BezPath;
 use serde_json::{json, Number, Value};
 
 /// A filled shape with no stroke: a v1 fill record, or an island of a combined group.
@@ -22,7 +23,7 @@ pub(crate) fn filled(id: &str, (v, i, o, closed): Geometry, fill: [f64; 4], opac
         pre_texture_opacity: None,
     }
 }
-type Geometry = (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>, bool);
+pub(crate) type Geometry = (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>, bool);
 
 pub(crate) fn float(n: &Number) -> Result<f64, RiveExportError> {
     n.as_f64()
@@ -42,68 +43,24 @@ pub(crate) fn rgba(
 }
 
 /// `lottieShapeValue(sd, null)` over the drawn path: anchors with relative handles (an open path's outer handles,
-/// which the drawn path does not carry, are zero).
-pub(crate) fn geometry(
-    path: &BezPath,
-    index: usize,
-) -> Result<(Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>, bool), RiveExportError> {
-    let unsupported = |reason| RiveExportError::Unsupported {
-        source_object_index: index,
-        reason,
-    };
-    let (mut v, mut i, mut o): (Vec<[f64; 2]>, Vec<[f64; 2]>, Vec<[f64; 2]>) =
-        (vec![], vec![], vec![]);
-    let mut closed = false;
-    let rel = |c: Point, p: [f64; 2]| [c.x - p[0], c.y - p[1]];
-    for element in path.elements() {
-        if closed {
-            return Err(unsupported(
-                "a drawn path with several subpaths has no single Rive shape",
-            ));
-        }
-        match *element {
-            PathEl::MoveTo(p) if v.is_empty() => {
-                v.push([p.x, p.y]);
-                i.push([0.0, 0.0]);
-                o.push([0.0, 0.0]);
-            }
-            PathEl::LineTo(p) if !v.is_empty() => {
-                v.push([p.x, p.y]);
-                i.push([0.0, 0.0]);
-                o.push([0.0, 0.0]);
-            }
-            PathEl::CurveTo(c1, c2, p) if !v.is_empty() => {
-                let last = v.len() - 1;
-                o[last] = rel(c1, v[last]);
-                let to = [p.x, p.y];
-                v.push(to);
-                i.push(rel(c2, to));
-                o.push([0.0, 0.0]);
-            }
-            PathEl::ClosePath if v.len() > 1 => {
-                let (first, last) = (v[0], v.len() - 1);
-                if v[last] == first {
-                    v.pop();
-                    o.pop();
-                    i[0] = i.pop().unwrap_or([0.0, 0.0]);
-                }
-                closed = true;
-            }
-            _ => return Err(unsupported("the drawn path is not one cubic subpath")),
-        }
-    }
-    if v.len() < 2 {
-        return Err(unsupported("the drawn path has fewer than two anchors"));
-    }
-    if v.iter()
-        .chain(&i)
-        .chain(&o)
-        .flatten()
-        .any(|c| !c.is_finite())
-    {
+/// which the drawn path does not carry, are zero), one per subpath (the Lottie writer's decoder). A path the baseline
+/// would never store as one dict (several subpaths) is several; an empty subpath has nothing to place and is left out.
+pub(crate) fn geometry(path: &BezPath) -> Result<Vec<Geometry>, RiveExportError> {
+    let parts: Vec<Geometry> = subpaths(path).into_iter().filter(|(v, ..)| !v.is_empty()).collect();
+    let finite = |(v, i, o, _): &Geometry| v.iter().chain(i).chain(o).flatten().all(|c| c.is_finite());
+    if !parts.iter().all(finite) {
         return Err(RiveExportError::NonFinite);
     }
-    Ok((v, i, o, closed))
+    Ok(parts)
+}
+
+/// One lane per subpath: the first keeps the stroke's id, the next ones take `#path<k>`, each with the same paint.
+pub(crate) fn per_subpath(id: &str, parts: Vec<Geometry>, make: impl Fn(String, Geometry) -> Stroke) -> Vec<Stroke> {
+    parts
+        .into_iter()
+        .enumerate()
+        .map(|(k, part)| make(if k == 0 { id.to_string() } else { format!("{id}#path{k}") }, part))
+        .collect()
 }
 
 /// `riveColorHex(hex, opacity)` over the hex the baseline stores: `#AARRGGBB`, the alpha the colour's own when it is
@@ -261,9 +218,11 @@ pub(crate) fn apply_wobble(
 
 /// A text block as the baseline's vector-text glyph dicts (`buildGlyphPaths`): each painted contour a closed
 /// path filled with the block colour, no stroke, at its own opacity, in painted order, on the lane of its glyph
-/// key. `sd.opacity !== 0` drops a glyph an animator hides.
+/// key. `sd.opacity !== 0` drops a glyph an animator hides. The dict never holds its layer's opacity: `host` is divided
+/// out, and a fully transparent host layer writes the glyph's stage opacity (the Lottie writer's `glyph_opacity`).
 pub(crate) fn text_strokes(
     text: &crate::object_render_scene::text_scene::TextSource,
+    host: Option<f64>,
 ) -> Result<Vec<Stroke>, RiveExportError> {
     let [r, g, b, a] = crate::object_render_scene::object_scene_producer_text::fill_rgba(text.item.color(), 1.0)
         .map_err(|_| RiveExportError::Unsupported {
@@ -273,24 +232,33 @@ pub(crate) fn text_strokes(
     let fill = [r, g, b, a].map(|c| f64::from(c) / 255.0);
     let mut strokes = Vec::new();
     for (contour, _) in text.item.painted() {
-        if contour.opacity == 0.0 {
+        let opacity = glyph_opacity(contour.opacity, contour.stage_opacity, host);
+        if opacity == 0.0 {
             continue;
         }
-        let (v, i, o, closed) = geometry(contour.contour.path(), text.source_index)?;
-        strokes.push(Stroke {
-            id: contour.key.clone(),
-            v,
-            i,
-            o,
-            closed,
-            fill: Some(fill),
-            stroke: None,
-            width: 1.0,
-            real: false,
-            opacity: contour.opacity,
-            texture: None,
-            pre_texture_opacity: None,
-        });
+        let parts = geometry(contour.contour.path())?;
+        strokes.extend(per_subpath(&contour.key, parts, |id, part| filled(&id, part, fill, opacity)));
     }
     Ok(strokes)
+}
+
+/// The dict `applyCombinesToStrokes` writes for one island from its style source's dict (as the Lottie writer reads
+/// it): filled with the source's fill, else with its real stroke's colour; stroked only when the source has both.
+pub(crate) fn combine_result(source: Stroke, id: String, (v, i, o, closed): Geometry, opacity: f64) -> Stroke {
+    let stroke = source.fill.and(source.stroke).filter(|_| source.real);
+    let fill = source.fill.or(source.stroke.filter(|_| source.real));
+    Stroke {
+        id,
+        v,
+        i,
+        o,
+        closed,
+        fill,
+        stroke,
+        width: source.width,
+        real: stroke.is_some(),
+        opacity,
+        texture: None,
+        pre_texture_opacity: None,
+    }
 }

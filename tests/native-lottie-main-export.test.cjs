@@ -53,8 +53,8 @@ async function session(options = {}) {
       if (options.overBudget) {
         return { apiVersion: 2, requestId: request.requestId, instanceId: metadata.instanceId,
           documentId: metadata.documentId, contentRevision: 0, documentSnapshotId: metadata.documentSnapshotId,
-          status: 'failed', cleanupStatus: 'complete', externalEffectDisposition: 'contained',
-          errorCode: 'frame_failed', errorMessage: options.message || 'LOTTIE encoded byte budget exceeded',
+          status: 'failed', cleanupStatus: 'complete', externalEffectDisposition: options.disposition || 'contained',
+          errorCode: options.code || 'frame_failed', errorMessage: options.message || 'LOTTIE encoded byte budget exceeded',
           errorReason: options.reason === undefined ? 'encoded_budget_exceeded' : options.reason,
           artifactFiles: [], published: false, cleanupComplete: true };
       }
@@ -240,13 +240,37 @@ test('an over-budget file is a typed, localized refusal that says how to get und
   assert.equal((await ctx.SMExport.exportLottie({})).error, 'Plus de 64 Mo.');
   assert.equal(requests.length, 3);
   assert.equal(read('src/js/i18n.js').match(/exportLottieTooLarge:'[^\n']*\{n\}[^\n']*',/g).length, 4);
-  // The stable reason decides, never the message text.
+  // The stable reason decides, never the message text: without it the failure is the frame refusal below.
   const worded = await session({ overBudget: true, reason: null });
-  await assert.rejects(harness(owner(worded.project)).ctx.SMExport.exportLottie({}), /publication is unconfirmed/);
+  assert.equal((await harness(owner(worded.project)).ctx.SMExport.exportLottie({})).error, FRAME_FAILED);
   const renamed = await session({ overBudget: true, message: 'another wording' });
   assert.equal((await harness(owner(renamed.project)).ctx.SMExport.exportLottie({})).unavailable, true);
   // The same failed receipt on another format stays the generic unconfirmed publication.
   await assert.rejects(project.exportSvg('/out/svg', [0, 1]), /publication is unconfirmed/);
+});
+
+const FRAME_FAILED = 'The Lottie export stopped on a frame it could not write. Nothing was saved; try again.';
+test('a job that stops on a frame before writing is a clear, translated refusal that keeps the engine detail', async () => {
+  const detail = 'object export permit refused: Stale';
+  const { project } = await session({ overBudget: true, reason: null, message: detail });
+  for (const front of ['exportLottie', 'exportLottieToPath']) {
+    const { ctx, calls } = harness(owner(project));
+    const result = await (front === 'exportLottie' ? ctx.SMExport.exportLottie({}) : ctx.SMExport.exportLottieToPath('/out/a.json', {}));
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: false, unavailable: true, error: FRAME_FAILED,
+      detail: 'Native Lottie export failed: ' + detail });
+    assert.equal(calls.some((call) => call[0] === 'read-back'), false, 'nothing was published to read back');
+  }
+  // The sentence is a native SM.t key with fr, ja and es rows (adapters/i18n-native-labels.js).
+  const Labels = require('../src/js/adapters/i18n-native-labels.js');
+  for (const lang of ['fr', 'ja', 'es']) assert.ok(Labels[lang][FRAME_FAILED] && Labels[lang][FRAME_FAILED] !== FRAME_FAILED, lang);
+  const { ctx } = harness(owner(project));
+  ctx.SM = { t: (key) => Labels.ja[key] || key };
+  assert.equal((await ctx.SMExport.exportLottie({})).error, Labels.ja[FRAME_FAILED]);
+  // A failed write, or an effect the job cannot prove absent, stays the unconfirmed publication.
+  for (const options of [{ code: 'write_failed' }, { disposition: 'indeterminate' }]) {
+    const other = await session({ overBudget: true, reason: null, ...options });
+    await assert.rejects(harness(owner(other.project)).ctx.SMExport.exportLottie({}), /publication is unconfirmed/);
+  }
 });
 
 test('the frame-limit refusal is localized through SM.t in every locale block', async () => {

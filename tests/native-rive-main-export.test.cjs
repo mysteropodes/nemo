@@ -102,3 +102,22 @@ test('an abort while the host holds the conversation asks the host to cancel tha
   assert.equal(result.status, 'cancelled');
   assert.deepEqual(cancels, ['req-7']);
 });
+
+test('a range the Rive plan refuses is a clear, translated refusal decided by its stable reason, not its wording', async () => {
+  const PLAN = 'Rive export failed: this range holds content the Rive export does not support yet, such as images or bitmap brush strokes.';
+  const detail = 'Rive plan refused: Unsupported { source_object_index: 2, reason: "rasters have no admitted Rive representation" }';
+  const refused = main(async () => ({ status: 'failed', externalEffectDisposition: 'contained', errorCode: 'frame_failed',
+    errorReason: 'rive_plan_refused', errorMessage: detail }));
+  assert.deepEqual(await refused.run({}), { ok: false, error: PLAN, partial: false, detail });
+  // The sentence is a native SM.t key with fr, ja and es rows; a page without the row keeps the English.
+  const Labels = require('../src/js/adapters/i18n-native-labels.js');
+  for (const lang of ['fr', 'ja', 'es']) assert.ok(Labels[lang][PLAN] && Labels[lang][PLAN] !== PLAN, lang);
+  globalThis.SM = { t: (key) => Labels.fr[key] || key };
+  try { assert.equal((await refused.run({})).error, Labels.fr[PLAN]); } finally { delete globalThis.SM; }
+  // Without the reason, or once an editor call went out, the engine's own message is kept as before.
+  const worded = main(async () => ({ status: 'failed', externalEffectDisposition: 'contained', errorMessage: detail }));
+  assert.equal((await worded.run({})).error, detail);
+  const partial = main(async () => ({ status: 'failed', externalEffectDisposition: 'indeterminate',
+    errorReason: 'rive_plan_refused', errorMessage: 'editor said no' }));
+  assert.equal((await partial.run({})).partial, true);
+});

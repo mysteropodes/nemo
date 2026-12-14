@@ -19,6 +19,8 @@
   // A failure after the first editor call leaves whatever the editor already built.
   var PARTIAL = '(Rive Editor may hold a partial artboard.)';
   var FAILED = 'Rive export failed';
+  // The range holds content the native Rive plan does not admit yet (#2357); the plan is refused before anything is built.
+  var PLAN_REFUSED = 'Rive export failed: this range holds content the Rive export does not support yet, such as images or bitmap brush strokes.';
   var RESULT_FIELDS = ['artboardId', 'artboardName', 'animationId', 'shapeCount', 'keyframeCount', 'cameraNested'];
 
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
@@ -61,6 +63,10 @@
       }
       if (receipt.status !== 'succeeded') {
         var partial = receipt.externalEffectDisposition === 'indeterminate';
+        // The stable reason decides, never the engine's wording; that wording stays as the detail.
+        if (receipt.errorReason === 'rive_plan_refused' && !partial) {
+          return { ok: false, error: say(PLAN_REFUSED), partial: false, detail: receipt.errorMessage || '' };
+        }
         return { ok: false, error: (receipt.errorMessage || say(FAILED)) + (partial ? ' ' + say(PARTIAL) : ''), partial: partial };
       }
       var result = { ok: true };
