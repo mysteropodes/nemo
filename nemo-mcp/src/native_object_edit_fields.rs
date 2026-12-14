@@ -33,7 +33,7 @@ pub(super) enum K {
 /// Every operation is a revisioned command; only a
 /// duplicate names its minted identity; copy/cut carry a bounded clipboard; other receipts are compact.
 pub(super) type Member = (&'static str, K, bool);
-pub(super) static SPECS: [(&str, &str, &[Member]); 21] = [
+pub(super) static SPECS: [(&str, &str, &[Member]); 22] = [
     (
         "layer.delete",
         "object.layer.delete",
@@ -126,6 +126,16 @@ pub(super) static SPECS: [(&str, &str, &[Member]); 21] = [
             ("layerUid", K::Uid, false),
             ("contextId", K::Uid, false),
             ("strokeId", K::Uid, false),
+        ],
+    ),
+    (
+        "shape.rename",
+        "object.shape.rename",
+        &[
+            ("layerUid", K::Uid, false),
+            ("contextId", K::Uid, false),
+            ("strokeId", K::Uid, false),
+            ("name", K::GroupName, false),
         ],
     ),
     (

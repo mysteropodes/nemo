@@ -45,6 +45,7 @@ impl ObjectLayer {
             path_fx: Presence::Missing,
             widget: Presence::Missing,
             groups: Presence::Missing,
+            shape_names: Presence::Missing,
             blend_mode: Presence::Missing,
             blend_keys: Presence::Missing,
             matte_mode: Presence::Missing,

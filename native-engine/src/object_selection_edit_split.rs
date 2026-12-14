@@ -7,7 +7,8 @@
 //! frame's z-order (`strokes[e]`) and the last piece takes everything from
 //! position `n - 1` on (`strokes.slice(n - 1)`), the baseline's positional rule,
 //! so hand-drawn frames with their own stroke identities stay together. Pieces
-//! are named `<Layer> U+2014 <label> N`, all get the palette color of the layer count
+//! are named `<Layer> U+2014 <label> N`, or `<Layer> U+2014 <custom name>` for a
+//! renamed shape, all get the palette color of the layer count
 //! before the split, the last piece keeps the layer uid (so references to the
 //! layer still resolve) and the others get `native-layer:{revision}:{n}`.
 //! Motion promotes the element holder to the piece's layer holder and the layer's
@@ -121,7 +122,11 @@ pub(crate) fn plan_split(
         } else {
             request.labels.stroke
         };
-        let name = format!("{base} \u{2014} {label} {}", e + 1);
+        // `elementLabel`: a custom name (`ld.shapeNames`) replaces the automatic "<label> N".
+        let name = match source.shape_names.value().and_then(|n| n.get(&element.target.stroke_id)) {
+            Some(custom) => format!("{base} \u{2014} {custom}"),
+            None => format!("{base} \u{2014} {label} {}", e + 1),
+        };
         pieces.push(piece_layer(source, uids[e].clone(), name, color));
     }
 

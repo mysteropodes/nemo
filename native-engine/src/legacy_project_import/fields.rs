@@ -47,6 +47,7 @@ pub(crate) fn disposition(scope: Scope, key: &str) -> Option<Disposition> {
                 dup::MAPPED,
                 components::LAYER_MAPPED,
             ]) || key == "groups"
+                || key == "shapeNames"
             {
                 Some(Disposition::Mapped)
             } else if any(&[classify::LAYER_LATER]) {

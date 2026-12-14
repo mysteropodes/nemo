@@ -182,6 +182,7 @@ fn the_catalog_declares_each_operation_once_under_five_owner_descriptors() {
             "native.object.layer-lifecycle"
         }
         s if s.starts_with("group.") => "native.object.group",
+        "shape.rename" => "native.object.group",
         "selection.delete"
         | "selection.duplicate"
         | "layer.split"
@@ -211,7 +212,7 @@ fn the_catalog_declares_each_operation_once_under_five_owner_descriptors() {
         assert_eq!(descriptor["resourceBoundary"]["maxRequestBytes"], bound, "{suffix}");
         declared += 1;
     }
-    assert_eq!(declared, 21);
+    assert_eq!(declared, 22);
 }
 
 #[test]
@@ -252,7 +253,7 @@ fn every_descriptor_example_is_a_valid_request_with_a_correlated_valid_response(
             seen += 1;
         }
     }
-    assert_eq!(seen, 21, "one copyable example per declared operation");
+    assert_eq!(seen, 22, "one copyable example per declared operation");
 }
 
 fn literal_clip() -> Value {

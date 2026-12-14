@@ -4,8 +4,9 @@
  *
  * Baseline rules kept: a group is emitted once, at the position of its first member; a shape's group chain nests it (the listing's groupPath is
  * outermost first); both levels are listed front-first; a ribbon's linked fill is folded into its row (its swatch takes the fill colour);
- * shapes are numbered by DRAW order, independent of the display order and of what is expanded. The native record carries no name of its own, so
- * a shape is always the automatic "Shape N" / "Stroke N" / "Image N" label; a group has its stored name or the automatic one. */
+ * shapes are numbered by DRAW order, independent of the display order and of what is expanded. A shape renamed by the user lists its custom name
+ * (the baseline ld.shapeNames, elementLabel) and is shown by it; otherwise it has the automatic "Shape N" / "Stroke N" / "Image N" label.
+ * A group has its stored name or the automatic one. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -28,7 +29,7 @@
     const real = typeof item.strokeWidth === 'number' && item.strokeWidth > 0 && !!style.stroke;
     return { fill, stroke: real ? style.stroke : null };
   }
-  // Every row is a fresh object: { type: 'shape', strokeId, role, label, index, fill, stroke } or
+  // Every row is a fresh object: { type: 'shape', strokeId, role, label, named, index, fill, stroke } or
   // { type: 'group', gid, name, named, mode, children, memberIds } (mode: the stored combine mode, 'none' when the listing carries none).
   function build(items, labels) {
     const list = Array.isArray(items) ? items : [];
@@ -37,7 +38,10 @@
     const flat = visible(list).map((item, index) => {
       const swatch = swatchOf(item, linked.get(item.stableTarget.strokeId));
       const entry = { type: 'shape', strokeId: item.stableTarget.strokeId, role: item.role, index, fill: swatch.fill, stroke: swatch.stroke };
-      entry.label = labelOf({ role: item.role, fill: swatch.fill }, index + 1, labels);
+      // #2372: the custom name (baseline elementLabel: `ld.shapeNames[strokeId]` when truthy) wins over the automatic label.
+      const custom = typeof item.shapeName === 'string' && item.shapeName.length > 0;
+      entry.label = custom ? item.shapeName : labelOf({ role: item.role, fill: swatch.fill }, index + 1, labels);
+      entry.named = custom;
       return { entry, path: Array.isArray(item.groupPath) ? item.groupPath : [] };
     });
     const groups = new Map(), top = [];

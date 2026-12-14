@@ -35,6 +35,7 @@
         "property_follow_path_sample.rs",
         "object_follow_path_record.rs",
         "object_layer_blank.rs",
+        "object_shape_names.rs",
         "object_record.rs",
         "project_media_envelope.rs",
         "object_order_document.rs",
@@ -2199,6 +2200,8 @@
         "legacy_project_import_families.rs",
         "legacy_project_import_fields.rs",
         "legacy_project_import_media.rs",
+        "legacy_project_import_shape_names.rs",
+        "object_shape_rename.rs",
         "object_output_spec.rs",
         "scheduler_output_scale.rs"
       ],

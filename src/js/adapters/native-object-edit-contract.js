@@ -132,6 +132,8 @@
     'group.mode.set': ['object.group.mode.set', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['mode', 'combineMode']]],
     'group.rename': ['object.group.rename', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['name', 'groupName']]],
     'group.member.remove': ['object.group.member.remove', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['strokeId', 'strokeId']]],
+    // #2372: one element's custom name (the baseline ld.shapeNames entry), keyed by its stable stroke id.
+    'shape.rename': ['object.shape.rename', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['strokeId', 'strokeId'], ['name', 'groupName']]],
     'selection.delete': ['object.selection.delete', 'command', [['contextId', 'contextId'], ['layerUid', 'uid'], ['frame', 'frame'], ['mode', 'editMode'], ['strokeIds', 'strokeIds0']]],
     // offset: where the copies land (an Alt-drag duplicate, record space); absent is the baseline 12 px nudge. others: shapes of other layers the copy also takes (a selection that spans layers).
     'selection.duplicate': ['object.selection.duplicate', 'command', [['contextId', 'contextId'], ['layerUid', 'uid'], ['frame', 'frame'], ['mode', 'editMode'], ['strokeIds', 'strokeIds0']], [['offset', 'offset'], ['others', 'others']]],

@@ -1,5 +1,5 @@
 //! Sealed group transactions (G24, L02-G): group, ungroup, combine, combine-mode,
-//! rename and exit-group of the per-layer group table through the existing revision owner.
+//! rename, exit-group and the element (shape) rename of the per-layer group table through the existing revision owner.
 //! Declared as a private child of `object_fill_owner.rs`, next to the layer
 //! lifecycle / property / settings preparations it mirrors.
 //!
@@ -27,8 +27,9 @@ use crate::request_receipts::DispatchErrorCode;
 mod wire;
 use wire::{
     parse, strokes_ok, target_ok, text_ok, CombinePayload, ExitPayload, GroupPayload, ModePayload,
-    RenamePayload, UngroupPayload, MAX_ID_BYTES, MAX_NAME_BYTES,
+    RenamePayload, ShapeRenamePayload, UngroupPayload, MAX_ID_BYTES, MAX_NAME_BYTES,
 };
+use crate::object_document::ShapeRenameError;
 
 // L02-I (#2108): boolean tool / eraser / Flatten owner transactions. Declared here, not in
 // object_fill_owner.rs (498 of 500 non-blank lines); still a descendant of that module.
@@ -72,6 +73,8 @@ pub(crate) enum GroupEditKind {
     SetMode,
     Rename,
     Exit,
+    /// `object.shape.rename`: the layer's element-name table, never its group table.
+    ShapeRename,
 }
 
 /// A detached candidate sealed to the snapshot it was planned from. Only this
@@ -272,6 +275,50 @@ impl ObjectFillOwner {
                 stroke: payload.stroke_id,
             },
         )
+    }
+    /// `commitShapeRename` (`src/js/shapes-panel.js`): one element's custom name, stored on its
+    /// layer. Sealed and committed exactly like a group rename, so it is one revision and one undo entry.
+    pub(crate) fn prepare_shape_rename_json(
+        &self,
+        bytes: &[u8],
+    ) -> Result<PreparedGroupEdit, DispatchErrorCode> {
+        let payload: ShapeRenamePayload = parse(bytes)?;
+        if payload.command != "object.shape.rename"
+            || !target_ok(&payload.layer_uid, &payload.context_id)
+            || !text_ok(&payload.stroke_id, MAX_ID_BYTES)
+            || !text_ok(&payload.name, MAX_NAME_BYTES)
+        {
+            return Err(DispatchErrorCode::InvalidRequest);
+        }
+        let origin = self.current_snapshot();
+        let (document, changed) = origin
+            .document()
+            .with_shape_name(
+                &payload.layer_uid,
+                &payload.context_id,
+                &payload.stroke_id,
+                &payload.name,
+            )
+            .map_err(|error| match error {
+                ShapeRenameError::UnknownLayer | ShapeRenameError::UnknownElement => {
+                    DispatchErrorCode::NotFound
+                }
+                ShapeRenameError::Locked => DispatchErrorCode::Unavailable,
+            })?;
+        if changed {
+            ObjectSnapshot::validate_drawing(&document).map_err(|_| DispatchErrorCode::Internal)?;
+        }
+        let plan = GroupPlan {
+            document,
+            changed,
+            created: None,
+            removed: Vec::new(),
+        };
+        Ok(PreparedGroupEdit {
+            origin,
+            plan,
+            kind: GroupEditKind::ShapeRename,
+        })
     }
     pub(crate) fn commit_group_edit(
         &mut self,

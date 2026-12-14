@@ -111,6 +111,8 @@ pub(crate) fn piece_layer(
     piece.color = Presence::Present(color.to_string());
     piece.widget = Presence::Missing;
     piece.groups = Presence::Missing;
+    // The baseline names a piece after its shape and gives the split-off layer no `shapeNames`.
+    piece.shape_names = Presence::Missing;
     // `folderId` is carried only when it names a folder (`ld[f] != null`).
     if matches!(piece.folder_id, Presence::Present(None)) {
         piece.folder_id = Presence::Missing;
