@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 #[path = "object_parametric_edit_controls.rs"]
 mod controls;
+#[path = "object_parametric_convert.rs"]
+mod convert;
 #[path = "object_path_effects_edit.rs"]
 mod path_effects;
 #[path = "object_parametric_edit_refusals.rs"]

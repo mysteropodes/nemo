@@ -175,13 +175,15 @@
     const setParametric = (target, paramShape, options) => parametricSend('object.parametric.set', target, { paramShape }, options);
     const translateParametric = (target, delta, options) => parametricSend('object.parametric.translate', target, { delta }, options);
     const scaleParametric = (target, scale, anchor, options) => parametricSend('object.parametric.scale', target, { scale, anchor }, options);
+    // #2372 "Rendre dynamique": a plain closed path of 4..8 anchors becomes a dynamic ellipse (baseline convertToDynamicEllipse), same strokeId.
+    const convertParametric = (target, options) => parametricSend('object.parametric.convert', target, {}, options);
     // `stack` is the layer's COMPLETE new ordered list (the baseline panel's add, toggle, edit and delete are all ld.pathFx writes).
     function setPathEffects(layerUid, stack, options) {
       const map = Stroke.stackToNative(stack);
       if (!map.ok) return Promise.resolve(mapped(map));
       return send(Contract.EFFECTS, { command: 'object.path.effects.set', layerUid, stack: map.stack }, options);
     }
-    return Object.freeze({ createStroke, createStrokes, batchStrokes, recolourLayers, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
+    return Object.freeze({ createStroke, createStrokes, batchStrokes, recolourLayers, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, convertParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
   }
 
   // Read-back validator: the record the owner returns for a target equals what was sent (numbers by value, the allocated

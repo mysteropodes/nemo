@@ -208,6 +208,10 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
                 && pair(&payload["scale"])
                 && pair(&payload["anchor"])
         }
+        // #2372 "Rendre dynamique": the engine fixes the ellipse intent and stamps the box, so only the target travels.
+        (PARAMETRIC, "object.parametric.convert") => {
+            named(&["stableTarget"]) && target(&payload["stableTarget"], false)
+        }
         (EFFECTS, "object.path.effects.set") => {
             named(&["layerUid", "stack"])
                 && opaque(&payload["layerUid"])
