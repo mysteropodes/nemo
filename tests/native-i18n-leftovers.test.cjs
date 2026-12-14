@@ -139,24 +139,11 @@ test('the Select frames button follows a language switch (strip reused, and whil
   });
 });
 
-// ---- "(not saved)" refreshes on a language switch: the real watchLanguage of project-native-save.js, over the real runtime
-test('the on-screen "(not saved)" label is rewritten when the language changes', () => {
-  const src = read(AD, 'project-native-save.js');
-  const fn = src.match(/function watchLanguage\(root\)\{[\s\S]*?\n    \}/)[0];
-  assert.ok(!/afterI18n/.test(read(SRC, 'project.js')), 'project.js carries no hook');
-  const SM = page('en'), el = { textContent: '' };
-  const root = { SM, document: { getElementById: (id) => (id === 'proj-current' ? el : null) },
-    SMProject: { getCurrentLabel: () => 'Untitled 3 ' + SM.t('(not saved)') } };
-  vm.runInNewContext(`${fn};watchLanguage(root)`, { root });
-  SM.setLanguage('fr'); assert.equal(el.textContent, 'Untitled 3 (non enregistré)');
-  SM.setLanguage('ja'); assert.equal(el.textContent, 'Untitled 3 （未保存）');
-  SM.setLanguage('es'); assert.equal(el.textContent, 'Untitled 3 (sin guardar)');
-  SM.setLanguage('en'); assert.equal(el.textContent, 'Untitled 3 (not saved)');
-  // no SM list / no element / no getter: nothing throws
-  vm.runInNewContext(`${fn};watchLanguage(root)`, { root: {} });
-  const bare = page('fr'), n = bare.afterI18n.length;
-  vm.runInNewContext(`${fn};watchLanguage(root)`, { root: { SM: bare, document: { getElementById: () => null } } });
-  assert.doesNotThrow(() => bare.setLanguage('es')); assert.equal(bare.afterI18n.length, n + 1);
+// ---- "(not saved)" is read on render: project.js has no hook and the only live reader (the burger menu) calls getCurrentLabel on each open
+test('the "(not saved)" label is re-read on every menu open, so a language switch needs no hook', () => {
+  assert.ok(!/afterI18n/.test(read(SRC, 'project.js')) && !/watchLanguage/.test(read(AD, 'project-native-save.js')));
+  const open = read(SRC, 'timeline.js').match(/label:\(window\.SMProject&&window\.SMProject\.getCurrentLabel\)\?window\.SMProject\.getCurrentLabel\(\)/);
+  assert.ok(open, 'menu row calls the getter at open time');
 });
 
 // ---- the native Save As dialog title goes through SM.t

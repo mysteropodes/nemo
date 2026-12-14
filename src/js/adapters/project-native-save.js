@@ -153,15 +153,6 @@ var NemoProjectNativeSave = (function () {
   // The dialog title follows the selected language (rows in i18n-native-select.js); English when SM.t is absent.
   function saveTitle(root){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t('Save Project As'):null;}catch(_){v=null;}return typeof v==='string'&&v?v:'Save Project As';}
   function bindProjectUI(root,ports){
-    // A language switch rewrites the "(not saved)" label already on screen (#proj-current, when present) through the public getter.
-    function watchLanguage(root){
-      var list=root.SM&&root.SM.afterI18n;if(!Array.isArray(list))return;
-      list.push(function(){
-        var el=root.document&&root.document.getElementById('proj-current'),p=root.SMProject;
-        if(el&&p&&typeof p.getCurrentLabel==='function')el.textContent=p.getCurrentLabel();
-      });
-    }
-    watchLanguage(root);
     var object=root.NemoNativeObjectProjectFile?root.NemoNativeObjectProjectFile.bind(root,ports):null;
     function objectActive(){return !!object&&object.isActive();}
     var saved=createSavedUI({
