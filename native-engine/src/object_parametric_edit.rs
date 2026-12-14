@@ -15,6 +15,9 @@
 //! - `object.parametric.scale`: `scale` `[sx, sy]` about `anchor` `[x, y]`; anchors scale, the box is scaled and
 //!   re-ordered (a negative factor keeps `x1 <= x2`) and a rect is rebuilt from it with its unchanged radii
 //!   (`p.scale(sx, sy, anchor)` + `syncParamShapeBoxOnScale`).
+//! - `object.parametric.convert` (#2372, object_parametric_convert.rs): no other member; a plain closed path of 4 to 8
+//!   anchors becomes a dynamic ellipse with the baseline `convertToDynamicEllipse` intent, its box stamped from its
+//!   `path.bounds` and its anchors rebuilt from that box. The record keeps its strokeId; one revision.
 //!
 //! Same lock and path-effect guard as every other Drawing edit (`check_drawing_layer`), no pressure ribbon
 //! (its centreline would go stale), no reference scope. An edit that changes nothing preserves bytes, history
@@ -35,6 +38,9 @@ use crate::object_snapshot::ObjectSnapshot;
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 use serde_json::{Map, Number, Value};
+
+#[path = "object_parametric_convert.rs"]
+mod convert;
 
 const MAX_PAYLOAD_BYTES: usize = 4096;
 
@@ -315,6 +321,61 @@ pub(crate) fn transformed(record: &ObjectRecord, m: [f64; 6]) -> Result<ObjectRe
     Ok(next)
 }
 
+/// One `set` / `translate` / `scale` of a record that already holds a `paramShape`: the record to store.
+fn edited(
+    payload: &ParametricPayload,
+    record: &ObjectRecord,
+) -> Result<ObjectRecord, DispatchErrorCode> {
+    let ext = record
+        .vector_ext
+        .value()
+        .ok_or(DispatchErrorCode::Unavailable)?;
+    let stored = ext
+        .param_shape
+        .value()
+        .ok_or(DispatchErrorCode::Unavailable)?;
+    if ext.pressure.value().is_some() {
+        return Err(DispatchErrorCode::Unavailable);
+    }
+    let angle = match ext.box_angle.value() {
+        None => 0.0,
+        Some(stored_angle) => finite(stored_angle)?,
+    };
+    let outcome = compute(payload, record, stored, angle)?;
+    let mut next = record.clone();
+    next.geometry.segments = segments_of(&outcome.anchors)?;
+    next.geometry.closed = outcome.closed;
+    if let Presence::Present(next_ext) = &mut next.vector_ext {
+        next_ext.point_types = Presence::Missing;
+        next_ext.param_shape = Presence::Present(outcome.shape);
+        // Baseline transformFillGradient applies the same gesture to its document-world endpoints.
+        if let Some(gradient) = next_ext.fill_gradient.value().cloned() {
+            let mut moved = gradient;
+            for point in [&mut moved.from, &mut moved.to] {
+                let [x, y] = [finite(&point[0])?, finite(&point[1])?];
+                let values = match payload.command.as_str() {
+                    "object.parametric.translate" => {
+                        let delta = pair(&payload.delta)?;
+                        [x + delta[0], y + delta[1]]
+                    }
+                    "object.parametric.scale" => {
+                        let scale = pair(&payload.scale)?;
+                        let anchor = pair(&payload.anchor)?;
+                        [
+                            anchor[0] + (x - anchor[0]) * scale[0],
+                            anchor[1] + (y - anchor[1]) * scale[1],
+                        ]
+                    }
+                    _ => [x, y],
+                };
+                *point = [number(values[0])?, number(values[1])?];
+            }
+            next_ext.fill_gradient = Presence::Present(moved);
+        }
+    }
+    Ok(next)
+}
+
 impl ObjectFillOwner {
     /// Strict payload preparation directly from the original bytes (a `Value` would erase duplicate members).
     /// The returned candidate is sealed to this owner's current immutable snapshot and already passed the
@@ -341,53 +402,15 @@ impl ObjectFillOwner {
             return Err(DispatchErrorCode::Unavailable);
         }
         check_drawing_layer(current, &record.target)?;
-        let ext = record
-            .vector_ext
-            .value()
-            .ok_or(DispatchErrorCode::Unavailable)?;
-        let stored = ext
-            .param_shape
-            .value()
-            .ok_or(DispatchErrorCode::Unavailable)?;
-        if ext.pressure.value().is_some() {
-            return Err(DispatchErrorCode::Unavailable);
-        }
-        let angle = match ext.box_angle.value() {
-            None => 0.0,
-            Some(stored_angle) => finite(stored_angle)?,
-        };
-        let outcome = compute(&payload, record, stored, angle)?;
-        let mut next = record.clone();
-        next.geometry.segments = segments_of(&outcome.anchors)?;
-        next.geometry.closed = outcome.closed;
-        if let Presence::Present(next_ext) = &mut next.vector_ext {
-            next_ext.point_types = Presence::Missing;
-            next_ext.param_shape = Presence::Present(outcome.shape);
-            // Baseline transformFillGradient applies the same gesture to its document-world endpoints.
-            if let Some(gradient) = next_ext.fill_gradient.value().cloned() {
-                let mut moved = gradient;
-                for point in [&mut moved.from, &mut moved.to] {
-                    let [x, y] = [finite(&point[0])?, finite(&point[1])?];
-                    let values = match payload.command.as_str() {
-                        "object.parametric.translate" => {
-                            let delta = pair(&payload.delta)?;
-                            [x + delta[0], y + delta[1]]
-                        }
-                        "object.parametric.scale" => {
-                            let scale = pair(&payload.scale)?;
-                            let anchor = pair(&payload.anchor)?;
-                            [
-                                anchor[0] + (x - anchor[0]) * scale[0],
-                                anchor[1] + (y - anchor[1]) * scale[1],
-                            ]
-                        }
-                        _ => [x, y],
-                    };
-                    *point = [number(values[0])?, number(values[1])?];
-                }
-                next_ext.fill_gradient = Presence::Present(moved);
+        // #2372 "Rendre dynamique": a plain closed ellipse-like path becomes a dynamic ellipse (convert.rs).
+        let next = if payload.command == convert::COMMAND {
+            if !only(&payload, false, false, false, false) {
+                return Err(DispatchErrorCode::InvalidRequest);
             }
-        }
+            convert::converted(record)?
+        } else {
+            edited(&payload, record)?
+        };
         let changed = !same_record(record, &next);
         let mut document = current.clone();
         if changed {

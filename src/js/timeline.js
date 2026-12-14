@@ -2901,7 +2901,7 @@ document.getElementById('p-star-corner').addEventListener('input',function(){com
 // static below), never a Paper rebuild or a history checkpoint a native project refuses.
 function nativeParamOwned(p){var N=window.NemoNativeParametricPanel;return !!N&&N.owns(window,p);}
 function nativeParamChange(field,raw,linked){var p=selectedPaths[0];if(nativeParamOwned(p))window.NemoNativeParametricPanel.edit(window,field,raw,{linked:linked});}
-function nativeParamConvert(p){var N=window.NemoNativeParametricPanel;if(!N||!p.data||!p.data.nativeStableTarget)return false;N.convertUnavailable(window);return true;}
+function nativeParamConvert(p){var N=window.NemoNativeParametricPanel;if(!N||!p.data||!p.data.nativeStableTarget)return false;N.convert(window,p);return true;}
 // Team review Accept/Reject panel — shown when exactly one selected item is
 // either an active (non-ghost) revision (data.revisionParentId) or a
 // delete-revision ghost (data.isRevisionGhost && revisionAction==='delete').

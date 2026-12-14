@@ -65,6 +65,10 @@ fn commands() -> Vec<(&'static str, Value)> {
             json!({"command":"object.parametric.scale","stableTarget":stable(),"scale":[2,-1],"anchor":[10,20]}),
         ),
         (
+            PARAMETRIC,
+            json!({"command":"object.parametric.convert","stableTarget":stable()}),
+        ),
+        (
             EFFECTS,
             json!({"command":"object.path.effects.set","layerUid":"L1","stack":[{"type":"zigzag","enabled":true,"p1":12,"p2":4,"p3":0},{"type":"roughen","p1":null}]}),
         ),
@@ -184,6 +188,17 @@ fn parameter_and_effect_payloads_keep_their_own_member_sets() {
     assert!(!request(PARAMETRIC, &short_delta));
     let nan_scale = json!({"command":"object.parametric.scale","stableTarget":stable(),"scale":[1,"2"],"anchor":[0,0]});
     assert!(!request(PARAMETRIC, &nan_scale));
+    let convert_with_shape = json!({"command":"object.parametric.convert","stableTarget":stable(),
+        "paramShape":{"kind":"ellipse","startAngle":0,"sweep":359.9,"innerRadius":0}});
+    assert!(
+        !request(PARAMETRIC, &convert_with_shape),
+        "a convert carries only its target"
+    );
+    let convert_created = json!({"command":"object.parametric.convert","stableTarget":created()});
+    assert!(
+        !request(PARAMETRIC, &convert_created),
+        "a convert names an existing stroke"
+    );
     for stack in [
         json!([{"type":"wave"}]),
         json!([{"type":"zigzag","enabled":null}]),

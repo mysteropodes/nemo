@@ -261,6 +261,7 @@
     'object.parametric.set': [PARAMETRIC, ['stableTarget', 'paramShape']],
     'object.parametric.translate': [PARAMETRIC, ['stableTarget', 'delta']],
     'object.parametric.scale': [PARAMETRIC, ['stableTarget', 'scale', 'anchor']],
+    'object.parametric.convert': [PARAMETRIC, ['stableTarget']], // #2372 Rendre dynamique: the engine fixes the ellipse intent and stamps the box
     'object.path.effects.set': [EFFECTS, ['layerUid', 'stack']],
   };
   function member(command, key, payloadValue) {
