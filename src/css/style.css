@@ -2987,6 +2987,9 @@ body:not(.mode-motion) .native-layer-range-row>.layer-inout-bar>*{opacity:0;}
 #native-object-inspector .psec{margin:8px 0 0;padding:0;background:none;border-radius:0;box-shadow:none;}
 #native-object-inspector>.pr,#native-project-settings>.pr{padding:2px 14px;}
 #native-project-settings>.pr>.pl:empty{display:none;} /* the proportion lock and the rulers are icon buttons with no caption, as in the baseline */
+/* The BG swatch wrapper borrows .color-well (the toolbar well, absolutely placed in its .cw-slot); in the settings row it has no slot,
+   so it flows inline at the baseline #p-cbg size instead of landing at the top-left of #top-area over the Select tool button. */
+#native-project-background{position:relative;inset:auto;flex:none;width:22px;height:22px;border-radius:5px;}
 /* #2371: display-only decorations of a native layer row (baseline .lico/.lkind/.comp-badge rules apply). */
 .native-object-layer>[data-native-layer-decor]{flex:none;}
 /* Parity: the eye and the padlock of a native layer row are the baseline .lico icons (timeline.js ICO_EYE / ICO_EYE_CLOSED / ICO_LOCK / ICO_UNLOCK,
