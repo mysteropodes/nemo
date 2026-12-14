@@ -9,7 +9,7 @@
  * Structural and property writes (addLayer, Layer.remove/duplicate/splitAt/name/set/key/hold/clearKeys, markers.add/removeAt, and the
  * blend, matte and effect rows of script-native-compositing.js, which also documents the injected effects port, and the parent, key-lock
  * and time-link rows of script-native-links.js, which also reads the in/out range through ports.reads.{range,metadata}, and the expression,
- * layer-marker, addPivot and selection rows of script-native-rows.js, which also lists the rows that keep no native route)
+ * layer-marker, addPivot, selection and camera-key rows of script-native-rows.js, which also lists the rows that keep no native route)
  * join the same queue. A handle on a layer the run has not created yet carries a provisional id; the drain learns the id the
  * owner minted from the read model and resolves later steps through it. Every step re-checks the pin, calls one native entry
  * (script-native-writes.js) and counts only what the read model then shows; the first refusal stops the drain.
@@ -372,7 +372,7 @@
         next: function () { return adjacent(S + 'markers.next', 1); }, prev: function () { return adjacent(S + 'markers.prev', -1); },
         add: function (frame, name) { return marker(S + 'markers.add', 'add', frame, name); },
         removeAt: function (frame) { return marker(S + 'markers.removeAt', 'remove', frame); } }), 'markers.'),
-      camera: guard(group(S + 'camera.', ['keys']), 'camera.'),
+      camera: rows.camera,
       undoGroup: function (fn) { need(S + 'undoGroup'); if (typeof fn !== 'function') throw fail('undoGroup takes a function'); return fn(); },
     };
     nemo.addPivot = rows.addPivot;

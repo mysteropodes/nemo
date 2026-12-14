@@ -31,10 +31,10 @@ test('the route table covers exactly the baseline sdk rows, once each, and nothi
 
 test('every row that is not bound is a typed unavailable with its own reason: nothing is left "not yet bound" (I28/I33/I34)',()=>{
   const unbound=routes.routes.filter(r=>!r.bound);
-  assert.equal(unbound.length,10);
+  assert.equal(unbound.length,8);
   for(const r of unbound){assert.equal(r.kind,'unavailable',r.row);assert.match(r.reason,/^no-native-[a-z-]+$/,r.row);}
-  assert.equal(routes.routes.filter(r=>r.bound).length,63);
-  for(const row of ['sdk:nemo-script.Layer.expression','sdk:nemo-script.Layer.setExpression','sdk:nemo-script.Layer.markers','sdk:nemo-script.addPivot','sdk:nemo-script.Layer.select','sdk:nemo-script.selection.setLayers','sdk:nemo-script.undoGroup','sdk:nemo-plugin.closeAll','sdk:nemo-plugin.openCount','sdk:nemo-plugin.setTitle'])assert.equal(routes.routes.find(r=>r.row===row).bound,true,row);
+  assert.equal(routes.routes.filter(r=>r.bound).length,65);
+  for(const row of ['sdk:nemo-script.Layer.expression','sdk:nemo-script.Layer.setExpression','sdk:nemo-script.Layer.markers','sdk:nemo-script.addPivot','sdk:nemo-script.Layer.select','sdk:nemo-script.selection.setLayers','sdk:nemo-script.selection.clear','sdk:nemo-script.camera.keys','sdk:nemo-script.undoGroup','sdk:nemo-plugin.closeAll','sdk:nemo-plugin.openCount','sdk:nemo-plugin.setTitle'])assert.equal(routes.routes.find(r=>r.row===row).bound,true,row);
 });
 
 test('negative controls: an absent, duplicate or stale declaration fails the normal validation (I29)',()=>{

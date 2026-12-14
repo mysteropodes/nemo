@@ -1,10 +1,11 @@
 'use strict';
 // #2354: the script/plugin rows of script-native-rows.js on a native document - Layer.expression/setExpression, Layer.markers, addPivot,
-// Layer.select and selection.setLayers - and the rows that keep no native route. The real facade (script-native-api/-rows/-drain/-writes/
+// Layer.select, selection.setLayers, selection.clear and camera.keys - and the rows that keep no native route. The real facade (script-native-api/-rows/-drain/-writes/
 // -reads/-run) drives the real layer-row writes (native-layer-row-writes.js) with the real rig command and kind contract, and validates
 // expression edits with the real transport adapter (native-application.js), against a fake owner that applies each accepted edit to
-// immutable snapshots and answers the expression and range reads. The row click (NemoNativeObjectProject.selectLayerUI) is a faithful
-// fake of native-object-ui.js select: the row click makes the layer active and alone selected, Ctrl+click adds it.
+// immutable snapshots and answers the expression, range and camera key-page reads (the camera reads are checked by the real
+// native-camera-contract.js). The row click (NemoNativeObjectProject.selectLayerUI) is a faithful fake of native-object-ui.js select:
+// the row click makes the layer active and alone selected and empties the canvas stroke pick, Ctrl+click adds it.
 // Expected values follow the baseline script API (nemo-script.js buildApi @origin/main) for the same calls, except where noted.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,6 +16,7 @@ const Writes = require('../src/js/application/script-native-writes.js');
 const RowWrites = require('../src/js/adapters/native-layer-row-writes.js');
 const Rig = require('../src/js/adapters/native-object-rig-contract.js');
 const App = require('../src/js/adapters/native-application.js');
+const Cam = require('../src/js/adapters/native-camera-contract.js');
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const typed = (fn, row, reason) => assert.throws(fn, (e) => e.code === 'unavailable' && e.row === 'sdk:nemo-script.' + row && e.reason === reason);
@@ -28,6 +30,7 @@ function owner(options = {}) {
     expr: { 'a\nposition': { enabled: true, code: 'wiggle(2, 10)' }, 'a\nrotation': { enabled: false, code: 'time *' } },
     diag: { 'a\nrotation': SYNTAX },
     markers: { a: [{ frame: 3, name: 'hit' }, { frame: 7 }] },
+    camera: options.camera || [],
   };
   let depth = 3, frame = 2, made = 0;
   let pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 4, documentSnapshotId: 's4', fps: 24, canvasW: 320, canvasH: 180, totalFrames: 12,
@@ -65,6 +68,17 @@ function owner(options = {}) {
       },
       async reconcile() {},
     }),
+    // The stored scene camera (object_project_camera read keyPage): ordinal-numbered pages of at most `limit` keys.
+    runResourceQuery: (action) => action({
+      async dispatch(request) {
+        sent.push({ operation: request.operation, payload: plain(request.payload) });
+        const p = request.payload, keys = hidden.camera, items = keys.slice(p.selector.cursor, p.selector.cursor + p.selector.limit);
+        const end = p.selector.cursor + items.length;
+        return answer(request, true, { contentRevision: p.atRevision, result: { instanceId: pin.instanceId, documentId: pin.documentId, atRevision: p.atRevision,
+          documentSnapshotId: p.documentSnapshotId, contextId: p.contextId, result: { kind: 'cameraKeyPage', keysPresent: keys.length > 0, keyCount: keys.length,
+            cursor: p.selector.cursor, items: items.map((k, i) => Object.assign({ ordinal: p.selector.cursor + i + 1 }, k)), nextCursor: end < keys.length ? end : null } } });
+      },
+    }),
     async editProperty(payload, expected, isCurrent) {
       sent.push({ operation: 'command.document.object.property.edit', payload });
       App.validateRequest({ apiVersion: 2, requestId: 'r-1', instanceId: 'i', documentId: 'd', operation: 'command.document.object.property.edit', expectedRevision: expected.contentRevision, payload });
@@ -96,6 +110,7 @@ function owner(options = {}) {
   };
   const root = { NemoScriptNativeWrites: Writes, NemoNativeLayerRowWrites: RowWrites, NemoNativeObjectRigContract: Rig, NemoNativeApplicationAdapter: App,
     NemoScriptNativeGroups: { shared: { record: (before, g) => groups.push(g.steps) } },
+    NemoNativeCameraContract: Cam, selectedPaths: [], _layerActiveExplicit: true, updateUI() { this.repainted = (this.repainted || 0) + 1; },
     state: { get currentFrame() { return frame; }, activeLayerIdx: 0 }, goToFrame: (f) => { frame = f; }, _layerSel: [0], showToast() {},
     SM: { t: (k) => (k === 'exprErrorSyntaxPrefix' ? 'Erreur de syntaxe : ' : k) } };
   root.NemoNativeObjectProject = { desktop: () => session };
@@ -110,14 +125,15 @@ function owner(options = {}) {
       if (at >= 0) sel.splice(at, 1); else sel.push(index);
       host._layerSel = sel;
     } else host._layerSel = [index];
-    host.state.activeLayerIdx = index;
+    host.state.activeLayerIdx = index; host.selectedPaths = []; host._layerActiveExplicit = true;
     return true;
   };
+  if (options.noCamera) delete root.NemoNativeCameraContract;
   if (options.noRig) delete root.NemoNativeObjectRigContract;
   if (options.noApp) delete root.NemoNativeApplicationAdapter;
   const ports = Run.portsOf(root);
   return { ports, root, sent, groups, hidden, get pin() { return pin; }, setFrame: (f) => { frame = f; },
-    writes: () => sent.filter((r) => r.operation !== 'query.document.object.property.read' && r.operation !== 'query.document.object.layer.timing') };
+    writes: () => sent.filter((r) => !/^query\./.test(r.operation)) };
 }
 async function script(o, source) {
   const r = await Api.execute(o.ports, source);
@@ -273,17 +289,17 @@ test('select and setLayers are the row click, drained in order after the layer t
   assert.deepEqual(r3.committed, { ok: false, applied: 0, pending: 3, error: 'write-unconfirmed' }, 'a click the editor did not show stops the drain');
 });
 
-test('selection: an empty pick, a non-layer and clear are refused; without the row click the writes are unavailable', () => {
+test('selection: an empty pick and a non-layer are refused; without the row click the writes are unavailable', () => {
   const o = owner(), n = Api.createRun(o.ports).nemo;
   o.root._layerSel = []; o.root.state.activeLayerIdx = 2;
   assert.deepEqual(Api.createRun(o.ports).nemo.selection.layers().map((l) => l.name), ['Layer 1'], 'an empty selection reads the active layer, as the baseline');
   typed(() => n.selection.setLayers([]), 'selection.setLayers', 'no-native-selection-clear');
   refused(() => n.selection.setLayers(['A']), /setLayers takes layers of this document/);
   refused(() => n.selection.setLayers('A'), /takes an array of layers/);
-  typed(() => n.selection.clear(), 'selection.clear', 'no-native-selection-clear');
   typed(() => n.selection.strokes(), 'selection.strokes', 'no-native-stroke-selection');
   const bare = Api.createRun(owner({ noSelect: true }).ports).nemo;
   typed(() => bare.layer('A').select(), 'Layer.select', 'native-entry-absent');
+  typed(() => bare.selection.clear(), 'selection.clear', 'native-entry-absent');
   assert.equal(bare.addPivot('P').name, 'P', 'addPivot still works; it just does not move the selection');
 });
 
@@ -302,8 +318,69 @@ test('the rows with no native route keep their typed refusal with their own reas
   typed(() => { a.motionBlur = true; }, 'Layer.motionBlur', 'no-native-motion-blur');
   typed(() => a.strokeProfile('taper-both'), 'Layer.strokeProfile', 'no-native-stroke-profile');
   typed(() => a.strokes(), 'Layer.strokes', 'no-native-stroke-read');
-  typed(() => n.camera.keys(), 'camera.keys', 'no-native-camera-key-read');
   const unbound = Api.ROUTES.filter((r) => !r.bound).map((r) => r.row.replace('sdk:nemo-script.', '')).sort();
   assert.deepEqual(unbound, ['Layer.addMarker', 'Layer.disableTimeRemap', 'Layer.enableTimeRemap', 'Layer.mergeWith', 'Layer.motionBlur', 'Layer.strokeProfile',
-    'Layer.strokes', 'camera.keys', 'selection.clear', 'selection.strokes']);
+    'Layer.strokes', 'selection.strokes']);
+});
+
+test('selection.clear is the active row click: the stroke pick goes, the active layer stays, addPivot then adopts nothing', async () => {
+  const o = owner();
+  o.root._layerSel = [0, 2]; o.root.state.activeLayerIdx = 2; o.root.selectedPaths = [{ data: { strokeId: 's1' } }, { data: { strokeId: 's2' } }];
+  const { value, committed } = await script(o, [
+    'var before = nemo.selection.layers().map(function (l) { return l.name; });',
+    'nemo.selection.clear();',
+    'var after = nemo.selection.layers().map(function (l) { return l.name; });',
+    'var p = nemo.addPivot("P");',
+    '[before, after, p.parent, nemo.selection.clear() === nemo.selection, nemo.selection.layers().map(function (l) { return l.name; })]',
+  ].join('\n'));
+  // The baseline clear() emptied selectedPaths and _layerSel; selection.layers() then read [activeLayerIdx], and addNullLayer adopted
+  // nothing; addPivot selected the new Null, which a second clear() keeps as the active layer (nemo-script.js @origin/main).
+  assert.deepEqual(value, [['A', 'Layer 1'], ['Layer 1'], null, true, ['P']]);
+  assert.deepEqual(o.writes().map((r) => r.payload ? [r.payload.command, r.payload.children || []] : [r.operation, r.index]), [
+    ['select', 2], ['object.layer.kind.create', []], ['select', 3], ['select', 3],
+  ], 'each clear is the row click on the layer active at that step');
+  assert.deepEqual(committed, { ok: true, applied: 4, pending: 0 });
+  assert.deepEqual(o.groups, [1], 'the Null is the only history entry');
+  assert.deepEqual([o.root.state.activeLayerIdx, o.root._layerSel, o.root.selectedPaths, o.root._layerActiveExplicit], [3, [3], [], false],
+    'the canvas pick is empty and the layer is no longer an explicit row choice, as the baseline clearSel left it');
+  assert.ok(o.root.repainted >= 1, 'the editor repaints after the flag changes');
+});
+
+test('selection.clear stops the drain when the editor does not show it, and is unavailable without the row click', async () => {
+  const o = owner({ refuseSelect: true });
+  o.root.selectedPaths = [{ data: { strokeId: 's1' } }];
+  const r = await script(o, 'nemo.selection.clear(); nemo.layer("A").setExpression("scale", "1");');
+  assert.deepEqual(r.committed, { ok: false, applied: 0, pending: 3, error: 'write-unconfirmed' });
+  assert.equal(o.root.selectedPaths.length, 1, 'nothing else was touched');
+  const lean = Object.assign({}, owner().ports, { ops: {} });
+  typed(() => Api.createRun(lean).nemo.selection.clear(), 'selection.clear', 'native-entry-absent');
+  assert.ok(!Api.createRun(lean).nemo.help().includes('selection.clear'));
+  assert.ok(Api.createRun(owner().ports).nemo.help().includes('selection.clear'));
+});
+
+test('camera.keys reads every key page of the stored scene camera, in the baseline {frame, x, y, zoom, rot} shape', async () => {
+  const stored = Array.from({ length: 20 }, (_, i) => ({ frame: i * 2, x: 100 + i, y: 50 - i, w: 320 + i, rot: i / 10, hOut: [0, 0], hIn: [0, 0], ease: [0.42, 0, 0.58, 1] }));
+  delete stored[3].rot;
+  const o = owner({ camera: stored });
+  const { value, committed } = await script(o, 'var k = nemo.camera.keys(); [k.length, k[0], k[3], k[19], "zoom" in k[0]]');
+  // The baseline mapped state.cameraKeys to {frame, x, y, zoom: k.zoom, rot: k.rot}; a stored key has w and no zoom (camera.js).
+  assert.deepEqual(value, [20, { frame: 0, x: 100, y: 50, zoom: undefined, rot: 0 }, { frame: 6, x: 103, y: 47, zoom: undefined, rot: undefined },
+    { frame: 38, x: 119, y: 31, zoom: undefined, rot: 1.9 }, true]);
+  const pages = o.sent.filter((r) => r.operation === Cam.READ).map((r) => [r.payload.contextId, r.payload.selector]);
+  assert.deepEqual(pages, [['scene-root', { kind: 'keyPage', cursor: 0, limit: 16 }], ['scene-root', { kind: 'keyPage', cursor: 16, limit: 16 }]]);
+  assert.deepEqual([o.writes(), committed], [[], { ok: true, applied: 0, pending: 0 }], 'reading writes nothing');
+  assert.deepEqual((await script(owner(), 'nemo.camera.keys()')).value, [], 'no camera reads as no keys, as the baseline did');
+  assert.ok(Api.createRun(o.ports).nemo.help().includes('camera.keys'));
+});
+
+test('camera.keys is refused inside an entered component and without the camera read', async () => {
+  const o = owner({ camera: [{ frame: 0, x: 1, y: 2, w: 3, rot: 0 }] });
+  o.root.NemoNativeComponentContext = { presented: (root) => root === o.root };
+  const r = await Api.execute(o.ports, 'nemo.camera.keys()');
+  assert.equal(r.ok, false); assert.equal(r.code, 'unavailable'); assert.match(r.error, /read-component-entered/);
+  assert.equal(o.sent.filter((s) => s.operation === Cam.READ).length, 0, 'the scene camera is not read for a component');
+  const bare = owner({ noCamera: true });
+  typed(() => Api.createRun(bare.ports).nemo.camera.keys(), 'camera.keys', 'native-entry-absent');
+  assert.ok(!Api.createRun(bare.ports).nemo.help().includes('camera.keys'));
+  typed(() => Api.createRun(o.ports).nemo.camera.keys(), 'camera.keys', 'not-prefetched');
 });

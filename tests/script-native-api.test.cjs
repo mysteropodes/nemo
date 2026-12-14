@@ -65,7 +65,7 @@ test('unbound and unavailable rows refuse with a typed error and never fall back
   typed(()=>layer.strokes,'sdk:nemo-script.Layer.strokes','no-native-stroke-read');
   typed(()=>n.isKeyframe(0,1),'sdk:nemo-script.isKeyframe','native-entry-absent');
   typed(()=>n.markers.list(),'sdk:nemo-script.markers.list','native-entry-absent');typed(()=>n.comp.beats(),'sdk:nemo-script.comp.beats','native-entry-absent');
-  typed(()=>n.camera.keys(),'sdk:nemo-script.camera.keys','no-native-camera-key-read');
+  typed(()=>n.camera.keys(),'sdk:nemo-script.camera.keys','native-entry-absent');
   typed(()=>n.comp.setWorkArea(0,1),'sdk:nemo-script.comp.setWorkArea','native-entry-absent');
   typed(()=>n.comp.trimToWorkArea(),'sdk:nemo-script.comp.trimToWorkArea','native-entry-absent');
   typed(()=>{layer.color='#112233';},'sdk:nemo-script.Layer.color','native-entry-absent');
