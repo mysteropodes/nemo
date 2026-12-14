@@ -58,6 +58,25 @@
       var pin = s.info();
       return s.readPropertyMetadata({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view: view });
     };
+    // One page of the stored scene camera keys (the camera panel's keyPage read). Inside an entered component the baseline read that
+    // component's camera instead, so the scene read refuses there.
+    var Cam = root.NemoNativeCameraContract;
+    if (Cam && typeof s.runResourceQuery === 'function' && typeof s.requestId === 'function') reads.camera = function (cursor) {
+      var inside = root.NemoNativeComponentContext, pin = s.info();
+      if (inside && typeof inside.presented === 'function' && inside.presented(root)) {
+        return Promise.reject(Object.assign(new Error('a component is entered'), { code: 'component-entered' }));
+      }
+      return s.runResourceQuery(async function (context) {
+        var request = { apiVersion: 2, requestId: s.requestId('script-camera-keys'), instanceId: pin.instanceId, documentId: pin.documentId, operation: Cam.READ,
+          payload: { atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, contextId: 'scene-root', selector: { kind: 'keyPage', cursor: cursor, limit: 16 } } };
+        Cam.payload(request.operation, request.payload);
+        var reply = await context.dispatch(request);
+        if (!reply || reply.apiVersion !== 2) throw Object.assign(new Error('camera keys are uncorrelated'), { code: 'uncorrelated' });
+        Cam.correlate(request, reply);
+        if (!reply.ok) throw Object.assign(new Error('camera keys are unavailable'), { code: reply.error && reply.error.code || 'unavailable' });
+        return reply.result.result;
+      });
+    };
     // The composition controller's presented projection, only while it belongs to the pin the run reads.
     reads.composition = function () {
       var c = root.NemoNativeCompositionController, v = c && c.read(), i = s.info();
@@ -92,6 +111,8 @@
       frame: function () { return root.state && Number.isInteger(root.state.currentFrame) ? root.state.currentFrame : 0; },
       activeIndex: function () { return root.state ? root.state.activeLayerIdx : undefined; },
       selection: function () { return (root._layerSel || []).slice(); },
+      // How many strokes the canvas pick holds (selection.clear confirms it emptied).
+      picked: function () { return (root.selectedPaths || []).length; },
       toast: function (m) { if (typeof root.showToast === 'function') root.showToast(m); },
       // The app's own strings (SM.t), for texts the baseline showed translated (the expression error of Layer.expression).
       translate: function (key) { return typeof sm.t === 'function' ? sm.t(key) : key; } };

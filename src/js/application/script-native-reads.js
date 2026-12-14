@@ -16,8 +16,9 @@
  *   layerMarkers query.document.object.layer.timing   view 'range' at (layerUid, frame): the stored layer markers -> [{frame, name}]
  *                (the engine keeps markers inside the composition, sorts them by frame and cuts the list at SNAP_LIST_BYTES = 1024
  *                bytes, object_layer_range_snapshot.rs; a list past about 800 bytes may have been cut and is refused as markers-truncated)
+ *   cameraKeys   query.document.object.project.camera.read  keyPage, every page: the stored scene camera keys -> [{frame, x, y, rot}]
  * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
- * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>.
+ * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>, camera(cursor) -> Promise<keyPage>.
  */
 (function (root, factory) {
   var api = factory();
@@ -109,6 +110,18 @@
       // digits and a 32-character name whose characters escape to at most 6 bytes each. Otherwise it may have been cut: refused.
       if (list.length && used + MAX_MARKER_ENTRY + 1 > SNAP_LIST_BYTES) throw Object.assign(new Error('layer markers may be cut'), { code: 'markers-truncated' });
       return list.map(function (m) { return { frame: m.frame, name: typeof m.name === 'string' ? m.name : '' }; });
+    }
+    if (desc.kind === 'cameraKeys') {
+      var cam = [], cursor = 0;
+      for (var c = 0; c < MAX_PAGES; c++) {
+        var kp = await reads.camera(cursor);
+        if (!kp || kp.kind !== 'cameraKeyPage' || !Array.isArray(kp.items)) throw Object.assign(new Error('malformed camera keys'), { code: 'malformed' });
+        kp.items.forEach(function (k) { cam.push(k.rot === undefined ? { frame: k.frame, x: k.x, y: k.y } : { frame: k.frame, x: k.x, y: k.y, rot: k.rot }); });
+        if (kp.nextCursor === null || kp.nextCursor === undefined) return cam;
+        if (!(kp.nextCursor > cursor)) throw Object.assign(new Error('camera page did not advance'), { code: 'malformed' });
+        cursor = kp.nextCursor;
+      }
+      throw Object.assign(new Error('too many camera pages'), { code: 'too-large' });
     }
     var runs = await reads.cells(desc.uid);
     if (!Array.isArray(runs)) throw Object.assign(new Error('timing unavailable'), { code: 'unavailable' });

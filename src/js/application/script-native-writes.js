@@ -21,6 +21,7 @@
  *   expression session.editProperty (the expression editor)      command.document.object.property.edit (setExpression ...)
  *   kind       NemoNativeLayerRowWrites.createKind ('null')      command.document.object.layer.kind.create (the + menu's Null)
  *   select     NemoNativeObjectProject.selectLayerUI             the layer row click (no document write)
+ *   clear      the same row click on the active layer, then the baseline clearSel's last step (no document write)
  * The lifecycle intents submit through the session's resource command queue (dispatch, then reconcile), the route the
  * playhead cut and the composition controller already use. Nothing here reads or writes state.layers.
  * Every entry resolves { ok, applied?, layerUid? }; a refusal, a stale target or a rejected transport is ok:false.
@@ -120,6 +121,16 @@
           var info = session.info(), at = (info.layers || []).map(function (l) { return l.layerUid; }).indexOf(layerUid);
           if (at < 0) return refused({ code: 'layer-gone' });
           return project.selectLayerUI(root, at, false, layerUid, info) === true ? { ok: true, applied: true } : refused({ code: 'select-refused' });
+        });
+      };
+      // selection.clear on the active row: the click empties the canvas stroke pick and keeps that row alone; the layer then no longer
+      // counts as an explicit row choice (_layerActiveExplicit false, as the baseline clearSel and the native canvas picks leave it).
+      ops.clear = function (layerUid) {
+        return ops.select(layerUid).then(function (r) {
+          if (!r.ok) return r;
+          root._layerActiveExplicit = false;
+          if (typeof root.updateUI === 'function') root.updateUI();
+          return r;
         });
       };
     }

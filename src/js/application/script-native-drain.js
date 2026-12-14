@@ -4,7 +4,7 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Expression, Null (addPivot) and layer-selection steps (script-native-rows.js) go through ops.expression, ops.kind and ops.select.
+ * Expression, Null (addPivot) and selection steps (script-native-rows.js) go through ops.expression, ops.kind, ops.select and ops.clear.
  * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock, time-link or link-offset step whose layer holds
  * another value or link than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
@@ -198,6 +198,13 @@
         function shown() { var sel = ports.selection(); return ports.activeIndex() === at.index && sel.length === 1 && sel[0] === at.index; }
         if (shown()) return SKIP;
         return perform(function () { return ops.select(at.row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
+      },
+      // selection.clear: the active row's click at drain time; no revision. Confirmed by that row alone and an empty canvas pick.
+      clear: function (it, now) {
+        var i = ports.activeIndex(), row = Number.isInteger(i) && now.layers[i];
+        if (!row) return 'layer-gone';
+        function shown() { var sel = ports.selection(); return ports.activeIndex() === i && sel.length === 1 && sel[0] === i && (typeof ports.picked !== 'function' || ports.picked() === 0); }
+        return perform(function () { return ops.clear(row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));
