@@ -1,7 +1,7 @@
 //! Path values, keyed properties and paint helpers of the native Lottie writer (#2357): `lottieShapeValue`,
 //! `lottieCamPoint`/`lottieCamVector`, `lottieHexToRGBA`, `lottieBmCode` and the dab outline
 //! (`src/js/export.js` @1065e9d8).
-use super::{LottieExportError, Shown};
+use crate::export_job::native_vector_export::native_vector_export_lottie::{LottieExportError, Shown};
 use crate::render_geometry::ClosedCubicPath;
 use kurbo::{BezPath, PathEl, Point};
 use serde_json::{json, Number, Value};
