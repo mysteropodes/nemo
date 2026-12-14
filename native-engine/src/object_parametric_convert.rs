@@ -9,7 +9,9 @@
 //! `paramShape`. Anything else is refused here instead of being guessed: a record that already holds a shape, an
 //! open path, another anchor count, and every record whose outline is derived elsewhere (a pressure ribbon, a
 //! linked fill companion, a fill shape, a bitmap or texture brush), as `object.vector.batch` reshape refuses them.
-use super::{anchors_of, member, segments_of, with_frame};
+use crate::commands::object_fill_owner::parametric_edit::{
+    anchors_of, member, segments_of, with_frame,
+};
 use crate::object_document::{ObjectRecord, ParamShape, Presence, VectorExt};
 use crate::object_snapshot::object_parametric_edit_read::{self as shape_kernels, Intent};
 use crate::request_receipts::DispatchErrorCode;
