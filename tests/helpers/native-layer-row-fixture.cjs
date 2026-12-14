@@ -39,7 +39,7 @@ function makeHost() {
 const PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
 function session(layers, options = {}) {
   const state = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 7, documentSnapshotId: 'snap-7', totalFrames: 24, canvasW: 320, canvasH: 180, layers: layers.map((l) => ({ ...l })) };
-  const s = { requests: [], serial: 0, active: true, state };
+  const s = { requests: [], serial: 0, active: true, state, markers: {} };
   const reply = (request, fields) => Object.assign({ apiVersion: 2, requestId: request.requestId, instanceId: request.instanceId, documentId: request.documentId }, fields);
   function apply(request) {
     const p = request.payload, L = state.layers, at = (uid) => L.findIndex((l) => l.layerUid === uid);
@@ -56,6 +56,8 @@ function session(layers, options = {}) {
         rest.splice(L.slice(0, p.gap).filter((l) => !p.layerUids.includes(l.layerUid)).length, 0, ...moved); state.layers = rest; break;
       }
       case 'object.layer.split': break;
+      // #2354: the layer marker (the read rows carry no markers; the fixture keeps them aside for the read-back).
+      case 'object.layer.marker.add': (s.markers[p.layerUid] = s.markers[p.layerUid] || []).push({ frame: p.frame, name: p.name || '' }); break;
       // #2371 D36: a created kind layer is appended and adopts its children; folder membership is the parent link (a folder opens).
       case 'object.layer.kind.create': {
         const uid = 'new-' + s.serial, row = { layerUid: uid, name: p.name, kind: p.kind, visible: true, parentLayerUid: null };

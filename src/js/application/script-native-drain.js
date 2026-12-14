@@ -4,7 +4,8 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Expression, Null (addPivot) and selection steps (script-native-rows.js) go through ops.expression, ops.kind, ops.select and ops.clear.
+ * Expression, Null (addPivot) and selection steps (script-native-rows.js) go through ops.expression, ops.kind, ops.select and ops.clear;
+ * layer marker and Time Remap steps (script-native-rows.js too) through ops.layerMarker and ops.timeRemap.
  * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock, time-link or link-offset step whose layer holds
  * another value or link than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
@@ -208,6 +209,18 @@
       },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));
+      },
+      // Layer.addMarker: ONE layer.marker.add; a marker already at that frame is the owner's unchanged no-op (skipped, nothing counted).
+      layerMarker: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.layerMarker(at.row.layerUid, it.frame, it.name); }, revised(now));
+      },
+      // Layer.enable/disableTimeRemap: ONE component.instance.set timeRemap; an already remapped (or plain) instance is unchanged.
+      timeRemap: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.timeRemap(at.row.layerUid, it.on, it.frame); }, revised(now));
       },
     };
     function stop(i, error) { return { ok: false, applied: applied, pending: items.length - i, error: error }; }

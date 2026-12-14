@@ -183,12 +183,14 @@ pub(super) struct InstanceSetPayload {
     pub(super) placed_at: Presence<Number>,
     pub(super) speed: Presence<Number>,
     pub(super) at_frame: Presence<Number>,
+    pub(super) time_remap: Presence<bool>,
 }
 object_deserialize!(InstanceSetPayload {
     command: String, layer_uid: String,
     #[serde(default)] mode: Presence<String>, #[serde(default)] single_frame: Presence<Number>,
     #[serde(default)] placed_at: Presence<Number>, #[serde(default)] speed: Presence<Number>,
-    #[serde(default)] at_frame: Presence<Number>
+    #[serde(default)] at_frame: Presence<Number>,
+    #[serde(default)] time_remap: Presence<bool>
 });
 
 /// An identity is non-empty, at most 128 bytes and carries no NUL.

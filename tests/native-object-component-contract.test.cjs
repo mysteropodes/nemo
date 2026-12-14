@@ -21,7 +21,7 @@ const VALID = [
     radialOrient: true, pathAlignTangent: false, seed: 482913, staggerRandom: { position: true, hue: false }, timeOffset: { enabled: true, offsetFrames: 2.5, direction: 'centerOut' },
     effectorPos: { index: 1, x: 120.5, y: -40 } }],
   // #2256 Q5: the Component Instance panel's closed partial edit of the stored playback record.
-  ['component.instance.set', { command: 'object.component.instance.set', layerUid: 'layer-a', mode: 'single', singleFrame: 9, placedAt: -4, speed: 2.5, atFrame: 12 }],
+  ['component.instance.set', { command: 'object.component.instance.set', layerUid: 'layer-a', mode: 'single', singleFrame: 9, placedAt: -4, speed: 2.5, atFrame: 12, timeRemap: true }],
   // D-comp-break-apart: the inverse of convert.
   ['component.breakApart', { command: 'object.component.breakApart', contextId: 'scene-root', layerUid: 'layer-a' }],
   // C-comp-owned-state: the camera keys and markers a declared component owns.
@@ -30,7 +30,7 @@ const VALID = [
 ];
 const OPTIONAL = { 'component.expose': ['default'], 'duplicator.set': ['seed'],
   'duplicator.config': ['mode', 'rows', 'cols', 'spacingX', 'spacingY', 'count', 'radius', 'startAngle', 'radialOrient', 'pathAlignTangent', 'seed', 'staggerRandom', 'timeOffset', 'effectorPos'],
-  'component.instance.set': ['mode', 'singleFrame', 'placedAt', 'speed', 'atFrame'],
+  'component.instance.set': ['mode', 'singleFrame', 'placedAt', 'speed', 'atFrame', 'timeRemap'],
   'component.state.edit': ['frame', 'x', 'y', 'w', 'rot', 'hOut', 'hIn', 'ease', 'name', 'color', 'newFrame'] };
 const envelope = (suffix, payload, extra) => Object.assign({ apiVersion: 2, requestId: 'component-1', instanceId: 'instance-A', documentId: 'document-A',
   operation: P + suffix, expectedRevision: 7, payload }, extra);

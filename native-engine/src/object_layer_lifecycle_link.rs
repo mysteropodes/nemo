@@ -19,6 +19,10 @@ use crate::object_document::{
     ResolvedRange, TimeLinkRecord,
 };
 
+// #2354: the layer marker add writes the same per-layer range record.
+#[path = "object_layer_marker_add.rs"]
+mod marker_add;
+
 const ROOT: &str = "scene-root";
 const MODES: [&str; 3] = ["both", "in", "out"];
 const ANCHORS: [&str; 2] = ["in", "out"];

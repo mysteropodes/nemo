@@ -25,6 +25,8 @@ fn every_member_is_optional_and_bounded_by_its_kind() {
         json!({"placedAt":2_147_483_647}),
         json!({"speed":0.1}),
         json!({"speed":8,"mode":"pingpong","placedAt":3}),
+        json!({"timeRemap":true,"atFrame":0}),
+        json!({"timeRemap":false}),
     ] {
         assert!(request(SET, &set(ok.clone())), "{ok}");
         assert!(
@@ -48,6 +50,9 @@ fn every_member_is_optional_and_bounded_by_its_kind() {
         json!({"speed":"2"}),
         json!({"speed":null}),
         json!({"atFrame":-1}),
+        json!({"timeRemap":1}),
+        json!({"timeRemap":null}),
+        json!({"timeRemap":"on"}),
         json!({"symTrimIn":1}),
         json!({"symbolId":"sym"}),
     ] {

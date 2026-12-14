@@ -403,8 +403,6 @@ test('the rows with no native route keep their typed refusal', () => {
   typed(() => a.motionBlur, 'Layer.motionBlur', 'no-native-motion-blur');
   typed(() => a.mergeWith(n.layer('B')), 'Layer.mergeWith', 'no-native-layer-merge');
   typed(() => a.strokes(), 'Layer.strokes', 'no-native-stroke-read');
-  typed(() => a.addMarker(0, 'x'), 'Layer.addMarker', 'no-native-layer-marker-write');
-  typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-component-time-remap');
 });
 
 // Installed-build report (60c8de00): a script adds a layer and parents the drawing layer to it. The drawing must stay (no write

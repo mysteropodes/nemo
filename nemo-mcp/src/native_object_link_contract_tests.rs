@@ -175,3 +175,31 @@ fn the_layer_bar_menu_write_is_a_closed_shape() {
     unframed.as_object_mut().unwrap().remove("frame");
     assert!(!ok(unframed));
 }
+
+/// #2354: the layer marker add (the script's Layer.addMarker) is a closed shape; the engine clamps the frame and repeats every rule.
+#[test]
+fn the_layer_marker_add_is_a_closed_shape() {
+    let ok = |payload: Value| {
+        crate::native_contract::validate_request(&format!("{P}layer.marker.add"), &payload)
+    };
+    let mark = || json!({"command":"object.layer.marker.add","layerUid":"L0","frame":12});
+    assert!(ok(mark()));
+    let with = |key: &str, value: Value| {
+        let mut payload = mark();
+        payload[key] = value;
+        payload
+    };
+    assert!(ok(with("name", json!("Hit"))));
+    assert!(ok(with("name", json!(""))), "the baseline stores an empty name");
+    assert!(ok(with("frame", json!(4294967295u64))), "the engine clamps onto the last frame");
+    assert!(!ok(with("name", json!("x".repeat(1025)))));
+    assert!(!ok(with("name", json!(null))));
+    assert!(!ok(with("frame", json!(-1))));
+    assert!(!ok(with("frame", json!(1.5))));
+    assert!(!ok(with("layerUid", json!(""))));
+    assert!(!ok(with("color", json!("#112233"))));
+    assert!(!ok(with("command", json!("object.layer.color.set"))));
+    let mut unframed = mark();
+    unframed.as_object_mut().unwrap().remove("frame");
+    assert!(!ok(unframed));
+}

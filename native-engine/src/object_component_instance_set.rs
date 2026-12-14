@@ -6,7 +6,8 @@
 //! `symSingleFrame` is `Math.max(0, parseInt(v) || 0)` and, when the playhead sits on an outer keyframe (`f.isKeyframe`), the
 //! SAME pick is written to that key as `componentFrame` with `blankOverride` deleted; `symSpeed` is the number the panel sends
 //! (the baseline floors it at 0.1 before writing); `symPlacedAt` is `parseInt(v) || 0`. Fields the baseline never writes
-//! (`symTrimIn`, `symTrimOut`, `symMatrix`, the Time Remap track, every other frame key) keep their bytes.
+//! (`symTrimIn`, `symTrimOut`, `symMatrix`, every other frame key) keep their bytes. `timeRemap` (#2354) turns the instance's Time
+//! Remap track on or off like `enableTimeRemap` / `disableTimeRemap` (`object_component_instance_remap.rs`); an enable needs `atFrame`.
 //!
 //! The edit names only the members it changes. A value equal to the stored one changes nothing, and an edit that changes
 //! nothing publishes nothing (no revision, no history entry). A layer that is not a scene-root component instance is refused,
@@ -20,6 +21,9 @@ use crate::object_document::object_component_record_kernels::object_component_re
 };
 use crate::object_document::{ObjectDocument, Presence};
 use serde_json::Number;
+
+#[path = "object_component_instance_remap.rs"]
+mod remap;
 
 /// The four labels the panel's select offers (`resolveSymbolFrameIdx` plays any other label as a loop).
 pub(crate) const MODES: [&str; 4] = ["loop", "once", "pingpong", "single"];
@@ -35,6 +39,8 @@ pub(crate) struct InstanceEdit {
     pub(crate) speed: Option<f64>,
     /// The outer frame the playhead is on: with `single_frame`, an outer keyframe there takes the pick as its `componentFrame`.
     pub(crate) at_frame: Option<u32>,
+    /// #2354: `true` enables Time Remap (seeded at `at_frame`), `false` disables it.
+    pub(crate) time_remap: Option<bool>,
 }
 
 /// A JSON number: an integer when the value is one (so a stored `2` stays `2`), else the float.
@@ -107,7 +113,8 @@ pub(crate) fn plan_instance_set(
         .ok_or_else(|| SetupError::NotAnInstance(layer_uid.to_string()))?;
     if edit.mode.as_deref().is_some_and(|m| !MODES.contains(&m))
         || edit.speed.is_some_and(|s| !s.is_finite() || s <= 0.0)
-        || edit.at_frame.is_some() && edit.single_frame.is_none()
+        || edit.at_frame.is_some() && edit.single_frame.is_none() && edit.time_remap != Some(true)
+        || edit.time_remap == Some(true) && edit.at_frame.is_none()
         || edit.at_frame.is_some_and(|f| f >= document.total_frames)
     {
         return Err(SetupError::PlaybackInvalid);
@@ -121,6 +128,7 @@ pub(crate) fn plan_instance_set(
     set_number(&mut next.sym_single_frame, edit.single_frame.map(f64::from));
     set_number(&mut next.sym_placed_at, edit.placed_at.map(f64::from));
     set_number(&mut next.sym_speed, edit.speed);
+    remap::apply_time_remap(document, layer_uid, &mut next, edit.time_remap, edit.at_frame)?;
     if let (Some(picked), Some(frame)) = (edit.single_frame, edit.at_frame) {
         let on_key = document.layers[host]
             .timing
