@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "a358743b82bd83f02d388a3f51b37529b7a37c54",
-  "describe": "a358743b8"
+  "head": "9f5244afe98425d331fbe49924ed6ff9436fb0b0",
+  "describe": "9f5244afe-dirty"
  },
- "inputsDigest": "01c5cf09d63b6860537766443587eee4d4dd7e4f7fa7f8e39cdafd829203771a",
+ "inputsDigest": "763f62e86733f3a3233098c400da959d08eb5b3936a5e21492a455541692cc41",
  "states": [
   "inventoried",
   "characterized",
@@ -276,7 +276,7 @@
   },
   "SMProject": {
    "file": "src/js/project.js",
-   "line": 408,
+   "line": 411,
    "members": 2
   },
   "SMAgPsdLoader": {
@@ -2467,7 +2467,7 @@
    "capability": "history",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:733 initStartScreen()"
+    "src/js/project.js:736 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3333,7 +3333,7 @@
    "capability": "new",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:730 initStartScreen()"
+    "src/js/project.js:733 initStartScreen()"
    ],
    "events": [
     "click"
@@ -3410,7 +3410,7 @@
    "capability": "open",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:729 initStartScreen()"
+    "src/js/project.js:732 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4679,7 +4679,7 @@
    "capability": "save",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:727 initStartScreen()"
+    "src/js/project.js:730 initStartScreen()"
    ],
    "events": [
     "click"
@@ -4719,7 +4719,7 @@
    "capability": "saveas",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:728 initStartScreen()"
+    "src/js/project.js:731 initStartScreen()"
    ],
    "events": [
     "click"
@@ -7880,7 +7880,7 @@
    "capability": "file input",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:734 initStartScreen()"
+    "src/js/project.js:737 initStartScreen()"
    ],
    "events": [
     "change"
@@ -7904,7 +7904,7 @@
     "functionsVisited": 50,
     "via": "chain",
     "references": [
-     "src/js/project.js:221 openDialog()"
+     "src/js/project.js:224 openDialog()"
     ]
    },
    "fixtures": [
@@ -14784,7 +14784,7 @@
    "capability": "New project (new tab)",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/project.js:660"
+    "src/js/project.js:663"
    ],
    "events": [
     "click"
@@ -14815,7 +14815,7 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
-     "src/js/project.js:660",
+     "src/js/project.js:663",
      "src/js/timeline.js:9021 action()"
     ]
    },
@@ -15872,7 +15872,7 @@
     "functionsVisited": 0,
     "via": "chain",
     "references": [
-     "src/js/project.js:603 enter()"
+     "src/js/project.js:606 enter()"
     ]
    },
    "fixtures": [

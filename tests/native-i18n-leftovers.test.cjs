@@ -138,3 +138,35 @@ test('the Select frames button follows a language switch (strip reused, and whil
     SM.setLanguage('es');
   });
 });
+
+// ---- "(not saved)" refreshes on a language switch: the real registration lines of project.js, over the real runtime
+test('the on-screen "(not saved)" label is rewritten when the language changes', () => {
+  const src = read(SRC, 'project.js');
+  const upd = src.match(/function updateCurrentLabel\(\)\{[\s\S]*?\n  \}/)[0];
+  const reg = src.match(/\(window\.SM=window\.SM\|\|\{\}\)\.afterI18n=[^\n]*\n\s*window\.SM\.afterI18n\.push\(updateCurrentLabel\);/)[0];
+  const SM = page('en'), el = { textContent: '', title: '' };
+  const window = { SM };
+  vm.runInNewContext(`var currentPath=null,currentName='Untitled 3';${upd};${reg};updateCurrentLabel()`, { window, SM, document: { getElementById: () => el } });
+  assert.equal(el.textContent, 'Untitled 3 (not saved)');
+  SM.setLanguage('fr'); assert.equal(el.textContent, 'Untitled 3 (non enregistré)');
+  SM.setLanguage('ja'); assert.equal(el.textContent, 'Untitled 3 （未保存）');
+  SM.setLanguage('es'); assert.equal(el.textContent, 'Untitled 3 (sin guardar)');
+  SM.setLanguage('en'); assert.equal(el.textContent, 'Untitled 3 (not saved)');
+  // project.js may load before i18n.js has created SM: the registration must not throw and must create the list
+  const early = {}; vm.runInNewContext(`var currentPath=null,currentName='A';${upd};${reg}`, { window: early, SM: { t: (k) => k }, document: { getElementById: () => null } });
+  assert.equal(early.SM.afterI18n.length, 1);
+});
+
+// ---- the native Save As dialog title goes through SM.t
+test('the native Save Project As dialog title follows the language and falls back to English', () => {
+  const src = read(AD, 'project-native-save.js');
+  assert.ok(!/title:'Save Project As'/.test(src), 'no raw English title');
+  const fn = src.match(/function saveTitle\(root\)\{[^\n]*\}/)[0];
+  const title = (root) => vm.runInNewContext(`${fn};saveTitle(root)`, { root });
+  assert.equal(title({ SM: page('en') }), 'Save Project As');
+  assert.equal(title({ SM: page('fr') }), 'Enregistrer le projet sous');
+  assert.equal(title({ SM: page('ja') }), 'プロジェクトを別名で保存');
+  assert.equal(title({ SM: page('es') }), 'Guardar proyecto como');
+  assert.equal(title({}), 'Save Project As');
+  assert.equal(title({ SM: { t() { throw new Error('x'); } } }), 'Save Project As');
+});

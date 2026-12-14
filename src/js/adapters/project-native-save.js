@@ -150,6 +150,8 @@ var NemoProjectNativeSave = (function () {
   // Bind ordinary Project UI ports without moving project/tab state here.
   // The optional object file adapter owns only its native presentation/digest
   // workflow; the existing opacity writer and acknowledgement stay unchanged.
+  // The dialog title follows the selected language (rows in i18n-native-select.js); English when SM.t is absent.
+  function saveTitle(root){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t('Save Project As'):null;}catch(_){v=null;}return typeof v==='string'&&v?v:'Save Project As';}
   function bindProjectUI(root,ports){
     var object=root.NemoNativeObjectProjectFile?root.NemoNativeObjectProjectFile.bind(root,ports):null;
     function objectActive(){return !!object&&object.isActive();}
@@ -160,7 +162,7 @@ var NemoProjectNativeSave = (function () {
           ui:root.SMProject,tabId:meta.tabId,path:meta.path,name:meta.name,canvasW:meta.canvasW,canvasH:meta.canvasH,fps:meta.fps};
       },
       serialize:ports.serialize,prepare:ports.prepare,
-      pick:function(pin){return root.__TAURI__.dialog.save({title:'Save Project As',defaultPath:pin.name+'.json',filters:[{name:'Nemo Project',extensions:['json']}]});},
+      pick:function(pin){return root.__TAURI__.dialog.save({title:saveTitle(root),defaultPath:pin.name+'.json',filters:[{name:'Nemo Project',extensions:['json']}]});},
       publish:function(path,json,pin){var fs=pin.fs;return writeProjectFile(path,json,{
         writeTextFile:fs.writeTextFile.bind(fs),rename:fs.rename.bind(fs),remove:fs.remove.bind(fs)});},
       commit:function(path,json,pin){

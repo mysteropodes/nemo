@@ -75,6 +75,9 @@
   function getCurrentLabel(){
     return currentPath?(currentName+' — '+currentPath):(currentName+' '+SM.t('(not saved)'));
   }
+  // A language switch must rewrite the label already on screen; SM.afterI18n is i18n.js's refresh list (this file may load first).
+  (window.SM=window.SM||{}).afterI18n=window.SM.afterI18n||[];
+  window.SM.afterI18n.push(updateCurrentLabel);
 
 
   // ---- New / Open / Save (native fs, real files on disk) ----
