@@ -139,22 +139,24 @@ test('the Select frames button follows a language switch (strip reused, and whil
   });
 });
 
-// ---- "(not saved)" refreshes on a language switch: the real registration lines of project.js, over the real runtime
+// ---- "(not saved)" refreshes on a language switch: the real watchLanguage of project-native-save.js, over the real runtime
 test('the on-screen "(not saved)" label is rewritten when the language changes', () => {
-  const src = read(SRC, 'project.js');
-  const upd = src.match(/function updateCurrentLabel\(\)\{[\s\S]*?\n  \}/)[0];
-  const reg = src.match(/\(window\.SM=window\.SM\|\|\{\}\)\.afterI18n=[^\n]*\n\s*window\.SM\.afterI18n\.push\(updateCurrentLabel\);/)[0];
-  const SM = page('en'), el = { textContent: '', title: '' };
-  const window = { SM };
-  vm.runInNewContext(`var currentPath=null,currentName='Untitled 3';${upd};${reg};updateCurrentLabel()`, { window, SM, document: { getElementById: () => el } });
-  assert.equal(el.textContent, 'Untitled 3 (not saved)');
+  const src = read(AD, 'project-native-save.js');
+  const fn = src.match(/function watchLanguage\(root\)\{[\s\S]*?\n    \}/)[0];
+  assert.ok(!/afterI18n/.test(read(SRC, 'project.js')), 'project.js carries no hook');
+  const SM = page('en'), el = { textContent: '' };
+  const root = { SM, document: { getElementById: (id) => (id === 'proj-current' ? el : null) },
+    SMProject: { getCurrentLabel: () => 'Untitled 3 ' + SM.t('(not saved)') } };
+  vm.runInNewContext(`${fn};watchLanguage(root)`, { root });
   SM.setLanguage('fr'); assert.equal(el.textContent, 'Untitled 3 (non enregistré)');
   SM.setLanguage('ja'); assert.equal(el.textContent, 'Untitled 3 （未保存）');
   SM.setLanguage('es'); assert.equal(el.textContent, 'Untitled 3 (sin guardar)');
   SM.setLanguage('en'); assert.equal(el.textContent, 'Untitled 3 (not saved)');
-  // project.js may load before i18n.js has created SM: the registration must not throw and must create the list
-  const early = {}; vm.runInNewContext(`var currentPath=null,currentName='A';${upd};${reg}`, { window: early, SM: { t: (k) => k }, document: { getElementById: () => null } });
-  assert.equal(early.SM.afterI18n.length, 1);
+  // no SM list / no element / no getter: nothing throws
+  vm.runInNewContext(`${fn};watchLanguage(root)`, { root: {} });
+  const bare = page('fr'), n = bare.afterI18n.length;
+  vm.runInNewContext(`${fn};watchLanguage(root)`, { root: { SM: bare, document: { getElementById: () => null } } });
+  assert.doesNotThrow(() => bare.setLanguage('es')); assert.equal(bare.afterI18n.length, n + 1);
 });
 
 // ---- the native Save As dialog title goes through SM.t
