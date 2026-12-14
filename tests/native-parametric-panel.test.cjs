@@ -9,6 +9,7 @@ const Panel = require('../src/js/adapters/native-parametric-panel.js');
 const Contract = require('../src/js/adapters/native-object-vector-contract.js');
 const Paper = require('./helpers/native-import-paper.cjs');
 const overlayStub = require('./helpers/native-selection-overlay-stub.cjs');
+const Overlay = require('../src/js/adapters/native-select-overlay.js');
 
 const seg = (x, y) => ({ point: [x, y], handleIn: [0, 0], handleOut: [0, 0] });
 const target = (id) => ({ contextId: 'scene-root', layerUid: 'L', frameScope: { kind: 'authored', frame: 3 }, strokeId: id });
@@ -37,7 +38,7 @@ function harness(paramShape, over) {
       return verdict; } }) },
     NemoSelectCanvasIntent: Intent, NemoNativeSelectOverlay: overlayStub(Intent), NemoNativeParametricPanel: Panel };
   Object.assign(root, over);
-  return { root, toasts, sets, pushes, converts, verdict: (v) => { verdict = v; },
+  return { root, toasts, sets, pushes, converts, verdict: (v) => { verdict = v; }, pin, item: (v) => { if (v !== undefined) item = v; return item; },
     select: async () => { root.selectedPaths = [await Intent.pick(root, 200, 200)]; root.NemoNativeSelectOverlay.show(root); return root.selectedPaths[0]; } };
 }
 
@@ -257,4 +258,72 @@ test('next() maps every panel field and refuses a member the kind does not own',
   assert.deepEqual(Panel.next({ kind: 'rect', tl: 1 }, 'tr', 'abc', false), { kind: 'rect', tl: 1, tr: 0, br: 0, bl: 0 });
   assert.equal(Panel.next({ kind: 'rect' }, 'sweep', '3', false), null);
   assert.equal(Panel.next({ kind: 'star' }, 'tl', '3', false), null);
+});
+
+// #2372 (parametric Undo): Edit > Undo restores the record under a held selection. The baseline rebound its selection to the restored items
+// (restoreLayersSnapshot -> refreshAfterDocumentRestore), so the Ellipse arc panel and the box showed the restored values. With the REAL overlay,
+// the revision move used to drop the box while root.selectedPaths kept the transient path read before the Undo: the panel showed Sweep 270
+// until something else re-read it. follow() (the desktop historyMoved port) reads the selection again at the restored revision.
+function realOverlay(h, ui) {
+  const el = (tag) => ({ tag, attrs: {}, style: {}, children: [], setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(c) { this.children.push(c); c.parentNode = this; return c; }, remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); } });
+  const body = el('body');
+  Object.assign(h.root, { NemoNativeSelectOverlay: Overlay, requestAnimationFrame: () => {}, updateUI: ui.update,
+    document: { body, createElementNS: (_ns, tag) => el(tag), getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }) }) },
+    NemoNativeViewportUnderlay: { canvasMapping: { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0] } } });
+  return { handles: () => body.children.filter((c) => c.tag === 'svg').reduce((n, svg) => n + svg.children.filter((c) => c.tag === 'rect').length, 0) };
+}
+// What one native Undo does here: the engine restores the record at a new revision, the publication repaints the panels (updateUI) and the
+// presentation redraws the overlay, which drops the box drawn for the previous revision.
+function undoTo(h, next) {
+  h.item(next);
+  h.pin.contentRevision += 1; h.pin.documentSnapshotId = 's' + h.pin.contentRevision;
+  h.root.updateUI(); Overlay.refresh(h.root);
+}
+const ARC = { kind: 'ellipse', startAngle: 0, sweep: 359.9, innerRadius: 0 };
+
+test('after Undo the held dynamic ellipse is read again: the arc panel shows the restored Sweep and the box comes back', async () => {
+  const h = harness(ARC), calls = [], ui = panels(h, calls), view = realOverlay(h, ui);
+  await h.select(); ui.update();
+  ui.fire('p-arc-sweep', 'change', 270); await settle();
+  assert.equal(h.sets.length, 1); assert.equal(ui.shown('p-arc-sweep'), 270); assert.equal(view.handles(), 8);
+  const before = h.root.selectedPaths;
+  undoTo(h, { ...h.item(), paramShape: { ...ARC } });
+  assert.equal(ui.shown('p-arc-sweep'), 270, 'the publication alone repaints from the transient path read before the Undo (the reported bug)');
+  assert.equal(view.handles(), 0, 'and the box drawn for the previous revision is dropped');
+  assert.equal(await Overlay.follow(h.root), true);
+  assert.notEqual(h.root.selectedPaths, before);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.root.selectedPaths[0].data.paramShape)), ARC);
+  assert.equal(ui.shown('p-arc-sweep'), 359.9, 'the panel shows the restored Sweep');
+  assert.equal(view.handles(), 8, 'the selection box and its handles are drawn again');
+  assert.equal(Overlay.selectionContext(h.root), Intent.pickContext(h.root));
+  // Undo 2 (the convert): the same strokeId comes back as a plain path, so the panel offers "Rendre dynamique" again.
+  const { paramShape, ...plain } = h.item();
+  undoTo(h, plain);
+  assert.equal(await Overlay.follow(h.root), true);
+  assert.equal(h.root.selectedPaths[0].data.paramShape, undefined);
+  assert.equal(ui.visible('ellipse-arc-convert-row'), true); assert.equal(ui.visible('ellipse-arc-sweep-row'), false);
+  assert.deepEqual(calls, [], 'nothing reached a legacy writer');
+});
+
+test('follow() leaves a selection the Undo removed, one the user changed meanwhile, and one made under another frame alone', async () => {
+  const h = harness(ARC), calls = [], ui = panels(h, calls), view = realOverlay(h, ui);
+  await h.select();
+  // The record the Undo removed: the selection ends and the panel hides.
+  undoTo(h, { ...h.item(), stableTarget: target('other') });
+  assert.equal(await Overlay.follow(h.root), true);
+  assert.deepEqual(h.root.selectedPaths, []); assert.equal(ui.visible('ellipse-arc-sec'), false); assert.equal(view.handles(), 0);
+  // A pick made while the read waited stands.
+  h.item(shapeItem('s1', { ...ARC })); await h.select();
+  undoTo(h, { ...h.item(), paramShape: { ...ARC, sweep: 90 } });
+  const pending = Overlay.follow(h.root), mine = [h.root.selectedPaths[0]];
+  h.root.selectedPaths = mine;
+  assert.equal(await pending, false); assert.equal(h.root.selectedPaths, mine);
+  // A selection whose frame was left (the overlay dropped it for that) is not brought back by a later Undo.
+  await h.select();
+  h.root.state.currentFrame = 4; Overlay.refresh(h.root);
+  const stale = h.root.selectedPaths;
+  undoTo(h, { ...h.item(), paramShape: { ...ARC, sweep: 45 } });
+  assert.equal(await Overlay.follow(h.root), false); assert.equal(h.root.selectedPaths, stale);
+  assert.deepEqual(calls, []);
 });
