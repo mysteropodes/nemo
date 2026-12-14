@@ -116,7 +116,7 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
             exact(
                 i,
                 &["stableTarget", "closed", "count", "matrix"],
-                if hit { &["bounds", "role", "filled", "strokeWidth", "owner", "brush", "group", "boxAngle", "xformAnchorKey", "xformAnchorCustom", "style", "paramShape", "groupPath", "vertexOffsets"] } else { &["paintCount"] },
+                if hit { &["bounds", "role", "filled", "strokeWidth", "owner", "brush", "group", "boxAngle", "xformAnchorKey", "xformAnchorCustom", "style", "paramShape", "groupPath", "shapeName", "vertexOffsets"] } else { &["paintCount"] },
             )
             .is_some()
                 && (!hit
@@ -132,6 +132,7 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
                         && i.get("style").is_none_or(listed_style)
                         && i.get("paramShape").is_none_or(listed_param_shape)
                         && i.get("groupPath").is_none_or(listed_group_path)
+                        && i.get("shapeName").is_none_or(listed_shape_name)
                         && i.get("vertexOffsets").is_none_or(|o| {
                             o.as_array().is_some_and(|o| {
                                 Some(o.len() as u64) == i["count"].as_u64()
@@ -404,6 +405,12 @@ fn listed_param_shape(v: &Value) -> bool {
         _ => return false,
     };
     exact(v, &["kind"], members).is_some_and(|o| o.iter().all(|(k, n)| k == "kind" || n.as_f64().is_some_and(f64::is_finite)))
+}
+
+/// #2372: the `shapeName` of a listed element: its stored custom name, one to 256 UTF-8 bytes without a control character.
+fn listed_shape_name(v: &Value) -> bool {
+    v.as_str()
+        .is_some_and(|n| !n.is_empty() && n.len() <= 256 && !n.chars().any(char::is_control))
 }
 
 /// #2376: the `groupPath` of a listed record: one to four enclosing groups, outermost first, each a bounded `id` with an optional bounded

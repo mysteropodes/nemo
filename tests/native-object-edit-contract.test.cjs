@@ -23,6 +23,7 @@ const VALID = [
   ['group.mode.set', { command: 'object.group.mode.set', ...at, groupId: 'group-1', mode: 'none' }],
   ['group.rename', { command: 'object.group.rename', ...at, groupId: 'group-1', name: 'Face' }],
   ['group.member.remove', { command: 'object.group.member.remove', ...at, strokeId: 'stroke-1' }],
+  ['shape.rename', { command: 'object.shape.rename', ...at, strokeId: 'stroke-1', name: 'Left eye' }],
   ['selection.delete', { command: 'object.selection.delete', ...cell, mode: 'animation2d', strokeIds: [] }],
   ['selection.duplicate', { command: 'object.selection.duplicate', ...cell, mode: 'motion', strokeIds: ['stroke-1'] }],
   ['layer.split', { command: 'object.layer.split', ...cell, labels: { shape: 'Shape', stroke: 'Stroke' } }],
@@ -41,7 +42,7 @@ const envelope = (suffix, payload, extra) => Object.assign({ apiVersion: 2, requ
 test('the contract admits exactly the 22 declared operations, all revisioned commands', () => {
   const edit = contract;
   assert.deepEqual(edit.OPERATIONS, VALID.map(([s]) => P + s));
-  assert.equal(edit.OPERATIONS.length, 22);
+  assert.equal(edit.OPERATIONS.length, 23);
   for (const op of edit.OPERATIONS) { assert.equal(edit.admitted(op), true); assert.equal(edit.requiresRevision(op), true); assert.equal(seam.admitted(op), true); }
   for (const op of ['command.document.object.layer.create', 'command.document.object.layer.policy.edit', 'command.document.object.fill.unknown', 'query.document.object', P + 'group', P + 'toString', '', null, undefined]) {
     assert.equal(edit.admitted(op), false, String(op));
@@ -203,7 +204,7 @@ test('capability descriptors and the closed transport schema declare exactly the
     declared.push(...d.operations);
   }
   assert.deepEqual(declared.slice().sort(), contract.OPERATIONS.slice().sort());
-  assert.equal(new Set(declared).size, 22);
+  assert.equal(new Set(declared).size, 23);
   assert.deepEqual([...ids].sort(), ['native.object.boolean', 'native.object.fill', 'native.object.group', 'native.object.layer-lifecycle', 'native.object.selection-edit', 'native.object.subselect']);
   for (const [suffix, payload] of VALID) {
     const branches = schema.$defs.Request.oneOf.filter((b) => b.allOf[1].properties.operation.const === P + suffix);

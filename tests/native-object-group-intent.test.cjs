@@ -26,6 +26,8 @@ const CASES = [
     { command: 'object.boolean.erase', layerUid: 'layer-a', contextId: 'scene-root', frame: 3, strokeId: 'stroke-1', footprint: [[0, 0], [10, 0], [10.5, 10]] }],
   ['flatten', { ...target, frame: 3, groupId: 'group-1' }, 'boolean.flatten', 'boolean-flatten-1',
     { command: 'object.boolean.flatten', layerUid: 'layer-a', contextId: 'scene-root', frame: 3, groupId: 'group-1' }],
+  ['renameShape', { ...target, strokeId: 'stroke-1', name: 'Left eye' }, 'shape.rename', 'shape-rename-1',
+    { command: 'object.shape.rename', layerUid: 'layer-a', contextId: 'scene-root', strokeId: 'stroke-1', name: 'Left eye' }],
 ];
 const strokes = { 'layer-a': ['stroke-1', 'stroke-2', 'stroke-3'] };
 
@@ -56,6 +58,8 @@ test('closed input: unknown, missing, mistyped and unbounded members never reach
     ['booleanErase', { ...CASES[7][1], footprint: [[0, 0], [1, 1]] }], ['booleanErase', { ...CASES[7][1], footprint: [[0, 0], [1, 1], [2, Infinity]] }],
     ['booleanErase', { ...CASES[7][1], footprint: [[0, 0], [1, 1], [2]] }], ['flatten', { ...CASES[8][1], groupId: '' }],
     ['removeMember', null], ['removeMember', ['stroke-1']],
+    ['renameShape', { ...CASES[9][1], name: '' }], ['renameShape', { ...CASES[9][1], name: 'x'.repeat(257) }],
+    ['renameShape', { ...CASES[9][1], name: 'a\nb' }], ['renameShape', { ...CASES[9][1], strokeId: '' }], ['renameShape', { ...CASES[9][1], extra: 1 }],
   ];
   const h = createHarness({ strokes });
   const intent = createGroupIntent(h.ports);

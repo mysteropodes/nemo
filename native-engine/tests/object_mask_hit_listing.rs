@@ -255,3 +255,31 @@ fn a_masks_vertex_motion_uses_the_same_evaluated_hit_bounds_and_legacy_source_of
     assert_eq!(response["ok"],true,"{response}");assert_eq!(response["result"]["subselect"]["atFrame"],7);
     assert_eq!(response["result"]["subselect"]["segments"][0]["point"],json!([5.,-2.]));
 }
+
+#[test]
+fn a_renamed_element_lists_its_custom_name_and_the_others_list_none() {
+    // #2372: `shapeNames` (baseline `ld.shapeNames`) reaches the Elements panel through the hit-test listing.
+    let mut doc = masked_content();
+    let layer = doc["layers"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|l| l["layerUid"] == "L0")
+        .unwrap();
+    layer["shapeNames"] = json!({"a": "Eye", "gone": "Old"});
+    let items = listing(&doc).unwrap();
+    let content = items
+        .iter()
+        .find(|i| i["stableTarget"]["strokeId"] == "a" && i["role"] != "mask")
+        .unwrap();
+    assert_eq!(content["shapeName"], "Eye");
+    let unnamed: Vec<_> = items
+        .iter()
+        .filter(|i| i["stableTarget"]["strokeId"] != "a")
+        .collect();
+    assert!(!unnamed.is_empty());
+    assert!(unnamed.iter().all(|i| i.get("shapeName").is_none()), "{unnamed:?}");
+    // Without a table nothing is listed.
+    let plain = listing(&masked_content()).unwrap();
+    assert!(plain.iter().all(|i| i.get("shapeName").is_none()));
+}

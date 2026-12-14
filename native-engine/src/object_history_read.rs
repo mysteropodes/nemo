@@ -134,6 +134,7 @@ pub(crate) fn label_for(operation: &str, payload: &Value) -> String {
         "group.rename" => "Rename Group",
         "group.mode.set" => "Group Mode",
         "group.member.remove" => "Remove From Group",
+        "shape.rename" => "Rename Shape",
         "parametric.edit" | "path.effects.edit" => "Edit Shape Parameters",
         "image.mesh.edit" => "Edit Image Mesh",
         "item.edit" => "Edit Item",

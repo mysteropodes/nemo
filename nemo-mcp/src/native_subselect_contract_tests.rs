@@ -262,6 +262,17 @@ fn a_hit_test_listing_and_geometry_carry_bounds_and_role_without_preview() {
         item["items"][0]["groupPath"] = bad.clone();
         assert!(!public_read(&q, &item), "groupPath {bad} is refused");
     }
+    // #2372: a renamed element lists its custom name: one to 256 bytes, no control character.
+    for good in [json!("Eye"), json!("n".repeat(256)), json!("\u{e9}t\u{e9}")] {
+        let mut item = r.clone();
+        item["items"][0]["shapeName"] = good.clone();
+        assert!(public_read(&q, &item), "shapeName {good} is legal in a hit-test listing");
+    }
+    for bad in [json!(""), json!("n".repeat(257)), json!("a\nb"), json!(3), json!(null), json!(["Eye"])] {
+        let mut item = r.clone();
+        item["items"][0]["shapeName"] = bad.clone();
+        assert!(!public_read(&q, &item), "shapeName {bad} is refused");
+    }
     // #2372 SEL-STYLE: the style a panel shows is optional, with hex colours, a positive width and an opacity in 0..1.
     for good in [json!({"fill":"#ff000080","stroke":"#00ff00","width":6.0,"opacity":0.5}), json!({"opacity":0}), json!({"fill":"#112233"}),
         json!({"cap":"square","join":"bevel","miter":4.0,"dashOffset":-2.5,"paintOrder":"strokeFirst"}),

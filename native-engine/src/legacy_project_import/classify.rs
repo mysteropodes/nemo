@@ -134,7 +134,6 @@ pub(super) const LAYER_LATER: &[&str] = &[
     "parentLayerUidB",
     "parentsMore",
     "motionBlur",
-    "shapeNames",
 ];
 
 /// Layer members the native layer record carries under the same name; the strict codec judges their values and a refusal is
@@ -177,9 +176,43 @@ pub(crate) fn layer_pass(map: &Map<String, Value>, record: &mut Value, ctx: &mut
             }
         }
     }
+    shape_names(map, record, ctx, path);
     // The text layer marker is derived: a layer holding text items reads as a text layer natively.
     if map.get("isTextLayer").is_some_and(|v| !is_default(v)) {
         ctx.ignored.push(format!("{path}.isTextLayer"));
+    }
+}
+
+/// `ld.shapeNames` (custom element names by stroke id) onto the native layer's `shapeNames`. Stroke ids are kept as
+/// stored, so every name still names its shape. A name is kept as is, including one for an id the layer no longer holds
+/// (the baseline leaves those behind too); an entry the native table cannot hold (not a string, empty, a control
+/// character, over the bound) is dropped and reported. The automatic label is what the baseline showed for an empty name.
+fn shape_names(map: &Map<String, Value>, record: &mut Value, ctx: &mut Ctx, path: &str) {
+    use crate::object_document::{shape_text_ok, MAX_SHAPE_ID_BYTES, MAX_SHAPE_NAME_BYTES};
+    let Some(value) = map.get("shapeNames").filter(|v| !is_default(v)) else {
+        return;
+    };
+    let member = format!("{path}.shapeNames");
+    let Some(names) = value.as_object() else {
+        ctx.warn(member, "shape_names_dropped", "the shape names were not an object, so none was carried over");
+        return;
+    };
+    let mut kept = Map::new();
+    for (id, name) in names {
+        let usable = shape_text_ok(id, MAX_SHAPE_ID_BYTES)
+            && name.as_str().is_some_and(|n| shape_text_ok(n, MAX_SHAPE_NAME_BYTES));
+        if usable {
+            kept.insert(id.clone(), name.clone());
+        } else if !is_default(name) {
+            ctx.warn(
+                format!("{member}.{id}"),
+                "shape_name_dropped",
+                "this shape name cannot be stored natively, so the shape shows its automatic label",
+            );
+        }
+    }
+    if !kept.is_empty() {
+        record["shapeNames"] = Value::Object(kept);
     }
 }
 
@@ -198,7 +231,13 @@ pub(crate) fn layer_member(
     total: u32,
     ctx: &mut Ctx,
 ) -> Result<(), LegacyImportError> {
-    if LAYER_MAPPED.contains(&key) || LAYER_PASS.contains(&key) || key == "isTextLayer" || key == "groups" || converted_elsewhere(key) {
+    if LAYER_MAPPED.contains(&key)
+        || LAYER_PASS.contains(&key)
+        || key == "isTextLayer"
+        || key == "groups"
+        || key == "shapeNames"
+        || converted_elsewhere(key)
+    {
         return Ok(());
     }
     let member = format!("{path}.{key}");

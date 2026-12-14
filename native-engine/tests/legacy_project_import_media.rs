@@ -427,3 +427,7 @@ fn media_in_other_formats_is_converted_by_the_host_and_refused_without_one() {
     .expect("a bad conversion is refused");
     assert_eq!(broken.path(), "layers[1].frames[0].strokes[0].src");
 }
+
+/// #2372: renamed shapes (`ld.shapeNames`).
+#[path = "legacy_project_import_shape_names.rs"]
+mod shape_names;

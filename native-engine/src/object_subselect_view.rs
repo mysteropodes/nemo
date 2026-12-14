@@ -62,6 +62,10 @@ pub(crate) struct SubselectReadItem {
     /// the name absent for a group never renamed. Absent for a loose record. The Elements panel builds its group tree from it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) group_path: Option<Vec<serde_json::Value>>,
+    /// Hit-test listing only (#2372): the element's custom name (baseline `ld.shapeNames`), absent when it was never
+    /// renamed. The Elements panel shows it in place of the automatic "Shape N" label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) shape_name: Option<String>,
     /// Legacy dense point offsets, only when source+offsets exactly represents
     /// the evaluated contour (same count, closure, handles). Frame-aware readers
     /// ignore these and consume the evaluated geometry page without a second offset.

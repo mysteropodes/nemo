@@ -191,6 +191,38 @@
         }
       }
     },
+    "ObjectShapeRenamePayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "layerUid",
+          "contextId",
+          "strokeId",
+          "name"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.shape.rename"
+          },
+          "layerUid": {
+            "$ref": "#/$defs/ObjectEditId"
+          },
+          "contextId": {
+            "$ref": "#/$defs/ObjectEditId"
+          },
+          "strokeId": {
+            "$ref": "#/$defs/ObjectEditId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
     "ObjectGroupMemberRemovePayload": {
       "order": 137,
       "schema": {
@@ -334,6 +366,26 @@
               },
               "payload": {
                 "$ref": "#/$defs/ObjectGroupMemberRemovePayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 156,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "command.document.object.shape.rename"
+              },
+              "payload": {
+                "$ref": "#/$defs/ObjectShapeRenamePayload"
               }
             }
           }
