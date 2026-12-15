@@ -191,7 +191,14 @@
     if (o.cancelled && o.cancelled()) return 'cancelled';
     if (o.release) o.release();
     var result;
-    try { result = await route.batchStrokes(fresh.read.layerUid, fresh.read.frame, steps, Object.assign({ select: true }, o.reclaim ? { owner: 'reclaim' } : {})); } catch (_) { result = null; } // #2371: a canvas drag takes over
+    // #2371: a canvas drag takes over what another profile owns (select-bridge.js forkIfForeignOwner).
+    var owner = o.reclaim ? { owner: 'reclaim' } : {};
+    var options = Object.assign({ select: true }, owner);
+    try {
+      result = await route.batchStrokes(fresh.read.layerUid, fresh.read.frame, steps, options);
+    } catch (_) {
+      result = null;
+    }
     if (!result || result.status !== 'applied') { notice(root, 'The transform could not be applied.'); return 'failed'; }
     await reselect(root, sel);
     return 'applied';

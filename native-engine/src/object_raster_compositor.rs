@@ -2,6 +2,7 @@
 use crate::compositor::object_compositor::prepare_command;
 use crate::compositor::{Compositor, CompositorError};
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
+use crate::object_render_scene::viewport_checker::review::{draw_review_outlines, outline_of};
 use crate::object_render_scene::viewport_checker::review_ghost::is_review_ghost;
 use crate::object_render_scene::viewport_checker::shadow::is_shadow_guide;
 use crate::object_render_scene::{
@@ -99,6 +100,9 @@ impl Compositor {
         // #2373: the viewport-only hidden Shadow guides (an export witness hides none).
         let hide_shadow = prepared.viewport_hides_shadow_guides();
         let skip_ghosts = prepared.skips_review_ghosts();
+        // #2371: the viewport-only Review view leaves out what it hides and dashes the corrections over the artwork.
+        let review = prepared.viewport_review();
+        let mut outlines = Vec::new();
         // A folder's children paint at the folder's own place in the stack (see `folder_ranks`).
         let ranks = folder_ranks(prepared.plan().packet());
         let entries: Vec<PaintEntry<'_>> = match &ranks {
@@ -115,8 +119,15 @@ impl Compositor {
             if skip_ghosts && is_review_ghost(&entry) {
                 continue;
             }
+            if let Some(review) = review {
+                if review.hides(&entry) {
+                    continue;
+                }
+                outlines.extend(outline_of(review, &entry));
+            }
             emit_entry(prepared, entry, scene, outline)?;
         }
+        draw_review_outlines(&outlines, scene);
         if let Some(matrix) = camera {
             let (width, height) = clip.expect("camera clip preflighted");
             self.scene.push_clip_layer(

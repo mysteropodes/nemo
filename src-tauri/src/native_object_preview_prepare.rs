@@ -8,8 +8,8 @@ use native_engine::{
     desktop_viewport::{ObjectPreviewNavigation, ObjectPreviewView},
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
-        viewport_checker_quality_suffix, viewport_outline_quality_suffix, viewport_shadow_guides_quality_suffix, viewport_solo_quality_suffix, GhostReceipt, GhostUnderlayRequest, ObjectBrushAdmission,
-        ObjectCompositionWitness, ObjectPaintPlan,
+        viewport_checker_quality_suffix, viewport_outline_quality_suffix, viewport_review_quality_suffix, viewport_shadow_guides_quality_suffix, viewport_solo_quality_suffix, GhostReceipt,
+        GhostUnderlayRequest, ObjectBrushAdmission, ObjectCompositionWitness, ObjectPaintPlan, ViewportReviewRequest,
     },
     object_snapshot::ObjectSnapshot,
     scheduler::{EvaluationKey, OutputSpec},
@@ -32,6 +32,9 @@ pub(super) struct PreparedObjectPreview {
     pub(super) hide_shadow_guides: bool,
     /// #2371: the layers soloed in this viewport frame (sorted, unique); part of the quality identity. Empty when no layer is soloed.
     pub(super) solo_layers: Vec<String>,
+    /// #2371: the Review view of this viewport frame and the screen px per composition px it outlines at; part of the quality
+    /// identity. `None` when the request asked for none.
+    pub(super) review: Option<(ViewportReviewRequest, f64)>,
 }
 
 impl PreparedObjectPreview {
@@ -55,10 +58,14 @@ impl PreparedObjectPreview {
         } else {
             base
         };
-        if self.solo_layers.is_empty() {
+        let base = if self.solo_layers.is_empty() {
             base
         } else {
             format!("{base}{}", viewport_solo_quality_suffix(&self.solo_layers))
+        };
+        match &self.review {
+            Some((review, scale)) => format!("{base}{}", viewport_review_quality_suffix(review, *scale)),
+            None => base,
         }
     }
 
@@ -176,6 +183,7 @@ impl NativeObjectHost {
             outline_scale: None,
             hide_shadow_guides: false,
             solo_layers: Vec::new(),
+            review: None,
         })
     }
 }
@@ -208,6 +216,7 @@ pub(super) fn attach_view_aids(
     outline: Option<f64>,
     hide_shadow_guides: bool,
     solo_layers: &[String],
+    review: Option<(&ViewportReviewRequest, f64)>,
 ) -> Result<ObjectCompositionWitness, String> {
     let composition = match checker {
         Some(scale) => composition
@@ -228,10 +237,16 @@ pub(super) fn attach_view_aids(
     } else {
         composition
     };
-    // #2371: the Solo view of the layers, last, as the quality identity lists it.
-    composition
+    // #2371: the Solo view of the layers, then the Review view, last, as the quality identity lists them.
+    let composition = composition
         .with_viewport_solo(solo_layers)
-        .map_err(|e| format!("preview solo layers: {e:?}"))
+        .map_err(|e| format!("preview solo layers: {e:?}"))?;
+    match review {
+        Some((review, scale)) => composition
+            .with_viewport_review(review, scale)
+            .map_err(|e| format!("preview review view: {e:?}")),
+        None => Ok(composition),
+    }
 }
 
 impl NativeObjectHost {

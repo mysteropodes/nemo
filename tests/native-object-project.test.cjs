@@ -784,7 +784,7 @@ test('session view change invalidates the original pending action lease before a
 });
 
 function navigationFixture(initialFilter='none'){
- const h=host(),invoke=h.invoke,hold=deferred();let filter=initialFilter,ghosts=null,checker=false,outline=false,hideShadow=false,mode='canvas',frame=0,pause=false,tamper=null,rect={x:0,y:0,width:320,height:180};
+ const h=host(),invoke=h.invoke,hold=deferred();let filter=initialFilter,ghosts=null,checker=false,outline=false,hideShadow=false,review=null,mode='canvas',frame=0,pause=false,tamper=null,rect={x:0,y:0,width:320,height:180};
  const literals=new Map([
   ['1:0,0',[[2,0,0,2,-160,-90],[.5,0,0,.5,80,45]]],
   ['1:10,-5',[[2,0,0,2,-180,-80],[.5,0,0,.5,90,40]]],
@@ -797,13 +797,14 @@ function navigationFixture(initialFilter='none'){
   if(command==='nemo_native_object_preview'&&q.alphaChecker)result.alphaChecker=true;
   if(command==='nemo_native_object_preview'&&q.currentOutline)result.currentOutline=true;
   if(command==='nemo_native_object_preview'&&q.hideShadowGuides)result.hideShadowGuides=true;
+  if(command==='nemo_native_object_preview'&&q.review)result.review={...q.review};
   if(command==='nemo_native_object_preview'&&q.ghosts)result.ghosts={selected:q.ghosts,status:'composited',frames:2};
   if(command!=='nemo_native_object_preview'||q.viewMode!=='stored-camera')return result;
   const n=q.navigation||{zoom:1,pan:[0,0]},pair=literals.get(n.zoom+':'+n.pan.join(','));assert.ok(pair,'independent authored navigation literal');
   if(pause)await hold.promise;
   const reply={...result,view:{mode:'stored-camera',navigation:n,cameraAvailable:true,documentToComposition:pair[0],compositionToDocument:pair[1]}};return tamper?tamper(reply):reply;};
- const s=Project.create({invoke:h.invoke,mapping:info=>({cssBounds:{...rect},physicalExtent:{width:320,height:180},compositionExtent:{width:info.canvasW,height:info.canvasH},reportedDpr:1}),frame:()=>frame,viewMode:()=>mode,displayFilter:()=>filter,ghosts:()=>ghosts,alphaChecker:()=>checker,currentOutline:()=>outline,hideShadowGuides:()=>hideShadow});
- return {h,s,async open(){await s.openPath('/project.json');mode='stored-camera';await s.presentPreview(frame);},set filter(value){filter=value;},set ghosts(value){ghosts=value;},set checker(value){checker=value;},set outline(value){outline=value;},set hideShadow(value){hideShadow=value;},set frame(value){frame=value;},set mode(value){mode=value;},set rect(value){rect=value;},pause(){pause=true;},release(){pause=false;hold.resolve();},tamper(fn){tamper=fn;}};
+ const s=Project.create({invoke:h.invoke,mapping:info=>({cssBounds:{...rect},physicalExtent:{width:320,height:180},compositionExtent:{width:info.canvasW,height:info.canvasH},reportedDpr:1}),frame:()=>frame,viewMode:()=>mode,displayFilter:()=>filter,ghosts:()=>ghosts,alphaChecker:()=>checker,currentOutline:()=>outline,hideShadowGuides:()=>hideShadow,review:()=>review});
+ return {h,s,async open(){await s.openPath('/project.json');mode='stored-camera';await s.presentPreview(frame);},set filter(value){filter=value;},set ghosts(value){ghosts=value;},set checker(value){checker=value;},set outline(value){outline=value;},set hideShadow(value){hideShadow=value;},set review(value){review=value;},set frame(value){frame=value;},set mode(value){mode=value;},set rect(value){rect=value;},pause(){pause=true;},release(){pause=false;hold.resolve();},tamper(fn){tamper=fn;}};
 }
 test('native session hand and zoom retain exact view intent through scrub while excluding export and source/history',async()=>{
  const f=navigationFixture();await f.open();const before=JSON.stringify(f.s.info());
@@ -1003,6 +1004,34 @@ test('"Shadow guides" receipts must echo exactly what was asked: a hide nobody a
  }
  const ok=navigationFixture();await ok.open();ok.hideShadow=true;await ok.s.presentPreview(0);
  assert.equal(ok.s.readPresentedObjectSession().presentation.hideShadowGuides,true);
+});
+test('#2371 the Review view rides every preview request as the review view fact, is part of the presented view and never reaches export or history',async()=>{
+ const f=navigationFixture();await f.open();const before=JSON.stringify(f.s.info());
+ assert.ok(f.h.calls.filter(c=>c.command==='nemo_native_object_preview').every(c=>!Object.hasOwn(c.r,'review')),'All without a profile: nothing sent');
+ f.review={view:'mine',ownerId:'u_ana'};assert.equal(f.s.readPresentedObjectSession(),null,'another view is another presentation');
+ const calls=f.h.calls.length;await f.s.renderPreview(0);
+ const asked=f.h.calls.slice(calls);
+ assert.deepEqual(asked.map(c=>c.command),['nemo_native_object_preview'],'only a preview request: no document command');
+ assert.deepEqual(asked[0].r.review,{view:'mine',ownerId:'u_ana'});
+ assert.deepEqual(f.s.readPresentedObjectSession().presentation.review,{view:'mine',ownerId:'u_ana'});
+ await f.s.exportPng('/review',[0]);
+ assert.equal(Object.hasOwn(f.h.calls.filter(c=>c.command==='nemo_native_object_export').at(-1).r,'review'),false,'an export is never filtered');
+ assert.equal(JSON.stringify(f.s.info()),before);
+ f.review={view:'all',ownerId:'u_ana'};assert.equal(f.s.readPresentedObjectSession(),null,'the view changed again');
+ await f.s.renderPreview(0);assert.deepEqual(f.h.calls.filter(c=>c.command==='nemo_native_object_preview').at(-1).r.review,{view:'all',ownerId:'u_ana'});
+ f.review=null;await f.s.renderPreview(0);
+ assert.equal(Object.hasOwn(f.h.calls.filter(c=>c.command==='nemo_native_object_preview').at(-1).r,'review'),false);
+ assert.equal(Object.hasOwn(f.s.readPresentedObjectSession().presentation,'review'),false);
+});
+test('#2371 Review view receipts must echo exactly what was asked',async()=>{
+ const unasked=navigationFixture();await unasked.open();unasked.tamper(r=>({...r,review:{view:'mine'}}));
+ await assert.rejects(unasked.s.presentPreview(0),/review-view/);assert.equal(unasked.s.readPresentedObjectSession(),null);
+ for(const tamper of [r=>{const{review,...rest}=r;return rest;},r=>({...r,review:{view:'all',ownerId:'u_ana'}}),r=>({...r,review:{view:'mine',ownerId:'u_bo'}}),r=>({...r,review:{view:'mine',ownerId:'u_ana',extra:1}})]){
+  const f=navigationFixture();await f.open();f.review={view:'mine',ownerId:'u_ana'};f.tamper(tamper);
+  await assert.rejects(f.s.presentPreview(0),/review-view/);assert.equal(f.s.readPresentedObjectSession(),null);
+ }
+ const ok=navigationFixture();await ok.open();ok.review={view:'revisions'};await ok.s.presentPreview(0);
+ assert.deepEqual(ok.s.readPresentedObjectSession().presentation.review,{view:'revisions'});
 });
 const ONION={layerUid:'native-layer:1:0',onion:true,ghostAll:false,from:1,to:8,previousOpacity:30,nextOpacity:40,mode:'tinted'};
 test('native onion skin rides every preview request, is part of the presented view and is excluded from export and history (#2358 GHOST-UNDER)',async()=>{

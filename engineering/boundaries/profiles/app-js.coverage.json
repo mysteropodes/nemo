@@ -1273,6 +1273,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-review-view.js",
+      "moduleId": "app.native.review.view",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2629,
+          "scriptOrdinal": 280
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-shape-tree-model.js",
       "moduleId": "app.native.object.ui.adapter",
       "executionClass": "document-classic",
