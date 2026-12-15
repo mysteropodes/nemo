@@ -3,7 +3,7 @@
  * installation, plus the name and colour the person edits in Settings > Profile. tagOwner (tools.js:1978-2001) writes
  * ownerId/ownerName/ownerColor from it on every path a Draw, Pen, shape, Fill Brush or bitmap-brush commit creates, after
  * Mask mode's tags; serP keeps a tag only when it is non-empty. No profile, nothing is stamped (tagOwner returns early).
- * Pure: it reads the host state it is given and returns plain objects; it never writes a document. */
+ * Pure: it reads the host state it is given and returns plain objects; it never writes to the project. */
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
