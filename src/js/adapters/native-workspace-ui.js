@@ -209,7 +209,7 @@ function toggleProps(force){
     if (!native(root)) return null;
     var presenter = presenters.get(root), Desktop = root.NemoNativeWorkspaceDesktop;
     if (!presenter || !Desktop) return null;
-    var retired = false, loading = null, pending = false, gesture = null, refreshNeeded = false, lastApplied = null, busyStamp = null;
+    var retired = false, loading = null, pending = false, gesture = null, refreshNeeded = false, lastApplied = null, busyStamp = null, failedRead = null;
     function current() { return root.NemoNativeObjectProject && root.NemoNativeObjectProject.desktop(root); }
     function available(session, info) {
       return !retired && session === current() && root.NemoNativeObjectProjectFile &&
@@ -235,11 +235,16 @@ function toggleProps(force){
       var held = gesture; gesture = null; if (presenter.cancelGesture) presenter.cancelGesture();
       if (held) rollback(held);
     }
+    // Applying a stored record fires a window resize, and that resize presents one more native frame: the queue then hides the
+    // presentation (queue-pending) without changing the pin. Judging that as "changed" refused every confirmed edit and re-applied
+    // the record on each presentation, a resize/present loop that kept the canvas busy. Only the projection's own proof (same
+    // session, pin and subscription) must still hold while the queue is pending; any other refusal stays strict.
+    function holds(value) { return model.read() === value || hiddenByQueue() && model.readForCommand(value) === value; }
     function apply(value) {
-      if (retired || !value || model.read() !== value) return false;
+      if (retired || !value || !holds(value)) return false;
       if (lastApplied === value) return true;
       if (value.workspace.workspacePresent && presenter.apply(value.workspace.workspace) !== true) return false;
-      if (model.read() !== value) return false;
+      if (!holds(value)) return false;
       lastApplied = value;
       // Truly absent workspace preserves the original current-layout fallback. No defaults are stored.
       return true;
@@ -271,10 +276,19 @@ function toggleProps(force){
       if (retired) return Promise.resolve(null);
       if (loading || pending) { if (changed(busyStamp, owner())) refreshNeeded = true; return loading || Promise.resolve(null); }
       var value = model.read(); if (value) { apply(value); return Promise.resolve(value); }
-      busyStamp = owner();
-      loading = model.refresh().then(function (projection) { apply(projection); return projection; }).catch(function () { return null; })
+      // The presented port fires after EVERY queue drain, this read's own drain included: a read that failed is retried for a new
+      // revision, subscription or presented frame, never for the drain it caused (else it loops and keeps the canvas busy). A
+      // refusal before any read (projection not ready) is not pinned: readiness itself is re-checked on each presentation.
+      var frame = shownFrame(); if (failedRead && owns(failedRead) && failedRead.frame === frame) return Promise.resolve(null);
+      var attempt = busyStamp = owner(); failedRead = null;
+      loading = model.refresh().then(function (projection) { apply(projection); return projection; })
+        .catch(function () { try { if (attempt && available(attempt.session, attempt.session.info())) { attempt.frame = frame; failedRead = attempt; } } catch (_) {} return null; })
         .finally(function () { loading = null; busyStamp = null; var again = refreshNeeded; refreshNeeded = false; if (again && !model.read()) presented(); });
       return loading;
+    }
+    function shownFrame() {
+      try { var p = current().readPresentedObjectSession(), s = p && p.presentation; return s ? [s.workId, s.viewGeneration, s.frame].join('|') : null; }
+      catch (_) { return null; }
     }
     function key(event) { if (event.key === 'Escape') cancel(); }
     root.addEventListener('blur', cancel); root.addEventListener('pointercancel', cancel); root.addEventListener('mouseleave', cancel); root.addEventListener('keydown', key);
@@ -288,7 +302,7 @@ function toggleProps(force){
         token.saved = presenter.snapshot(); token.before = presenter.api.capture(); token.source = source; token.origin = origin;
         gesture = token; return true;
       },
-      willProject: function () { cancel(); if (!pending) model.invalidate(); lastApplied = null; },
+      willProject: function () { cancel(); if (!pending) model.invalidate(); lastApplied = null; failedRead = null; },
       dispose: function () {
         if (retired) return; cancel(); retired = true; refreshNeeded = false; model.dispose();
         root.removeEventListener('blur', cancel); root.removeEventListener('pointercancel', cancel); root.removeEventListener('mouseleave', cancel); root.removeEventListener('keydown', key);

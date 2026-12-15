@@ -62,6 +62,7 @@
     {"src":"js/adapters/font-assets.js"},
     {"src":"js/adapters/native-font-contract.js"},
     {"src":"js/adapters/native-font-resources.js"},
+    {"src":"js/adapters/native-tween-arcs-contract.js"},
     {"src":"js/adapters/native-object-rig-contract.js"},
     {"src":"js/adapters/native-object-rig-seam.js"},
     {"src":"js/adapters/native-object-component-contract.js"},

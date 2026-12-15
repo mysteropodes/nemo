@@ -118,8 +118,9 @@ test('the JS modules have ordinary, layered, size-bounded profile membership and
   }
   layers.set('native-font-contract.js', profile.modules.find((module) => module.id === 'app.native.font.contract').layer);
   layers.set('native-application.js', profile.modules.find((module) => module.files.includes('native-application.js')).layer);
-  // Composition (batch 8): the shared SDK also requires the contracts of the other lanes; admit every profiled module reachable from it.
-  for (const queue = ['native-application.js']; queue.length;) for (const match of read('src/js/adapters/' + queue.pop()).matchAll(/require\('\.\/([^']+)'\)/g)) { const owner = profile.modules.find((module) => module.dir === 'src/js/adapters' && module.files.includes(match[1])); if (owner && !layers.has(match[1])) { layers.set(match[1], owner.layer); queue.push(match[1]); } }
+  // Composition (batch 8): the shared SDK also requires the contracts of the other lanes; admit every profiled module reachable from it
+  // or from the lane-3 modules themselves (#2358: the rig contract composes the motion-arc read lane).
+  for (const queue = ['native-application.js'].concat(MODULES.map((entry) => entry[2])); queue.length;) for (const match of read('src/js/adapters/' + queue.pop()).matchAll(/require\('\.\/([^']+)'\)/g)) { const owner = profile.modules.find((module) => module.dir === 'src/js/adapters' && module.files.includes(match[1])); if (owner && !layers.has(match[1])) { layers.set(match[1], owner.layer); queue.push(match[1]); } }
   assert.equal(layers.get('native-object-rig-seam.js'), 'domain', 'the seam stays below the adapters-layer SDK');
   for (const [file, layer] of layers) {
     const text = read('src/js/adapters/' + file);
