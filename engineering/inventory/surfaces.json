@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "abad5e0b7f2070ffb65d2025e069b2d8a254a6c8",
-  "describe": "abad5e0b7-dirty"
+  "head": "fd47b4333ab6b3d532f269d7b121493f8737f91f",
+  "describe": "fd47b4333-dirty"
  },
- "inputsDigest": "333928c4c13fa64a46fe05b9aa5c393cb1df36a5e265838c2e0610810c669e59",
+ "inputsDigest": "571afb49f2e7b26573688c8a3834e4a8dbac406b9cfa621521d3fc97f08ef239",
  "states": [
   "inventoried",
   "characterized",
@@ -331,7 +331,7 @@
   },
   "SMStoryboard": {
    "file": "src/js/storyboard.js",
-   "line": 1303,
+   "line": 1302,
    "members": 1
   },
   "SMStrokeModeler": {
@@ -29658,7 +29658,7 @@
    "capability": "Détacher du montage",
    "area": "storyboard",
    "handler": [
-    "src/js/storyboard.js:1214 renderSound()"
+    "src/js/storyboard.js:1213 renderSound()"
    ],
    "events": [
     "click"
@@ -29672,7 +29672,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1214",
+   "source": "src/js/storyboard.js:1213",
    "meta": {
     "i18n": null,
     "functionsVisited": 29
@@ -29688,7 +29688,7 @@
    "capability": "Scinder (cliquer la forme d’onde pour placer le point)",
    "area": "storyboard",
    "handler": [
-    "src/js/storyboard.js:1212 renderSound()"
+    "src/js/storyboard.js:1211 renderSound()"
    ],
    "events": [
     "click"
@@ -29702,7 +29702,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1212",
+   "source": "src/js/storyboard.js:1211",
    "meta": {
     "i18n": null,
     "functionsVisited": 0
@@ -29718,7 +29718,7 @@
    "capability": "Scinder ici",
    "area": "storyboard",
    "handler": [
-    "src/js/storyboard.js:1210 renderSound()"
+    "src/js/storyboard.js:1209 renderSound()"
    ],
    "events": [
     "click"
@@ -29732,7 +29732,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1210",
+   "source": "src/js/storyboard.js:1209",
    "meta": {
     "i18n": null,
     "functionsVisited": 19
@@ -29748,7 +29748,7 @@
    "capability": "Supprimer le module",
    "area": "storyboard",
    "handler": [
-    "src/js/storyboard.js:1215 renderSound()"
+    "src/js/storyboard.js:1214 renderSound()"
    ],
    "events": [
     "click"
@@ -29762,7 +29762,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1215",
+   "source": "src/js/storyboard.js:1214",
    "meta": {
     "i18n": null,
     "functionsVisited": 39
