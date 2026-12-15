@@ -22,6 +22,7 @@ fn reads(payload: &Value) -> bool {
     };
     request.options.value().is_none_or(|o| o.valid())
         && request.span.value().is_none_or(|s| s.valid())
+        && request.arc.value().is_none_or(|a| a.valid())
         && !matches!(
             (&request.starts, &request.selection),
             (Presence::Present(_), Presence::Present(_))
@@ -39,7 +40,7 @@ fn with(mut payload: Value, pointer: &str, value: Value) -> Value {
 #[test]
 fn every_public_example_is_read_by_the_planner_request() {
     let payloads = examples();
-    assert_eq!(payloads.len(), 4);
+    assert_eq!(payloads.len(), 5);
     for payload in &payloads {
         assert!(reads(payload), "{payload}");
     }

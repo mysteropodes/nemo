@@ -1,7 +1,16 @@
 //! D20-D22 (#2358): the five tween commands are admitted exactly as the native planner reads them.
-use super::tests::{envelope, P, TWEEN};
+use super::tests::{envelope, P};
 use super::*;
 use serde_json::{json, Value};
+
+/// The five tween commands share the rig table; their own shapes are pinned here.
+pub(super) const TWEEN: [&str; 5] = [
+    "tween.generate",
+    "tween.regenerate",
+    "tween.split",
+    "tween.reassign",
+    "tween.arc",
+];
 
 fn options() -> Value {
     json!({"resamplePoints":50,"step":1,"skipManual":true,"easing":[{"x":0,"y":0},{"x":0.5,"y":0.2,"tx":1,"ty":0},{"x":1,"y":1}]})
@@ -232,4 +241,28 @@ fn a_missing_revision_is_refused_before_dispatch() {
         request.expected_revision = None;
         assert!(request.validate().is_err(), "{suffix}");
     }
+}
+
+#[test]
+fn the_arc_read_result_answers_its_own_pins_with_closed_pairs() {
+    let payload = json!({"atRevision":3,"documentSnapshotId":"s3","contextId":"scene-root","layerUid":"l","frame":2,"strokeIds":["a"],"cursor":0});
+    let item = json!({"matchIndex":-1,"aStrokeId":"a","bStrokeId":"b","a":[0,0],"b":[9,0],"out":[3,0],"in":[6,0]});
+    let page = json!({"atRevision":3,"documentSnapshotId":"s3","from":0,"to":4,"total":5,"items":[item],"nextCursor":4});
+    assert!(arcs_result(&payload, &page));
+    let none = json!({"atRevision":3,"documentSnapshotId":"s3","from":null,"to":null,"total":0,"items":[],"nextCursor":null});
+    assert!(arcs_result(&payload, &none));
+    for (at, bad) in [
+        ("/atRevision", json!(4)),
+        ("/documentSnapshotId", json!("s4")),
+        ("/to", json!(0)),
+        ("/nextCursor", json!(0)),
+        ("/items", json!(vec![item.clone(); 5])),
+        ("/items/0/out", json!([1])),
+        ("/items/0/matchIndex", json!(5000)),
+        ("/items/0/extra", json!(1)),
+        ("/extra", json!(1)),
+    ] {
+        assert!(!arcs_result(&payload, &set(page.clone(), at, bad.clone())), "{at}: {bad}");
+    }
+    assert!(!arcs_result(&payload, &set(none, "/total", json!(1))));
 }

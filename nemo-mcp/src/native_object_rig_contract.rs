@@ -312,6 +312,56 @@ pub(super) fn result(operation: &str, value: &Value) -> bool {
         )
 }
 
+/// #2358: the motion-arc read (`query.document.object.tween.arcs`) answers at its own pins, at most four pairs a page.
+pub(crate) const ARCS_READ: &str = "query.document.object.tween.arcs";
+
+fn arc_point(value: &Value) -> bool {
+    value.as_array().is_some_and(|p| {
+        p.len() == 2 && p.iter().all(|v| v.as_f64().is_some_and(f64::is_finite))
+    })
+}
+
+fn arc_item(item: &Value) -> bool {
+    let Some(members) = item.as_object() else {
+        return false;
+    };
+    let keys = ["matchIndex", "aStrokeId", "bStrokeId", "a", "b", "out", "in"];
+    members.len() == keys.len()
+        && keys.iter().all(|key| members.contains_key(*key))
+        && members["matchIndex"].as_i64().is_some_and(|i| i.abs() <= 4096)
+        && ["aStrokeId", "bStrokeId"].iter().all(|k| members[*k].is_string())
+        && ["a", "b", "out", "in"].iter().all(|k| arc_point(&members[*k]))
+}
+
+/// The page answers the request's own pins; no span means no pairs; a cursor only moves forward.
+pub(crate) fn arcs_result(payload: &Value, result: &Value) -> bool {
+    let Some(members) = result.as_object() else {
+        return false;
+    };
+    let keys = ["atRevision", "documentSnapshotId", "from", "to", "total", "items", "nextCursor"];
+    if members.len() != keys.len() || !keys.iter().all(|key| members.contains_key(*key)) {
+        return false;
+    }
+    let items = members["items"].as_array();
+    let total = members["total"].as_u64();
+    let cursor = payload["cursor"].as_u64().unwrap_or(0);
+    let pinned = members["atRevision"] == payload["atRevision"]
+        && members["documentSnapshotId"] == payload["documentSnapshotId"];
+    let span = match (members["from"].as_u64(), members["to"].as_u64()) {
+        (Some(from), Some(to)) => from < to && to <= u64::from(u32::MAX),
+        _ => members["from"].is_null() && members["to"].is_null() && total == Some(0),
+    };
+    let next = match members["nextCursor"].as_u64() {
+        Some(next) => next > cursor && total.is_some_and(|t| next < t),
+        None => members["nextCursor"].is_null(),
+    };
+    pinned
+        && span
+        && next
+        && total.is_some()
+        && items.is_some_and(|list| list.len() <= 4 && list.iter().all(arc_item))
+}
+
 /// The receipt advances the revision exactly when it applied one edit.
 pub(crate) fn revision_matches(expected: Option<u64>, revision: u64, value: &Value) -> bool {
     expected.and_then(|before| before.checked_add(u64::from(value["applied"] == true)))

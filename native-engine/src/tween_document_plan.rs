@@ -34,9 +34,9 @@ pub(crate) struct TweenArcEdit {
     pub(crate) which: String,
     pub(crate) offset: Presence<Option<[f64; 2]>>,
 }
-object_deserialize!(TweenArcEdit{from:u32,to:u32,match_index:i32,which:String,offset:Presence<Option<[f64;2]>>});
+object_deserialize!(TweenArcEdit{from:u32,to:u32,match_index:i32,which:String,#[serde(default)] offset:Presence<Option<[f64;2]>>});
 impl TweenArcEdit {
-    fn valid(&self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         self.from < self.to
             && (-4096..=4096).contains(&self.match_index)
             && (self.which == "out" || self.which == "in")
