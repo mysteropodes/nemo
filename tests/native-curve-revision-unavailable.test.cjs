@@ -1,13 +1,13 @@
 'use strict';
 // #2371: the Curve editor (#btn-mgraph) and the Revision view cycle (#btn-revision-view) on a native object project, with the real motion-graph.js and the
 // real unavailable adapter in a vm. The Curve editor now has a native owner (native-motion-graph.js, tests/native-motion-graph.test.cjs): its gestures open
-// the native editor. The revision handler is still refused and leaves state.revisionView 'all'. A legacy project behaves as the baseline.
+// the native editor. The Revision view cycle now has a native owner too (native-review-view.js): on a native project the click cycles the view and asks
+// the native session for one more preview, with no legacy repaint and no toast. A legacy project behaves as the baseline.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const Unavailable = require('../src/js/adapters/native-inspector-unavailable.js');
 const SRC = (f) => fs.readFileSync(path.join(__dirname, '..', 'src/js', f), 'utf8');
 
-const REVISION = 'Revision view is not available on native projects';
 
 class El {
   constructor(id, doc) { this.id = id; this.doc = doc; this.listeners = {}; this.dataset = {}; this.style = {}; this.attrs = {}; this.title = ''; this.textContent = ''; this.children = [];
@@ -36,10 +36,13 @@ function world(native) {
   ['btn-mgraph', 'btn-revision-view', 'frame-grid', 'fg-wrap'].forEach((id) => doc.nodes.set(id, new El(id, doc)));
   const toasts = [], calls = [];
   const win = { document: doc, FC: 30, toasts, calls, showToast: (m) => toasts.push(m), NemoNativeSelectionStyle: { native: () => native },
+    NemoSelectCanvasIntent: { objectProject: () => native }, NemoNativeViewAids: { presentAgain: (root, refused) => calls.push(refused ? 'presentAgain' : 'presentAgain?') },
     SMMotion: new Proxy({}, { get(_, k) { return () => { calls.push('SMMotion.' + String(k)); return []; }; } }), SMEngineBridge: { renderNow: () => calls.push('renderNow') }, addEventListener() {}, SM: { t: (k) => k }, state: { totalFrames: 10, layers: [], activeLayerIdx: 0 } };
   win.window = win;
   const ctx = vm.createContext(Object.assign(win, { console, requestAnimationFrame: (f) => f() }));
   vm.runInContext(SRC('adapters/native-inspector-unavailable.js'), ctx);
+  vm.runInContext(SRC('adapters/native-review-owner.js'), ctx);
+  vm.runInContext(SRC('adapters/native-review-view.js'), ctx);
   vm.runInContext(SRC('motion-graph.js'), ctx);
   (doc.bubble.DOMContentLoaded || []).forEach((fn) => fn());
   win.NemoNativeInspectorUnavailable.sync(win);
@@ -88,20 +91,19 @@ function revisionHandler(win, state) {
   const REVISION_VIEW_LABELS = { all: 'Tout', mine: 'Mes traits', revisions: 'Corrections' }, REVISION_VIEW_ORDER = ['all', 'mine', 'revisions'];
   return vm.runInContext(body, Object.assign(win, { state, REVISION_VIEW_LABELS, REVISION_VIEW_ORDER }));
 }
-test('native: the Revision view cycle is refused, state.revisionView stays all; legacy still cycles', () => {
+test('native: the Revision view cycles like the baseline and rides the next native preview; legacy still cycles', () => {
   for (const native of [true, false]) {
     const w = world(native), state = { revisionView: 'all' }, btn = w.doc.nodes.get('btn-revision-view');
     const handler = revisionHandler(w.win, state);
     handler.call(btn);
     if (native) {
-      assert.equal(state.revisionView, 'all');
-      assert.equal(btn.textContent, '');
-      assert.equal(btn.classList.contains('active'), false);
-      assert.deepEqual(w.toasts, [REVISION]);
-      assert.deepEqual(w.calls, []);
-      assert.equal(btn.attrs['aria-disabled'], 'true');
-      assert.equal(btn.title, REVISION);
-      assert.equal(btn.dispatch('click', {}).stopped, true); // the capture guard refuses too, without reaching the handler
+      assert.equal(state.revisionView, 'mine');
+      assert.equal(btn.textContent, 'Mes traits');
+      assert.equal(btn.classList.contains('active'), true);
+      assert.deepEqual(w.toasts, []);
+      assert.deepEqual(w.calls, ['presentAgain'], 'one more native preview, no legacy renderNow');
+      assert.equal(btn.attrs['aria-disabled'], undefined);
+      assert.equal(btn.dispatch('click', {}).stopped, false, 'no capture guard refuses it');
     } else {
       assert.equal(state.revisionView, 'mine');
       assert.equal(btn.textContent, 'Mes traits');

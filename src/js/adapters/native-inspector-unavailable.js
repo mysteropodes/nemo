@@ -16,9 +16,6 @@
   var PROPAGATE = row('propagate-across-frames', 'Propagating a fill across frames is');
   var TABLE = Object.freeze({
     'btn-fill-propagate': PROPAGATE,
-    // #2371: the Curve editor (motion-graph.js) and the Revision view cycle (timeline.js) read legacy state.layers / a legacy scene filter; their notices are
-    // their own sentences (key ease stays editable through the native property-key presets).
-    'btn-revision-view': row('revision-view', '', 'control', 'Revision view is not available on native projects'),
     'new-custom-shader': row('custom-shader-library', 'The custom shader library is', 'menu')
   });
   var installed = new WeakMap();

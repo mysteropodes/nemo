@@ -999,3 +999,20 @@ test('B-draw-perspective-snap: with the guide on, Draw is drawn (not refused) an
  const off=await fixture();send(off,'pointerdown',20,20);send(off,'pointermove',100,36);send(off,'pointerup',100,36);await settled(off);
  assert.deepEqual(off.calls[0].payload.record.geometry.segments.at(-1).point,{x:100,y:36});
 });
+test('#2371: a Draw stroke and a Fill Brush commit carry the current profile as tagOwner does; no profile, no owner',async()=>{
+ // tools.js:1978-2001 tagOwner from state.userProfile (app.js:330-354), called on the committed path (draw-bridge.js:1048).
+ const profile={id:'u_ana',name:'Ana',color:'#4a9eff'},ana={ownerId:'u_ana',ownerName:'Ana',ownerColor:'#4a9eff'};
+ // The Fill Brush client is loaded as a page script, so it reads the page's global state (app.js `var state`) like the browser.
+ const draw=async(state,tool)=>{const f=await fixture(tool);Object.assign(f.root.state,state);const saved=globalThis.state;globalThis.state=f.root.state;
+  try{send(f,'pointerdown',20,20,{pointerType:'pen',pressure:.5});f.advance();send(f,'pointermove',50,30,{pointerType:'pen',pressure:.8});f.advance();
+   send(f,'pointerup',80,45,{pointerType:'pen',pressure:0});await settled(f);}finally{globalThis.state=saved;}
+  assert.equal(f.calls.length,1,f.log.join(','));return plain(f.calls[0].payload);};
+ const owned=await draw({userProfile:profile});
+ assert.deepEqual(owned.record.vectorExt.review,ana,'the drawn stroke is the profile\'s');
+ const unowned=await draw({});
+ assert.equal(unowned.record.vectorExt&&unowned.record.vectorExt.review,undefined,'no profile: nothing is stamped');
+ const fill=await draw({userProfile:profile,fillBrushMode:'above',fillBrushSize:40},'fillbrush');
+ assert.deepEqual(fill.owner,ana,'the Fill Brush asks native to stamp the shape it hands back');
+ const bare=await draw({fillBrushMode:'above',fillBrushSize:40},'fillbrush');
+ assert.equal(Object.hasOwn(bare,'owner'),false);
+});

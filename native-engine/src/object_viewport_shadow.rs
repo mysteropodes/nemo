@@ -21,13 +21,13 @@ impl ObjectCompositionWitness {
             .take()
             .ok_or(ObjectSceneError::WrongSnapshot)?;
         self.viewport_quality = Some(format!("{base}{}", viewport_shadow_guides_quality_suffix()));
-        self.viewport_hides_shadow = true;
+        self.viewport_filter.hide_shadow = true;
         Ok(self)
     }
 
     /// Whether the paint of this witness skips the shadow-tagged items; `false` for every export.
     pub(crate) fn viewport_hides_shadow_guides(&self) -> bool {
-        self.viewport_hides_shadow
+        self.viewport_filter.hide_shadow
     }
 }
 

@@ -191,7 +191,7 @@ pub fn prepare_object_navigated_viewport_composition(
         )),
         viewport_checker: None,
         viewport_outline: None,
-        viewport_hides_shadow: false,
+        viewport_filter: Default::default(),
         camera,
         resources: None,
         scene_effects: None,

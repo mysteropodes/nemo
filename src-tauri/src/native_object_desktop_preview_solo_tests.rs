@@ -103,3 +103,7 @@ fn solo_shows_a_layer_whose_eye_is_off_in_the_presented_viewport_and_the_next_pl
     assert_eq!(f.run(&off.to_string()).unwrap().status, "presented", "the next frame without a solo is plain again");
     assert_eq!(f.trace.borrow().acquisitions, 3);
 }
+
+// #2371 Review view: another viewport-only view fact of the same request, beside the Solo view.
+#[path = "native_object_desktop_preview_review_tests.rs"]
+mod review;

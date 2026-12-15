@@ -745,3 +745,20 @@ test('B-pen-continue with Taper ends: the continued path is replaced under its o
  const m=await penSlow(moved,[['pointerdown',260,100],['pointerup',260,100],['wait',500],['pointerdown',260,220],['pointerup',260,220],['pointerdown',260,220]]);
  assert.equal(m.status,'unavailable');assert.equal(moved.calls.length,0);
 });
+test('#2371: a shape carries the current profile, and a Pen continuation asks native to stamp the path it finalizes',async()=>{
+ // tagOwner (tools.js:1978-2001) runs on every committed shape (shape-bridge.js:283) and on finalizePen (tools.js:7137/7141),
+ // which a continued path also goes through; without state.userProfile nothing is stamped.
+ const profile={id:'u_ana',name:'Ana',color:'#4a9eff'},ana={ownerId:'u_ana',ownerName:'Ana',ownerColor:'#4a9eff'};
+ const shape=await fixture();shape.root.state.userProfile=profile;assert.equal((await shape.gesture()).status,'applied');
+ assert.deepEqual(shape.calls[0].payload.record.vectorExt.review,ana);
+ const bare=await fixture();assert.equal((await bare.gesture()).status,'applied');
+ assert.equal((bare.calls[0].payload.record.vectorExt||{}).review,undefined);
+ // The vector client is a page script: it reads the page's global state (app.js `var state`), as in the browser.
+ const continued=async(userProfile)=>{const saved=globalThis.state;globalThis.state={userProfile};
+  try{return await penOn([listed('native-stroke:0:0',[[20,20],[100,20]])],[['pointerdown',240,90],['pointerup',240,90],['wait',500],['pointerdown',240,210],['pointerup',240,210],['pointerdown',240,210]]);}
+  finally{globalThis.state=saved;}};
+ const {f,r}=await continued(profile);assert.equal(r.status,'applied');
+ assert.deepEqual([f.calls[0].payload.owner,f.calls[0].payload.ownerRule],[ana,'stamp']);
+ const none=await continued(undefined);assert.equal(none.r.status,'applied');
+ assert.equal(Object.hasOwn(none.f.calls[0].payload,'owner')||Object.hasOwn(none.f.calls[0].payload,'ownerRule'),false);
+});

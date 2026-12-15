@@ -151,5 +151,11 @@
     else refresh(root, true);
     return true;
   }
-  return Object.freeze({ toggle: toggle, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({
+    toggle: toggle,
+    notify: notify,
+    refresh: function (root) { refresh(root, false); },
+    // #2371: the Review view cycle (native-review-view.js) asks for its next preview the same way.
+    presentAgain: presentAgain
+  });
 }));

@@ -4039,6 +4039,18 @@
       ]
     },
     {
+      "id": "app.native.review.view",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-review-view.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-review-view.js"
+      ]
+    },
+    {
       "id": "app.native.object.vector.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

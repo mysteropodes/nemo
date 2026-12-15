@@ -18,6 +18,7 @@ use native_engine::{
     object_render_scene::{
         prepare_object_navigated_viewport_composition,
         prepare_scheduled_object_composition_from_witness, ObjectCompositionWitness,
+        ViewportReviewRequest,
     },
     resource_leases::WorkId,
     scheduler::{
@@ -241,6 +242,7 @@ impl NativeObjectHost {
             None,
             false,
             &[],
+            None,
             &mut (),
         )
     }
@@ -255,6 +257,7 @@ impl NativeObjectHost {
         current_outline: Option<f64>,
         hide_shadow_guides: bool,
         solo_layers: &[String],
+        review: Option<(&ViewportReviewRequest, f64)>,
         observer: &mut dyn crate::native_dispatch::ObjectPreviewObserver,
     ) -> Result<ObjectPresentedFrame, String> {
         let mut prepared = self
@@ -267,6 +270,7 @@ impl NativeObjectHost {
         prepared.outline_scale = current_outline; // #2372, likewise
         prepared.hide_shadow_guides = hide_shadow_guides; // #2373, likewise
         prepared.solo_layers = solo_layers.to_vec(); // #2371, likewise
+        prepared.review = review.map(|(review, scale)| (review.clone(), scale)); // #2371 Review view, likewise
         self.preview.presented_mesh_view = None;
         self.preview.presented_vectors = None;
         if self.released.is_some() || self.preview.released || self.preview.blocked.is_some() {
@@ -368,7 +372,7 @@ impl NativeObjectHost {
         // #2358 GHOST-UNDER: onion / Ghost All composed UNDER the live frame (preview witness only, never an export).
         let (composition, ghost_receipt) = prepare::attach_ghosts(composition, ghosts.as_ref(), &snapshot, expected.frame)?;
         // #2373 checker / #2372 outline: view-only aids of this viewport witness (never the retained hit-test source).
-        let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers)?;
+        let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers, review)?;
         let key = if media.draws_video(expected.frame) {
             EvaluationKey::new(
                 key.document_snapshot_id(),
