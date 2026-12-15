@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "1f9af927a958b6191465d39cb1baaf53c18646ba",
-  "describe": "1f9af927a"
+  "head": "4e2ec1b51192936a85f972c4ec4ad89ad4fcd3af",
+  "describe": "4e2ec1b51"
  },
- "inputsDigest": "f7724d10aacd2be186e001ef85e6329806ac60d112787b2a69b000519d764c3f",
+ "inputsDigest": "be78c5969a4a09688222e5d51e398b7a7bc2e32318ee9f558f0f24734a12a014",
  "states": [
   "inventoried",
   "characterized",
@@ -5453,7 +5453,7 @@
      "src/js/tools.js:7559 onMouseDown()",
      "src/js/timeline.js:3782 updateFsSelPanel()",
      "src/js/timeline.js:6326 paintFillSwatches()",
-     "src/js/viewtools-bridge.js:155 setColorUI()"
+     "src/js/viewtools-bridge.js:161 setColorUI()"
     ]
    },
    "fixtures": [
@@ -5505,7 +5505,7 @@
      "src/js/tools.js:7558 onMouseDown()",
      "src/js/timeline.js:3794 updateFsSelPanel()",
      "src/js/timeline.js:6316 paintStrokeSwatches()",
-     "src/js/viewtools-bridge.js:151 setColorUI()"
+     "src/js/viewtools-bridge.js:157 setColorUI()"
     ]
    },
    "fixtures": [
@@ -10667,7 +10667,7 @@
     "references": [
      "src/js/timeline.js:698 _syncFillEnabledUI()",
      "src/js/tools.js:7559 onMouseDown()",
-     "src/js/viewtools-bridge.js:158 setColorUI()"
+     "src/js/viewtools-bridge.js:164 setColorUI()"
     ]
    },
    "fixtures": [
@@ -13330,9 +13330,9 @@
      "src/js/timeline.js:3539 _restoreDrawingDefaults()",
      "src/js/timeline.js:3700 updateSelPropsPanel()",
      "src/js/tools.js:7561 onMouseDown()",
-     "src/js/viewtools-bridge.js:174 setBrushSize()",
-     "src/js/viewtools-bridge.js:213 pick()",
-     "src/js/viewtools-bridge.js:216 pick()"
+     "src/js/viewtools-bridge.js:180 setBrushSize()",
+     "src/js/viewtools-bridge.js:219 pick()",
+     "src/js/viewtools-bridge.js:222 pick()"
     ]
    },
    "fixtures": [
@@ -14345,7 +14345,7 @@
      "src/js/timeline.js:3781 updateFsSelPanel()",
      "src/js/timeline.js:6325 paintFillSwatches()",
      "src/js/tools.js:7559 onMouseDown()",
-     "src/js/viewtools-bridge.js:156 setColorUI()"
+     "src/js/viewtools-bridge.js:162 setColorUI()"
     ]
    },
    "fixtures": [
@@ -14395,7 +14395,7 @@
      "src/js/tools.js:7559 onMouseDown()",
      "src/js/timeline.js:3782 updateFsSelPanel()",
      "src/js/timeline.js:6326 paintFillSwatches()",
-     "src/js/viewtools-bridge.js:155 setColorUI()"
+     "src/js/viewtools-bridge.js:161 setColorUI()"
     ]
    },
    "fixtures": [
@@ -14442,7 +14442,7 @@
      "src/js/timeline.js:6315 paintStrokeSwatches()",
      "src/js/tools.js:7556 onMouseDown()",
      "src/js/tools.js:7558 onMouseDown()",
-     "src/js/viewtools-bridge.js:152 setColorUI()"
+     "src/js/viewtools-bridge.js:158 setColorUI()"
     ]
    },
    "fixtures": [
@@ -14493,7 +14493,7 @@
      "src/js/tools.js:7558 onMouseDown()",
      "src/js/timeline.js:3794 updateFsSelPanel()",
      "src/js/timeline.js:6316 paintStrokeSwatches()",
-     "src/js/viewtools-bridge.js:151 setColorUI()"
+     "src/js/viewtools-bridge.js:157 setColorUI()"
     ]
    },
    "fixtures": [

@@ -4,6 +4,7 @@
  * `selection` is the pure view of the settings a preview request carries (it rides the same view port as the display filter, so the
  * presented frame is re-requested whenever it changes); the controller only notices a changed selection of the ACTIVE native session and
  * asks it to re-present the current frame, and says once per layer and reason when the renderer reports it could not compose the ghosts.
+ * Inside an entered component nothing is selected and the unavailability is said once (the native ghost read knows the scene root only).
  * It never writes, selects or touches history, and never reaches Paper.js or a legacy writer. */
 (function (root, factory) {
   const api = factory();
@@ -26,11 +27,20 @@
       return o && (Number(o.x) || Number(o.y)) ? { x: Number(o.x) || 0, y: Number(o.y) || 0, next: !!o.next } : null;
     } catch (_) { return null; }
   }
+  // Inside an entered component, state.layers and activeLayerIdx are the component's rows while info.layers stays the scene's, and the
+  // native ghost read only knows the scene root: asking would compose a SCENE layer's ghosts under the component. No selection there.
+  function insideComponent(win) {
+    try {
+      const context = win.NemoNativeComponentContext;
+      return !!(context && typeof context.contextId === 'function' && context.contextId(win) !== 'scene-root');
+    } catch (_) { return true; }
+  }
   // What the preview request carries, or null when nothing is shown (both toggles off, playing, no active layer). It does not depend on the
   // frame: the renderer holds the range around the presented frame, so a frame change alone never changes the selection.
   function selection(win, info) {
     const st = win && win.state;
     if (!st || st.playing || !(st.onionSkin || st.ghostAllFrames) || !info || !Array.isArray(info.layers)) return null;
+    if (insideComponent(win)) return null;
     const layer = info.layers[st.activeLayerIdx];
     if (!layer || typeof layer.layerUid !== 'string' || !layer.layerUid) return null;
     const pct = (v, d) => Math.max(0, Math.min(100, num(v, d)));
@@ -78,6 +88,16 @@
         try { const p = s.renderPreview(win.state.currentFrame); if (p && typeof p.catch === 'function') p.catch(fail); } catch (_) { fail(); }
       }
       notice(s);
+      componentNotice();
+    }
+    // Onion skin or Ghost All switched on inside a component: said once per entered component, never drawn from the scene.
+    let saidFor = null;
+    function componentNotice() {
+      const st = win.state, inside = insideComponent(win) && st && (st.onionSkin || st.ghostAllFrames);
+      if (!inside) { saidFor = null; return; }
+      if (saidFor === st.activeSymbolId) return;
+      saidFor = st.activeSymbolId;
+      toast('Onion skin and Ghost All are unavailable inside a component.');
     }
     function tick() { timer = null; if (!installed) return; try { check(); } finally { schedule(); } }
     function schedule() { if (installed && timer === null && win.setTimeout) timer = win.setTimeout(tick, POLL_MS); }

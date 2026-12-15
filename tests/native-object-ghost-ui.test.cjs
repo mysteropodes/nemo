@@ -133,3 +133,29 @@ test('a renderer refusal is said once per layer and reason; stale, empty and com
   h.present({ ghosts: { ...refused, reason: 'ghost_budget' } }); await h.turn();
   assert.equal(h.toasts.length, 2);
 });
+
+test('inside an entered component nothing is selected or requested, and the unavailability is said once per component', async () => {
+  const h = harness();
+  let context = 'scene-root';
+  h.sandbox.NemoNativeComponentContext = { contextId: () => context };
+  h.sandbox.state.onionSkin = true;
+  assert.equal(sel(h).layerUid, UID, 'at the scene root the active scene layer is asked for');
+  await h.turn();
+  assert.equal(h.renders.length, 1);
+  assert.deepEqual(h.toasts, []);
+  // Entering a component projects its rows into state.layers (activeLayerIdx 0) while info.layers stays the scene's.
+  context = 'component:sym_1'; h.sandbox.state.activeSymbolId = 'component:sym_1';
+  assert.equal(sel(h), null, 'a scene layer is never ghosted under a component');
+  await h.turn(); await h.turn();
+  assert.equal(h.renders.length, 2, 'the frame is presented again without ghosts');
+  assert.equal(h.renders[1].selection, null);
+  assert.deepEqual(h.toasts, ['Onion skin and Ghost All are unavailable inside a component.']);
+  context = 'scene-root'; h.sandbox.state.activeSymbolId = null;
+  await h.turn();
+  assert.equal(h.renders.length, 3);
+  assert.equal(h.renders[2].selection.layerUid, UID, 'back at the scene root the ghosts return');
+  context = 'component:sym_1'; h.sandbox.state.activeSymbolId = 'component:sym_1';
+  await h.turn();
+  assert.equal(h.toasts.length, 2, 'said again for a new entry');
+  assert.deepEqual(h.legacy, []);
+});
