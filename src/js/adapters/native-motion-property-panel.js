@@ -105,6 +105,13 @@
       if(!entry)entry=keyEditors.find(function(item){return item.id===null;})||makeKeyEditor();
       if(!entry)return false;entry.id=id;entry.property=property;entry.target=target;keyEditor=entry.editor;place(entry);return entry.editor.open(target,property);
     }
+    // The open drawers and their selected frames, read before a refresh closes them.
+    function openDrawers(){return keyEditors.filter(function(entry){return entry.id!==null;}).map(function(entry){var sel=entry.editor.selectionKey();
+      return {target:entry.target,property:entry.property,frames:sel?sel[2]:[]};});}
+    // Each one whose row is painted again, in order; a later refresh (ticket) stops the rest.
+    async function restoreDrawers(list,ticket){
+      for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;try{await reopenKeys(d.target,d.property,d.frames);}catch(_){}}
+    }
     // #2524: a drawer closed by the refresh after a write is reopened with its selection; the keys editor reads it back from the native owner.
     async function reopenKeys(target,property,frames){
       if(retired||!validAccepted()||await openKeys(target,property)!==true)return false;
@@ -426,6 +433,8 @@
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }
+      // Open key drawers survive the repaint of an edit or a frame change, as the baseline Motion rows stay expanded (reopened below).
+      var reopen=openDrawers();
       ticket=++serial;setLoading(true);accepted=null;clearBody();notify(tr('Loading properties…','Loading properties…'));
       try{
         var discovery=await collect({kind:'targets',offset:0,limit:8},token,ticket,selection.signature),targets=discovery.items,wanted=wantedTargets(targets,selection),groups=[],categories=new Map(discovery.categories.map(function(c){return [c.category,c];}));
@@ -435,7 +444,8 @@
             hasVertices=probe.items.length>0;more=probe.more;if(pathOpen.has(key(t)))rows=page.items.concat(probe.items);}
           groups.push(Object.freeze({target:t,rows:rows,hasVertices:hasVertices,moreVertices:more}));page.categories.forEach(function(c){categories.set(c.category,c);});}
         if(!current(token,ticket,selection.signature))throw new Error('Native selection changed');
-        accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);return paint();
+        accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);
+        var painted=paint();if(painted)restoreDrawers(reopen,ticket);return painted;
       }catch(_){if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
     }
     async function select(target,token,ticket,signature,preserve){if(!current(token,ticket,signature)||typeof ports.selectTarget!=='function')return false;

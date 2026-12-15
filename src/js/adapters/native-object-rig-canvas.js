@@ -113,7 +113,8 @@
     function ensureOverlay() {
       if (overlay && overlay.isConnected) return overlay;
       overlay = node('svg', { 'aria-hidden': 'true' });
-      Object.assign(overlay.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', overflow: 'visible', pointerEvents: 'none', zIndex: '900' });
+      // Over the canvas like the baseline engine overlay, under the modals (.modal-overlay 200) and the start screen (500).
+      Object.assign(overlay.style, { position: 'fixed', left: '0', top: '0', width: '100vw', height: '100vh', overflow: 'visible', pointerEvents: 'none', zIndex: '21' });
       (win.document.body || win.document.documentElement).appendChild(overlay);
       return overlay;
     }

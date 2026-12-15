@@ -35,7 +35,9 @@ async function fixture(options={}){
  await settle();const keyButton=tree(container).find(n=>/\bmotion-stopwatch\b/.test(n.className||''));assert.ok(keyButton);
  return {root,doc,container,ordinary,events,calls,writes,session,target,settle,get latest(){return latest;},get notifications(){return notifications;},
   async open(){await keyButton.fire('click',{altKey:true});await settle();},checks:()=>tree(container).filter(n=>n.type==='checkbox'),
-  ready(v){ready=v;},replace(){info={...info,lifecycleGeneration:2};},retire(){ordinary.dispose();}};
+  ready(v){ready=v;},replace(){info={...info,lifecycleGeneration:2};},retire(){ordinary.dispose();},
+  // A committed edit: the next revision of the same document, and the repaint the timeline runs for it.
+  async edit(){info={...info,contentRevision:info.contentRevision+1,documentSnapshotId:'timeline-snapshot-'+(info.contentRevision+1)};assert.ok(ordinary.render(container,{ports:ui,header,isCurrent:()=>true}));await settle();}};
 }
 
 test('actual ordinary property timeline publishes read and shared inspector selections without writer or legacy authority',async()=>{
@@ -47,6 +49,14 @@ test('actual ordinary property timeline publishes read and shared inspector sele
  const current=h.ordinary.readKeyTimeline();h.checks()[0].checked=true;await h.checks()[0].fire('change');
  assert.equal(current.isCurrent(),false);assert.deepEqual(copy(h.latest.items),[{frame:-0.5,selected:true,v:[1]},{frame:4.25,selected:true,v:[2]},{frame:12,selected:false,v:[3]}]);
  assert.equal(h.writes.length,0);h.retire();assert.equal(h.ordinary.readKeyTimeline(),null);assert.ok(h.events.includes('dispose'));
+});
+
+test('an open key track stays open, with its key selection, across the repaint of a committed edit (baseline Motion rows stay expanded)',async()=>{
+ const h=await fixture();await h.open();assert.equal(h.ordinary.readKeyTimeline().selectFrames([4.25]),true);
+ await h.edit();const view=h.ordinary.readKeyTimeline();assert.ok(view,'the drawer is reopened after the revision change');
+ assert.strictEqual(view.property,'opacity');assert.deepEqual(copy(view.target),h.target);
+ assert.deepEqual(copy(view.items).map(k=>[k.frame,k.selected]),[[-0.5,false],[4.25,true],[12,false]]);
+ await h.edit();assert.ok(h.ordinary.readKeyTimeline(),'and after the next edit too');assert.equal(h.writes.length,0);h.retire();
 });
 
 test('ordinary projection fences pending frame lifecycle and detached inspector changes without clearing stale selection',async()=>{
