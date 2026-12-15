@@ -19,12 +19,12 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "b1e44a4dddda0ac81e4a3d242df028789f388037",
+    "candidateCommit": "b5b43fcce80bcda8fa4e8ee56bf609fc1aac28a7",
     "sourceRootTree": "6894c89cedb5dd26eafdce230dd081337850a2cc",
     "applicationTree": {
       "path": "src/js",
       "gitTree": "cd0c67f64c6d4194dc92c6897b754534a250571c",
-      "lastChangedCommit": "b1e44a4dddda0ac81e4a3d242df028789f388037"
+      "lastChangedCommit": "b5b43fcce80bcda8fa4e8ee56bf609fc1aac28a7"
     },
     "bootstrap": {
       "path": "src/index.html",
@@ -43,7 +43,7 @@
         "gitBlob": "36d1459919515bb3fd9ab863699f695b12591b90",
         "sha256": "596d62541b87e3e12080632808dbc258086be73b0978995741b54af1754a9c9f",
         "moduleCount": 307,
-        "basedOnCommit": "b1e44a4dddda0ac81e4a3d242df028789f388037"
+        "basedOnCommit": "b5b43fcce80bcda8fa4e8ee56bf609fc1aac28a7"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -125,7 +125,7 @@
     "externalClassicTags": 460,
     "externalModuleTags": 2,
     "inlineClassicTags": 1,
-    "retainedClassicTags": 455,
+    "retainedClassicTags": 456,
     "retainedModuleTags": 2,
     "classicTagsUnderSrcJsIncludingVendors": 459,
     "inlineScripts": [
