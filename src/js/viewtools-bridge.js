@@ -83,7 +83,13 @@
   // started from, Shift snaps to 15 degrees. It is a view-only navigation token
   // (native-object-open-exposure.js): no document revision, no undo entry, no
   // legacy view write, never in an export.
-  var NATIVE_ALT_ROTATE_TOOLS = ['eyedropper'];
+  // Baseline shouldRotate() (above) rotates on Alt-drag for every tool except
+  // zoom/draw/fillbrush/fill/eraser/select (their own Alt gestures) and hand/Space
+  // (pan wins). Native follows it for the tools whose native adapters have no Alt
+  // gesture at pointer-down. Left out on purpose: subselect, pen and rig, whose
+  // native adapters give Alt-at-press a meaning the baseline can never reach (the
+  // baseline rotates first), and fsselect, a legacy Paper tool.
+  var NATIVE_ALT_ROTATE_TOOLS = ['eyedropper', 'line', 'rect', 'ellipse', 'star', 'speechbubble', 'text', 'comment'];
   var nativeRotate = null;
   function nativeSession() {
     var project = window.NemoNativeObjectProject;
