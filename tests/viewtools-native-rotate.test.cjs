@@ -51,9 +51,16 @@ test('native Alt-drag rotate shortcut is routed only where Alt has no other nati
   const f = fixture({ native: true, tool: 'eyedropper', alt: true });
   assert(f.pointer('pointerdown').stopped); assert.equal(f.begins.length, 1); f.pointer('pointermove'); f.pointer('pointerup');
   assert.equal(f.state.canvasRotation, 0); assert.deepEqual(f.renders, []);
-  for (const tool of ['select', 'subselect', 'pen', 'rect', 'draw', 'eraser']) {
+  for (const tool of ['select', 'subselect', 'pen', 'rig', 'fsselect', 'draw', 'fillbrush', 'fill', 'eraser']) {
     const g = fixture({ native: true, tool, alt: true });
     assert(!g.pointer('pointerdown').stopped, tool + ' keeps its own Alt gesture'); assert.deepEqual(g.begins, []);
+  }
+  for (const tool of ['line', 'rect', 'ellipse', 'star', 'speechbubble', 'text', 'comment']) {
+    const g = fixture({ native: true, tool, alt: true });
+    assert(g.pointer('pointerdown').stopped, tool + ' rotates the view on Alt-drag like the baseline'); assert.equal(g.begins.length, 1, tool);
+    assert(g.pointer('pointermove', { clientX: 300 }).stopped); g.pointer('pointerup'); assert.equal(g.state.canvasRotation, 0, tool);
+    const plain = fixture({ native: true, tool, alt: false });
+    assert(!plain.pointer('pointerdown').stopped, tool + ' without Alt is untouched'); assert.deepEqual(plain.begins, []);
   }
   const space = fixture({ native: true, tool: 'rotate' }); space.state.spaceDown = true;
   space.pointer('pointerdown'); assert.deepEqual(space.begins, [], 'Space-pan keeps priority over the rotate tool');
