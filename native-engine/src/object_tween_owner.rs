@@ -37,6 +37,10 @@ impl ObjectFillOwner {
         // A tween that re-bakes a bitmap brush publishes a project resource: the bakes run on the projected component (its raster records are the
         // scene of the kernels) and the baked drawing is embedded back into the real document before it is validated and published.
         let context = context_of(&request.context_id)?;
+        // A component's arcs live in its own record, which the projected view does not carry: typed unavailable, nothing written.
+        if context != "scene-root" && !request.arc.missing() {
+            return Err(DispatchErrorCode::Unavailable);
+        }
         let planned = if context == "scene-root" {
             plan_tween(origin.document(), &request, custom)?
         } else {

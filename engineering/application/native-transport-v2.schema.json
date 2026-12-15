@@ -10989,6 +10989,40 @@
               }
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.tween.arc"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectTweenArcPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ForbiddenRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "query.document.object.tween.arcs"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectTweenArcsReadPayload"
+                }
+              }
+            }
+          ]
         }
       ],
       "examples": [
@@ -27841,6 +27875,289 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256
+        }
+      }
+    },
+    "ObjectTweenArcEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "matchIndex",
+        "which",
+        "offset"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "matchIndex": {
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096
+        },
+        "which": {
+          "enum": [
+            "out",
+            "in"
+          ]
+        },
+        "offset": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "const": null
+            }
+          ]
+        }
+      },
+      "description": "One motion-arc handle of the span [from, to] (two consecutive drawn keys): matchIndex is the pair index the generator reports (negative for a forced pair), which names the out or in handle, offset is the handle position minus its anchor stroke's bounds centre, null clears that handle."
+    },
+    "ObjectTweenArcPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "layerUid",
+        "arc"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.tween.arc"
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contextId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "options": {
+          "$ref": "#/$defs/ObjectTweenOptions"
+        },
+        "starts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "maxItems": 4096
+        },
+        "selection": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "maxItems": 4096
+        },
+        "arc": {
+          "$ref": "#/$defs/ObjectTweenArcEdit"
+        }
+      },
+      "not": {
+        "required": [
+          "starts",
+          "selection"
+        ]
+      }
+    },
+    "ObjectTweenArcsReadPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "atRevision",
+        "documentSnapshotId",
+        "contextId",
+        "layerUid",
+        "frame",
+        "strokeIds",
+        "cursor"
+      ],
+      "properties": {
+        "atRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "contextId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "strokeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "maxItems": 128
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        }
+      },
+      "description": "Read-only motion-arc pairs of the span around frame on one scene-root layer, pinned to (atRevision, documentSnapshotId): the generator's own pairing, kept when either endpoint is one of strokeIds. No expectedRevision."
+    },
+    "ObjectTweenArcsReadResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "atRevision",
+        "documentSnapshotId",
+        "from",
+        "to",
+        "total",
+        "items",
+        "nextCursor"
+      ],
+      "properties": {
+        "atRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "from": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "matchIndex",
+              "aStrokeId",
+              "bStrokeId",
+              "a",
+              "b",
+              "out",
+              "in"
+            ],
+            "properties": {
+              "matchIndex": {
+                "type": "integer"
+              },
+              "aStrokeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bStrokeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "a": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "b": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "out": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },

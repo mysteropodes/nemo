@@ -123,12 +123,26 @@ test('an explicit start-key map (harmonize, regenerate after an edit) is a nativ
   assert.deepEqual(plain(h.sent()), [{ operation: REGEN, expectedRevision: 7, payload: { command: 'object.tween.regenerate', layerUid: UID[1], starts: [0, 4], options: OPTIONS } }]);
 });
 
-test('a motion-arc regenerate (skipUndo) has no native operation: typed unavailable, nothing sent', async () => {
+test('a skipUndo regenerate is the ordinary native generate (no motion-arc refusal; the arc drag has its own command)', async () => {
   const h = harness();
   const result = await h.root.generateTweens(undefined, true);
-  assert.deepEqual(plain(result), { status: 'unavailable', code: 'tween_motion_arc_unavailable' });
-  assert.deepEqual(h.sent(), []);
-  assert.deepEqual(h.toasts, ['Motion-arc tweens are unavailable in the native document.']);
+  assert.equal(result.status, 'applied');
+  assert.deepEqual(plain(h.sent()), [{ operation: GEN, expectedRevision: 7, payload: { command: 'object.tween.generate', layerUid: UID[1], options: OPTIONS } }]);
+  assert.deepEqual(h.toasts, []);
+  assert.equal(TweenUI.CODES.arc, undefined);
+});
+
+test('a completed motion-arc drag is ONE native arc command carrying the handle and the generate scope', async () => {
+  const h = harness();
+  h.root._sel = { frames: [{ layer: 1, frame: 2 }, { layer: 0, frame: 5 }] };
+  const result = await TweenUI.arc(h.root, { layer: 1, from: 0, to: 4, matchIndex: -1, which: 'in', offset: [12.5, -3] });
+  assert.equal(result.status, 'applied');
+  assert.deepEqual(plain(h.sent()), [{ operation: 'command.document.object.tween.arc', expectedRevision: 7, payload: { command: 'object.tween.arc',
+    layerUid: UID[1], selection: [2], options: OPTIONS, arc: { from: 0, to: 4, matchIndex: -1, which: 'in', offset: [12.5, -3] } } }]);
+  const clear = harness();
+  await TweenUI.arc(clear.root, { layer: 1, from: 4, to: 8, matchIndex: 0, which: 'out', offset: null });
+  assert.deepEqual(plain(clear.sent()[0].payload), { command: 'object.tween.arc', layerUid: UID[1], options: OPTIONS,
+    arc: { from: 4, to: 8, matchIndex: 0, which: 'out', offset: null } });
 });
 
 test('Harmonize re-tweens an edited interpolated frame as ONE native split at that frame', async () => {

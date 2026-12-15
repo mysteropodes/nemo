@@ -1,4 +1,4 @@
-//! D20-D22 (#2358): the four tween commands are admitted exactly as the native planner reads them.
+//! D20-D22 (#2358): the five tween commands are admitted exactly as the native planner reads them.
 use super::tests::{envelope, P, TWEEN};
 use super::*;
 use serde_json::{json, Value};
@@ -14,6 +14,10 @@ fn valid(suffix: &str) -> Value {
     match suffix {
         "tween.generate" | "tween.regenerate" => {
             json!({"command":format!("object.{suffix}"),"layerUid":"layer-1","options":options(),"selection":[1,6]})
+        }
+        "tween.arc" => {
+            json!({"command":"object.tween.arc","layerUid":"layer-1","options":options(),"selection":[1],
+                "arc":{"from":0,"to":4,"matchIndex":-1,"which":"out","offset":[12.5,-3]}})
         }
         "tween.split" => {
             json!({"command":"object.tween.split","layerUid":"layer-1","frame":2,"options":options()})
@@ -86,6 +90,7 @@ fn a_flawed_member_is_refused_for_every_command() {
         |at: &str, bad: Value| ("tween.regenerate", set(valid("tween.regenerate"), at, bad));
     let split = |at: &str, bad: Value| ("tween.split", set(valid("tween.split"), at, bad));
     let reassign = |at: &str, bad: Value| ("tween.reassign", set(valid("tween.reassign"), at, bad));
+    let arc = |at: &str, bad: Value| ("tween.arc", set(valid("tween.arc"), at, bad));
     let long = "x".repeat(256);
     let cases = vec![
         generate("/layerUid", json!("")),
@@ -135,6 +140,17 @@ fn a_flawed_member_is_refused_for_every_command() {
         reassign("/span/extra", json!(1)),
         reassign("/frame", json!(1)),
         reassign("/starts", json!([0])),
+        arc("/arc", json!(null)),
+        arc("/arc/which", json!("both")),
+        arc("/arc/matchIndex", json!(4097)),
+        arc("/arc/matchIndex", json!(0.5)),
+        arc("/arc/offset", json!(Value::Null)),
+        arc("/arc/offset", json!([1])),
+        arc("/arc/offset", json!([1, 1e10])),
+        arc("/arc/offset", json!(["1", 2])),
+        arc("/arc/from", json!(-1)),
+        arc("/arc/extra", json!(1)),
+        arc("/span", span()),
     ];
     for (suffix, payload) in cases {
         assert!(
@@ -196,6 +212,17 @@ fn the_budget_is_sixty_four_kib_for_the_four_commands_and_unchanged_elsewhere() 
         "operation":format!("{P}tween.generate"),
         "payload":{"command":"object.tween.generate","layerUid":"l","selection":[0],"pad":"x".repeat(70_000)}});
     assert!(crate::wire::decode_native_request(&serde_json::to_vec(&huge).unwrap()).is_err());
+}
+
+#[test]
+fn an_arc_clears_one_handle_with_a_null_offset_and_needs_its_arc_member() {
+    let arc = format!("{P}tween.arc");
+    let mut clear = valid("tween.arc");
+    clear["arc"]["offset"] = Value::Null;
+    assert!(request(&arc, &clear));
+    assert!(!request(&arc, &json!({"command":"object.tween.arc","layerUid":"l"})));
+    assert!(!request(&arc, &valid("tween.regenerate")));
+    assert!(!request(&format!("{P}tween.regenerate"), &valid("tween.arc")));
 }
 
 #[test]

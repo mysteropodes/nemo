@@ -116,6 +116,7 @@ pub(crate) fn label_for(operation: &str, payload: &Value) -> String {
         "tween.regenerate" => "Regenerate Tween",
         "tween.reassign" => "Reassign Tween",
         "tween.split" => "Split Tween",
+        "tween.arc" => "Edit Motion Arc",
         "frames.insert" => "Insert Frame",
         "frames.extend" => "Extend Frame",
         "frames.duplicate" | "frames.clipboard.duplicate" => "Duplicate Frames",

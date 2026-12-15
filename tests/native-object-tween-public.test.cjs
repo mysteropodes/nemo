@@ -10,7 +10,7 @@ const { validator } = require('./native-object-rig-schema.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'engineering/application/native-transport-v2.schema.json'), 'utf8'));
 const descriptor = JSON.parse(fs.readFileSync(path.join(ROOT, 'engineering/application/capabilities-v2/native-object-tween.json'), 'utf8'));
-const OPS = [contract.TWEEN_GENERATE, contract.TWEEN_REGENERATE, contract.TWEEN_SPLIT, contract.TWEEN_REASSIGN];
+const OPS = [contract.TWEEN_GENERATE, contract.TWEEN_REGENERATE, contract.TWEEN_SPLIT, contract.TWEEN_REASSIGN, contract.TWEEN_ARC];
 const defOf = (operation) => schema.$defs.Request.oneOf.find((b) => b.allOf[1].properties.operation.const === operation)
   .allOf[1].properties.payload.$ref.replace('#/$defs/', '');
 const options = { resamplePoints: 50, step: 1, skipManual: true, easing: [{ x: 0, y: 0 }, { x: 0.5, y: 0.2, tx: 1, ty: 0 }, { x: 1, y: 1 }] };
@@ -25,6 +25,9 @@ const valid = {
     { command: 'object.tween.split', layerUid: 'L', frame: 2, contextId: 'comp-a' }],
   [contract.TWEEN_REASSIGN]: [{ command: 'object.tween.reassign', layerUid: 'L', span, options }, { command: 'object.tween.reassign', layerUid: 'L', span },
     { command: 'object.tween.reassign', layerUid: 'L', span, contextId: 'comp-a' }],
+  // #2358 motion arcs: the generate members plus one handle edit; a null offset clears that handle.
+  [contract.TWEEN_ARC]: [{ command: 'object.tween.arc', layerUid: 'L', options, selection: [2], arc: { from: 0, to: 4, matchIndex: -1, which: 'out', offset: [40, 0] } },
+    { command: 'object.tween.arc', layerUid: 'L', arc: { from: 0, to: 4, matchIndex: 3, which: 'in', offset: null } }],
 };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const withAt = (payload, pointer, value) => {
@@ -45,6 +48,8 @@ const flaws = {
   [contract.TWEEN_REASSIGN]: [['/span', undefined], ['/span/from', -1], ['/span/to', 1.5], ['/span/overrides', new Array(129).fill({ aId: 'a', bId: 'b' })],
     ['/span/overrides/0/bId', ''], ['/span/overrides/0/aIds', ['a']], ['/span/overrides/1/aIds', []], ['/span/overrides/1/aId', 'a'], ['/span/overrides/0/aId', undefined],
     ['/span/manualStrokes', new Array(129).fill('m')], ['/span/manualStrokes/0', ''], ['/span/easing/0/y', '0'], ['/span/extra', 1], ['/frame', 1], ['/starts', [0]]],
+  [contract.TWEEN_ARC]: [['/arc', undefined], ['/arc/which', 'both'], ['/arc/matchIndex', 4097], ['/arc/matchIndex', 0.5], ['/arc/offset', undefined], ['/arc/offset', [1]],
+    ['/arc/offset', [1, 1e10]], ['/arc/offset', ['1', 2]], ['/arc/from', -1], ['/arc/extra', 1], ['/span', span], ['/starts', [0]]],
 };
 
 test('the contract and the closed schema accept each valid payload and refuse every flaw alike', () => {
@@ -69,7 +74,7 @@ test('another command of the family is refused by the command member', () => {
   }
 });
 
-test('the descriptor declares the four operations with one copyable example each and the SDK correlates the receipts', () => {
+test('the descriptor declares the five operations with one copyable example each and the SDK correlates the receipts', () => {
   assert.equal(descriptor.id, 'native.object.tween');
   assert.deepEqual(descriptor.operations, OPS);
   assert.deepEqual(descriptor.examples.map((e) => e.request.operation), OPS);

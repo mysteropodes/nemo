@@ -733,6 +733,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-tween-arcs.js",
+      "moduleId": "app.native.object.tween.arcs",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2727,
+          "scriptOrdinal": 376
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-time-remap-keys.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",

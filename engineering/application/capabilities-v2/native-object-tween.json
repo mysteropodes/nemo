@@ -14,13 +14,15 @@
     "command.document.object.tween.generate": "Generate in-between frames.",
     "command.document.object.tween.regenerate": "Regenerate in-between frames.",
     "command.document.object.tween.split": "Split a tween.",
-    "command.document.object.tween.reassign": "Reassign tween matches."
+    "command.document.object.tween.reassign": "Reassign tween matches.",
+    "command.document.object.tween.arc": "Move or clear one motion-arc handle."
   },
   "operations": [
     "command.document.object.tween.generate",
     "command.document.object.tween.regenerate",
     "command.document.object.tween.split",
-    "command.document.object.tween.reassign"
+    "command.document.object.tween.reassign",
+    "command.document.object.tween.arc"
   ],
   "input": {
     "oneOf": [
@@ -35,6 +37,9 @@
       },
       {
         "$ref": "../native-transport-v2.schema.json#/$defs/ObjectTweenReassignPayload"
+      },
+      {
+        "$ref": "../native-transport-v2.schema.json#/$defs/ObjectTweenArcPayload"
       }
     ]
   },
@@ -48,7 +53,7 @@
     "maxReadResponseBytes": 4096,
     "policy": "Complete correlated retained receipt or typed refusal; the engine reads the layer cells itself, so no drawing travels in the request. Requests above 65536 encoded bytes are refused, never split."
   },
-  "semantics": "D20-D22 (#2358): generate or regenerate the in-betweens of a layer as one native transaction, split an interpolated frame (re-tween the two spans around it with the frame as a key, then leave it a soft manually edited in-between), or reassign the stroke pairing of one span. options (resamplePoints 2..256, step 1..999, skipManual, easing curve of strictly increasing x in 0..1) are optional and, when present, carry all four members and are stored with the layer; starts lists start-key frames and selection lists frames that each resolve to the key starting their span (mutually exclusive; absent means every span); split names an interpolated frame, re-tweens around it as a key and leaves it a manual-edit in-between; reassign carries the span (from < to, two consecutive drawn keys) with its overrides (one of aId or aIds per bId), optional easing and optional manualStrokes. A layer with fewer than two drawn keys, a locked layer, an unknown layer or an unordered request is refused or reported applied=false with no history entry. Texture dabs never take part in matching and are re-stamped from a seeded generator. One history entry per command; the spans, cells and bitmap-brush companions persist with the document and undo, redo and save/reopen restore them. An optional contextId (absent is the scene root) names a declared component: the command then tweens that component's own layer, with the same plan, one revision and one history entry, the scene and every other component untouched; a layer of another context, an undeclared context or a locked layer is refused with nothing written, and a tween that needs a bitmap-brush re-bake is typed unavailable inside a component. No JS/Paper writer or fallback.",
+  "semantics": "D20-D22 (#2358): generate or regenerate the in-betweens of a layer as one native transaction, split an interpolated frame (re-tween the two spans around it with the frame as a key, then leave it a soft manually edited in-between), or reassign the stroke pairing of one span. options (resamplePoints 2..256, step 1..999, skipManual, easing curve of strictly increasing x in 0..1) are optional and, when present, carry all four members and are stored with the layer; starts lists start-key frames and selection lists frames that each resolve to the key starting their span (mutually exclusive; absent means every span); split names an interpolated frame, re-tweens around it as a key and leaves it a manual-edit in-between; reassign carries the span (from < to, two consecutive drawn keys) with its overrides (one of aId or aIds per bId), optional easing and optional manualStrokes. A layer with fewer than two drawn keys, a locked layer, an unknown layer or an unordered request is refused or reported applied=false with no history entry. Texture dabs never take part in matching and are re-stamped from a seeded generator. One history entry per command; the spans, cells and bitmap-brush companions persist with the document and undo, redo and save/reopen restore them. An optional contextId (absent is the scene root) names a declared component: the command then tweens that component's own layer, with the same plan, one revision and one history entry, the scene and every other component untouched; a layer of another context, an undeclared context or a locked layer is refused with nothing written, and a tween that needs a bitmap-brush re-bake is typed unavailable inside a component. No JS/Paper writer or fallback. Motion arcs (#2358, baseline tweens.js getArcHandles/setArcHandle and the select-tool arc drag): tween.arc carries the generate members plus arc {from, to, matchIndex, which out|in, offset [dx, dy] or null}; [from, to] must be two consecutive drawn keys; it writes motionArcs[layerUid:from-to-matchIndex][which] (null clears that side, an emptied entry is removed), then regenerates like the baseline generateTweens(undefined, true) as ONE revision and ONE history entry, so a completed drag is one undo step. Arcs inside a component context are typed unavailable.",
   "commonErrorCodes": [
     "invalid_request",
     "wrong_instance",
@@ -204,6 +209,46 @@
       "response": {
         "apiVersion": 2,
         "requestId": "tween-4",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "contentRevision": 8,
+        "ok": true,
+        "result": {
+          "applied": true,
+          "historyEntriesAdded": 1
+        }
+      }
+    },
+    {
+      "label": "Move the out handle of the forced pair -1 of the span 0..4 to 40 px right of its A anchor, then regenerate that span (one undo entry)",
+      "request": {
+        "apiVersion": 2,
+        "requestId": "tween-5",
+        "instanceId": "instance-A",
+        "documentId": "document-A",
+        "expectedRevision": 7,
+        "operation": "command.document.object.tween.arc",
+        "payload": {
+          "command": "object.tween.arc",
+          "layerUid": "layer-1",
+          "selection": [
+            2
+          ],
+          "arc": {
+            "from": 0,
+            "to": 4,
+            "matchIndex": -1,
+            "which": "out",
+            "offset": [
+              40,
+              0
+            ]
+          }
+        }
+      },
+      "response": {
+        "apiVersion": 2,
+        "requestId": "tween-5",
         "instanceId": "instance-A",
         "documentId": "document-A",
         "contentRevision": 8,

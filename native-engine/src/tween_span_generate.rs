@@ -17,6 +17,74 @@ struct PreparedPair {
     bitmap: Option<PairBitmap>,
     emitted_dabs: usize,
 }
+/// The pairing of one span, as the generator makes it: the tweenable records of both keys (no dab, backdrop or revision ghost;
+/// a span's manual strokes restrict the A side only) and the matcher's pair plan over them.
+pub(super) struct SpanMatch {
+    pub(super) original_a: Vec<ObjectRecord>,
+    pub(super) original_b: Vec<ObjectRecord>,
+    pub(super) a: Vec<ObjectRecord>,
+    pub(super) b: Vec<ObjectRecord>,
+    pub(super) specs: Vec<PairSpec>,
+    pub(super) un_a: Vec<usize>,
+    pub(super) un_b: Vec<usize>,
+}
+pub(super) fn span_match(
+    doc: &ObjectDocument,
+    layer: &str,
+    from: u32,
+    to: u32,
+    settings: Option<&TweenSpan>,
+) -> R<SpanMatch> {
+    let original_a = frame_records(doc, layer, from);
+    let original_b = frame_records(doc, layer, to);
+    let tweenable = |records: &[ObjectRecord]| -> Vec<ObjectRecord> {
+        records
+            .iter()
+            .filter(|r| !is_dab(r) && !is_backdrop(r) && !r.is_revision_ghost())
+            .cloned()
+            .collect()
+    };
+    let mut a = tweenable(&original_a);
+    let b = tweenable(&original_b);
+    let manual = settings.and_then(|s| s.manual_strokes.value());
+    a.retain(|r| manual.is_none_or(|ids| ids.contains(&r.target.stroke_id)));
+    limits::require(a.len().max(b.len()), limits::STROKES_PER_FRAME)?;
+    let (specs, un_a, un_b) = pair_plan(&a, &b, settings.map_or(&[], |s| s.overrides.as_slice()))?;
+    Ok(SpanMatch {
+        original_a,
+        original_b,
+        a,
+        b,
+        specs,
+        un_a,
+        un_b,
+    })
+}
+/// Baseline renderArcs anchor: the centre of the bounds of a key stroke's own segments as an open path (buildTP).
+pub(super) fn arc_anchor(record: &ObjectRecord) -> Option<[f64; 2]> {
+    let segments = stroke(record).segments;
+    let first = segments.first()?;
+    if segments.len() == 1 {
+        return first
+            .point
+            .iter()
+            .all(|v| v.is_finite())
+            .then_some(first.point);
+    }
+    let mut path = kurbo::BezPath::new();
+    path.move_to((first.point[0], first.point[1]));
+    for pair in segments.windows(2) {
+        let (p, q) = (&pair[0], &pair[1]);
+        path.curve_to(
+            (p.point[0] + p.handle_out[0], p.point[1] + p.handle_out[1]),
+            (q.point[0] + q.handle_in[0], q.point[1] + q.handle_in[1]),
+            (q.point[0], q.point[1]),
+        );
+    }
+    let bounds = kurbo::Shape::bounding_box(&path);
+    let center = [(bounds.x0 + bounds.x1) / 2., (bounds.y0 + bounds.y1) / 2.];
+    center.iter().all(|v| v.is_finite()).then_some(center)
+}
 pub(super) fn generate_span(
     doc: &mut ObjectDocument,
     layer: &str,
@@ -27,23 +95,17 @@ pub(super) fn generate_span(
     custom: Option<&crate::object_document::ProjectPresetCatalog>,
     bakes: &mut Vec<BitmapTweenBake>,
 ) -> R<()> {
-    let original_a = frame_records(doc, layer, from);
-    let original_b = frame_records(doc, layer, to);
-    let mut a: Vec<_> = original_a
-        .iter()
-        .filter(|r| !is_dab(r) && !is_backdrop(r) && !r.is_revision_ghost())
-        .cloned()
-        .collect();
-    let mut b: Vec<_> = original_b
-        .iter()
-        .filter(|r| !is_dab(r) && !is_backdrop(r) && !r.is_revision_ghost())
-        .cloned()
-        .collect();
     let manual = settings.and_then(|s| s.manual_strokes.value());
     let held = held_entries(doc, layer, from, manual);
-    a.retain(|r| manual.is_none_or(|ids| ids.contains(&r.target.stroke_id)));
-    limits::require(a.len().max(b.len()), limits::STROKES_PER_FRAME)?;
-    let (specs, un_a, un_b) = pair_plan(&a, &b, settings.map_or(&[], |s| s.overrides.as_slice()))?;
+    let SpanMatch {
+        original_a,
+        original_b,
+        mut a,
+        mut b,
+        specs,
+        un_a,
+        un_b,
+    } = span_match(doc, layer, from, to, settings)?;
     if a.is_empty() && b.is_empty() && specs.is_empty() {
         return Ok(());
     }

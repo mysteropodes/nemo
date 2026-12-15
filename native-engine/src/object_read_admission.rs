@@ -118,6 +118,51 @@ impl ObjectSnapshot {
         Ok(ReadAdmission::Accepted(encoded))
     }
 
+    /// A pinned read whose answer another layer computes (the tween arc read, #2358): the shared admission, the
+    /// `atRevision` / `documentSnapshotId` pins and the bounded response stay here; `answer` gets the rest of the payload.
+    pub fn dispatch_pinned_read_with(
+        &self,
+        request: OpacityRequest,
+        answer: &dyn Fn(&serde_json::Map<String, serde_json::Value>) -> Result<serde_json::Value, DispatchErrorCode>,
+    ) -> Result<ResponseEnvelope, DispatchErrorCode> {
+        if let ReadAdmission::Refused(response) = self.read_admission(&request)? {
+            return Ok(response);
+        }
+        let payload = request.payload.as_object().cloned().unwrap_or_default();
+        if payload.get("atRevision").and_then(serde_json::Value::as_u64) != Some(self.content_revision())
+            || payload.get("documentSnapshotId").and_then(serde_json::Value::as_str) != Some(self.snapshot_id())
+        {
+            let code = if payload.get("atRevision").is_some_and(serde_json::Value::is_u64)
+                && payload.get("documentSnapshotId").is_some_and(serde_json::Value::is_string)
+            {
+                DispatchErrorCode::StaleRevision
+            } else {
+                DispatchErrorCode::InvalidRequest
+            };
+            return Ok(self.read_failure(&request, code, "Object read pins are invalid or stale."));
+        }
+        let mut rest = payload;
+        rest.remove("atRevision");
+        rest.remove("documentSnapshotId");
+        let result = match answer(&rest) {
+            Ok(result) => result,
+            Err(code) => return Ok(self.read_failure(&request, code, "Object read selector is invalid or unavailable.")),
+        };
+        let response = ResponseEnvelope {
+            api_version: APPLICATION_API_VERSION,
+            request_id: request.request_id.clone(),
+            instance_id: self.instance_id().to_owned(),
+            document_id: self.document_id().to_owned(),
+            content_revision: self.content_revision(),
+            ok: true,
+            result: Some(result),
+            error: None,
+        };
+        if serde_json::to_vec(&response).map_err(|_| DispatchErrorCode::Internal)?.len() > MAX_MESSAGE_BYTES {
+            return Ok(self.read_failure(&request, DispatchErrorCode::Unavailable, "Object read result exceeds the response limit."));
+        }
+        Ok(response)
+    }
     pub(super) fn read_failure(
         &self,
         request: &OpacityRequest,
