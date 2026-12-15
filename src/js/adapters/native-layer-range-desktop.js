@@ -450,8 +450,11 @@
       if(!range||!Object.keys(range).every(function(k){return fields.includes(k)||k==='markers'||k==='effectKeys'||k==='keyFrames';})||!fields.every(function(k){return Object.prototype.hasOwnProperty.call(range,k);})||!snapLists(range)||
         !fields.slice(0,4).every(function(k){return Number.isFinite(range[k]);})||typeof range.hasCustomRange!=='boolean'||typeof range.hasTimeLink!=='boolean')return;
       row.nativeRange=freeze({pin:Object.assign({},info),range:JSON.parse(JSON.stringify(range))});paint(root,row,li);
+      if(range.markers)layerMarkers(root);
     }).catch(function(){});
   }
+  // The layer markers of a row ride the range read (range.markers): the ordinary marker strip (src/js/markers.js) draws them once it arrives.
+  function layerMarkers(root){try{if(root.SMMarkers&&typeof root.SMMarkers.render==='function')root.SMMarkers.render();}catch(_){/* presentation only */}}
   // #2371: the property key tracks the timeline draws (the Time Remap lanes left out), current, or null; read by the Curve editor.
   function keyTracks(root){var w=works.get(root);try{return w&&w.node&&w.node.parentNode&&root.state.appMode==='motion'&&ready(root,session(root),w.info)?propertyViews(root,w):null;}catch(_){return null;}}
   return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,keyTracks:keyTracks,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});

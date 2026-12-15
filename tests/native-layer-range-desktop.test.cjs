@@ -64,6 +64,7 @@ async function harness(options={}){
  Object.assign(root,{NemoNativeObjectProject:{desktop:()=>s},NemoNativeObjectProjectFile:{projectionReadyForUI:()=>true},NemoNativeLayerRangeDesktop:Range,NemoNativeFrameEditDesktop:Desktop,NemoNativeFrameEditIntent:Intent,NemoNativeApplicationAdapter:SDK,
   NemoNativeObjectUI:{readSelectedMotionKeys(r,pin){if(propertyPanel)return propertyPanel.captureSelectedKeys();if(keyEditor)return keyEditor.captureSelectedKeys();if(options.staleKeys)return null;const epoch=keyEpoch,v={pin,frame:root.state.currentFrame,viewGeneration:epoch,keys:structuredClone(localKeys)};Object.defineProperties(v,{isCurrent:{value:()=>epoch===keyEpoch},isSelectionCurrent:{value:()=>epoch===keyEpoch}});return Object.freeze(v);}},
   SMMotion:{getKeySelection:()=>legacyKeys}});
+ if(options.markersRender)root.SMMarkers={render:options.markersRender};
  const legacyFn=()=>{legacy++;throw Error('LEGACY WRITER');},actual=actualHandlers(root,legacyFn);
  root.SMLayerInOut={...actual,getBarSelection:()=>Array.from(actual.readBars(),v=>({...v})),setBarSelection(v){barSel=v.slice();actual.writeBars(v.slice());}};
  const ports={readMotionKeyTimeline:()=>keyEditor?keyEditor.readKeyTimeline():null,barUi:root.SMLayerInOut,readLegacyMotionSelection:()=>root.SMMotion.getKeySelection(),readSelectedMotionKeys:pin=>root.NemoNativeObjectUI.readSelectedMotionKeys(root,pin),selectLayer(i,choice){root.state.activeLayerIdx=i;root._layerSel=choice&&choice.mode==='toggle'?(root._layerSel.includes(i)?root._layerSel.filter(v=>v!==i):root._layerSel.concat(i)):[i];return true;}};
@@ -106,6 +107,15 @@ async function harness(options={}){
 }
 
 // END REUSABLE REAL RANGE FIXTURE
+
+test('a layer range read carrying layer markers asks the ordinary marker strip to draw them',async()=>{
+ const drawn=[];
+ const h=await harness({markersRender:()=>drawn.push(1),rangeExtras:uid=>uid==='alpha'?{markers:[{frame:3,name:'Cut'}]}:{}});
+ assert.ok(drawn.length>=1,'the marker strip is repainted once the marked range arrives');
+ assert.deepEqual(h.rows()[0].nativeRange.range.markers,[{frame:3,name:'Cut'}]);
+ assert.equal(h.rows()[1].nativeRange.range.markers,undefined);
+ assert.equal(h.legacy(),0);
+});
 test('real layer-inout native mount and handles render only qualified raw D27 points, never legacy ranges',async()=>{
  const h=await harness();assert.equal(h.rows().length,2);assert.equal(h.bar(0).style.left,'-25px');assert.equal(h.bar(0).style.width,'175px');assert.equal(h.bar(0).attrs['aria-disabled'],'false');
  assert.equal(h.legacy(),0);assert.equal(h.commands().length,0);assert.equal(h.calls.filter(c=>c.q?.payload?.view==='range').length,2);
