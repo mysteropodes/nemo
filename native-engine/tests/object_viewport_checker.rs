@@ -216,6 +216,7 @@ fn gpu_the_checker_follows_viewport_navigation_and_keeps_its_screen_size() {
         false,
         2.,
         [0., 0.],
+        0.,
     )
     .unwrap()
     .with_viewport_checker((64, 64), 1.)

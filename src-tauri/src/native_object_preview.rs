@@ -16,6 +16,7 @@ use native_engine::{
     },
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
+        prepare_object_navigated_viewport_composition,
         prepare_scheduled_object_composition_from_witness, ObjectCompositionWitness,
     },
     resource_leases::WorkId,
@@ -337,13 +338,14 @@ impl NativeObjectHost {
             key.output_spec().dimensions(),
             compositor,
             |previous| {
-                // Zoom, pan and the view-only canvas rotation (#2371) in one navigation witness.
-                plan.navigated_viewport(
+                prepare_object_navigated_viewport_composition(
+                    &plan,
                     expected,
                     previous,
                     view == ObjectPreviewView::StoredCamera,
                     navigation.zoom(),
                     navigation.pan(),
+                    // #2371: the view-only canvas rotation, never a document or export input.
                     navigation.rotation(),
                 )
                 .map_err(|e| format!("preview reference: {e:?}"))

@@ -61,7 +61,7 @@ pub fn prepare_object_viewport_composition(
     expected: &ObjectFrameSelector<'_>,
     previous: Option<&ObjectCompositionWitness>,
 ) -> Result<ObjectCompositionWitness, ObjectSceneError> {
-    prepare_object_navigated_viewport_composition(plan, expected, previous, false, 1., [0., 0.])
+    prepare_object_navigated_viewport_composition(plan, expected, previous, false, 1., [0., 0.], 0.)
 }
 
 /// Explicit session-only Camera View. Exports retain their separate stored-project route.
@@ -70,57 +70,14 @@ pub fn prepare_object_camera_viewport_composition(
     expected: &ObjectFrameSelector<'_>,
     previous: Option<&ObjectCompositionWitness>,
 ) -> Result<ObjectCompositionWitness, ObjectSceneError> {
-    prepare_object_navigated_viewport_composition(plan, expected, previous, true, 1., [0., 0.])
-}
-
-pub fn prepare_object_navigated_viewport_composition(
-    plan: &ObjectPaintPlan,
-    expected: &ObjectFrameSelector<'_>,
-    previous: Option<&ObjectCompositionWitness>,
-    camera_view: bool,
-    zoom: f64,
-    pan: [f64; 2],
-) -> Result<ObjectCompositionWitness, ObjectSceneError> {
-    prepare_object_rotated_viewport_composition(
-        plan,
-        expected,
-        previous,
-        camera_view,
-        zoom,
-        pan,
-        0.,
-    )
-}
-
-impl ObjectPaintPlan {
-    /// The live viewport witness of this plan under the session navigation (zoom, pan and the
-    /// view-only canvas rotation, #2371); the stored camera, the document and every export are untouched.
-    pub fn navigated_viewport(
-        &self,
-        expected: &ObjectFrameSelector<'_>,
-        previous: Option<&ObjectCompositionWitness>,
-        camera_view: bool,
-        zoom: f64,
-        pan: [f64; 2],
-        rotation: f64,
-    ) -> Result<ObjectCompositionWitness, ObjectSceneError> {
-        prepare_object_rotated_viewport_composition(
-            self,
-            expected,
-            previous,
-            camera_view,
-            zoom,
-            pan,
-            rotation,
-        )
-    }
+    prepare_object_navigated_viewport_composition(plan, expected, previous, true, 1., [0., 0.], 0.)
 }
 
 /// Baseline viewport (engine.rs `Viewport::transform` fed by engine-bridge.js `syncViewport`):
 /// `screen = centre + zoom * (rotate(world - centre) - pan)`. The artboard centre is the fixed
 /// rotation pivot and the pan is applied after the rotation, so a pan drag follows the pointer and
 /// a rotate gesture spins the artwork about the artboard centre wherever the view is panned.
-pub fn prepare_object_rotated_viewport_composition(
+pub fn prepare_object_navigated_viewport_composition(
     plan: &ObjectPaintPlan,
     expected: &ObjectFrameSelector<'_>,
     previous: Option<&ObjectCompositionWitness>,

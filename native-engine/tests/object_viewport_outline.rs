@@ -200,6 +200,7 @@ fn gpu_the_outline_keeps_its_screen_width_under_viewport_navigation() {
         false,
         2.,
         [0., 0.],
+        0.,
     )
     .unwrap()
     .with_viewport_outline(1.)

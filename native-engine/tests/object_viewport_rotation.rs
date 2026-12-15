@@ -8,9 +8,7 @@ use crate::history::NativeObjectHistory;
 use crate::object_codec::decode_storage_project;
 use crate::object_document::{FrameScopeKind, ProjectEnvelope, ProjectMetadata};
 use crate::object_frame_packet::{prepare_object_frame, ObjectFrameSelector};
-use crate::object_render_scene::reference::{
-    object_rotated_viewport_quality, prepare_object_rotated_viewport_composition,
-};
+use crate::object_render_scene::reference::object_rotated_viewport_quality;
 use crate::object_render_scene::{
     object_viewport_quality, paint_test_document, prepare_object_composition,
     prepare_object_navigated_viewport_composition, prepare_object_paint_plan,
@@ -98,7 +96,7 @@ fn rotated_viewport_spins_about_the_artboard_centre_and_pans_in_screen_space() {
     let s = owner.acquire_snapshot(0).unwrap();
     let (p, selector) = (plan(&s), pins(&s));
     for (zoom, pan, rotation) in [(1., [0., 0.], FRAC_PI_2), (2., [15., -7.], 0.6), (0.5, [-40., 20.], -2.2)] {
-        let witness = prepare_object_rotated_viewport_composition(&p, &selector, None, false, zoom, pan, rotation).unwrap();
+        let witness = prepare_object_navigated_viewport_composition(&p, &selector, None, false, zoom, pan, rotation).unwrap();
         let forward = witness.viewport_document_transform().unwrap();
         for w in [[0., 0.], [200., 100.], [37.5, 81.25], [100., 50.]] {
             assert!(close(apply(forward, w), baseline(zoom, pan, rotation, w)), "{w:?} -> {:?}", apply(forward, w));
@@ -121,9 +119,16 @@ fn navigation_composes_the_rotated_witness_and_its_receipt_round_trips_screen_an
     let (p, selector) = (plan(&s), pins(&s));
     for (zoom, pan, rotation) in [(1., [0., 0.], FRAC_PI_2), (2., [15., -7.], 0.6), (0.5, [-40., 20.], -2.2)] {
         let nav = ObjectPreviewNavigation::rotated(zoom, pan, rotation).unwrap();
-        let witness = p
-            .navigated_viewport(&selector, None, false, nav.zoom(), nav.pan(), nav.rotation())
-            .unwrap();
+        let witness = prepare_object_navigated_viewport_composition(
+            &p,
+            &selector,
+            None,
+            false,
+            nav.zoom(),
+            nav.pan(),
+            nav.rotation(),
+        )
+        .unwrap();
         let forward = witness.viewport_document_transform().unwrap();
         assert!(close(apply(forward, [37.5, 81.25]), baseline(zoom, pan, rotation, [37.5, 81.25])));
         assert_eq!(witness.expected_quality(), nav.quality(ObjectPreviewView::Canvas));
@@ -141,19 +146,25 @@ fn an_unrotated_view_keeps_its_exact_matrix_and_export_never_sees_the_rotation()
     let owner = owner();
     let s = owner.acquire_snapshot(0).unwrap();
     let (p, selector) = (plan(&s), pins(&s));
-    for (zoom, pan) in [(1., [0., 0.]), (2., [10., -5.]), (0.25, [-3., 0.])] {
-        let old = prepare_object_navigated_viewport_composition(&p, &selector, None, false, zoom, pan).unwrap();
-        let new = prepare_object_rotated_viewport_composition(&p, &selector, None, false, zoom, pan, 0.).unwrap();
-        assert_eq!(
-            old.viewport_document_transform().map(|m| m.map(f64::to_bits)),
-            new.viewport_document_transform().map(|m| m.map(f64::to_bits))
-        );
-        assert_eq!(old.expected_quality(), new.expected_quality());
+    // Rotation 0 (and -0) keeps the exact unrotated matrix and quality: centre * (1 - zoom) - zoom * pan.
+    for (zoom, pan, matrix) in [
+        (1., [0., 0.], None),
+        (2., [10., -5.], Some([2., 0., 0., 2., -120., -40.])),
+        (0.25, [-4., 0.], Some([0.25, 0., 0., 0.25, 76., 37.5])),
+    ] {
+        for zero in [0., -0.] {
+            let witness = prepare_object_navigated_viewport_composition(&p, &selector, None, false, zoom, pan, zero).unwrap();
+            assert_eq!(
+                witness.viewport_document_transform().map(|m| m.map(f64::to_bits)),
+                Some(matrix.unwrap_or([1., 0., 0., 1., 0., 0.]).map(f64::to_bits))
+            );
+            assert_eq!(witness.expected_quality(), object_viewport_quality(false, zoom, pan));
+        }
     }
     for bad in [f64::NAN, f64::INFINITY] {
-        assert!(prepare_object_rotated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], bad).is_err());
+        assert!(prepare_object_navigated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], bad).is_err());
     }
-    let turned = prepare_object_rotated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], 1.).unwrap();
+    let turned = prepare_object_navigated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], 1.).unwrap();
     assert_ne!(turned.viewport_document_transform(), Some([1., 0., 0., 1., 0., 0.]));
     let export = prepare_object_composition(&p, &selector).unwrap();
     assert_eq!(export.viewport_document_transform(), None);
