@@ -45,9 +45,8 @@ pub use ghost_underlay::{
 };
 #[cfg(all(feature = "application", feature = "project_media_codec"))]
 pub use reference::{
-    object_rotated_viewport_quality, object_viewport_quality,
-    prepare_object_camera_viewport_composition, prepare_object_navigated_viewport_composition,
-    prepare_object_rotated_viewport_composition, prepare_object_viewport_composition,
+    object_viewport_quality, prepare_object_camera_viewport_composition,
+    prepare_object_navigated_viewport_composition, prepare_object_viewport_composition,
 };
 
 #[path = "object_scheduled_scene.rs"]

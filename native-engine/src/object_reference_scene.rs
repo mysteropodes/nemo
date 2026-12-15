@@ -250,6 +250,16 @@ pub fn prepare_object_rotated_viewport_composition(
 }
 
 impl ObjectCompositionWitness {
+    /// The canonical viewport quality of a session navigation, canvas rotation included (#2371):
+    /// the one identity both the scheduled key and this producer's witness carry.
+    pub fn navigated_viewport_quality(
+        camera_view: bool,
+        zoom: f64,
+        pan: [f64; 2],
+        rotation: f64,
+    ) -> String {
+        object_rotated_viewport_quality(camera_view, zoom, pan, rotation)
+    }
     /// Exact affine consumed by this viewport witness, before surface stretching.
     /// Artwork/export witnesses cannot issue a viewport coordinate proof.
     pub fn viewport_document_transform(&self) -> Option<[f64; 6]> {

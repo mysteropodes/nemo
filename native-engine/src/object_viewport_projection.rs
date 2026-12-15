@@ -147,7 +147,7 @@ impl ObjectPreviewNavigation {
     /// available exactly when viewport composition's source provider is built.
     #[cfg(all(feature = "application", feature = "project_media_codec"))]
     pub fn quality(self, mode: ObjectPreviewView) -> String {
-        crate::object_render_scene::object_rotated_viewport_quality(
+        crate::object_render_scene::ObjectCompositionWitness::navigated_viewport_quality(
             mode == ObjectPreviewView::StoredCamera,
             self.zoom,
             self.pan,

@@ -8,11 +8,13 @@ use crate::history::NativeObjectHistory;
 use crate::object_codec::decode_storage_project;
 use crate::object_document::{FrameScopeKind, ProjectEnvelope, ProjectMetadata};
 use crate::object_frame_packet::{prepare_object_frame, ObjectFrameSelector};
+use crate::object_render_scene::reference::{
+    object_rotated_viewport_quality, prepare_object_rotated_viewport_composition,
+};
 use crate::object_render_scene::{
-    object_rotated_viewport_quality, object_viewport_quality, paint_test_document,
-    prepare_object_composition, prepare_object_navigated_viewport_composition,
-    prepare_object_paint_plan, prepare_object_render_scene, prepare_object_rotated_viewport_composition,
-    ObjectPaintPlan,
+    object_viewport_quality, paint_test_document, prepare_object_composition,
+    prepare_object_navigated_viewport_composition, prepare_object_paint_plan,
+    prepare_object_render_scene, ObjectCompositionWitness, ObjectPaintPlan,
 };
 use crate::revision::ObjectSnapshot;
 #[cfg(feature = "viewport")]
@@ -103,7 +105,10 @@ fn rotated_viewport_spins_about_the_artboard_centre_and_pans_in_screen_space() {
         }
         // Pivot: the artboard centre stays where the pan alone puts it, whatever the rotation.
         assert!(close(apply(forward, [100., 50.]), [100. - zoom * pan[0], 50. - zoom * pan[1]]));
-        assert_eq!(witness.expected_quality(), object_rotated_viewport_quality(false, zoom, pan, rotation));
+        assert_eq!(
+            witness.expected_quality(),
+            ObjectCompositionWitness::navigated_viewport_quality(false, zoom, pan, rotation)
+        );
     }
 }
 
