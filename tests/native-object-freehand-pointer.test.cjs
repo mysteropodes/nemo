@@ -959,6 +959,12 @@ test('Draw inside an entered component creates in that component through the com
  assert.equal((await settled(f)).status,'applied',JSON.stringify(f.log));assert.equal(f.calls.length,1);
  const r=f.calls[0].payload.record;assert.deepEqual([r.target.contextId,r.target.layerUid,r.target.frameScope.frame],['comp-a','inner',2]);leave();
 });
+test('#2371 slice 2 inside an entered component: Draw with a profile stamps the owner tags and still applies on the component route',async()=>{
+ const f=await fixture();const leave=enter(f);f.root.state.userProfile={id:'u_ana',name:'Ana',color:'#4a9eff'};await f.session.presentPreview(2);
+ send(f,'pointerdown',20,20);send(f,'pointermove',45,30);send(f,'pointerup',100,80);
+ assert.equal((await settled(f)).status,'applied',JSON.stringify(f.log));const r=f.calls[0].payload.record;
+ assert.deepEqual([r.target.contextId,plain(r.vectorExt.review)],['comp-a',{ownerId:'u_ana',ownerName:'Ana',ownerColor:'#4a9eff'}]);leave();
+});
 test('Fill Brush inside an entered component sends the component context to the native Fill Brush command, not scene-root',async()=>{
  const f=await fixture('fillbrush');Object.assign(f.root.state,{fillBrushMode:'above',fillBrushSize:40,strokeEnabled:false,fillEnabled:false});
  const leave=enter(f);await f.session.presentPreview(2);

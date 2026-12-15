@@ -82,14 +82,19 @@ pub(crate) fn remove_layers(candidate: &mut ObjectDocument, gone: &HashSet<&str>
 /// (`slot`, the pre-insertion layer count, as layer-create does) with the
 /// source's authored order, and each scope gains the copy of every source
 /// element (same stroke id, position and authored order).
+/// A declared component's context is skipped: its stack is the component's own layers (the order codec checks it
+/// against them), which never list a scene layer. Every other context mirrors this document's layers.
 pub(crate) fn append_duplicate(
     candidate: &mut ObjectDocument,
     source: &str,
     fresh: &str,
     slot: u32,
 ) -> Result<(), LifecycleError> {
+    let components: HashSet<String> = candidate.component_set().map_or_else(HashSet::new, |set| {
+        set.components.iter().map(|component| component.symbol_id().to_string()).collect()
+    });
     if let Presence::Present(plan) = &mut candidate.composition_order {
-        for context in &mut plan.contexts {
+        for context in plan.contexts.iter_mut().filter(|context| !components.contains(&context.context_id)) {
             let authored = context
                 .layers
                 .iter()

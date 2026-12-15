@@ -83,6 +83,7 @@ pub(crate) fn plan_duplicate(
         })
         .collect();
     candidate.objects.extend(records);
+    copy_instance(&mut candidate, source, &fresh);
     if let Presence::Present(holders) = &mut candidate.property_holders {
         let copies: Vec<PropertyHolder> = holders
             .iter()
@@ -109,4 +110,25 @@ pub(crate) fn plan_duplicate(
         spared: None,
         created: Some(fresh),
     })
+}
+
+/// `dupOne` (origin/main timeline.js:1417): a component instance's copy places the SAME component with the same
+/// playback (symPlayMode, speed, placement, single frame, matrix, Time Remap), so the copy is another instance of it.
+/// Only a scene-root instance row is reachable here: inside a component the view carries no component tables.
+fn copy_instance(candidate: &mut ObjectDocument, source: &str, fresh: &str) {
+    let Some(set) = candidate.component_tables.value_mut().and_then(|tables| tables.components.value_mut()) else {
+        return;
+    };
+    let scene = crate::object_document::object_component_record_kernels::object_component_records::SCENE_CONTEXT;
+    let copies: Vec<_> = set
+        .instances
+        .iter()
+        .filter(|instance| instance.context_id == scene && instance.layer_uid == source)
+        .map(|instance| {
+            let mut instance = instance.clone();
+            instance.layer_uid = fresh.to_string();
+            instance
+        })
+        .collect();
+    set.instances.extend(copies);
 }

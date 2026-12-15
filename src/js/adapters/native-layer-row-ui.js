@@ -2,8 +2,8 @@
  * Baseline 1065e9d8 (src/js/timeline.js renderLayerList / startLayerRename / openLayerColorSwatches): double-click or F2 renames
  * in place (Enter or blur commits the trimmed name, Escape cancels), the colour dot opens the swatches (Shift+click selects every
  * layer wearing the colour), the folder chevron folds the folder, a vertical drag reorders, and the right-click menu offers
- * duplicate, delete, rename, group into a folder, split into layers, cut at the playhead, the shy mark, convert to component and the
- * colour (Ctrl/Cmd+G is the same group). Every write is one native command from
+ * duplicate, delete, rename, group into a folder, split into layers, cut at the playhead, the shy mark, convert to component, break
+ * the component apart and the colour (Ctrl/Cmd+G is the same group). Every write is one native command from
  * native-layer-row-writes.js; this file renders nothing of its own state, reads the pinned project info at the moment of the
  * gesture, and has no fallback writer: with no native project every entry answers false so the caller keeps its own path. */
 (function (root, factory) {
@@ -21,6 +21,7 @@
     ctxSplitIntoLayers: 'Split into layers (one shape per layer)', ctxCutAtPlayhead: 'Cut at the playhead  (⌘⇧D)', hsCannotDeleteLastLayer: 'The last layer cannot be deleted',
     toastLayerColorApplied: 'Color applied to {n} layers', toastLayersSelectedByColor: '{n} layers selected by color', autoNameShape: 'Shape', autoNameStroke: 'Stroke',
     ctxGroupIntoFolder: 'Group into a folder', ctxConvertToComponent: 'Convert to component', ctxMarkAsShy: 'Mark as « shy »', ctxRemoveShyMark: 'Remove the « shy » mark',
+    ctxBreakApartComponent: 'Break apart the component',
     toastSelectAtLeast2LayersCap: 'Select at least 2 layers', toastLayersMustBeConsecutive: 'Layers must be consecutive — reorder them first',
     toastSelectedLayerAlreadyInFolder: 'A selected layer is already in a folder', toastLayerMarkedShyHint: 'Layer marked « shy » — turn on the switch to hide it',
     layerColorDotTitle: 'Layer color label — click to change it (applies to the whole selection), Shift+click to select every layer with this color',
@@ -250,6 +251,8 @@
       { label: word(host, 'ctxCutAtPlayhead'), action: () => { if (host.SM && typeof host.SM.splitLayerAtPlayhead === 'function') host.SM.splitLayerAtPlayhead(index); } },
       { label: layer.shy === true ? word(host, 'ctxRemoveShyMark') : word(host, 'ctxMarkAsShy'), action: () => toggleShy(host, b, uid, index) },
       { label: word(host, 'ctxConvertToComponent'), disabled: plain, action: () => { if (host.SM && typeof host.SM.convertActiveLayerToComponent === 'function') host.SM.convertActiveLayerToComponent(); } },
+      // The baseline's inverse next to it (origin/main timeline.js:6786 and motion.js:7437): SM.convertComponentToLayer on the clicked row.
+      { label: word(host, 'ctxBreakApartComponent'), disabled: !plain, action: () => { if (host.SM && typeof host.SM.convertComponentToLayer === 'function') host.SM.convertComponentToLayer(); } },
       { label: word(host, 'hsLayerColour'), action: () => { const row = rowFor(host, uid); if (row) openSwatches(host, b, uid, row); } },
     ], kinds.slice(1));
     if (layer.kind === 'folder') items.push({ label: layer.folderCollapsed ? 'Déplier le dossier' : 'Replier le dossier', action: () => toggleFolder(host, b, uid) });
