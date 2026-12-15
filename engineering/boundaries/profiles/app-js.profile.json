@@ -2841,6 +2841,18 @@
       ]
     },
     {
+      "id": "app.native.media.legacy-gate.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-media-legacy-gate.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-media-legacy-gate.js"
+      ]
+    },
+    {
       "id": "app.native.import.video.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

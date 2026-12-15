@@ -19,31 +19,48 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
+<<<<<<< HEAD
     "candidateCommit": "4296eaa1e647f7166d796ad7ce445d1e45fdf6f0",
     "sourceRootTree": "9e08af7876f78d54cc6ab649c607959f0cf01be2",
     "applicationTree": {
       "path": "src/js",
       "gitTree": "1fabdf17158e12b178c1aa1829e4cf2973c3257d",
       "lastChangedCommit": "4296eaa1e647f7166d796ad7ce445d1e45fdf6f0"
+=======
+    "candidateCommit": "bb3442f8d6995c8eb67b97ebeea643d5d0c0795b",
+    "sourceRootTree": "50b429f4e0d371db41bce8c016de8f1bd68da047",
+    "applicationTree": {
+      "path": "src/js",
+      "gitTree": "926d763dab81a7e116c96ea411be2f37bbf03fd6",
+      "lastChangedCommit": "bb3442f8d6995c8eb67b97ebeea643d5d0c0795b"
+>>>>>>> origin/codex/native-remediation
     },
     "bootstrap": {
       "path": "src/index.html",
-      "gitBlob": "4285969142989771923afc7f7bb42f881f7cb374",
-      "sha256": "b808a492a506916d5bcb74a385a16a0f91b9d1f7acb73bf13aba2437ddc5f609",
+      "gitBlob": "2d2384c7826864bb1697a0b5b7b8e9d970eba5ff",
+      "sha256": "5257668b2cf5becb9018033282e10d95dc50df84dfdfbf70a1f156598f1603da",
       "lastChangedCommit": "f606f3b2ea60c6bf5cdb7d031b8c54b3b60d291a"
     },
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
+<<<<<<< HEAD
       "value": "91293ae4366e6dac0d99e496e23a1b289a30504c0fa29da4b54d7489fbbcc203"
+=======
+      "value": "15b06ea87f9c11cc4901cd48c10cede199708f8227afec177c5ee1cc4d18fe49"
+>>>>>>> origin/codex/native-remediation
     },
     "profiles": [
       {
         "path": "engineering/boundaries/profiles/app-js.profile.json",
-        "gitBlob": "d1d6d3c6844b775ce319a81f02268c90cab337aa",
-        "sha256": "8740fa1c4d3369491e61f7a12392dd08dea9317829e7b37671d24c8ed56d0e9b",
+        "gitBlob": "62e592e5ac16185a4166d48c25324907d098cd71",
+        "sha256": "75d293b8b49d7746541817a8acae0230b65e6749159655189a26f3aa977d545a",
         "moduleCount": 307,
+<<<<<<< HEAD
         "basedOnCommit": "4296eaa1e647f7166d796ad7ce445d1e45fdf6f0"
+=======
+        "basedOnCommit": "bb3442f8d6995c8eb67b97ebeea643d5d0c0795b"
+>>>>>>> origin/codex/native-remediation
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -121,13 +138,13 @@
   "bootstrapObservations": {
     "path": "src/index.html",
     "scriptOrdinalConvention": "One-based order of all script start tags, including inline and excluded vendor tags.",
-    "totalScriptTags": 460,
-    "externalClassicTags": 457,
+    "totalScriptTags": 461,
+    "externalClassicTags": 458,
     "externalModuleTags": 2,
     "inlineClassicTags": 1,
-    "retainedClassicTags": 453,
+    "retainedClassicTags": 454,
     "retainedModuleTags": 2,
-    "classicTagsUnderSrcJsIncludingVendors": 456,
+    "classicTagsUnderSrcJsIncludingVendors": 457,
     "inlineScripts": [
       {
         "path": "src/index.html",
@@ -745,6 +762,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-media-legacy-gate.js",
+      "moduleId": "app.native.media.legacy-gate.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2767,
+          "scriptOrdinal": 416
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/export-svg-frame.js",
       "moduleId": "app.export.svgframe.adapter",
       "executionClass": "document-classic",
@@ -799,8 +828,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2768,
-          "scriptOrdinal": 417
+          "line": 2769,
+          "scriptOrdinal": 418
         }
       ]
     },
@@ -859,8 +888,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2789,
-          "scriptOrdinal": 435
+          "line": 2790,
+          "scriptOrdinal": 436
         }
       ]
     },
@@ -871,8 +900,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2790,
-          "scriptOrdinal": 436
+          "line": 2791,
+          "scriptOrdinal": 437
         }
       ]
     },
@@ -931,8 +960,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2791,
-          "scriptOrdinal": 437
+          "line": 2792,
+          "scriptOrdinal": 438
         }
       ]
     },
@@ -943,8 +972,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2792,
-          "scriptOrdinal": 438
+          "line": 2793,
+          "scriptOrdinal": 439
         }
       ]
     },
@@ -955,8 +984,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2793,
-          "scriptOrdinal": 439
+          "line": 2794,
+          "scriptOrdinal": 440
         }
       ]
     },
@@ -1027,8 +1056,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2808,
-          "scriptOrdinal": 454
+          "line": 2809,
+          "scriptOrdinal": 455
         }
       ]
     },
@@ -1039,8 +1068,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2809,
-          "scriptOrdinal": 455
+          "line": 2810,
+          "scriptOrdinal": 456
         }
       ]
     },
@@ -1051,8 +1080,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2810,
-          "scriptOrdinal": 456
+          "line": 2811,
+          "scriptOrdinal": 457
         }
       ]
     },
@@ -1135,25 +1164,13 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2796,
-          "scriptOrdinal": 442
+          "line": 2797,
+          "scriptOrdinal": 443
         }
       ]
     },
     {
       "path": "src/js/adapters/native-selection-order.js",
-      "moduleId": "app.native.object.ui.adapter",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
-          "line": 2798,
-          "scriptOrdinal": 444
-        }
-      ]
-    },
-    {
-      "path": "src/js/adapters/native-select-menu.js",
       "moduleId": "app.native.object.ui.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -1165,14 +1182,26 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-select-menu.js",
+      "moduleId": "app.native.object.ui.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2800,
+          "scriptOrdinal": 446
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-selection-clipboard.js",
       "moduleId": "app.native.object.ui.adapter",
       "executionClass": "document-classic",
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2797,
-          "scriptOrdinal": 443
+          "line": 2798,
+          "scriptOrdinal": 444
         }
       ]
     },
@@ -1459,8 +1488,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2767,
-          "scriptOrdinal": 416
+          "line": 2768,
+          "scriptOrdinal": 417
         }
       ]
     },
@@ -3892,8 +3921,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2771,
-          "scriptOrdinal": 419
+          "line": 2772,
+          "scriptOrdinal": 420
         }
       ]
     },
@@ -3904,8 +3933,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2769,
-          "scriptOrdinal": 418
+          "line": 2770,
+          "scriptOrdinal": 419
         }
       ]
     },
@@ -4828,8 +4857,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2801,
-          "scriptOrdinal": 447
+          "line": 2802,
+          "scriptOrdinal": 448
         }
       ]
     },
@@ -4840,8 +4869,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2802,
-          "scriptOrdinal": 448
+          "line": 2803,
+          "scriptOrdinal": 449
         }
       ]
     },
@@ -5068,8 +5097,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2806,
-          "scriptOrdinal": 452
+          "line": 2807,
+          "scriptOrdinal": 453
         }
       ]
     },
@@ -5164,25 +5193,13 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2811,
-          "scriptOrdinal": 457
-        }
-      ]
-    },
-    {
-      "path": "src/js/adapters/native-motion-vertices.js",
-      "moduleId": "app.native.motion.properties.adapter",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
           "line": 2812,
           "scriptOrdinal": 458
         }
       ]
     },
     {
-      "path": "src/js/adapters/native-motion-text-bounds.js",
+      "path": "src/js/adapters/native-motion-vertices.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -5194,7 +5211,7 @@
       ]
     },
     {
-      "path": "src/js/adapters/native-motion-unified.js",
+      "path": "src/js/adapters/native-motion-text-bounds.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -5202,6 +5219,18 @@
           "path": "src/index.html",
           "line": 2814,
           "scriptOrdinal": 460
+        }
+      ]
+    },
+    {
+      "path": "src/js/adapters/native-motion-unified.js",
+      "moduleId": "app.native.motion.properties.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2815,
+          "scriptOrdinal": 461
         }
       ]
     },
@@ -5584,8 +5613,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2805,
-          "scriptOrdinal": 451
+          "line": 2806,
+          "scriptOrdinal": 452
         }
       ]
     },
@@ -5596,8 +5625,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2807,
-          "scriptOrdinal": 453
+          "line": 2808,
+          "scriptOrdinal": 454
         }
       ]
     },
@@ -5608,8 +5637,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2804,
-          "scriptOrdinal": 450
+          "line": 2805,
+          "scriptOrdinal": 451
         }
       ]
     },
@@ -5620,8 +5649,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2803,
-          "scriptOrdinal": 449
+          "line": 2804,
+          "scriptOrdinal": 450
         }
       ]
     },
@@ -5680,8 +5709,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2800,
-          "scriptOrdinal": 446
+          "line": 2801,
+          "scriptOrdinal": 447
         }
       ]
     },
@@ -5752,8 +5781,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2772,
-          "scriptOrdinal": 420
+          "line": 2773,
+          "scriptOrdinal": 421
         }
       ]
     },
@@ -5764,8 +5793,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2773,
-          "scriptOrdinal": 421
+          "line": 2774,
+          "scriptOrdinal": 422
         }
       ]
     },
@@ -6078,8 +6107,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2794,
-          "scriptOrdinal": 440
+          "line": 2795,
+          "scriptOrdinal": 441
         }
       ],
       "sourceEvidence": [
@@ -6097,8 +6126,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2795,
-          "scriptOrdinal": 441
+          "line": 2796,
+          "scriptOrdinal": 442
         }
       ],
       "sourceEvidence": [
@@ -6356,8 +6385,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2775,
-          "scriptOrdinal": 422
+          "line": 2776,
+          "scriptOrdinal": 423
         }
       ]
     },
@@ -6368,8 +6397,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2777,
-          "scriptOrdinal": 423
+          "line": 2778,
+          "scriptOrdinal": 424
         }
       ]
     },
@@ -6428,8 +6457,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2783,
-          "scriptOrdinal": 429
+          "line": 2784,
+          "scriptOrdinal": 430
         }
       ]
     },
@@ -6440,13 +6469,25 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2778,
-          "scriptOrdinal": 424
+          "line": 2779,
+          "scriptOrdinal": 425
         }
       ]
     },
     {
       "path": "src/js/application/script-native-open.js",
+      "moduleId": "app.script.native.api",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2789,
+          "scriptOrdinal": 435
+        }
+      ]
+    },
+    {
+      "path": "src/js/application/script-native-plugin.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",
       "loadSites": [
@@ -6458,31 +6499,7 @@
       ]
     },
     {
-      "path": "src/js/application/script-native-plugin.js",
-      "moduleId": "app.script.native.api",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
-          "line": 2787,
-          "scriptOrdinal": 433
-        }
-      ]
-    },
-    {
       "path": "src/js/application/script-native-reads.js",
-      "moduleId": "app.script.native.api",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
-          "line": 2784,
-          "scriptOrdinal": 430
-        }
-      ]
-    },
-    {
-      "path": "src/js/application/script-native-run.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",
       "loadSites": [
@@ -6494,14 +6511,26 @@
       ]
     },
     {
+      "path": "src/js/application/script-native-run.js",
+      "moduleId": "app.script.native.api",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2786,
+          "scriptOrdinal": 432
+        }
+      ]
+    },
+    {
       "path": "src/js/application/script-native-writes.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2782,
-          "scriptOrdinal": 428
+          "line": 2783,
+          "scriptOrdinal": 429
         }
       ]
     },
@@ -6536,25 +6565,13 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2779,
-          "scriptOrdinal": 425
-        }
-      ]
-    },
-    {
-      "path": "src/js/application/script-native-links.js",
-      "moduleId": "app.script.native.api",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
           "line": 2780,
           "scriptOrdinal": 426
         }
       ]
     },
     {
-      "path": "src/js/application/script-native-rows.js",
+      "path": "src/js/application/script-native-links.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",
       "loadSites": [
@@ -6566,14 +6583,26 @@
       ]
     },
     {
+      "path": "src/js/application/script-native-rows.js",
+      "moduleId": "app.script.native.api",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2782,
+          "scriptOrdinal": 428
+        }
+      ]
+    },
+    {
       "path": "src/js/application/script-native-api.js",
       "moduleId": "app.script.native.api",
       "executionClass": "document-classic",
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2786,
-          "scriptOrdinal": 432
+          "line": 2787,
+          "scriptOrdinal": 433
         }
       ]
     }
