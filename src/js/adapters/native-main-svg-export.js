@@ -8,6 +8,15 @@
   'use strict';
   var PIN_FIELDS = ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId', 'lifecycleGeneration'];
   var DESKTOP_ONLY = 'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).';
+  // The host reads at most one Motion batch of frames per SVG export; a longer range is refused in the user's language
+  // (a sentence is its own SM.t key, rows in adapters/i18n-native-labels.js; English without a table or row).
+  var MAX_FRAMES = 32;
+  var TOO_LONG = 'Native SVG export writes at most {n} frames per export for now; shorten the work area.';
+  function tooLong() {
+    var text = TOO_LONG;
+    try { var t = root.SM && typeof root.SM.t === 'function' && root.SM.t(TOO_LONG); if (typeof t === 'string' && t) text = t; } catch (_) { /* English */ }
+    return { ok: false, unavailable: true, error: text.replace('{n}', String(MAX_FRAMES)) };
+  }
   function cancelled(opts) { return !!(opts && opts.signal && opts.signal.aborted); }
   function create(ports) {
     ['authority', 'available', 'range', 'pick', 'release', 'legacy', 'frame'].forEach(function (key) {
@@ -25,9 +34,10 @@
     function nativeRange(opts) {
       var range = ports.range(opts);
       if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) ||
-          range.start < 0 || range.end < range.start || range.end - range.start >= 32) {
+          range.start < 0 || range.end < range.start) {
         throw new Error('Native SVG export frame range is invalid');
       }
+      if (range.end - range.start >= MAX_FRAMES) return null;
       return { start: range.start, end: range.end };
     }
     function pin(authority) {
@@ -52,7 +62,10 @@
     async function toDir(dir, opts) {
       if (!ports.available()) return { ok: false, error: DESKTOP_ONLY };
       var authority = nativeAuthority(opts);
-      if (authority) return nativeToDir(authority, dir, nativeRange(opts), opts);
+      if (authority) {
+        var admitted = nativeRange(opts);
+        return admitted ? nativeToDir(authority, dir, admitted, opts) : tooLong();
+      }
       var range = ports.range(opts);
       assertLegacy();
       return ports.legacy().run({ dir: dir, start: range.start, end: range.end,
@@ -63,6 +76,7 @@
       if (authority) {
         if (!ports.available()) return { ok: false, error: DESKTOP_ONLY };
         var range = nativeRange(opts);
+        if (!range) return tooLong();
         if (cancelled(opts)) return { cancelled: true };
         var submitted = pin(authority);
         var dir = await ports.pick('Dossier de séquence SVG');

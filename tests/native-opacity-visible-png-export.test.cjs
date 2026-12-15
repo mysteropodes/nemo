@@ -360,11 +360,29 @@ test('native SVG indeterminate or older opacity owner is explicitly unavailable 
   }
 });
 test('native SVG invalid bounded range is refused before picker or loop allocation',async()=>{
-  for(const [start,end] of [[-1,1],[0,32],[2,1],[0.5,1],[0,Infinity],[null,1]]){
+  for(const [start,end] of [[-1,1],[2,1],[0.5,1],[0,Infinity],[null,1]]){
     const {ctx,calls}=harness(true,{format:'svg'});
     await assert.rejects(ctx.SMExport.exportSVGSequence({start,end}),/frame range is invalid/);
     assert.deepEqual(calls,[]);
   }
+});
+test('native SVG past one 32-frame batch says why in the user language, before picker or job',async()=>{
+  // A new project's 120-frame work area, exported from the dialog's default range: refused with the reason, not "invalid".
+  const fr=require('../src/js/adapters/i18n-native-labels.js').fr;
+  const key='Native SVG export writes at most {n} frames per export for now; shorten the work area.';
+  assert.equal(typeof fr[key],'string');
+  const {ctx,calls}=harness(true,{format:'svg',range:'wa',totalFrames:120});
+  ctx.SM={t:(k)=>k==='exportError'?'Erreur : {e}':fr[k]||k};
+  await ctx.click();
+  assert.deepEqual(calls,[]);
+  assert.equal(ctx.progEl.textContent,'Erreur : '+fr[key].replace('{n}','32'));
+  const english=harness(true,{format:'svg'});
+  const refused=await english.ctx.SMExport.exportSVGSequenceToDir('/batch',{start:0,end:32});
+  assert.deepEqual({...refused},{ok:false,unavailable:true,error:key.replace('{n}','32')});
+  assert.deepEqual(english.calls,[]);
+  const bounded=harness(true,{format:'svg'});
+  assert.equal((await bounded.ctx.SMExport.exportSVGSequenceToDir('/batch',{start:0,end:31})).ok,true);
+  assert.equal(bounded.calls[0][1].length,32);
 });
 test('native SVG failures never report publication, release or fall back to legacy',async()=>{
   for(const options of [{fail:true},{svgReceipt:{status:'running'}},{svgReceipt:{status:'succeeded',published:false,cleanupComplete:true}}]){
