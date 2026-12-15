@@ -160,8 +160,9 @@ fn native_tween_pressure_output_capacity_is_unavailable_without_mutation() {
                 if let crate::object_document::Presence::Present(center) =
                     &mut pressure.center_segments
                 {
+                    // Past the 8192 samples a centreline may take (6 units each): a refit cannot help.
                     for p in center {
-                        p.point.x = serde_json::Number::from_f64(p.point.x.as_f64().unwrap() * 20.)
+                        p.point.x = serde_json::Number::from_f64(p.point.x.as_f64().unwrap() * 1000.)
                             .unwrap();
                     }
                 }
@@ -396,5 +397,6 @@ fn a_long_pressure_brush_pair_tweens_with_its_outline_refitted_to_a_record() {
     assert!(outline.closed && (2..=256).contains(&outline.segments.len()), "{}", outline.segments.len());
     let xs: Vec<f64> = outline.segments.iter().map(|s| s.point.x.as_f64().unwrap()).collect();
     let (lo, hi) = xs.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
-    assert!(lo < 50. && hi > 1150., "the refit keeps the stroke's extent: {lo}..{hi}");
+    // Between the keys' centrelines (x 0..1200 and 240..1500), it still spans more than 1100 units.
+    assert!(lo > -20. && hi < 1520. && hi - lo > 1100., "the refit keeps the stroke's extent: {lo}..{hi}");
 }
