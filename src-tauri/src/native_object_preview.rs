@@ -345,6 +345,8 @@ impl NativeObjectHost {
                     view == ObjectPreviewView::StoredCamera,
                     navigation.zoom(),
                     navigation.pan(),
+                    // #2371: the view-only canvas rotation, never a document or export input.
+                    navigation.rotation(),
                 )
                 .map_err(|e| format!("preview reference: {e:?}"))
             },

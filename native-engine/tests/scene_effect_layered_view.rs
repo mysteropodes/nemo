@@ -127,7 +127,7 @@ fn plan(s: &ObjectSnapshot) -> crate::object_render_scene::ObjectPaintPlan {
 }
 
 fn viewport(s: &ObjectSnapshot, zoom: f64, pan: [f64; 2]) -> ObjectCompositionWitness {
-    prepare_object_navigated_viewport_composition(&plan(s), &pins(s), None, false, zoom, pan)
+    prepare_object_navigated_viewport_composition(&plan(s), &pins(s), None, false, zoom, pan, 0.)
         .unwrap()
 }
 

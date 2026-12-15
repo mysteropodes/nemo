@@ -315,7 +315,7 @@ fn session_navigation_uses_the_sealed_camera_and_reference_once_without_export_o
     let pins = selector(&s, 4);
     let base = prepare_object_viewport_composition(&p, &pins, None).unwrap();
     let manual =
-        prepare_object_navigated_viewport_composition(&p, &pins, Some(&base), true, 2., [10., -5.])
+        prepare_object_navigated_viewport_composition(&p, &pins, Some(&base), true, 2., [10., -5.], 0.)
             .unwrap();
     // Original camera [2,0,0,2,-160,-90]; centred 2x over world pan [10,-5].
     assert_eq!(
@@ -335,6 +335,7 @@ fn session_navigation_uses_the_sealed_camera_and_reference_once_without_export_o
         true,
         2.,
         [10., -5.],
+        0.,
     )
     .unwrap();
     // Same override survives scrub onto original identity-width camera.
@@ -358,7 +359,8 @@ fn session_navigation_uses_the_sealed_camera_and_reference_once_without_export_o
             Some(&manual),
             true,
             zoom,
-            pan
+            pan,
+            0.
         )
         .is_err());
     }
@@ -370,7 +372,8 @@ fn session_navigation_uses_the_sealed_camera_and_reference_once_without_export_o
         Some(&manual),
         true,
         2.,
-        [10., -5.]
+        [10., -5.],
+        0.
     )
     .is_err());
     assert_eq!(
@@ -391,7 +394,7 @@ fn scheduled_navigation_requires_exact_sealed_view_quality_and_preserves_artwork
     let p = plan(&s, 4);
     let expected = selector(&s, 4);
     let manual =
-        prepare_object_navigated_viewport_composition(&p, &expected, None, true, 2., [10., -5.])
+        prepare_object_navigated_viewport_composition(&p, &expected, None, true, 2., [10., -5.], 0.)
             .unwrap();
     let artwork = prepare_object_composition(&p, &expected).unwrap();
     let manual_quality = object_viewport_quality(true, 2., [10., -5.]);

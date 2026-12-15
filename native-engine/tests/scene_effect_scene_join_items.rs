@@ -222,7 +222,7 @@ fn at_frame(doc: &Value, frame: u32) -> (bool, Vec<u8>) {
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let plan = plan_at(&snapshot, frame);
     let mut gpu = gpu();
-    let viewport = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, frame), None, false, 1., [0., 0.]).unwrap();
+    let viewport = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, frame), None, false, 1., [0., 0.], 0.).unwrap();
     let export = prepare_object_composition(&plan, &pins_at(&snapshot, frame)).unwrap();
     let (layered, image) = bytes_of(&mut gpu, &viewport);
     let (export_layered, exported) = bytes_of(&mut gpu, &export);
@@ -427,7 +427,7 @@ fn effect_radii_follow_the_navigation_zoom_and_an_export_stays_at_document_pixel
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let plan = plan_at(&snapshot, 0);
     let mut gpu = gpu();
-    let zoomed = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, 0), None, false, 2., [0., 0.]).unwrap();
+    let zoomed = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, 0), None, false, 2., [0., 0.], 0.).unwrap();
     let (_, image) = bytes_of(&mut gpu, &zoomed);
     for (x, d) in [(39usize, -0.5f64), (40, 0.5), (44, 4.5), (36, -3.5), (50, 10.5)] {
         let red = (255. * (1. - phi(d / 6.))).round() as u8;

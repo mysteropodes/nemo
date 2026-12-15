@@ -363,6 +363,7 @@ pub(super) mod pixel_consumer {
                 false,
                 zoom,
                 [0., 0.],
+                0.,
             )
             .unwrap()
         } else if viewport {

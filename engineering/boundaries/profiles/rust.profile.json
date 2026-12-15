@@ -2135,6 +2135,7 @@
         "object_frame_camera.rs",
         "object_frame_projection.rs",
         "object_frame_camera_scene.rs",
+        "object_viewport_rotation.rs",
         "object_boolean_frame_motion.rs",
         "object_guide_public.rs",
         "object_project_length.rs",
