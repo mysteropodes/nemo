@@ -4,7 +4,8 @@
 //! a pending delete: `markDeleteAsRevision` writes only `'delete'`) and `preRevisionOpacity` (the opacity Reject restores;
 //! the ghost's own opacity already holds the dimmed value). serP drops falsy strings and a false flag, so a present string
 //! is non-empty and a present flag is `true`; `preRevisionOpacity` is written whenever it is defined, zero included.
-//! Only storage and admission live here: no reader filters, stamps or forks on these tags yet.
+//! Storage and admission live here; the export walkers leave the ghosts out (`object_export_review_ghost.rs`). Nothing
+//! filters the viewport, stamps or forks on these tags yet.
 use crate::object_document::{object_deserialize, Presence};
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
@@ -82,4 +83,16 @@ impl ReviewTags {
         };
         (!out.is_empty()).then_some(out)
     }
+}
+
+/// The first tag of a stored review member that the codec refuses on its own (a wrong type or a value `serP` never
+/// writes), so an import refusal names that tag rather than the first one present.
+pub(crate) fn first_invalid_tag(review: &serde_json::Map<String, serde_json::Value>) -> Option<&str> {
+    review
+        .iter()
+        .find(|(key, value)| {
+            let one: serde_json::Map<_, _> = [((*key).clone(), (*value).clone())].into_iter().collect();
+            serde_json::from_value::<ReviewTags>(one.into()).map_or(true, |tags| !tags.valid())
+        })
+        .map(|(key, _)| key.as_str())
 }

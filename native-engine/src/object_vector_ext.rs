@@ -17,7 +17,7 @@ mod stroke_along;
 pub(crate) use stroke_along::{along_rgba, StrokeAlong};
 #[path = "object_review_record.rs"]
 mod review;
-pub(crate) use review::ReviewTags;
+pub(crate) use review::{first_invalid_tag, ReviewTags};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

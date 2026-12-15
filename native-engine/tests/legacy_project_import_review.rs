@@ -52,3 +52,20 @@ fn a_review_tag_the_native_record_cannot_hold_refuses_at_its_own_path() {
     let error = super::convert_admitted(project.to_string().as_bytes()).err().expect("refused");
     assert_eq!(error.path(), "layers[0].frames[0].strokes[0].revisionAction", "{}", error.message());
 }
+
+#[test]
+fn the_refusal_names_the_invalid_tag_on_its_own_stroke_not_the_first_tag_present() {
+    // An earlier stroke with valid owner tags, then one whose owner tag is fine but whose action is not.
+    let mut owned = base_stroke();
+    owned["strokeId"] = json!("st_1");
+    owned["ownerId"] = json!("u_ana");
+    let mut bad = base_stroke();
+    bad["strokeId"] = json!("st_2");
+    bad["ownerId"] = json!("u_bo");
+    bad["isRevisionGhost"] = json!(true);
+    bad["revisionAction"] = json!("move");
+    let project = json!({"version": 13, "totalFrames": 4,
+        "layers": [{"name": "L", "frames": [{"strokes": [owned, bad], "isKeyframe": true}]}]});
+    let error = super::convert_admitted(project.to_string().as_bytes()).err().expect("refused");
+    assert_eq!(error.path(), "layers[0].frames[0].strokes[1].revisionAction", "{}", error.message());
+}

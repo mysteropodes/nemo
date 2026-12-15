@@ -2,6 +2,7 @@
 use crate::compositor::object_compositor::prepare_command;
 use crate::compositor::{Compositor, CompositorError};
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
+use crate::object_render_scene::viewport_checker::review_ghost::is_review_ghost;
 use crate::object_render_scene::viewport_checker::shadow::is_shadow_guide;
 use crate::object_render_scene::{
     folder_ranks, ordered_entries, ordered_entries_ranked, ObjectCompositionWitness, PaintEntry,
@@ -97,6 +98,7 @@ impl Compositor {
         let outline = prepared.viewport_outline();
         // #2373: the viewport-only hidden Shadow guides (an export witness hides none).
         let hide_shadow = prepared.viewport_hides_shadow_guides();
+        let skip_ghosts = prepared.skips_review_ghosts();
         // A folder's children paint at the folder's own place in the stack (see `folder_ranks`).
         let ranks = folder_ranks(prepared.plan().packet());
         let entries: Vec<PaintEntry<'_>> = match &ranks {
@@ -107,6 +109,10 @@ impl Compositor {
         };
         for entry in entries {
             if hide_shadow && is_shadow_guide(&entry) {
+                continue;
+            }
+            // #2371: an export leaves the review ghosts out; the viewport draws them.
+            if skip_ghosts && is_review_ghost(&entry) {
                 continue;
             }
             emit_entry(prepared, entry, scene, outline)?;

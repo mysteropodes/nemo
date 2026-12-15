@@ -28,7 +28,7 @@
 //! island styled with a stroke or gradient writes the dict `applyCombinesToStrokes` makes, text on a transparent layer
 //! writes at its glyph opacity, and a record the baseline could not store (another family) is skipped.
 use crate::object_render_scene::object_scene_producer_text::fill_rgba;
-use crate::object_render_scene::{ordered_entries, ObjectPaintPlan, PaintEntry};
+use crate::object_render_scene::{viewport_checker::review_ghost::exported_entries, ObjectPaintPlan, PaintEntry};
 use kurbo::BezPath;
 use serde_json::{json, Number, Value};
 
@@ -243,7 +243,7 @@ fn shown_by_layer(
         .stored_camera_matrix()
         .map_err(|_| LottieExportError::CameraUnavailable { frame })?;
     let mut out: Vec<Vec<Shown>> = (0..layers).map(|_| Vec::new()).collect();
-    for entry in ordered_entries(plan) {
+    for entry in exported_entries(plan) {
         let command = match entry {
             PaintEntry::Contour(command) => command,
             // `lottieBuild` drops rasters (and with them bitmap-brush companions).

@@ -160,9 +160,19 @@ fn stroke_members(
                 first = Some(index);
             }
         }
-        let Some(index) = first.filter(|_| probe(&trial)) else {
+        let Some(mut index) = first.filter(|_| probe(&trial)) else {
             continue;
         };
+        // #2371: review tags keep their baseline names inside the member, so the refusal names the first stroke whose
+        // member holds a tag the codec refuses, and that tag itself (not merely the first tag present).
+        let invalid = (member == "review")
+            .then(|| objects.iter().enumerate().find_map(|(at, record)| {
+                record["vectorExt"]["review"].as_object().and_then(crate::object_document::first_invalid_tag).map(|tag| (at, tag))
+            }))
+            .flatten();
+        if let Some((at, _)) = invalid {
+            index = at;
+        }
         let target = &objects[index]["target"];
         let key = (
             target["layerUid"].as_str().unwrap_or("").to_owned(),
@@ -171,12 +181,12 @@ fn stroke_members(
         );
         let base = paths.get(&key).cloned().unwrap_or_else(|| "$".to_owned());
         let ext = objects[index].get("vectorExt");
-        // #2371: review tags keep their baseline names inside the member, so the refusal names the tag itself.
-        let tagged = (member == "review")
-            .then(|| legacy.iter().find(|name| ext.and_then(|e| e[member].get(**name)).is_some()))
-            .flatten();
-        let named = tagged.or_else(|| legacy.iter().find(|name| ext.is_some_and(|e| e.get(member).is_some()) || *name == &"effects"))
-            .unwrap_or(&legacy[0]);
+        let named = invalid.map(|(_, tag)| tag).unwrap_or_else(|| {
+            *legacy
+                .iter()
+                .find(|name| ext.is_some_and(|e| e.get(member).is_some()) || *name == &"effects")
+                .unwrap_or(&legacy[0])
+        });
         return Some(LegacyImportError::unsupported(
             format!("{base}.{named}"),
             "the native engine refused this converted stroke content",

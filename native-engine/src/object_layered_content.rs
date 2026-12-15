@@ -13,6 +13,7 @@ use crate::compositor::object_compositor::raster::emit_entry;
 use crate::compositor::scene_effect_gpu_blend::{GpuLayerPaint, GpuLayerStack};
 use crate::compositor::scene_effect_gpu_fx::{items_bbox_px, FxItemBounds};
 use crate::compositor::{Compositor, CompositorError};
+use crate::object_render_scene::viewport_checker::review_ghost::is_review_ghost;
 use crate::object_render_scene::viewport_checker::shadow::is_shadow_guide;
 use crate::object_render_scene::{
     layered_entries, ObjectCompositionWitness, ObjectPaintPlan, PaintEntry,
@@ -88,12 +89,15 @@ impl<'w> LayerContext<'w> {
     /// The entries of one source layer the layered frame draws (hidden shadow guides left out), in authored order.
     pub(in crate::compositor) fn layer_entries(&self, layer: usize) -> Vec<PaintEntry<'w>> {
         let hide_shadow = self.witness.viewport_hides_shadow_guides();
+        // #2371: and an export leaves the review ghosts out, as the flat frame does.
+        let skip_ghosts = self.witness.skips_review_ghosts();
         self.entries
             .get(&layer)
             .into_iter()
             .flatten()
             .copied()
             .filter(|entry| !(hide_shadow && is_shadow_guide(entry)))
+            .filter(|entry| !(skip_ghosts && is_review_ghost(entry)))
             .collect()
     }
 
