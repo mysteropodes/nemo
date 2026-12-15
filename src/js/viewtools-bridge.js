@@ -76,18 +76,33 @@
   // did with the SAME pointerdown/pointermove events.
   function shouldRotate() { return engineOn() && !nativeOwned() && (state.tool === 'rotate' || (state.altDown && ['zoom', 'draw', 'fillbrush', 'fill', 'eraser', 'select'].indexOf(state.tool) < 0 && !state.spaceDown)); }
 
-  // Native object projects: the native viewport navigation token carries only
-  // {zoom, pan} (native-object-open-exposure.js), so there is no native view
-  // rotation to drive. The Rotate tool (and the Alt-drag shortcut where Alt has
-  // no other native meaning) therefore says so explicitly instead of doing
-  // nothing, and never writes the document or the legacy view. Baseline
-  // 1065e9d8 rotated the Rust viewport here (shouldRotate above).
-  var NATIVE_ROTATE_NOTICE = 'Canvas rotation is unavailable in native projects';
+  // Native object projects (#2371): the Rotate tool (and the Alt-drag shortcut
+  // where Alt has no other native meaning) drives the native session's view
+  // rotation, the baseline state.canvasRotation gesture above: the angle swept
+  // around the artboard centre on screen is added to the rotation the gesture
+  // started from, Shift snaps to 15 degrees. It is a view-only navigation token
+  // (native-object-open-exposure.js): no document revision, no undo entry, no
+  // legacy view write, never in an export.
   var NATIVE_ALT_ROTATE_TOOLS = ['eyedropper'];
-  var nativeRotateGesture = false;
-  function nativeOwned() {
+  var nativeRotate = null;
+  function nativeSession() {
     var project = window.NemoNativeObjectProject;
-    var session = project && typeof project.desktop === 'function' && project.desktop(window);
+    return project && typeof project.desktop === 'function' && project.desktop(window);
+  }
+  function nativeRotateBegin(e) {
+    var session = nativeSession();
+    if (!session || typeof session.isActive !== 'function' || !session.isActive() || typeof session.beginViewportNavigation !== 'function') return null;
+    try { return session.beginViewportNavigation('rotate', { x: e.clientX, y: e.clientY }) || null; }
+    catch (error) { if (typeof showToast === 'function') showToast(error.message); return null; }
+  }
+  function nativeRotateDrag(e) {
+    var session = nativeSession(), token = nativeRotate && nativeRotate.token;
+    if (!token || !session || typeof session.updateViewportNavigation !== 'function') return;
+    Promise.resolve().then(function () { return session.updateViewportNavigation(token, { x: e.clientX, y: e.clientY }, e.shiftKey === true); })
+      .catch(function (error) { if (typeof showToast === 'function') showToast(error.message); });
+  }
+  function nativeOwned() {
+    var session = nativeSession();
     return !!(session && typeof session.blocksLegacy === 'function' && session.blocksLegacy());
   }
   function nativeWantsRotate() {
@@ -223,8 +238,7 @@
     if (!state.playing && nativeWantsRotate() && nativeOwned()) {
       e.stopImmediatePropagation();
       e.preventDefault();
-      nativeRotateGesture = true;
-      if (typeof showToast === 'function') showToast(NATIVE_ROTATE_NOTICE);
+      nativeRotate = { token: nativeRotateBegin(e) };
       return;
     }
     if (!state.playing && !state.spaceDown && state.tool === 'eyedropper' && nativeOwned()) {
@@ -276,7 +290,7 @@
       else if(nativeMoved)nativeViewportNavigation('drag',e,nativeNavigation.token,Math.pow(2,delta/120));
       return;
     }
-    if (nativeRotateGesture) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (nativeRotate) { e.stopImmediatePropagation(); e.preventDefault(); nativeRotateDrag(e); return; }
     if (rotating) {
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -338,7 +352,7 @@
       if(e.type!=='pointercancel'&&nativeNavigation.token&&nativeNavigation.token.kind==='zoom'&&!nativeMoved)nativeViewportNavigation('drag',e,nativeNavigation.token,e.altKey ? 0.8 : 1.25);
       nativeNavigation=null;nativeStart=null;state.isPanning=false;return;
     }
-    if (nativeRotateGesture) { e.stopImmediatePropagation(); e.preventDefault(); nativeRotateGesture = false; return; }
+    if (nativeRotate) { e.stopImmediatePropagation(); e.preventDefault(); nativeRotate = null; return; }
     if (rotating) {
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -376,7 +390,7 @@
     target.addEventListener('pointermove', onMove, { capture: true });
     target.addEventListener('pointerup', onUp, { capture: true });
     target.addEventListener('pointercancel', onUp, { capture: true });
-    window.addEventListener('blur',function(){nativeRotateGesture=false;nativeNavigation=null;nativeStart=null;state.isPanning=false;});
+    window.addEventListener('blur',function(){nativeRotate=null;nativeNavigation=null;nativeStart=null;state.isPanning=false;});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

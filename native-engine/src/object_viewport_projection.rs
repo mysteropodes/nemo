@@ -81,33 +81,51 @@ pub enum ObjectPreviewView {
 }
 
 /// Desired viewport only; never serialized into a document or used for export.
+/// `rotation` is the baseline canvas rotation (radians, `state.canvasRotation`): a view-only spin of the
+/// artboard about its own centre, applied before the screen-space pan. It is optional on the wire and
+/// omitted when zero, so an unrotated request and receipt keep their exact previous shape.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ObjectPreviewNavigation {
     zoom: f64,
     pan: [f64; 2],
+    #[serde(default, skip_serializing_if = "unrotated")]
+    rotation: f64,
+}
+fn unrotated(rotation: &f64) -> bool {
+    *rotation == 0.
 }
 impl Default for ObjectPreviewNavigation {
     fn default() -> Self {
         Self {
             zoom: 1.,
             pan: [0., 0.],
+            rotation: 0.,
         }
     }
 }
 impl ObjectPreviewNavigation {
     pub fn new(zoom: f64, pan: [f64; 2]) -> Result<Self, String> {
+        Self::rotated(zoom, pan, 0.)
+    }
+    pub fn rotated(zoom: f64, pan: [f64; 2], rotation: f64) -> Result<Self, String> {
         let value = Self {
             zoom,
             pan: pan.map(|n| if n == 0. { 0. } else { n }),
+            rotation: if rotation == 0. { 0. } else { rotation },
         };
         value.validate()?;
         Ok(value)
     }
     pub fn validate(self) -> Result<(), String> {
-        if !self.zoom.is_finite() || self.zoom <= 0. || self.pan.iter().any(|n| !n.is_finite()) {
+        if !self.zoom.is_finite()
+            || self.zoom <= 0.
+            || self.pan.iter().any(|n| !n.is_finite())
+            || !self.rotation.is_finite()
+        {
             return Err(
-                "native preview navigation requires finite positive zoom and finite pan".into(),
+                "native preview navigation requires finite positive zoom, finite pan and finite rotation"
+                    .into(),
             );
         }
         Ok(())
@@ -118,14 +136,45 @@ impl ObjectPreviewNavigation {
     pub fn pan(self) -> [f64; 2] {
         self.pan
     }
+    pub fn rotation(self) -> f64 {
+        if self.rotation == 0. {
+            0.
+        } else {
+            self.rotation
+        }
+    }
     /// The producer owns the one canonical cache identity. This downward port is
     /// available exactly when viewport composition's source provider is built.
     #[cfg(all(feature = "application", feature = "project_media_codec"))]
     pub fn quality(self, mode: ObjectPreviewView) -> String {
-        crate::object_render_scene::object_viewport_quality(
+        crate::object_render_scene::object_rotated_viewport_quality(
             mode == ObjectPreviewView::StoredCamera,
             self.zoom,
             self.pan,
+            self.rotation(),
+        )
+    }
+    /// The live viewport witness of exactly this navigation (zoom, pan and canvas rotation), through the
+    /// one viewport producer; the stored camera, the document and every export are untouched.
+    #[cfg(all(feature = "application", feature = "project_media_codec"))]
+    pub fn compose(
+        self,
+        plan: &crate::object_render_scene::ObjectPaintPlan,
+        expected: &crate::object_frame_packet::ObjectFrameSelector<'_>,
+        previous: Option<&crate::object_render_scene::ObjectCompositionWitness>,
+        mode: ObjectPreviewView,
+    ) -> Result<
+        crate::object_render_scene::ObjectCompositionWitness,
+        crate::object_render_scene::ObjectSceneError,
+    > {
+        crate::object_render_scene::prepare_object_rotated_viewport_composition(
+            plan,
+            expected,
+            previous,
+            mode == ObjectPreviewView::StoredCamera,
+            self.zoom,
+            self.pan,
+            self.rotation(),
         )
     }
 }

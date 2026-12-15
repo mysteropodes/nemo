@@ -126,7 +126,7 @@
       if(code==='owner-unavailable')return code;
       if(typeof code!=='string')return 'unknown';
       var navigation=code.split(':');
-      return navigation.length===2&&['pan','zoom','other'].includes(navigation[0])&&
+      return navigation.length===2&&['pan','zoom','rotate','other'].includes(navigation[0])&&
         ['view-refused','admitted'].includes(navigation[1])?code:'unknown';
     }
     if(event==='navigation-update')return ['view-updated','rejected'].includes(code)?code:'unknown';
