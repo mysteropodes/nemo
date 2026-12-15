@@ -1,5 +1,6 @@
-/* Native script rows (#2354, third and fourth increments): Layer.expression/setExpression, Layer.markers, addPivot, Layer.select,
- * selection.setLayers and selection.clear, camera.keys, plus the typed reasons of the rows that keep no native route.
+/* Native script rows (#2354, third to fifth increments): Layer.expression/setExpression, Layer.markers/addMarker, Layer.enableTimeRemap/
+ * disableTimeRemap, addPivot, Layer.select, selection.setLayers and selection.clear, camera.keys, plus the typed reasons of the rows
+ * that keep no native route.
  * Owner: Ilya/Claude clean-slate session. Fixture: tests/script-native-rows.test.cjs.
  * Reads come from the run's pinned read cache (script-native-reads.js) with this script's own queued writes applied locally, as the
  * baseline script read its own edits back (nemo-script.js @origin/main). Every write is queued and drained in order through the same
@@ -9,6 +10,8 @@
  *   setExpression(p,c,e)   object.property.edit setExpression then setExpressionEnabled (the editor's code box and checkbox; a new
  *                          native expression starts disabled, the baseline stored enabled !== false), or removeExpression for ''/null
  *   markers()              query.document.object.layer.timing view 'range' (the layer's stored markers, as the range bar snaps to them)
+ *   addMarker(f, name)     object.layer.marker.add (the baseline addLayerMarker; read back by markers() before the drain)
+ *   enable/disableTimeRemap object.component.instance.set timeRemap (the instance playback write; component layers only)
  *   addPivot(name)         object.layer.kind.create kind null (the + menu's Null layer): it adopts the selected layers at the playhead
  *   select(), setLayers()  NemoNativeObjectProject.selectLayerUI, the layer row click. The baseline setLayers stored the list, then
  *                          called setActiveLayer(first), which reset _layerSel to that one layer: only the first layer ends selected
@@ -39,13 +42,11 @@
     { rows: ['Layer.select', 'selection.setLayers'], note: 'editor layer selection (the layer row click); no document write', entry: 'select' },
     { rows: ['selection.clear'], note: 'editor selection: the active layer row click empties the canvas stroke pick; no document write', entry: 'clear' },
     { rows: ['camera.keys'], read: Q + '.project.camera.read', write: null, port: 'camera' },
+    { rows: ['Layer.addMarker'], read: null, write: O + 'layer.marker.add', entry: 'layerMarker' },
+    { rows: ['Layer.enableTimeRemap', 'Layer.disableTimeRemap'], read: null, write: O + 'component.instance.set', entry: 'timeRemap' },
   ].map(function (r) { return Object.freeze(r); }));
   // The rows without a native route, by reason.
   var UNAVAILABLE = Object.freeze({
-    // Layer markers are read from the range but no native operation authors one.
-    'no-native-layer-marker-write': ['Layer.addMarker'],
-    // Native Time Remap is the video placement's (project.placement.edit); the baseline script remapped component layers only.
-    'no-native-component-time-remap': ['Layer.enableTimeRemap', 'Layer.disableTimeRemap'],
     'no-native-layer-merge': ['Layer.mergeWith'], 'no-native-motion-blur': ['Layer.motionBlur'],
     // The selected paths are presented contours: no source point count (path effects add points) and no ribbon width profile.
     'no-native-stroke-selection': ['selection.strokes'],
@@ -58,7 +59,8 @@
     timeout: ['exprErrorTimeout', 'This expression ran for too long and was switched off — check its loops.'] };
 
   function install(Layer, ctx) {
-    var S = ctx.S, fail = ctx.fail, ports = ctx.ports, exprs = Object.create(null), picked = null, active = null;
+    var S = ctx.S, fail = ctx.fail, ports = ctx.ports, exprs = Object.create(null), marks = Object.create(null), picked = null, active = null;
+    function utf8(t) { return typeof TextEncoder === 'function' ? new TextEncoder().encode(t).length : unescape(encodeURIComponent(t)).length; }
     function word(key, fallback) {
       var t = null;
       try { t = typeof ports.translate === 'function' ? ports.translate(key) : null; } catch (_) { t = null; }
@@ -110,9 +112,40 @@
     // read may have cut short is refused (read-markers-truncated) rather than returned shortened.
     Layer.prototype.markers = function () {
       var row = S + 'Layer.markers'; ctx.need(row);
-      var real = ctx.layerFor(row, this.layerUid, 'range').layerUid;
-      return ctx.pull(row, { kind: 'layerMarkers', uid: real, frame: playhead() }).map(function (m) { return { frame: m.frame, name: m.name || '', color: null }; });
+      var uid = ctx.find(this.layerUid).layer.layerUid, real = ctx.layerFor(row, uid, 'range').layerUid;
+      var list = ctx.pull(row, { kind: 'layerMarkers', uid: real, frame: playhead() }).map(function (m) { return { frame: m.frame, name: m.name || '', color: null }; });
+      // This run's own markers, as the baseline read its addMarker back: one per frame, a stored one at that frame kept.
+      (marks[uid] || []).forEach(function (m) {
+        if (!list.some(function (x) { return x.frame === m.frame; })) list.push({ frame: m.frame, name: Array.from(m.name).slice(0, 32).join(''), color: null });
+      });
+      return list.sort(function (a, b) { return a.frame - b.frame; });
     };
+    // The baseline addLayerMarker (markers.js): the frame (the playhead when absent, `frame | 0`) clamped into the composition, the name
+    // as given or '', and nothing added where the layer already has a marker. One layer.marker.add; the owner keeps one marker per frame
+    // (an existing one makes the step an unchanged no-op) and colours the marker with the layer's label, as the baseline did.
+    Layer.prototype.addMarker = function (frame, name) {
+      var row = S + 'Layer.addMarker'; ctx.entry(row, 'layerMarker');
+      var uid = ctx.find(this.layerUid).layer.layerUid, last = Math.max(0, ctx.start.totalFrames - 1);
+      var f = Math.max(0, Math.min(last, frame === null || frame === undefined ? playhead() : frame | 0)), text = String(name || '');
+      if (utf8(text) > 1024) throw fail('a layer marker name holds at most 1024 bytes in a native document');
+      ctx.queue.push({ kind: 'layerMarker', uid: uid, frame: f, name: text });
+      var mine = marks[uid] || (marks[uid] = []);
+      if (!mine.some(function (m) { return m.frame === f; })) mine.push({ frame: f, name: text });
+      return this;
+    };
+    // Time Remap on a component layer, as the baseline enableTimeRemap: two linear keys from the instance's first frame at the layer's
+    // in point to its last at the out point (resolved at the playhead), nothing when already remapped. Other layers are refused, as the
+    // baseline script refused them; disableTimeRemap removes the track and, as the baseline, does nothing on a layer that is not one.
+    function remap(layer, row, on) {
+      ctx.entry(row, 'timeRemap');
+      var l = ctx.find(layer.layerUid).layer;
+      if (l.pending) throw ctx.unavailable(row, 'pending-layer');
+      if (l.kind !== 'component') { if (on) throw fail('Time Remap applies to component layers only'); return layer; }
+      ctx.queue.push(on ? { kind: 'timeRemap', uid: l.layerUid, on: true, frame: playhead() } : { kind: 'timeRemap', uid: l.layerUid, on: false });
+      return layer;
+    }
+    Layer.prototype.enableTimeRemap = function () { return remap(this, S + 'Layer.enableTimeRemap', true); };
+    Layer.prototype.disableTimeRemap = function () { return remap(this, S + 'Layer.disableTimeRemap', false); };
 
     function pick(uid) {
       ctx.queue.push({ kind: 'select', uid: uid });

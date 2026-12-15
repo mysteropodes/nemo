@@ -56,8 +56,8 @@ pub(super) fn envelope(operation: &str, payload: Value) -> NativeApplicationRequ
 }
 
 #[test]
-fn the_table_declares_exactly_the_twenty_nine_operations_and_nothing_else() {
-    assert_eq!(table().len(), 29, "an unparsable table admits nothing");
+fn the_table_declares_exactly_the_thirty_operations_and_nothing_else() {
+    assert_eq!(table().len(), 30, "an unparsable table admits nothing");
     for &suffix in OPERATIONS.iter().chain(&LABS).chain(&TWEEN).chain(&PRESET) {
         assert!(admitted(&format!("{P}{suffix}")), "{suffix}");
     }

@@ -105,6 +105,7 @@ fn refusal_of(error: SetupError) -> SetupRefusal {
         SetupError::StateEditInvalid(why) => (InvalidRequest, *why),
         SetupError::StateTargetMissing(why) => (NotFound, *why),
         SetupError::PlaybackInvalid => (InvalidRequest, "A component playback setting is not valid."),
+        SetupError::RemapUnavailable(why) => (Unavailable, *why),
         SetupError::V1Document => (Unavailable, "A v1 document cannot hold components."),
         SetupError::NestedContext(_) => (Unavailable, "Close the component first."),
         SetupError::HoldersUnavailable { .. } => (
@@ -261,6 +262,7 @@ fn instance_edit(payload: &InstanceSetPayload) -> Option<InstanceEdit> {
         placed_at,
         speed: number_of(&payload.speed).ok()?,
         at_frame: u32_of(&payload.at_frame).ok()?,
+        time_remap: payload.time_remap.value().copied(),
     })
 }
 

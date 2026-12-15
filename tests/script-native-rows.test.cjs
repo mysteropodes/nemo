@@ -1,5 +1,6 @@
 'use strict';
-// #2354: the script/plugin rows of script-native-rows.js on a native document - Layer.expression/setExpression, Layer.markers, addPivot,
+// #2354: the script/plugin rows of script-native-rows.js on a native document - Layer.expression/setExpression, Layer.markers/addMarker,
+// Layer.enableTimeRemap/disableTimeRemap (the real component adapter, native-object-component.js), addPivot,
 // Layer.select, selection.setLayers, selection.clear and camera.keys - and the rows that keep no native route. The real facade (script-native-api/-rows/-drain/-writes/
 // -reads/-run) drives the real layer-row writes (native-layer-row-writes.js) with the real rig command and kind contract, and validates
 // expression edits with the real transport adapter (native-application.js), against a fake owner that applies each accepted edit to
@@ -17,6 +18,7 @@ const RowWrites = require('../src/js/adapters/native-layer-row-writes.js');
 const Rig = require('../src/js/adapters/native-object-rig-contract.js');
 const App = require('../src/js/adapters/native-application.js');
 const Cam = require('../src/js/adapters/native-camera-contract.js');
+const Component = require('../src/js/adapters/native-object-component.js');
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const typed = (fn, row, reason) => assert.throws(fn, (e) => e.code === 'unavailable' && e.row === 'sdk:nemo-script.' + row && e.reason === reason);
@@ -30,11 +32,11 @@ function owner(options = {}) {
     expr: { 'a\nposition': { enabled: true, code: 'wiggle(2, 10)' }, 'a\nrotation': { enabled: false, code: 'time *' } },
     diag: { 'a\nrotation': SYNTAX },
     markers: { a: [{ frame: 3, name: 'hit' }, { frame: 7 }] },
-    camera: options.camera || [],
+    camera: options.camera || [], remap: {},
   };
   let depth = 3, frame = 2, made = 0;
   let pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 4, documentSnapshotId: 's4', fps: 24, canvasW: 320, canvasH: 180, totalFrames: 12,
-    layers: [{ layerUid: 'a', name: 'A', visible: true }, { layerUid: 'b', name: 'B', visible: true }, { layerUid: 'c', name: 'Layer 1', visible: true }] };
+    layers: [{ layerUid: 'a', name: 'A', visible: true }, { layerUid: 'b', name: 'B', visible: true }, { layerUid: 'c', name: 'Layer 1', visible: true, kind: 'component', componentId: 'cmp' }] };
   function publish(mutate) {
     const layers = pin.layers.map((l) => Object.assign({}, l));
     mutate(layers);
@@ -60,7 +62,23 @@ function owner(options = {}) {
       async dispatch(request) {
         sent.push(request);
         if (options.refuse && options.refuse(request)) return answer(request, false, { error: { code: 'unavailable' } });
-        const p = request.payload;
+        const p = request.payload, unchanged = { result: { applied: false, historyEntriesAdded: 0 } };
+        // #2354: the engine's layer.marker.add (object_layer_marker_add.rs) and instance.set timeRemap (object_component_instance_remap.rs).
+        if (p.command === 'object.layer.marker.add') {
+          const list = hidden.markers[p.layerUid] || [], f = Math.min(p.frame, pin.totalFrames - 1);
+          if (list.some((m) => m.frame === f)) return answer(request, true, unchanged);
+          hidden.markers[p.layerUid] = list.concat([p.name ? { frame: f, name: p.name } : { frame: f }]).sort((a, b) => a.frame - b.frame);
+          publish(() => {});
+          return answer(request, true, { result: { applied: true, historyEntriesAdded: 1 } });
+        }
+        if (p.command === 'object.component.instance.set') {
+          if (rowOf(pin.layers, p.layerUid).kind !== 'component') return answer(request, false, { error: { code: 'not_found' } });
+          const was = !!hidden.remap[p.layerUid];
+          if (was === p.timeRemap) return answer(request, true, unchanged);
+          if (p.timeRemap) hidden.remap[p.layerUid] = { atFrame: p.atFrame }; else delete hidden.remap[p.layerUid];
+          publish(() => {});
+          return answer(request, true, { result: { applied: true, historyEntriesAdded: 1 } });
+        }
         if (p.command !== 'object.layer.kind.create') return answer(request, false, { error: { code: 'invalid_request' } });
         const uid = 'null-' + (++made);
         publish((layers) => { layers.push({ layerUid: uid, name: p.name, visible: true, kind: p.kind }); (p.children || []).forEach((u) => { rowOf(layers, u).parentLayerUid = uid; }); });
@@ -109,6 +127,7 @@ function owner(options = {}) {
     },
   };
   const root = { NemoScriptNativeWrites: Writes, NemoNativeLayerRowWrites: RowWrites, NemoNativeObjectRigContract: Rig, NemoNativeApplicationAdapter: App,
+    NemoNativeObjectComponent: options.noComponent ? undefined : Component,
     NemoScriptNativeGroups: { shared: { record: (before, g) => groups.push(g.steps) } },
     NemoNativeCameraContract: Cam, selectedPaths: [], _layerActiveExplicit: true, updateUI() { this.repainted = (this.repainted || 0) + 1; },
     state: { get currentFrame() { return frame; }, activeLayerIdx: 0 }, goToFrame: (f) => { frame = f; }, _layerSel: [0], showToast() {},
@@ -211,7 +230,6 @@ test('markers reads the layer\'s stored markers from the range read, which does 
   const { value } = await script(o, '[nemo.layer("A").markers(), nemo.layer("B").markers(), nemo.markers.list === undefined]');
   assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: null }, { frame: 7, name: '', color: null }], [], false]);
   typed(() => Api.createRun(o.ports).nemo.layer('A').markers(), 'Layer.markers', 'not-prefetched');
-  typed(() => Api.createRun(o.ports).nemo.layer('A').addMarker(4, 'x'), 'Layer.addMarker', 'no-native-layer-marker-write');
 });
 
 test('markers refuses a list the range read may have cut at its 1024-byte budget, rather than returning it shortened', async () => {
@@ -312,15 +330,74 @@ test('a step whose layer is gone by the drain stops it; nothing after it is sent
 
 test('the rows with no native route keep their typed refusal with their own reason', () => {
   const n = Api.createRun(owner().ports).nemo, a = n.layer('A');
-  typed(() => a.enableTimeRemap(), 'Layer.enableTimeRemap', 'no-native-component-time-remap');
-  typed(() => a.disableTimeRemap(), 'Layer.disableTimeRemap', 'no-native-component-time-remap');
   typed(() => a.mergeWith([n.layer('B')]), 'Layer.mergeWith', 'no-native-layer-merge');
   typed(() => { a.motionBlur = true; }, 'Layer.motionBlur', 'no-native-motion-blur');
   typed(() => a.strokeProfile('taper-both'), 'Layer.strokeProfile', 'no-native-stroke-profile');
   typed(() => a.strokes(), 'Layer.strokes', 'no-native-stroke-read');
   const unbound = Api.ROUTES.filter((r) => !r.bound).map((r) => r.row.replace('sdk:nemo-script.', '')).sort();
-  assert.deepEqual(unbound, ['Layer.addMarker', 'Layer.disableTimeRemap', 'Layer.enableTimeRemap', 'Layer.mergeWith', 'Layer.motionBlur', 'Layer.strokeProfile',
-    'Layer.strokes', 'selection.strokes']);
+  assert.deepEqual(unbound, ['Layer.mergeWith', 'Layer.motionBlur', 'Layer.strokeProfile', 'Layer.strokes', 'selection.strokes']);
+});
+
+test('addMarker is the baseline addLayerMarker: one layer.marker.add each, read back by markers(), a taken frame left alone', async () => {
+  const o = owner();
+  const { value, committed } = await script(o, [
+    'var a = nemo.layer("A"); a.addMarker(5, "kick"); a.addMarker(); a.addMarker(99, "end"); a.addMarker(-4); a.addMarker(3, "dup");',
+    '[a.markers(), nemo.layer("B").addMarker(4.7, 12) === nemo.layer("B")]'].join(' '));
+  // The playhead is frame 2; 99 clamps to the last frame (11) and -4 to 0; frame 3 already holds "hit"; 4.7 | 0 is 4 and 12 is named "12".
+  assert.deepEqual(value, [[{ frame: 0, name: '', color: null }, { frame: 2, name: '', color: null }, { frame: 3, name: 'hit', color: null },
+    { frame: 5, name: 'kick', color: null }, { frame: 7, name: '', color: null }, { frame: 11, name: 'end', color: null }], false]);
+  const sent = o.writes().map((r) => r.payload);
+  assert.deepEqual(sent, [
+    { command: 'object.layer.marker.add', layerUid: 'a', frame: 5, name: 'kick' }, { command: 'object.layer.marker.add', layerUid: 'a', frame: 2 },
+    { command: 'object.layer.marker.add', layerUid: 'a', frame: 11, name: 'end' }, { command: 'object.layer.marker.add', layerUid: 'a', frame: 0 },
+    { command: 'object.layer.marker.add', layerUid: 'a', frame: 3, name: 'dup' }, { command: 'object.layer.marker.add', layerUid: 'b', frame: 4, name: '12' }]);
+  assert.ok(o.writes().every((r) => r.operation === 'command.document.object.layer.marker.add'));
+  assert.deepEqual(committed, { ok: true, applied: 5, pending: 0 }, 'the owner left the taken frame 3 unchanged: skipped, not counted');
+  assert.deepEqual(o.groups, [5], 'five history entries, one undo group');
+  assert.deepEqual(o.hidden.markers.a.map((m) => m.frame), [0, 2, 3, 5, 7, 11]);
+  assert.deepEqual(o.hidden.markers.b, [{ frame: 4, name: '12' }]);
+});
+
+test('addMarker refuses a name the native document cannot hold and is unavailable without its native entry', () => {
+  const a = Api.createRun(owner().ports).nemo.layer('A');
+  refused(() => a.addMarker(1, 'x'.repeat(1025)), /at most 1024 bytes/);
+  a.addMarker(1, '\u00e9'.repeat(512));
+  const lean = Object.assign({}, owner().ports, { ops: {} });
+  typed(() => Api.createRun(lean).nemo.layer('A').addMarker(4, 'x'), 'Layer.addMarker', 'native-entry-absent');
+  assert.ok(!Api.createRun(lean).nemo.help().includes('Layer.addMarker'));
+  assert.ok(Api.createRun(owner().ports).nemo.help().includes('Layer.addMarker'));
+});
+
+test('a marker the owner refuses stops the drain as write-refused; nothing after it is sent', async () => {
+  const o = owner({ refuse: (r) => r.payload.command === 'object.layer.marker.add' });
+  const { committed } = await script(o, 'nemo.layer("A").addMarker(4, "x"); nemo.layer("B").addMarker(5);');
+  assert.deepEqual(committed, { ok: false, applied: 0, pending: 2, error: 'write-refused' });
+  assert.equal(o.writes().length, 1);
+});
+
+test('enable/disableTimeRemap are the instance playback write on a component layer; other layers as the baseline', async () => {
+  const o = owner();
+  const { committed } = await script(o, 'var c = nemo.layer("Layer 1"); c.enableTimeRemap(); c.enableTimeRemap(); nemo.layer("A").disableTimeRemap();');
+  assert.deepEqual(o.writes().map((r) => [r.operation, r.payload]), [
+    ['command.document.object.component.instance.set', { command: 'object.component.instance.set', layerUid: 'c', timeRemap: true, atFrame: 2 }],
+    ['command.document.object.component.instance.set', { command: 'object.component.instance.set', layerUid: 'c', timeRemap: true, atFrame: 2 }]]);
+  assert.deepEqual(committed, { ok: true, applied: 1, pending: 0 }, 'the second enable is the owner\'s unchanged no-op; a plain layer\'s disable sends nothing');
+  assert.deepEqual(o.groups, [1]);
+  assert.deepEqual(o.hidden.remap, { c: { atFrame: 2 } }, 'the owner seeds the keys from the in and out points at the playhead');
+  const off = await script(o, 'nemo.layer("Layer 1").disableTimeRemap(); nemo.layer("Layer 1").disableTimeRemap();');
+  assert.deepEqual(off.committed, { ok: true, applied: 1, pending: 0 });
+  assert.deepEqual(o.hidden.remap, {});
+  assert.deepEqual(o.writes().slice(2).map((r) => r.payload), [{ command: 'object.component.instance.set', layerUid: 'c', timeRemap: false },
+    { command: 'object.component.instance.set', layerUid: 'c', timeRemap: false }]);
+});
+
+test('enableTimeRemap refuses a layer that is not a component, and both are unavailable without the component adapter', () => {
+  const n = Api.createRun(owner().ports).nemo;
+  refused(() => n.layer('A').enableTimeRemap(), /component layers only/);
+  typed(() => n.addPivot('P').enableTimeRemap(), 'Layer.enableTimeRemap', 'pending-layer');
+  const bare = Api.createRun(owner({ noComponent: true }).ports).nemo;
+  typed(() => bare.layer('Layer 1').enableTimeRemap(), 'Layer.enableTimeRemap', 'native-entry-absent');
+  typed(() => bare.layer('Layer 1').disableTimeRemap(), 'Layer.disableTimeRemap', 'native-entry-absent');
 });
 
 test('selection.clear is the active row click: the stroke pick goes, the active layer stays, addPivot then adopts nothing', async () => {

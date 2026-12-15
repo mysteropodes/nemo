@@ -20,6 +20,8 @@
  *   keyLock    NemoNativeLayerParent.setKeyLock (key-lock menu)    command.document.object.layer.policy.edit (flag keyLock)
  *   expression session.editProperty (the expression editor)      command.document.object.property.edit (setExpression ...)
  *   kind       NemoNativeLayerRowWrites.createKind ('null')      command.document.object.layer.kind.create (the + menu's Null)
+ *   layerMarker NemoNativeLayerRowWrites.addMarker               command.document.object.layer.marker.add
+ *   timeRemap  NemoNativeObjectComponent.setInstance (playback)  command.document.object.component.instance.set (timeRemap)
  *   select     NemoNativeObjectProject.selectLayerUI             the layer row click (no document write)
  *   clear      the same row click on the active layer, then the baseline clearSel's last step (no document write)
  * The lifecycle intents submit through the session's resource command queue (dispatch, then reconcile), the route the
@@ -99,6 +101,22 @@
     var kindFrame = 0, RowWrites = root.NemoNativeLayerRowWrites;
     var rows = session && RowWrites && typeof RowWrites.create === 'function' ? RowWrites.create(session, { frame: function () { return kindFrame; } }) : null;
     if (rows) ops.color = function (layerUid, hex) { return guarded(function () { return rows.recolor(layerUid, null, hex); }); };
+    // #2354: the script's layer marker, one layer.marker.add (the owner clamps the frame and keeps one marker per frame).
+    if (rows && typeof rows.addMarker === 'function') {
+      ops.layerMarker = function (layerUid, frame, name) { return guarded(function () { return rows.addMarker(layerUid, frame, name); }); };
+    }
+    // #2354: Time Remap on a component instance, the instance playback write (component.instance.set timeRemap): enabling seeds the
+    // baseline's two linear keys at the layer's in and out points resolved at `frame`; disabling removes the track.
+    var Component = root.NemoNativeObjectComponent;
+    if (session && Component && typeof Component.desktop === 'function') {
+      ops.timeRemap = function (layerUid, on, frame) {
+        return guarded(function () {
+          var adapter = Component.desktop(root);
+          if (!adapter || typeof adapter.setInstance !== 'function') return refused({ code: 'component-unavailable' });
+          return adapter.setInstance(layerUid, on ? { timeRemap: true, atFrame: frame } : { timeRemap: false }).then(outcome);
+        });
+      };
+    }
     var Rig = root.NemoNativeObjectRigContract;
     // spec: { name, children, frame } - a Null (the + menu's kind) that adopts `children` at `frame`, in one layer.kind.create.
     if (rows && typeof rows.createKind === 'function' && Rig && typeof Rig.payload === 'function') {

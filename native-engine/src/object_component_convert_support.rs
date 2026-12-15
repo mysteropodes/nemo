@@ -125,6 +125,8 @@ pub(crate) enum SetupError {
     StateTargetMissing(&'static str),
     /// A component playback setting outside its closed set (a mode label, a non-positive speed, a frame outside the document).
     PlaybackInvalid,
+    /// #2354: a Time Remap enable whose in and out points cannot be resolved exactly; the text names it.
+    RemapUnavailable(&'static str),
     IdUnavailable,
     RevisionOutOfRange,
     TooMany,

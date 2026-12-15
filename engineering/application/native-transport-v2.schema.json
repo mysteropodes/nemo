@@ -5374,6 +5374,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
+        },
+        "timeRemap": {
+          "type": "boolean",
+          "description": "#2354: true enables the instance's Time Remap (two linear keys seeded from the layer's edges at atFrame, which an enable requires); false disables it. Already in that state publishes nothing."
         }
       }
     },
@@ -10948,6 +10952,23 @@
                 },
                 "payload": {
                   "$ref": "#/$defs/ObjectShapeRenamePayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.layer.marker.add"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectLayerMarkerAddPayload"
                 }
               }
             }
@@ -27487,6 +27508,35 @@
               "$ref": "#/$defs/ObjectFrame"
             }
           }
+        }
+      }
+    },
+    "ObjectLayerMarkerAddPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "layerUid",
+        "frame"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.layer.marker.add"
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Clamped by the engine onto the last frame of the timeline, like the baseline addLayerMarker."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1024
         }
       }
     },

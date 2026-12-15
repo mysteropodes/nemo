@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "a9ceac56ad07b09688cf023e5c569e00fbff5b30",
-  "describe": "a9ceac56a"
+  "head": "075bea371316c1c2b831b0e03863f8f3e498a949",
+  "describe": "075bea371"
  },
- "inputsDigest": "82e9487773b675a92f0b2541f614344974b350c103dbdae67a2c75303ace4369",
+ "inputsDigest": "8c116cf8a9cf830fe6d276be8a904e72eb502bb3555af01eea0b4d47c9b6a956",
  "states": [
   "inventoried",
   "characterized",
@@ -25922,7 +25922,7 @@
    "source": "src/js/motion.js:9088",
    "meta": {
     "i18n": "exprExRemapOther",
-    "functionsVisited": 26
+    "functionsVisited": 41
    },
    "fixtures": [
     "static-props",
