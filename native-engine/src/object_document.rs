@@ -153,6 +153,7 @@ mod vector_ext;
 pub(crate) use vector_ext::{
     BrushTexture, FillTrace, ShadowChannel, StoredGradient, StoredGradientStop, VectorExt,
 };
+pub(crate) use vector_ext::{along_rgba, StrokeAlong};
 
 // L08-J (#2114): layer compositing fields; transactions are scene_effect_layer_edit.rs / _history.rs.
 #[path = "scene_effect_layer_record.rs"]

@@ -77,10 +77,14 @@ pub(crate) struct Shown {
     /// `fl` colour, present exactly when the stroke has a fill.
     fill: Option<Value>,
     opacity: f64,
+    /// #2372: the piece groups of a stroke gradient along the path, present exactly when `lottiePathLayer` takes that branch.
+    along: Option<Vec<Value>>,
 }
 
 #[path = "native_vector_export_lottie_shapes.rs"]
 pub(crate) mod shapes;
+#[path = "native_vector_export_lottie_along.rs"]
+pub(crate) mod along;
 use shapes::{blend_code, combine_result, dab_shape, float, identity_ks, number, path_items, rgb, shape_value};
 
 
@@ -92,6 +96,10 @@ fn path_layer(
     bm: u32,
 ) -> Result<Value, LottieExportError> {
     let first = run[0];
+    // `first.strokeGradientAlongPath && first.hasRealStroke`: the static piece layer of the run's first frame.
+    if let Some(groups) = &first.along {
+        return Ok(along::layer(name, groups, start, run.len() as u32, bm));
+    }
     let opacity = number(first.opacity * 100.0)?;
     let shapes = run.iter().map(|shown| &shown.shape).collect::<Vec<_>>();
     let mut items = path_items(&shapes, start);
@@ -131,6 +139,7 @@ macro_rules! shown_of {
                         stroke: None,
                         fill: Some(rgb(&p.r, &p.g, &p.b)?),
                         opacity: 1.0,
+                        along: None,
                     }));
                 }
                 if record.family != VECTOR_FAMILY {
@@ -178,11 +187,22 @@ macro_rules! shown_of {
                     Some(paint) => Some(rgb(&paint.r, &paint.g, &paint.b)?),
                     None => None,
                 };
+                // #2372: the gradient's pieces come from the drawn path itself (no camera), as the baseline's did.
+                let ends = record
+                    .vector_ext
+                    .value()
+                    .and_then(|e| e.stroke_gradient_along_path.value())
+                    .and_then(|a| a.lottie_rgb());
+                let along = match (&stroke, ends) {
+                    (Some((_, width, cap, _)), Some(ends)) => along::groups(path, ends, *width, *cap, opacity)?,
+                    _ => None,
+                };
                 Ok(Some(Shown {
                     shape: shape_value(path, camera)?,
                     stroke,
                     fill,
                     opacity,
+                    along,
                 }))
         };
         shown
@@ -251,6 +271,7 @@ fn shown_by_layer(
                         stroke: None,
                         fill: Some(Value::Array(vec![channel(r)?, channel(g)?, channel(b)?, json!(1)])),
                         opacity,
+                        along: None,
                     };
                     push(&mut out, text.layer_index, shown)?;
                 }
@@ -295,6 +316,7 @@ fn shown_by_layer(
                         stroke: None,
                         fill: Some(Value::Array(vec![hex(r)?, hex(g)?, hex(b)?, json!(1)])),
                         opacity: dab.opacity,
+                        along: None,
                     },
                 };
                 out.get_mut(dab.layer_index)

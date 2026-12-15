@@ -49,7 +49,6 @@ pub(super) const LATER: &[&str] = &[
     "attachedToRoleId",
     "attachOffset",
     "elemHidden",
-    "strokeGradientAlongPath",
     "isRaster",
     "src",
     "meshId",

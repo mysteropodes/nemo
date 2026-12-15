@@ -13,6 +13,7 @@ pub(super) const MAPPED: &[&str] = &[
     "maskFeather",
     "boxAngle",
     "fillGradient",
+    "strokeGradientAlongPath",
     "linkedFillId",
     "isLinkedFillCompanion",
     "paramShape",
@@ -37,6 +38,7 @@ pub(super) const EXT_MEMBERS: &[(&str, &[&str])] = &[
     ("isMask", &["isMask", "maskMode", "maskFeather"]),
     ("boxAngle", &["boxAngle"]),
     ("fillGradient", &["fillGradient"]),
+    ("strokeGradientAlongPath", &["strokeGradientAlongPath"]),
     ("linkedFillId", &["linkedFillId", "isLinkedFillCompanion"]),
     ("paramShape", &["paramShape"]),
     (
@@ -98,6 +100,10 @@ pub(super) fn build(
     }
     if truthy(map, "fillGradient") {
         take(map, ext, "fillGradient", "fillGradient");
+    }
+    // #2372: the stroke's gradient along its own length, stored as authored ({from, to}); the codec judges the colours.
+    if truthy(map, "strokeGradientAlongPath") {
+        take(map, ext, "strokeGradientAlongPath", "strokeGradientAlongPath");
     }
     if truthy(map, "linkedFillId") {
         take(map, ext, "linkedFillId", "linkedFillId");

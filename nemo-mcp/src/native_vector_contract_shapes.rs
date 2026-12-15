@@ -215,6 +215,7 @@ fn extension(value: &Value, has_stroke: bool) -> bool {
             "isFillShape",
             "xformAnchorKey",
             "xformAnchorCustom",
+            "strokeGradientAlongPath",
         ],
     )
     .is_some_and(|object| {
@@ -256,6 +257,7 @@ fn extension(value: &Value, has_stroke: bool) -> bool {
                 .get("maskFeather")
                 .is_none_or(|v| v.is_null() || finite(v))
             && object.get("fillTrace").is_none_or(fill_trace)
+            && object.get("strokeGradientAlongPath").is_none_or(crate::native_contract::vector::batch::along)
             && object
                 .get("fillGradient")
                 .is_none_or(|v| gradient(v) && !object.contains_key("pressure"))

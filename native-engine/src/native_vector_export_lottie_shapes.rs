@@ -202,11 +202,13 @@ pub(crate) fn combine_result(source: Shown, shape: Vec<Value>, opacity: f64) -> 
         _ => None,
     };
     let fill = source.fill.or_else(|| source.stroke.map(|(colour, ..)| colour));
+    // An island dict carries no stroke gradient along its path (`applyCombinesToStrokes` builds it member by member).
     Shown {
         shape,
         stroke,
         fill,
         opacity,
+        along: None,
     }
 }
 

@@ -5326,6 +5326,9 @@
           "fillGradient": {
             "$ref": "#/$defs/ObjectVectorFillGradient"
           },
+          "strokeGradientAlongPath": {
+            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+          },
           "fillTrace": {
             "$ref": "#/$defs/ObjectFillTrace"
           },
@@ -7477,6 +7480,27 @@
             }
           }
         ]
+      }
+    },
+    "ObjectVectorStrokeAlong": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          }
+        },
+        "description": "A stroke gradient along the path: the stroke is painted as equal arc-length pieces coloured from `from` to `to` (#rgb, #rrggbb or #rrggbbaa)."
       }
     }
   }

@@ -12,6 +12,9 @@ use serde_json::Number;
 #[path = "object_fill_trace_record.rs"]
 mod fill_trace;
 pub(crate) use fill_trace::FillTrace;
+#[path = "object_stroke_along_record.rs"]
+mod stroke_along;
+pub(crate) use stroke_along::{along_rgba, StrokeAlong};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -62,6 +65,9 @@ pub struct VectorExt {
     pub(crate) xform_anchor_key: Presence<String>,
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) xform_anchor_custom: Presence<Vec<Number>>,
+    /// #2372: the baseline `strokeGradientAlongPath` (object_stroke_along_record.rs): the stroke runs from one colour to another along its own length.
+    #[serde(skip_serializing_if = "Presence::missing")]
+    pub(crate) stroke_gradient_along_path: Presence<StrokeAlong>,
 }
 object_deserialize!(VectorExt {
     #[serde(default)] pressure: Presence<PressureFields>,
@@ -80,7 +86,8 @@ object_deserialize!(VectorExt {
     #[serde(default)] is_fill_shape: Presence<bool>,
     #[serde(default)] point_types: Presence<Vec<String>>,
     #[serde(default)] xform_anchor_key: Presence<String>,
-    #[serde(default)] xform_anchor_custom: Presence<Vec<Number>>
+    #[serde(default)] xform_anchor_custom: Presence<Vec<Number>>,
+    #[serde(default)] stroke_gradient_along_path: Presence<StrokeAlong>
 });
 
 /// serP's shadow channel members: `channelTag` (only ever `'shadow'`, written when truthy) and the swatch that drew
@@ -130,6 +137,7 @@ impl VectorExt {
             && self.point_types.missing()
             && self.xform_anchor_key.missing()
             && self.xform_anchor_custom.missing()
+            && self.stroke_gradient_along_path.missing()
     }
 }
 
