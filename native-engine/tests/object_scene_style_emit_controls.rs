@@ -60,6 +60,7 @@ fn stroked(width: f64, dash: Option<Vec<f64>>) -> SceneItemStyle {
                 miter_limit: None,
                 dash,
             },
+            along: None,
         }),
         order: PaintOrder::FillFirst,
     }

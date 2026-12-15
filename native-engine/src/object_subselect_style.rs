@@ -70,6 +70,10 @@ pub(crate) fn listed(record: &ObjectRecord) -> Option<Value> {
     if let Some(gradient) = record.fill_gradient() {
         out.insert("fillGradient".into(), json!(gradient));
     }
+    // #2372: the stored stroke gradient along the path the Stroke row's "Gradient along path" checkbox and its two colours show.
+    if let Some(along) = record.vector_ext.value().and_then(|e| e.stroke_gradient_along_path.value()) {
+        out.insert("strokeGradientAlongPath".into(), json!(along));
+    }
     (!out.is_empty()).then_some(Value::Object(out))
 }
 

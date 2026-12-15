@@ -47,7 +47,12 @@
   // #2372 restyle members (SEL-STYLE2: switches, stroke details, preset, feather; native-fill-gradient: a stored two-stop gradient, or null for the flat fill): a paint switched on names its colour; a preset or a feather stands alone.
   const HEX = (v, l) => { if (!/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)) fail(`${l} must be a hex colour`); }, FLAG = (v, l) => { if (typeof v !== 'boolean') fail(`${l} must be a boolean`); }, ENUM = (list) => (v, l) => oneOf(v, list, l), RANGE = (lo, hi) => (v, l) => { if (num(v, l) < lo || v > hi) fail(`${l} is out of range`); };
   const STYLE = { fill: HEX, stroke: HEX, width: RANGE(1e-9, 10000), opacity: unit, fillEnabled: FLAG, strokeEnabled: FLAG, cap: ENUM(CAPS), join: ENUM(JOINS), miter: RANGE(1, 1000), dashOffset: RANGE(-1e6, 1e6), paintOrder: ENUM(ORDERS), strokeStyle: ENUM(['solid', 'dashed', 'dotted']), maskFeather: RANGE(0, 500), maskMode: ENUM(['add', 'subtract', 'intersect']), xformAnchorKey: (v, l) => { if (v !== null) oneOf(v, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], l); }, xformAnchorCustom: (v, l) => { if (v !== null) pair(v, l); }, unmask: (v, l) => { if (v !== true) fail(`${l} must be true`); }, brushPreset: (v, l) => { if (typeof v !== 'string' || !v.length || v.length > 96 || /[\u0000-\u001f\u007f]/.test(v)) fail(`${l} is invalid`); }, fillGradient: (v, l) => { if (v === null) return; gradient(v, l); if (v.stops.some((stop) => stop.color.length === 4)) fail(`${l} stop colours are #rrggbb[aa]`); } };
-  const restyleStyle = (st, label) => { const keys = Object.keys(st); if (!keys.length || st.fillEnabled === true && !has(st, 'fill') || st.strokeEnabled === true && !has(st, 'stroke') || keys.length > 1 && (has(st, 'brushPreset') || has(st, 'maskFeather') || has(st, 'maskMode') || has(st, 'unmask') || has(st, 'fillGradient')) || keys.some((k) => k.startsWith('xformAnchor')) && !keys.every((k) => k.startsWith('xformAnchor'))) fail(`${label} is invalid`); keys.forEach((k) => STYLE[k](st[k], `${label}.${k}`)); };
+  // #2372 native-stroke-gradient-along: the stroke's two end colours as authored ({from, to}, #rgb / #rrggbb / #rrggbbaa); null clears it.
+  const along = (v, l) => { exact(v, ['from', 'to'], [], l); if (![v.from, v.to].every((c) => typeof c === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c))) fail(`${l} colours are #rgb, #rrggbb or #rrggbbaa`); };
+  STYLE.strokeGradientAlongPath = (v, l) => { if (v !== null) along(v, l); };
+  // Members that are an edit of their own (the native owner refuses them combined with anything else).
+  const ALONE_STYLE = ['brushPreset', 'maskFeather', 'maskMode', 'unmask', 'fillGradient', 'strokeGradientAlongPath'];
+  const restyleStyle = (st, label) => { const keys = Object.keys(st); if (!keys.length || st.fillEnabled === true && !has(st, 'fill') || st.strokeEnabled === true && !has(st, 'stroke') || keys.length > 1 && ALONE_STYLE.some((k) => has(st, k)) || keys.some((k) => k.startsWith('xformAnchor')) && !keys.every((k) => k.startsWith('xformAnchor'))) fail(`${label} is invalid`); keys.forEach((k) => STYLE[k](st[k], `${label}.${k}`)); };
   function opaque(value, label) { if (typeof value !== 'string' || !value.length) fail(`${label} must be a non-empty string`); return value; }
   function frame(value, label) { if (!Number.isSafeInteger(value) || value < 0 || value > MAX_FRAME) fail(`${label} must be a native u32 frame`); return value; }
   function pair(value, label) {
@@ -161,7 +166,8 @@
     if (has(value, 'strokeSeed') && !(Number.isInteger(value.strokeSeed) && value.strokeSeed >= 0 && value.strokeSeed <= 0xFFFFFFFF && has(value, 'brushTexturePreset'))) fail(`${label}.strokeSeed is invalid`);
   }
   function ext(value, label, hasStroke) {
-    exact(value, [], ['pressure', 'paramShape', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'fillGradient', 'fillTrace', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion', 'brushTexture', 'shadow', 'isFillShape'], label);
+    exact(value, [], ['pressure', 'paramShape', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'fillGradient', 'fillTrace', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion', 'brushTexture', 'shadow', 'isFillShape',
+      'strokeGradientAlongPath'], label);
     if (has(value, 'isFillShape') && value.isFillShape !== true) fail(`${label}.isFillShape must be true`);
     if (has(value, 'brushTexture')) brushTexture(value.brushTexture, `${label}.brushTexture`);
     // Shadow Brush (applyShadowBrushTag): channelTag is only ever 'shadow'; the swatch id is non-empty.
@@ -191,6 +197,7 @@
       if(has(t,'gapPx')){num(t.gapPx,label);if(t.gapPx<0)fail(label+' negative fill gap');}
     }
     if (has(value, 'fillGradient')) { gradient(value.fillGradient, label + '.fillGradient'); if (has(value, 'pressure')) fail(label + ' pressure-gradient consumer is unavailable'); }
+    if (has(value, 'strokeGradientAlongPath')) along(value.strokeGradientAlongPath, label + '.strokeGradientAlongPath');
   }
   // The complete `editable-vector-path` record (create and replace carry it; the read path returns it).
   function record(value, create) {

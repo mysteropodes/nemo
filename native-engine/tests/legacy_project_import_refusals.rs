@@ -38,7 +38,6 @@ fn content_with_no_native_owner_refuses_naming_the_exact_path() {
         assert!(error.message().contains(path));
     }
     for (member, value) in [
-        ("strokeGradientAlongPath", json!(true)),
         ("elemHidden", json!(true)),
         ("trackRoleId", json!("r")),
         ("isFillCloseLine", json!(true)),

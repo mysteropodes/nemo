@@ -15,12 +15,12 @@
   // Members the record owns; everything else a dictionary carries is reported (UNMAPPED) or refuses the mapping (REFUSED).
   const CARRIED = ['segments', 'closed', 'strokeColor', 'hasRealStroke', 'strokeWidth', 'strokeCap', 'strokeJoin', 'miterLimit', 'fillColor',
     'opacity', 'dashArray', 'dashOffset', 'paintOrder', 'isVectorBrush', 'centerSegments', 'widthProfile', 'strokeProfile', 'profileBase',
-    'strokeId', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'paramShape', 'fillGradient', 'fillSeed', 'fillSeeds', 'fillWalls', 'fillGapPx', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion',
+    'strokeId', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'paramShape', 'fillGradient', 'strokeGradientAlongPath', 'fillSeed', 'fillSeeds', 'fillWalls', 'fillGapPx', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion',
     'brushGroupId', 'isBrushTextureCopy', 'brushTexturePreset', 'preTextureOpacity', 'preTextureStroke', 'channelTag', 'shadowSwatchId'];
   // Members only the native record owns (no serP member): G16 option C's anchor stamping seed.
   const NATIVE_CARRIED = ['strokeSeed'];
   // Look-changing members with no record slot: mapping them as a plain path would lose the look without a word.
-  const REFUSED = ['strokeGradientAlongPath', 'bitmapBrushSpec', 'isText', 'isTextRoot',
+  const REFUSED = ['bitmapBrushSpec', 'isText', 'isTextRoot',
     'isVectorText', 'effects'];
   const SHAPE_MEMBERS = { rect: ['tl', 'tr', 'br', 'bl'], ellipse: ['startAngle', 'sweep', 'innerRadius'], star: ['pointCount', 'innerRatio', 'cornerRadius'] };
   const FX_TYPES = [
@@ -58,6 +58,12 @@
   function xy(value, label) {
     if (!Array.isArray(value) || value.length < 2) refuse('invalid_dict', `${label} must be an [x, y] pair`);
     return [value[0], value[1]];
+  }
+  // #2372 native-stroke-gradient-along: the baseline's {from, to} (cssColorToRgba reads #rgb, #rrggbb, #rrggbbaa), kept as authored.
+  function alongOf(value) {
+    if (!plain(value) || Object.keys(value).sort().join(',') !== 'from,to') refuse('invalid_dict', 'strokeGradientAlongPath is {from, to}');
+    parseColor(value.from); parseColor(value.to);
+    return { from: value.from, to: value.to };
   }
   function gradient(value) {
     if (!plain(value) || Object.keys(value).sort().join(',') !== 'from,kind,stops,to' ||
@@ -107,6 +113,7 @@
     out.dashOffset = dict.dashOffset !== undefined ? dict.dashOffset : 0;
     if (dict.paintOrder) out.paintOrder = dict.paintOrder;
     if (dict.fillGradient) out.fillGradient = gradient(dict.fillGradient);
+    if (dict.strokeGradientAlongPath) out.strokeGradientAlongPath = alongOf(dict.strokeGradientAlongPath);
     if (vb) {
       out.isVectorBrush = true;
       if (dict.centerSegments) out.centerSegments = dict.centerSegments;
@@ -225,6 +232,10 @@
         if (n.isVectorBrush) refuse('unavailable', 'pressure-gradient consumer is unavailable');
         ext.fillGradient = gradient(n.fillGradient);
       }
+      if (n.strokeGradientAlongPath !== undefined) {
+        if (n.isVectorBrush) refuse('unavailable', 'a pressure ribbon has no stroke to grade along its path');
+        ext.strokeGradientAlongPath = alongOf(n.strokeGradientAlongPath);
+      }
       if (n.paramShape !== undefined) ext.paramShape = shape(n.paramShape);
       if (n.boxAngle !== undefined) ext.boxAngle = n.boxAngle;
       if (n.xformAnchorKey !== undefined) ext.xformAnchorKey = n.xformAnchorKey;
@@ -300,6 +311,7 @@
     if (x.isFillShape) out.isFillShape = true;
     if (x.paramShape) out.paramShape = JSON.parse(JSON.stringify(x.paramShape));
     if (x.fillGradient) out.fillGradient = gradient(x.fillGradient);
+    if (x.strokeGradientAlongPath) out.strokeGradientAlongPath = alongOf(x.strokeGradientAlongPath);
     if(x.fillTrace)[['seed','fillSeed'],['seeds','fillSeeds'],['walls','fillWalls'],['gapPx','fillGapPx']].forEach(([stored,key])=>{
       if(has(x.fillTrace,stored))out[key]=JSON.parse(JSON.stringify(x.fillTrace[stored]));
     });

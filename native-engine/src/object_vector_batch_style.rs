@@ -24,7 +24,7 @@ use crate::commands::object_fill_owner::vector_edit::batch_ops::ribbon;
 use crate::commands::object_fill_owner::vector_edit::is_vector_record;
 use crate::object_document::{
     object_deserialize, CenterSegment, ObjectDocument, ObjectRecord, ObjectTarget, Presence,
-    ProjectPresetCatalog, SolidFill, StoredGradient, WidthStop,
+    ProjectPresetCatalog, SolidFill, StoredGradient, StrokeAlong, WidthStop,
 };
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
@@ -34,6 +34,8 @@ use serde_json::Number;
 pub(super) mod dabs;
 #[path = "object_vector_batch_style_pivot.rs"]
 pub(super) mod pivot;
+#[path = "object_vector_batch_style_along.rs"]
+pub(super) mod along;
 
 /// The wire members of a restyle step; each absent member leaves that style alone.
 #[derive(Debug, Default)]
@@ -57,6 +59,7 @@ pub(super) struct Style {
     pub(super) fill_gradient: Presence<Option<StoredGradient>>,
     pub(super) xform_anchor_key: Presence<Option<String>>,
     pub(super) xform_anchor_custom: Presence<Option<Vec<Number>>>,
+    pub(super) stroke_gradient_along_path: Presence<Option<StrokeAlong>>,
 }
 object_deserialize!(Style {
     #[serde(default)] fill: Presence<String>,
@@ -77,7 +80,8 @@ object_deserialize!(Style {
     #[serde(default)] unmask: Presence<bool>,
     #[serde(default)] fill_gradient: Presence<Option<StoredGradient>>,
     #[serde(default)] xform_anchor_key: Presence<Option<String>>,
-    #[serde(default)] xform_anchor_custom: Presence<Option<Vec<Number>>>
+    #[serde(default)] xform_anchor_custom: Presence<Option<Vec<Number>>>,
+    #[serde(default)] stroke_gradient_along_path: Presence<Option<StrokeAlong>>
 });
 
 /// A validated style: parsed colours and finite numbers in range.
@@ -89,6 +93,8 @@ pub(super) struct Checked {
     pub(super) opacity: Option<f64>,
     pub(super) detail: Detail,
     pub(super) pivot: Option<pivot::Pivot>,
+    /// #2372: the stroke gradient along the path (`object_vector_batch_style_along.rs`), an edit of its own.
+    pub(super) along: Option<Option<StrokeAlong>>,
 }
 
 /// A number the way a hand-edited record spells it: an exact integer stays an integer.
@@ -138,6 +144,7 @@ impl Style {
             opacity: number(&self.opacity)?,
             detail: Detail::of(self)?,
             pivot: pivot::checked(self)?,
+            along: along::checked(self)?,
         };
         let sound = checked.width.is_none_or(|w| w > 0.0 && w <= 10_000.0)
             && checked.opacity.is_none_or(|o| (0.0..=1.0).contains(&o));
@@ -150,9 +157,11 @@ impl Style {
             || (checked.detail.stroke_enabled == Some(true) && checked.stroke.is_none())
             || (checked.detail.exclusive() && (own || checked.detail.has_plain()))
             || checked.detail.both_exclusive();
-        // The pivot (#2372) is an edit of its own: it combines with no other member.
-        let alone = checked.pivot.is_some() && (own || checked.detail.has_plain() || checked.detail.exclusive());
-        if !sound || switches || alone || !(own || checked.pivot.is_some() || checked.detail.has_plain() || checked.detail.exclusive()) {
+        // The pivot and the stroke gradient along the path (#2372) are edits of their own: each combines with no other member.
+        let own_edit = checked.pivot.is_some() || checked.along.is_some();
+        let others = own || checked.detail.has_plain() || checked.detail.exclusive();
+        let alone = own_edit && (others || (checked.pivot.is_some() && checked.along.is_some()));
+        if !sound || switches || alone || !(own_edit || others) {
             return Err(InvalidRequest);
         }
         Ok(checked)
@@ -246,6 +255,9 @@ pub(super) fn restyle(
     }
     if let Some(edit) = &style.pivot {
         return pivot::apply(existing, edit);
+    }
+    if let Some(next) = &style.along {
+        return along::apply(existing, next.as_ref());
     }
     if let Some(feather) = style.detail.mask_feather() {
         return detail::feather(source, existing, feather);

@@ -91,6 +91,7 @@ pub(crate) fn fill_record(
             point_types: Presence::Missing,
             xform_anchor_key: Presence::Missing,
             xform_anchor_custom: Presence::Missing,
+            stroke_gradient_along_path: Presence::Missing,
             is_mask: Presence::Missing,
             mask_mode: Presence::Missing,
             mask_feather: Presence::Missing,

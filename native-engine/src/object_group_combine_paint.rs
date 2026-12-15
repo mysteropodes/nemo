@@ -165,6 +165,11 @@ fn islands_of(
         entry.paint_pose(),
     )
     .map_err(unavailable)?;
+    // #2372: a combined island is a new dict built from its style source's colours (group-bridge.js `applyCombinesToStrokes`), which does
+    // not carry the source's stroke gradient along the path.
+    if let Some(stroke) = style.stroke.as_mut() {
+        stroke.along = None;
+    }
     // A stroke-only source: the folded geometry is the member's expanded ribbon, so the result is FILLED with the stroke
     // colour and has no stroke of its own (`isl_fill = fillColor || strokeColor`).
     if matches!(style.fill, FillResolution::Empty) {

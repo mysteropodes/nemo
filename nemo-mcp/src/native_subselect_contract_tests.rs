@@ -278,7 +278,8 @@ fn a_hit_test_listing_and_geometry_carry_bounds_and_role_without_preview() {
         json!({"cap":"square","join":"bevel","miter":4.0,"dashOffset":-2.5,"paintOrder":"strokeFirst"}),
         json!({"maskMode":"subtract","maskFeather":12.5}), json!({"maskMode":"add","maskFeather":0}),
         json!({"strokeStyle":"dotted","brushPreset":"chalk-round"}), json!({"strokeStyle":"solid"}),
-        json!({"fill":"#ff0000","fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff80"}]}})] {
+        json!({"fill":"#ff0000","fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff80"}]}}),
+        json!({"stroke":"#000000","strokeGradientAlongPath":{"from":"#ff0000","to":"#00f"}})] {
         let mut item = r.clone();
         item["items"][0]["style"] = good.clone();
         assert!(public_read(&q, &item), "style {good} is legal in a hit-test listing");
@@ -290,7 +291,8 @@ fn a_hit_test_listing_and_geometry_carry_bounds_and_role_without_preview() {
         json!({"fillGradient":null}), json!({"fillGradient":{}}),
         json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"}]}}),
         json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff"}]}}),
-        json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"red"},{"offset":1,"color":"#0000ff"}]}})] {
+        json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"red"},{"offset":1,"color":"#0000ff"}]}}),
+        json!({"strokeGradientAlongPath":null}), json!({"strokeGradientAlongPath":{"from":"#ff0000"}}), json!({"strokeGradientAlongPath":{"from":"#ff0000","to":"blue"}})] {
         let mut item = r.clone();
         item["items"][0]["style"] = bad.clone();
         assert!(!public_read(&q, &item), "style {bad} is refused");

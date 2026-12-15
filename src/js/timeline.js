@@ -6281,6 +6281,8 @@ function nativeStyleView(p){
   var ribbon=st.role==='ribbon',data=Object.assign({},p.data);
   if(ribbon){data.isVectorBrush=true;data.widthProfile=[{width:st.width||0}];}
   if(st.paintOrder)data.paintOrder=st.paintOrder;
+  // #2372 native-stroke-gradient-along: the listed stroke gradient drives the panel's checkbox and swatches (updateSelPropsPanel reads data).
+  if(st.strokeGradientAlongPath)data.strokeGradientAlongPath=st.strokeGradientAlongPath;
   return {id:p.id,data:data,fillColor:st.fill?new Color(st.fill):null,strokeColor:!ribbon&&st.stroke?new Color(st.stroke):null,strokeWidth:st.width||0,nativeOpacity:st.opacity,
     strokeCap:st.cap,strokeJoin:st.join,miterLimit:st.miter,dashOffset:st.dashOffset,nativeListed:true,strokeStyle:st.strokeStyle,
     brushPreset:st.role==='plain'||st.role==='brush'?st.brushPreset||'none':undefined};
@@ -9978,9 +9980,15 @@ document.getElementById('pm-stroke-c').addEventListener('input',function(){var v
 // tool's own default when nothing is selected) — this is a per-shape
 // property with no meaningful "future stroke" default the way a flat
 // color has.
-function applyStrokeGradAlongToSelection(mutate,id){
-  // #2372 UNAVAIL-NOTICES: no native record slot for a stroke gradient along the path - notice, no pushUndo / saveActiveLayerFrame.
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,id||'p-strokegrad-along'))return;
+function applyStrokeGradAlongToSelection(mutate,nativeEdit){
+  // #2372 native-stroke-gradient-along: on a native object project the edit is ONE engine restyle of the selection (one revision, one history entry);
+  // no Paper item, pushUndo or frame save is reached. The engine's listing is read back into the panel afterwards.
+  var NS=window.NemoNativeSelectionStyle;
+  if(NS&&typeof NS.native==='function'&&NS.native(window)){
+    // A refused edit (a ribbon, an image) leaves the stored state: the panel is read back either way.
+    NS.apply(window,nativeEdit).then(function(){updateUI();});
+    return;
+  }
   if(!selectedPaths.length)return;
   pushUndo();
   selectedPaths.forEach(function(p){mutate(p);});
@@ -9989,34 +9997,31 @@ function applyStrokeGradAlongToSelection(mutate,id){
 }
 document.getElementById('p-strokegrad-along').addEventListener('change',function(){
   var on=this.checked;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-along')){this.checked=!on;return;}
+  var fromC=document.getElementById('p-strokegrad-from-c').value;
+  var toC=document.getElementById('p-strokegrad-to-c').value;
   applyStrokeGradAlongToSelection(function(p){
     if(on){
-      var fromC=document.getElementById('p-strokegrad-from-c').value;
-      var toC=document.getElementById('p-strokegrad-to-c').value;
       p.data.strokeGradientAlongPath={from:fromC,to:toC};
     }else{
       delete p.data.strokeGradientAlongPath;
     }
-  },'p-strokegrad-along');
+  },{strokeGradientAlongPath:on?{from:fromC,to:toC}:null});
 });
 document.getElementById('p-strokegrad-from-c').addEventListener('input',function(){
   var v=this.value;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-from-c'))return;
   document.getElementById('p-strokegrad-from').style.background=v;
   applyStrokeGradAlongToSelection(function(p){
     if(!p.data.strokeGradientAlongPath)return;
     p.data.strokeGradientAlongPath.from=v;
-  },'p-strokegrad-from-c');
+  },{strokeAlongFrom:v});
 });
 document.getElementById('p-strokegrad-to-c').addEventListener('input',function(){
   var v=this.value;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-to-c'))return;
   document.getElementById('p-strokegrad-to').style.background=v;
   applyStrokeGradAlongToSelection(function(p){
     if(!p.data.strokeGradientAlongPath)return;
     p.data.strokeGradientAlongPath.to=v;
-  },'p-strokegrad-to-c');
+  },{strokeAlongTo:v});
 });
 // Figma-style color row (2026-07, "les couleurs ça peut être un système
 // comme [Figma]") — inline eye toggles + editable hex/alpha text fields

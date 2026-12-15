@@ -765,6 +765,9 @@
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
         },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -1500,6 +1503,16 @@
                           }
                         ]
                       },
+                      "strokeGradientAlongPath": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+                          }
+                        ]
+                      },
                       "xformAnchorKey": {
                         "enum": [
                           null,
@@ -1532,7 +1545,7 @@
                         ]
                       }
                     },
-                    "description": "At least one member. brushPreset, maskFeather, maskMode, unmask and fillGradient each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
+                    "description": "At least one member. brushPreset, maskFeather, maskMode, unmask, fillGradient and strokeGradientAlongPath each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
                   },
                   "frame": {
                     "type": "integer",
@@ -22790,6 +22803,9 @@
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
         },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -23037,6 +23053,9 @@
         },
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
+        },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
         },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
@@ -27867,6 +27886,25 @@
         }
       },
       "description": "#2372: replaces one colour on every stored frame of the listed layers of ONE context (fill, stroke, remembered texture stroke, gradient stops, text colour; masks and bitmap brush anchors are left alone) as one revision and one undo entry; a locked layer or one with an active path effect refuses the whole request. The receipt names the first layer and counts the colours (recoloured)."
+    },
+    "ObjectVectorStrokeAlong": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        }
+      },
+      "description": "A stroke gradient along the path: the stroke is painted as equal arc-length pieces coloured from `from` to `to` (#rgb, #rrggbb or #rrggbbaa)."
     }
   }
 }

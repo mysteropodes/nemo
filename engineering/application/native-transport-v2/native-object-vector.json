@@ -123,6 +123,9 @@
           "fillGradient": {
             "$ref": "#/$defs/ObjectVectorFillGradient"
           },
+          "strokeGradientAlongPath": {
+            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+          },
           "fillTrace": {
             "$ref": "#/$defs/ObjectFillTrace"
           },
@@ -891,6 +894,16 @@
                             }
                           ]
                         },
+                        "strokeGradientAlongPath": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "#/$defs/ObjectVectorStrokeAlong"
+                            }
+                          ]
+                        },
                         "xformAnchorKey": {
                           "enum": [
                             null,
@@ -923,7 +936,7 @@
                           ]
                         }
                       },
-                      "description": "At least one member. brushPreset, maskFeather, maskMode, unmask and fillGradient each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
+                      "description": "At least one member. brushPreset, maskFeather, maskMode, unmask, fillGradient and strokeGradientAlongPath each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
                     },
                     "frame": {
                       "type": "integer",

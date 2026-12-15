@@ -30,7 +30,7 @@ use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::{
 use crate::evaluation::object_scene_style_kernels::object_scene_style_stroke::{
     EngineStrokeItem, SceneStroke, StrokeError, BASELINE as STROKE_RULES,
 };
-use crate::object_document::{ObjectRecord, SolidFill, VectorBody, VECTOR_FAMILY};
+use crate::object_document::{along_rgba, ObjectRecord, SolidFill, VectorBody, VECTOR_FAMILY};
 use crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::PaintPose;
 use serde_json::Number;
 
@@ -42,6 +42,8 @@ pub(crate) const LEGACY_FAMILY: &str = "closed-solid-fill-cubic-path";
 pub(crate) struct ItemStroke {
     pub(crate) paint: SceneSolid,
     pub(crate) stroke: SceneStroke,
+    /// #2372: the stored gradient along the path, its start and end paints (opacity folded as for `paint`); the emitter paints it.
+    pub(crate) along: Option<[SceneSolid; 2]>,
 }
 
 /// Everything the scene consumer needs to draw one item besides its path.
@@ -170,6 +172,7 @@ fn vector_style(
         Some(paint) => Some(ItemStroke {
             paint: solid_of(paint, opacity)?,
             stroke: stroke_of(body, placement.stroke_scale())?,
+            along: along_of(record, opacity)?,
         }),
     };
     let order = PaintRules::BASELINE.paint_order(body.paint_order.value().map(String::as_str));
@@ -340,6 +343,20 @@ fn solid_of(fill: &SolidFill, opacity: f64) -> Result<SceneSolid, StyleUnavailab
         a: folded,
     })
     .map_err(StyleUnavailable::Paint)
+}
+
+/// #2372: the record's stroke gradient along the path as two paints, the item opacity folded into each alpha (`cssColorToRgba(c, op)`).
+fn along_of(record: &ObjectRecord, opacity: f64) -> Result<Option<[SceneSolid; 2]>, StyleUnavailable> {
+    let Some(along) = record.vector_ext.value().and_then(|e| e.stroke_gradient_along_path.value()) else {
+        return Ok(None);
+    };
+    let paint = |text: &str| {
+        let [r, g, b, a] = along_rgba(text).ok_or(StyleUnavailable::GradientUnavailable)?;
+        let number = |v: f64| Number::from_f64(v).ok_or(StyleUnavailable::GradientUnavailable);
+        let fill = SolidFill { kind: "solid".into(), r: number(r)?, g: number(g)?, b: number(b)?, a: number(a)? };
+        solid_of(&fill, opacity)
+    };
+    Ok(Some([paint(&along.from)?, paint(&along.to)?]))
 }
 
 /// The L07-B composition of `scene_stroke`, minus the css color the native paint replaces.

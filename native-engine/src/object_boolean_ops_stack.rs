@@ -274,6 +274,7 @@ pub(crate) fn island_record(
                 point_types: Presence::Missing,
                 xform_anchor_key: Presence::Missing,
                 xform_anchor_custom: Presence::Missing,
+                stroke_gradient_along_path: Presence::Missing,
             })
         }
         _ => Presence::Missing,

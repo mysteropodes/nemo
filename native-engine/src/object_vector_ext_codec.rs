@@ -69,6 +69,14 @@ pub(crate) fn validate_vector_ext(record: &ObjectRecord) -> Result<(), ObjectCod
             return Err(unsupported("pressure-gradient consumer is unavailable"));
         }
     }
+    // #2372: a stroke gradient along the path names two colours the baseline's `cssColorToRgba` reads.
+    if ext
+        .stroke_gradient_along_path
+        .value()
+        .is_some_and(|along| !along.valid())
+    {
+        return Err(invalid("strokeGradientAlongPath is two #rgb, #rrggbb or #rrggbbaa colours"));
+    }
     if let Some(pressure) = ext.pressure.value() {
         validate_pressure(pressure)?;
         let real_stroke = record

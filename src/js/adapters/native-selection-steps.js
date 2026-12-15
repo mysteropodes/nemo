@@ -19,7 +19,11 @@
   var CHOICES = { cap: ['butt', 'round', 'square'], join: ['miter', 'round', 'bevel'], paintOrder: ['fillFirst', 'strokeFirst'], strokeStyle: ['solid', 'dashed', 'dotted'], maskMode: ['add', 'subtract', 'intersect'] };
   // Every member a panel edit may name, and whether the edit stands alone (a preset and a smooth are not combined with other members).
   var MEMBERS = COLOUR.concat(['fillEnabled', 'strokeEnabled', 'fillWith', 'strokeWith', 'paintOrder', 'brushPreset', 'smooth', 'maskFeather', 'maskMode', 'unmask'], DETAIL);
-  var ALONE = ['brushPreset', 'smooth', 'maskFeather', 'maskMode', 'unmask', 'fillGradient'];
+  var ALONE = ['brushPreset', 'smooth', 'maskFeather', 'maskMode', 'unmask', 'fillGradient', 'strokeGradientAlongPath', 'strokeAlongFrom', 'strokeAlongTo'];
+  // #2372 native-stroke-gradient-along: the stroke painted from one colour to another along the path (baseline data.strokeGradientAlongPath {from, to}).
+  // The checkbox stores the panel's two colours or clears them (null); a swatch edit (strokeAlongFrom / strokeAlongTo) moves one end of a stored one.
+  var ALONG_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  function along(v) { return !!v && typeof v === 'object' && Object.keys(v).length === 2 && ALONG_HEX.test(v.from) && ALONG_HEX.test(v.to); }
   // #2372 native-fill-gradient: a stored two-stop gradient (the only one the engine admits), its stop colours #rrggbb[aa]; null is the flat fill.
   var finite = function (n) { return typeof n === 'number' && Number.isFinite(n); };
   var pair = function (a) { return Array.isArray(a) && a.length === 2 && a.every(finite); };
@@ -42,6 +46,8 @@
       if (good) out[k] = v; else ok = false;
     });
     if (style && style.fillGradient !== undefined) { if (style.fillGradient === null || gradient(style.fillGradient)) out.fillGradient = style.fillGradient; else ok = false; }
+    if (style && style.strokeGradientAlongPath !== undefined) { if (style.strokeGradientAlongPath === null || along(style.strokeGradientAlongPath)) out.strokeGradientAlongPath = style.strokeGradientAlongPath; else ok = false; }
+    ['strokeAlongFrom', 'strokeAlongTo'].forEach(function (k) { if (style && style[k] !== undefined) { if (ALONG_HEX.test(style[k])) out[k] = style[k]; else ok = false; } });
     return ok && Object.keys(out).length ? out : null;
   }
   // The member that makes the edit stand alone, or null.
@@ -60,6 +66,8 @@
     // A fill gradient is an edit of its own: a plain stroke or a dynamic shape takes it (a ribbon is inked by its fill, a brush texture, an image, a text block
     // and a mask have no gradient consumer), as the baseline's single-shape toggle did.
     if (s.fillGradient !== undefined) return (role === 'plain' || role === 'shape') && !path.data.nativeBrush && !path.data.nativeRibbon ? { fillGradient: s.fillGradient } : null;
+    var alongEdit = alongFor(path, s, role);
+    if (alongEdit !== undefined) return alongEdit;
     if (alone(s)) {
       // A preset restamps a plain stroke; a ribbon and an image are not eligible (the baseline filtered them out).
       return s.brushPreset !== undefined && role !== 'ribbon' && !ITEMS[role] ? { brushPreset: s.brushPreset } : null;
@@ -87,6 +95,17 @@
       delete out.fillEnabled;
     } else DETAIL.forEach(function (k) { if (!(pick && ['miter', 'dashOffset', 'strokeStyle'].indexOf(k) >= 0)) copy(k); });
     return Object.keys(out).length ? out : null;
+  }
+  // The stroke-gradient-along edit for one selected path: undefined when the edit is not one, else its restyle style or null (skipped). Like the fill
+  // gradient, a plain stroke or a dynamic shape takes it (the engine refuses a mask, a ribbon, a bitmap brush and a dab). Turning it off, or moving one
+  // end, reaches only a path that has one stored (baseline: the swatch handlers returned early on a path without one).
+  function alongFor(path, s, role) {
+    if (s.strokeGradientAlongPath === undefined && s.strokeAlongFrom === undefined && s.strokeAlongTo === undefined) return undefined;
+    if (!((role === 'plain' || role === 'shape') && !path.data.nativeBrush && !path.data.nativeRibbon)) return null;
+    var stored = path.data.nativeStyle && path.data.nativeStyle.strokeGradientAlongPath;
+    if (s.strokeGradientAlongPath !== undefined) return s.strokeGradientAlongPath || stored ? { strokeGradientAlongPath: s.strokeGradientAlongPath } : null;
+    if (!along(stored)) return null;
+    return { strokeGradientAlongPath: { from: s.strokeAlongFrom !== undefined ? s.strokeAlongFrom : stored.from, to: s.strokeAlongTo !== undefined ? s.strokeAlongTo : stored.to } };
   }
   // A colour as the panel and the engine compare it: lower case, the opaque alpha byte dropped (#rrggbbff is #rrggbb).
   function key(c) { var h = typeof c === 'string' ? c.toLowerCase() : ''; return /^#[0-9a-f]{8}$/.test(h) && h.slice(7) === 'ff' ? h.slice(0, 7) : h; }
