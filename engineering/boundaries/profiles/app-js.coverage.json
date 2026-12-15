@@ -4618,6 +4618,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-tween-arcs-contract.js",
+      "moduleId": "app.native.object.tween.arcs.contract",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2687,
+          "scriptOrdinal": 336
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-history-read-contract.js",
       "moduleId": "app.native.history.read.contract",
       "executionClass": "document-classic",
