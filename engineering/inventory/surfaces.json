@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "495619e9bfe15cf2787b734610b82284b81ffedd",
-  "describe": "495619e9b-dirty"
+  "head": "abad5e0b7f2070ffb65d2025e069b2d8a254a6c8",
+  "describe": "abad5e0b7-dirty"
  },
- "inputsDigest": "6948989c87ebe59399ac30a1d5a52f6a6dfa39dec670c5379eeb55522702ea42",
+ "inputsDigest": "333928c4c13fa64a46fe05b9aa5c393cb1df36a5e265838c2e0610810c669e59",
  "states": [
   "inventoried",
   "characterized",
@@ -331,7 +331,7 @@
   },
   "SMStoryboard": {
    "file": "src/js/storyboard.js",
-   "line": 1302,
+   "line": 1303,
    "members": 1
   },
   "SMStrokeModeler": {
@@ -29658,96 +29658,6 @@
    "capability": "Détacher du montage",
    "area": "storyboard",
    "handler": [
-    "src/js/storyboard.js:1213 renderSound()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1213",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 29
-   },
-   "fixtures": [
-    "components"
-   ]
-  },
-  {
-   "id": "menu:storyboard.js:renderSound:scinder-cliquer-la-forme-d-onde-pour-placer-le-p",
-   "kind": "menu",
-   "surface": "dynamic menu (renderSound)",
-   "capability": "Scinder (cliquer la forme d’onde pour placer le point)",
-   "area": "storyboard",
-   "handler": [
-    "src/js/storyboard.js:1211 renderSound()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1211",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 0
-   },
-   "fixtures": [
-    "components"
-   ]
-  },
-  {
-   "id": "menu:storyboard.js:renderSound:scinder-ici",
-   "kind": "menu",
-   "surface": "dynamic menu (renderSound)",
-   "capability": "Scinder ici",
-   "area": "storyboard",
-   "handler": [
-    "src/js/storyboard.js:1209 renderSound()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/storyboard.js:1209",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 19
-   },
-   "fixtures": [
-    "components"
-   ]
-  },
-  {
-   "id": "menu:storyboard.js:renderSound:supprimer-le-module",
-   "kind": "menu",
-   "surface": "dynamic menu (renderSound)",
-   "capability": "Supprimer le module",
-   "area": "storyboard",
-   "handler": [
     "src/js/storyboard.js:1214 renderSound()"
    ],
    "events": [
@@ -29763,6 +29673,96 @@
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/storyboard.js:1214",
+   "meta": {
+    "i18n": null,
+    "functionsVisited": 29
+   },
+   "fixtures": [
+    "components"
+   ]
+  },
+  {
+   "id": "menu:storyboard.js:renderSound:scinder-cliquer-la-forme-d-onde-pour-placer-le-p",
+   "kind": "menu",
+   "surface": "dynamic menu (renderSound)",
+   "capability": "Scinder (cliquer la forme d’onde pour placer le point)",
+   "area": "storyboard",
+   "handler": [
+    "src/js/storyboard.js:1212 renderSound()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/storyboard.js:1212",
+   "meta": {
+    "i18n": null,
+    "functionsVisited": 0
+   },
+   "fixtures": [
+    "components"
+   ]
+  },
+  {
+   "id": "menu:storyboard.js:renderSound:scinder-ici",
+   "kind": "menu",
+   "surface": "dynamic menu (renderSound)",
+   "capability": "Scinder ici",
+   "area": "storyboard",
+   "handler": [
+    "src/js/storyboard.js:1210 renderSound()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/storyboard.js:1210",
+   "meta": {
+    "i18n": null,
+    "functionsVisited": 19
+   },
+   "fixtures": [
+    "components"
+   ]
+  },
+  {
+   "id": "menu:storyboard.js:renderSound:supprimer-le-module",
+   "kind": "menu",
+   "surface": "dynamic menu (renderSound)",
+   "capability": "Supprimer le module",
+   "area": "storyboard",
+   "handler": [
+    "src/js/storyboard.js:1215 renderSound()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/storyboard.js:1215",
    "meta": {
     "i18n": null,
     "functionsVisited": 39

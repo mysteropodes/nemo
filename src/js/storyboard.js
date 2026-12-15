@@ -1137,6 +1137,7 @@
     if (!_soundInput) {
       _soundInput = document.createElement('input');
       _soundInput.type = 'file';
+      _soundInput.id = 'sb-sound-input'; // the native media gate refuses its click
       _soundInput.accept = 'audio/*';
       _soundInput.style.display = 'none';
       document.body.appendChild(_soundInput);
