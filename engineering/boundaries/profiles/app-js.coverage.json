@@ -5014,6 +5014,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-review-owner.js",
+      "moduleId": "app.native.review.owner",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2391,
+          "scriptOrdinal": 82
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-object-vector-command.js",
       "moduleId": "app.native.object.vector.command",
       "executionClass": "document-classic",
