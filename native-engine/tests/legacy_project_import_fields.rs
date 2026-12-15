@@ -335,8 +335,8 @@ fn refused_members_refuse_with_their_exact_path_and_the_typed_code() {
         );
     }
     assert_eq!(
-        refused, 27,
-        "the refused set is pinned (blendKeys left it in #2257, shapeNames and strokeGradientAlongPath in #2372)"
+        refused, 23,
+        "the refused set is pinned (blendKeys left it in #2257, shapeNames and strokeGradientAlongPath in #2372, the four revision tags in #2371)"
     );
 }
 
@@ -369,7 +369,6 @@ fn ignored_members_are_reported_and_unknown_ones_warn() {
         .any(|w| w.path == "somethingNew" && w.code == "unknown_field"));
     let mut stroke = base_stroke();
     stroke["xformAnchorKey"] = json!("tl");
-    stroke["ownerName"] = json!("Ana");
     stroke["brandNew"] = json!(1);
     let converted = import(&plain(stroke).to_string());
     let codes: Vec<(String, &str)> = warnings(&converted);
@@ -377,10 +376,6 @@ fn ignored_members_are_reported_and_unknown_ones_warn() {
         (
             "layers[0].frames[0].strokes[0].xformAnchorKey",
             "editor_preference",
-        ),
-        (
-            "layers[0].frames[0].strokes[0].ownerName",
-            "review_attribution",
         ),
         ("layers[0].frames[0].strokes[0].brandNew", "unknown_field"),
     ] {

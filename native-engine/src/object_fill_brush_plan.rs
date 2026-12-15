@@ -279,6 +279,7 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
                     .value()
                     .is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true)),
                 is_fill_shape: e.is_fill_shape.value() == Some(&true),
+                is_revision_ghost: r.is_revision_ghost(),
                 stroke_id: Some(r.target.stroke_id.clone()),
                 fill_walls: e.fill_trace.value().and_then(|t| t.walls.value()).cloned(),
                 ..FillFacts::default()

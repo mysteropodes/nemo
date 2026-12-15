@@ -5329,6 +5329,9 @@
           "strokeGradientAlongPath": {
             "$ref": "#/$defs/ObjectVectorStrokeAlong"
           },
+          "review": {
+            "$ref": "#/$defs/ObjectVectorReview"
+          },
           "fillTrace": {
             "$ref": "#/$defs/ObjectFillTrace"
           },
@@ -7501,6 +7504,46 @@
           }
         },
         "description": "A stroke gradient along the path: the stroke is painted as equal arc-length pieces coloured from `from` to `to` (#rgb, #rrggbb or #rrggbbaa)."
+      }
+    },
+    "ObjectVectorReview": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "minProperties": 1,
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerColor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "revisionParentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "isRevisionGhost": {
+            "const": true
+          },
+          "revisionAction": {
+            "const": "delete"
+          },
+          "preRevisionOpacity": {
+            "$ref": "#/$defs/ObjectFiniteNumber"
+          }
+        },
+        "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. Stored only; nothing filters or stamps them yet."
       }
     }
   }

@@ -297,5 +297,8 @@ mod media_tests;
 #[path = "../../tests/legacy_project_import_refusals.rs"]
 mod refusal_tests;
 #[cfg(test)]
+#[path = "../../tests/legacy_project_import_review.rs"]
+mod review_tests;
+#[cfg(test)]
 #[path = "../../tests/legacy_project_import_unit.rs"]
 mod unit_tests;

@@ -15,6 +15,8 @@ mod brush_texture;
 mod shadow_channel;
 #[path = "object_vector_fill_shape.rs"]
 mod fill_shape;
+#[path = "object_vector_review_tags.rs"]
+mod review_tags;
 #[path = "object_vector_extensions_controls.rs"]
 mod controls;
 #[path = "object_vector_extensions_data.rs"]

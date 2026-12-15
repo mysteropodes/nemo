@@ -170,14 +170,12 @@ fn stroke_members(
             target["strokeId"].as_str().unwrap_or("").to_owned(),
         );
         let base = paths.get(&key).cloned().unwrap_or_else(|| "$".to_owned());
-        let named = legacy
-            .iter()
-            .find(|name| {
-                objects[index]
-                    .get("vectorExt")
-                    .is_some_and(|e| e.get(member).is_some())
-                    || *name == &"effects"
-            })
+        let ext = objects[index].get("vectorExt");
+        // #2371: review tags keep their baseline names inside the member, so the refusal names the tag itself.
+        let tagged = (member == "review")
+            .then(|| legacy.iter().find(|name| ext.and_then(|e| e[member].get(**name)).is_some()))
+            .flatten();
+        let named = tagged.or_else(|| legacy.iter().find(|name| ext.is_some_and(|e| e.get(member).is_some()) || *name == &"effects"))
             .unwrap_or(&legacy[0]);
         return Some(LegacyImportError::unsupported(
             format!("{base}.{named}"),

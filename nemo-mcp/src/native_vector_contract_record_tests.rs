@@ -190,3 +190,21 @@ fn a_stored_stroke_gradient_along_the_path_is_two_colours_in_the_closed_extensio
         assert!(!admitted(value),"{bad}");
     }
 }
+
+#[test]
+fn stored_review_tags_are_what_the_baseline_serializer_writes() {
+    let admitted=|payload: Value| crate::wire::decode_native_request(&serde_json::to_vec(&envelope(VECTOR,payload,Some(7))).unwrap()).is_ok();
+    let base=json!({"command":"object.vector.create","record":record(created())});
+    for review in [json!({"ownerId":"u_bo","ownerName":"Bo","ownerColor":"#ff8800","isRevisionGhost":true,"revisionAction":"delete","preRevisionOpacity":0.6}),
+        json!({"ownerId":"u_ana","revisionParentId":"st_0"}),json!({"preRevisionOpacity":0})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"review":review.clone()});
+        assert!(request(VECTOR,&value),"{review}");
+        assert!(admitted(value),"{review}");
+    }
+    for bad in [json!({}),json!(null),json!({"ownerId":""}),json!({"ownerId":7}),json!({"isRevisionGhost":false}),json!({"revisionAction":"move"}),
+        json!({"preRevisionOpacity":"1"}),json!({"ownerId":"u","role":"supervisor"}),json!({"ownerName":"x".repeat(1025)})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"review":bad.clone()});
+        assert!(!request(VECTOR,&value),"{bad}");
+        assert!(!admitted(value),"{bad}");
+    }
+}

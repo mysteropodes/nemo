@@ -165,9 +165,19 @@
     // G16 option C: an anchor's stamping seed, a uint32.
     if (has(value, 'strokeSeed') && !(Number.isInteger(value.strokeSeed) && value.strokeSeed >= 0 && value.strokeSeed <= 0xFFFFFFFF && has(value, 'brushTexturePreset'))) fail(`${label}.strokeSeed is invalid`);
   }
+  // #2371 team-review tags as serP writes them: non-empty texts (<= 1024 characters), a ghost flag that is only true, the only action 'delete'.
+  function review(value, label) {
+    exact(value, [], ['ownerId', 'ownerName', 'ownerColor', 'revisionParentId', 'isRevisionGhost', 'revisionAction', 'preRevisionOpacity'], label);
+    if (!Object.keys(value).length) fail(`${label} must be omitted when empty`);
+    ['ownerId', 'ownerName', 'ownerColor', 'revisionParentId'].forEach((k) => { if (has(value, k) && !(typeof value[k] === 'string' && value[k].length && [...value[k]].length <= 1024)) fail(`${label}.${k} must be a non-empty text`); });
+    if (has(value, 'isRevisionGhost') && value.isRevisionGhost !== true) fail(`${label}.isRevisionGhost must be true`);
+    if (has(value, 'revisionAction') && value.revisionAction !== 'delete') fail(`${label}.revisionAction must be 'delete'`);
+    if (has(value, 'preRevisionOpacity')) num(value.preRevisionOpacity, `${label}.preRevisionOpacity`);
+  }
   function ext(value, label, hasStroke) {
     exact(value, [], ['pressure', 'paramShape', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'fillGradient', 'fillTrace', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion', 'brushTexture', 'shadow', 'isFillShape',
-      'strokeGradientAlongPath'], label);
+      'strokeGradientAlongPath', 'review'], label);
+    if (has(value, 'review')) review(value.review, `${label}.review`);
     if (has(value, 'isFillShape') && value.isFillShape !== true) fail(`${label}.isFillShape must be true`);
     if (has(value, 'brushTexture')) brushTexture(value.brushTexture, `${label}.brushTexture`);
     // Shadow Brush (applyShadowBrushTag): channelTag is only ever 'shadow'; the swatch id is non-empty.

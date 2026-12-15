@@ -92,6 +92,7 @@ pub(crate) fn fill_record(
             xform_anchor_key: Presence::Missing,
             xform_anchor_custom: Presence::Missing,
             stroke_gradient_along_path: Presence::Missing,
+            review: Presence::Missing,
             is_mask: Presence::Missing,
             mask_mode: Presence::Missing,
             mask_feather: Presence::Missing,
@@ -241,6 +242,7 @@ pub(crate) fn plan_trace(
             is_vector_brush: r.is_pressure_ribbon(),
             is_linked_fill_companion: companion(r),
             is_brush_texture_copy: dab(r),
+            is_revision_ghost: r.is_revision_ghost(),
             is_fill_shape: r
                 .vector_ext
                 .value()

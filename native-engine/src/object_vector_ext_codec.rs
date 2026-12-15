@@ -77,6 +77,10 @@ pub(crate) fn validate_vector_ext(record: &ObjectRecord) -> Result<(), ObjectCod
     {
         return Err(invalid("strokeGradientAlongPath is two #rgb, #rrggbb or #rrggbbaa colours"));
     }
+    // #2371: the review tags as the baseline serializer writes them (object_review_record.rs).
+    if ext.review.value().is_some_and(|tags| !tags.valid()) {
+        return Err(invalid("review tags are non-empty texts, isRevisionGhost true, revisionAction 'delete' and a finite preRevisionOpacity"));
+    }
     if let Some(pressure) = ext.pressure.value() {
         validate_pressure(pressure)?;
         let real_stroke = record
