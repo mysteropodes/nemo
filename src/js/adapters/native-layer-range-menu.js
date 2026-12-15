@@ -136,5 +136,48 @@
     host.showContextMenu(event.clientX, event.clientY, items(host, view, event.clientX, event.clientY));
     return true;
   }
-  return Object.freeze({ open, items });
+  // Animation 2D: the baseline frame-cell menu (origin/main timeline.js, #frame-grid contextmenu), same entries in the same order. Each write is
+  // ONE action of the native frame edit controller (native-frame-edit-desktop.js), which reports its own refusal; the entry with no native owner
+  // (fill propagation) is listed and says why when chosen. `view`: { li, frame, keys: [key frames of the row], controller }.
+  const PROPAGATE = 'Propagating a fill across frames is not available on this project yet.';
+  function cellItems(host, view) {
+    const li = view.li, fi = view.frame, keys = view.keys || [], clip = host._sel && host._sel.clipboard;
+    const run = (action) => () => { Promise.resolve(view.controller.run(action)).catch(() => toast(host, 'Native frame editing is unavailable.')); };
+    const hint = (name, fallback) => (typeof host.shortcutHint === 'function' ? host.shortcutHint(name, fallback) : fallback);
+    // Baseline tweenPairForCell: the consecutive key pair the cell lies in (bounds included).
+    let pair = null;
+    for (let i = 0; i < keys.length - 1 && !pair; i += 1) if (fi >= keys[i] && fi <= keys[i + 1]) pair = { a: keys[i], b: keys[i + 1] };
+    const tween = pair ? [
+      { label: tr(host, 'ctxEditTweenCurve', 'Edit this tween’s curve'), action: () => {
+        if (typeof host.openTweenCurveInset === 'function') host.openTweenCurveInset(li, pair.a, pair.b); else toast(host, 'Native frame editing is unavailable.');
+      } },
+      { label: 'Supprimer le tween', action: run({ kind: 'removeTween', layer: li, from: pair.a, to: pair.b }) }, { sep: true }] : [];
+    const unavailable = (host.NemoNativeInspectorUnavailable && host.NemoNativeInspectorUnavailable.noticeFor('btn-fill-propagate')) || PROPAGATE;
+    return tween.concat([
+      { label: tr(host, 'btnCopy', 'Copy'), shortcut: '⌘C', action: run({ kind: 'copyFrames' }) },
+      { label: tr(host, 'ctxCut', 'Cut'), shortcut: '⌘X', action: run({ kind: 'cutFrames' }) },
+      { label: tr(host, 'ctxPaste', 'Paste'), shortcut: '⌘V', disabled: !(clip && clip.length), action: run({ kind: 'pasteFrames' }) },
+      { label: tr(host, 'ctxDuplicateSelection', 'Duplicate the selection'), action: run({ kind: 'duplicateSelection' }) },
+      { sep: true },
+      { label: tr(host, 'ctxInsertFrame', 'Insert a frame'), shortcut: hint('cmdInsertFrame', 'F5'), action: run({ kind: 'insertFrame' }) },
+      { label: tr(host, 'ctxInsertKeyframe', 'Insert a keyframe'), shortcut: hint('cmdInsertKey', 'F6'), action: run({ kind: 'insertKey' }) },
+      { label: tr(host, 'ctxInsertBlankKeyframe', 'Insert a blank keyframe'), shortcut: hint('cmdInsertBlankKey', 'F7'), action: run({ kind: 'insertBlankKey' }) },
+      { label: tr(host, 'ctxConvertToKeyframes', 'Convert to keyframes'), action: run({ kind: 'convertToKeyframes' }) },
+      { label: tr(host, 'ctxClearKeyframe', 'Clear the keyframe'), action: run({ kind: 'clearKey' }) },
+      { sep: true },
+      { label: tr(host, 'ctxRegenerateTween', 'Generate / redo the tween'), shortcut: 'T', action: () => {
+        if (host.NemoNativeTweenUI) host.NemoNativeTweenUI.entry(host); else toast(host, 'Native frame editing is unavailable.');
+      } },
+      { sep: true },
+      { label: 'Propager ce remplissage → toutes les frames', unavailable, action: () => { toast(host, unavailable); } },
+      { sep: true },
+      { label: tr(host, 'ctxRemoveFrames', 'Delete the frames'), action: run({ kind: 'removeFrameSpan' }) },
+    ]);
+  }
+  function openCells(host, event, view) {
+    if (typeof host.showContextMenu !== 'function') return false;
+    host.showContextMenu(event.clientX, event.clientY, cellItems(host, view));
+    return true;
+  }
+  return Object.freeze({ open, items, cellItems, openCells });
 }));

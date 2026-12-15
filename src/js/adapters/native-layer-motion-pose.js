@@ -3,7 +3,7 @@
  * time and is never baked into the stored geometry, so a pointer on the canvas must be mapped through the INVERSE of the layer's pose at the current
  * frame before the shape is stored. Otherwise the render applies the Motion a second time on top and the fresh shape jumps away from the cursor.
  * The pose is not computed here: the engine reports it with the hit-test listing of the layer (`layerMatrix`, the affine its own Motion and parent chain
- * apply to everything the layer holds, identity for a layer with nothing to pivot on) and the layer row says whether it is needed at all (`hasMotion`).
+ * apply to everything the layer holds, identity for a layer with nothing to pivot on) and the layer row says whether it is needed at all (`hasMotion`, `parentLayerUid`).
  * The preview keeps following the cursor in world space; only what is committed is mapped (points through the inverse, handles through its linear part).
  * No document state is held; a pose that cannot be read is a typed refusal, never a shape stored at the unmapped position. */
 (function (root, factory) {
@@ -23,8 +23,9 @@
     function vector(v) { return [(m[3] * v[0] - m[2] * v[1]) / det, (-m[1] * v[0] + m[0] * v[1]) / det]; }
     return Object.freeze({ vector: vector, point: function (p) { return vector([p[0] - m[4], p[1] - m[5]]); }, matrix: m.slice() });
   }
-  // True when the layer row says its own Motion is not the identity (the engine's `hasMotion` fact).
-  function needs(layer) { return !!layer && layer.hasMotion === true; }
+  // True when the layer row says its own Motion is not the identity (the engine's `hasMotion` fact) or names a parent: the baseline
+  // layerMotionPointMap maps a pointer through the parent chain too, so a child with no Motion of its own draws where it renders.
+  function needs(layer) { return !!layer && (layer.hasMotion === true || typeof layer.parentLayerUid === 'string' && layer.parentLayerUid.length > 0); }
   // The inverse pose of layer `idx` at the frame the gesture began on, read against the pin it began on. Rejects when the listing is not that one.
   function read(root, idx, pin, frame) {
     var I = root.NemoSelectCanvasIntent;
