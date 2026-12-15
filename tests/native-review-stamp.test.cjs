@@ -95,6 +95,6 @@ test('a Fill Brush commit carries the profile, and the edit contract checks it',
   }
 });
 
-test('the Revision view control stays unavailable on native projects in this slice', () => {
-  assert.equal(Unavailable.noticeFor('btn-revision-view'), 'Revision view is not available on native projects');
+test('the Revision view control is no longer refused on native projects (slice 3 owns it)', () => {
+  assert.equal(Unavailable.noticeFor('btn-revision-view'), null);
 });

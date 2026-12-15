@@ -501,3 +501,7 @@ mod viewport_shadow_tests;
 #[cfg(all(test, feature = "history", feature = "application", feature = "project_media_codec"))]
 #[path = "../tests/object_viewport_solo.rs"]
 mod viewport_solo_tests;
+
+#[cfg(all(test, feature = "history", feature = "application", feature = "project_media_codec"))]
+#[path = "../tests/object_viewport_review.rs"]
+mod viewport_review_tests;

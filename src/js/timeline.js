@@ -10914,8 +10914,8 @@ document.getElementById('btn-shadow-guides').addEventListener('click',function()
 var REVISION_VIEW_LABELS={all:'Tout',mine:'Mes traits',revisions:'Corrections'};
 var REVISION_VIEW_ORDER=['all','mine','revisions'];
 document.getElementById('btn-revision-view').addEventListener('click',function(){
-  // #2371: a native object project has no legacy scene filter behind this cycle; the unavailable table says so and nothing changes.
-  if(window.NemoNativeInspectorUnavailable&&NemoNativeInspectorUnavailable.refuse(window,'btn-revision-view'))return;
+  // #2371: on a native object project the view rides the next preview request (viewport only; a refused view goes back).
+  if(window.NemoNativeReviewView&&window.NemoNativeReviewView.toggle(window,this,REVISION_VIEW_LABELS))return;
   var idx=REVISION_VIEW_ORDER.indexOf(state.revisionView);
   state.revisionView=REVISION_VIEW_ORDER[(idx+1)%REVISION_VIEW_ORDER.length];
   this.textContent=REVISION_VIEW_LABELS[state.revisionView];

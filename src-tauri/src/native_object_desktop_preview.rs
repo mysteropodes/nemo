@@ -14,7 +14,7 @@ use native_engine::{
     },
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
-    object_render_scene::{GhostReceipt, GhostUnderlayRequest},
+    object_render_scene::{GhostReceipt, GhostUnderlayRequest, ViewportReviewRequest},
     scheduler::OutputSpec,
 };
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,9 @@ pub(crate) struct ObjectPreviewReceipt {
     /// The layers the renderer painted alone (#2371); absent when none were asked for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) solo_layers: Vec<String>,
+    /// The Review view the renderer filtered and outlined the frame with (#2371); absent when none was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) review: Option<ViewportReviewRequest>,
     /// What the renderer did with the request's onion / Ghost All settings; absent when none were asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) ghosts: Option<GhostReceipt>,
@@ -110,6 +113,10 @@ pub(crate) struct ObjectPreviewRequest {
     /// unique, bounded; never a command, never persisted (viewport only here, an export carries its own copy).
     #[serde(default)]
     pub(crate) solo_layers: Vec<String>,
+    /// The Review view (#2371, baseline `state.revisionView` and the profile id): the renderer leaves out what the view hides and
+    /// outlines another profile's active corrections (viewport only, never an export, never persisted).
+    #[serde(default)]
+    pub(crate) review: Option<ViewportReviewRequest>,
     /// Onion skin / Ghost All composed under the live frame by the native renderer (viewport only, never an export).
     #[serde(default)]
     pub(crate) ghosts: Option<GhostUnderlayRequest>,
@@ -206,9 +213,14 @@ pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPrevi
     if !valid_solo(&request.solo_layers) {
         return Err(host_error("invalid_request", "invalid object preview solo layers"));
     }
+    if let Some(review) = &request.review {
+        review
+            .validate()
+            .map_err(|message| host_error("invalid_request", message))?;
+    }
     let output = request.output_spec.admit_object()?;
     request.viewport.admit_object(&output)?;
-    if (request.alpha_checker || request.current_outline) && !(request.viewport.display_scale().is_finite() && request.viewport.display_scale() > 0.) {
+    if (request.alpha_checker || request.current_outline || request.review.is_some()) && !(request.viewport.display_scale().is_finite() && request.viewport.display_scale() > 0.) {
         return Err(host_error("invalid_request", "invalid object preview checker scale"));
     }
     Ok(request)
@@ -226,6 +238,8 @@ pub(crate) struct ObjectPreviewConsumer<'a> {
     hide_shadow_guides: bool,
     /// The soloed layers (#2371).
     solo_layers: Vec<String>,
+    /// The Review view and the screen px per composition px of the shown canvas (#2371).
+    review: Option<(ViewportReviewRequest, f64)>,
 }
 impl ObjectPreviewConsumer<'_> {
     pub(crate) fn present<P: SurfacePort>(
@@ -243,6 +257,7 @@ impl ObjectPreviewConsumer<'_> {
             self.current_outline,
             self.hide_shadow_guides,
             &self.solo_layers,
+            self.review.as_ref().map(|(review, scale)| (review, *scale)),
             &mut diagnostic,
         )?;
         diagnostic.finish(presented.receipt.status());
@@ -313,6 +328,7 @@ pub(crate) fn preview_with_target(
                         current_outline: request.current_outline.then(|| request.viewport.display_scale()),
                         hide_shadow_guides: request.hide_shadow_guides,
                         solo_layers: request.solo_layers.clone(),
+                        review: request.review.clone().map(|review| (review, request.viewport.display_scale())),
                     }))
                 };
                 owner.with_prepared_object_preview_for_navigation(
@@ -339,6 +355,7 @@ pub(crate) fn preview_with_target(
         current_outline: request.current_outline,
         hide_shadow_guides: request.hide_shadow_guides,
         solo_layers: request.solo_layers.clone(),
+        review: request.review.clone(),
         ghosts: receipt.ghosts,
     })
 }

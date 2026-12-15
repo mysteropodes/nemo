@@ -28,8 +28,8 @@ use crate::object_document::object_group_kernels::object_fill_trace_ops::native_
 };
 use crate::object_document::object_group_kernels::object_fill_trace_ops::UnionProvider;
 use crate::object_document::{
-    FillTrace, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, Presence, SolidFill,
-    VectorBody, VectorExt, VECTOR_FAMILY,
+    FillTrace, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, OwnerRule, Presence, ReviewOwner,
+    SolidFill, VectorBody, VectorExt, VECTOR_FAMILY,
 };
 use serde_json::Number;
 
@@ -124,6 +124,7 @@ pub(crate) fn plan_brush(
     opacity: f64,
     placement: Placement,
     mask: Option<&str>,
+    owner: Option<&ReviewOwner>,
     copies: &[[f64; 6]],
     revision: u64,
 ) -> Result<(BooleanPlan, String), PlanError> {
@@ -187,6 +188,13 @@ pub(crate) fn plan_brush(
         ext.is_mask = Presence::Present(Some(true));
         ext.mask_mode = Presence::Present(Some(mode.to_string()));
         record.vector_ext = Presence::Present(ext);
+    }
+    // #2371: tagOwner (draw-bridge.js:1048) stamps only the path the merge hands back, islands[0] of
+    // applyFillBrushPlacement (tools.js:5296-5297); the other islands keep the target's data. The symmetry copies and
+    // the Labs stamps are copies of this tagged path, so they carry the profile too.
+    if let Some(owner) = owner {
+        let at = find_record(&plan.document, scope, &shown).ok_or(PlanError::FillUnavailable)?;
+        plan.document.objects[at].apply_review_owner(owner, OwnerRule::Stamp);
     }
     append_copies(&mut plan.document, scope, &shown, copies, revision)?;
     let after = stack_of(&plan.document, scope);
