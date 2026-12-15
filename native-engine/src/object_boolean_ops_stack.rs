@@ -243,12 +243,20 @@ pub(crate) fn island_record(
         .vector_ext
         .value()
         .is_some_and(|ext| ext.is_fill_shape.value() == Some(&true));
+    // ... and its owner (`ownerId`, `ownerName`, `ownerColor`), never its revision link or ghost state (#2371).
+    let owner = style
+        .source
+        .vector_ext
+        .value()
+        .and_then(|ext| ext.review.value())
+        .and_then(|tags| tags.owner_only());
     let ext = match (&style.box_angle, gradient) {
         (angle, gradient)
             if angle.is_some()
                 || gradient.is_some()
                 || trace.is_some()
                 || shadow.is_some()
+                || owner.is_some()
                 || fill_shape =>
         {
             Presence::Present(VectorExt {
@@ -275,6 +283,7 @@ pub(crate) fn island_record(
                 xform_anchor_key: Presence::Missing,
                 xform_anchor_custom: Presence::Missing,
                 stroke_gradient_along_path: Presence::Missing,
+                review: owner.map_or(Presence::Missing, Presence::Present),
             })
         }
         _ => Presence::Missing,

@@ -15,6 +15,9 @@ pub(crate) use fill_trace::FillTrace;
 #[path = "object_stroke_along_record.rs"]
 mod stroke_along;
 pub(crate) use stroke_along::{along_rgba, StrokeAlong};
+#[path = "object_review_record.rs"]
+mod review;
+pub(crate) use review::{first_invalid_tag, ReviewTags};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -68,6 +71,9 @@ pub struct VectorExt {
     /// #2372: the baseline `strokeGradientAlongPath` (object_stroke_along_record.rs): the stroke runs from one colour to another along its own length.
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) stroke_gradient_along_path: Presence<StrokeAlong>,
+    /// #2371: the baseline team-review tags (owner, revision link, ghost), object_review_record.rs.
+    #[serde(skip_serializing_if = "Presence::missing")]
+    pub(crate) review: Presence<ReviewTags>,
 }
 object_deserialize!(VectorExt {
     #[serde(default)] pressure: Presence<PressureFields>,
@@ -87,7 +93,8 @@ object_deserialize!(VectorExt {
     #[serde(default)] point_types: Presence<Vec<String>>,
     #[serde(default)] xform_anchor_key: Presence<String>,
     #[serde(default)] xform_anchor_custom: Presence<Vec<Number>>,
-    #[serde(default)] stroke_gradient_along_path: Presence<StrokeAlong>
+    #[serde(default)] stroke_gradient_along_path: Presence<StrokeAlong>,
+    #[serde(default)] review: Presence<ReviewTags>
 });
 
 /// serP's shadow channel members: `channelTag` (only ever `'shadow'`, written when truthy) and the swatch that drew
@@ -105,6 +112,13 @@ object_deserialize!(ShadowChannel {
 });
 
 impl crate::object_document::ObjectRecord {
+    /// The baseline `data.isRevisionGhost`: a frozen review "before" copy, which tweening and the same-colour fill merge skip.
+    pub(crate) fn is_revision_ghost(&self) -> bool {
+        self.vector_ext
+            .value()
+            .and_then(|ext| ext.review.value())
+            .is_some_and(|tags| tags.is_revision_ghost.value() == Some(&true))
+    }
     /// #2356: a point-type hint array that no longer matches the vertices (a reshape changed their number) is dropped, and a
     /// vectorExt left empty by that is omitted, as the codec requires.
     pub(crate) fn drop_stale_point_types(&mut self) {
@@ -138,6 +152,7 @@ impl VectorExt {
             && self.xform_anchor_key.missing()
             && self.xform_anchor_custom.missing()
             && self.stroke_gradient_along_path.missing()
+            && self.review.missing()
     }
 }
 

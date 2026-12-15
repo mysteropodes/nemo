@@ -12,11 +12,13 @@
   'use strict';
 
   const FAMILY = 'editable-vector-path';
+  // #2371 team-review tags (serP: texts and the ghost flag when truthy, preRevisionOpacity whenever defined), kept in vectorExt.review.
+  const REVIEW = ['ownerId', 'ownerName', 'ownerColor', 'revisionParentId', 'isRevisionGhost', 'revisionAction', 'preRevisionOpacity'];
   // Members the record owns; everything else a dictionary carries is reported (UNMAPPED) or refuses the mapping (REFUSED).
   const CARRIED = ['segments', 'closed', 'strokeColor', 'hasRealStroke', 'strokeWidth', 'strokeCap', 'strokeJoin', 'miterLimit', 'fillColor',
     'opacity', 'dashArray', 'dashOffset', 'paintOrder', 'isVectorBrush', 'centerSegments', 'widthProfile', 'strokeProfile', 'profileBase',
     'strokeId', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'paramShape', 'fillGradient', 'strokeGradientAlongPath', 'fillSeed', 'fillSeeds', 'fillWalls', 'fillGapPx', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion',
-    'brushGroupId', 'isBrushTextureCopy', 'brushTexturePreset', 'preTextureOpacity', 'preTextureStroke', 'channelTag', 'shadowSwatchId'];
+    'brushGroupId', 'isBrushTextureCopy', 'brushTexturePreset', 'preTextureOpacity', 'preTextureStroke', 'channelTag', 'shadowSwatchId'].concat(REVIEW);
   // Members only the native record owns (no serP member): G16 option C's anchor stamping seed.
   const NATIVE_CARRIED = ['strokeSeed'];
   // Look-changing members with no record slot: mapping them as a plain path would lose the look without a word.
@@ -166,6 +168,14 @@
       if (!(Number.isInteger(dict.strokeSeed) && dict.strokeSeed >= 0 && dict.strokeSeed <= 0xFFFFFFFF) || !out.brushTexturePreset) refuse('invalid_dict', 'invalid strokeSeed');
       out.strokeSeed = dict.strokeSeed;
     }
+    for (const key of REVIEW) {
+      const v = dict[key];
+      if (key === 'preRevisionOpacity' ? v === undefined : !v) continue;
+      const ok = key === 'isRevisionGhost' ? true : key === 'revisionAction' ? v === 'delete' : key === 'preRevisionOpacity' ? typeof v === 'number' && Number.isFinite(v)
+        : typeof v === 'string' && [...v].length <= 1024;
+      if (!ok) refuse('invalid_dict', 'invalid ' + key);
+      out[key] = key === 'isRevisionGhost' ? true : v;
+    }
     for (const key of ['linkedFillId', 'isLinkedFillCompanion']) {
       if (!has(dict,key)) continue;
       if (key === 'linkedFillId' ? typeof dict[key] !== 'string' || !dict[key].length : typeof dict[key] !== 'boolean') refuse('invalid_dict','invalid '+key);
@@ -244,6 +254,9 @@
       const texture = {};
       for (const key of ['brushGroupId', 'isBrushTextureCopy', 'brushTexturePreset', 'preTextureOpacity', 'preTextureStroke', 'strokeSeed']) if (has(n, key)) texture[key] = n[key];
       if (Object.keys(texture).length) ext.brushTexture = texture;
+      const review = {};
+      for (const key of REVIEW) if (has(n, key)) review[key] = n[key];
+      if (Object.keys(review).length) ext.review = review;
       if (has(n, 'channelTag')) ext.shadow = has(n, 'shadowSwatchId') ? { channelTag: n.channelTag, shadowSwatchId: n.shadowSwatchId } : { channelTag: n.channelTag };
       const trace={};
       [['fillSeed','seed'],['fillSeeds','seeds'],['fillWalls','walls'],['fillGapPx','gapPx']].forEach(([key,stored])=>{
@@ -306,6 +319,7 @@
     for (const key of ['isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion']) if (has(x, key)) out[key] = x[key];
     if (x.brushTexture) Object.assign(out, x.brushTexture);
     if (x.shadow) Object.assign(out, x.shadow);
+    if (x.review) Object.assign(out, x.review);
     // A Fill Brush shape native created carries isFillShape, which serP writes. Importing a dictionary drops it, as
     // the baseline reload does (desP never restores data.isFillShape), and reports it.
     if (x.isFillShape) out.isFillShape = true;

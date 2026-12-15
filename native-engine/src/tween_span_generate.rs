@@ -31,12 +31,12 @@ pub(super) fn generate_span(
     let original_b = frame_records(doc, layer, to);
     let mut a: Vec<_> = original_a
         .iter()
-        .filter(|r| !is_dab(r) && !is_backdrop(r))
+        .filter(|r| !is_dab(r) && !is_backdrop(r) && !r.is_revision_ghost())
         .cloned()
         .collect();
     let mut b: Vec<_> = original_b
         .iter()
-        .filter(|r| !is_dab(r) && !is_backdrop(r))
+        .filter(|r| !is_dab(r) && !is_backdrop(r) && !r.is_revision_ghost())
         .cloned()
         .collect();
     let manual = settings.and_then(|s| s.manual_strokes.value());
@@ -196,6 +196,7 @@ pub(super) fn generate_span(
             .filter(|r| {
                 !is_dab(r)
                     && !is_backdrop(r)
+                    && !r.is_revision_ghost()
                     && (frame == to || manual.is_none_or(|ids| ids.contains(&r.target.stroke_id)))
             })
             .collect();

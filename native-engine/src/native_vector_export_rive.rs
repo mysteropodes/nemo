@@ -28,7 +28,7 @@
 //! group's island styled with a stroke or gradient is the dict `applyCombinesToStrokes` makes, text on a transparent
 //! layer writes at its glyph opacity, and a record the baseline could not store (another family) is skipped.
 use crate::export_job::native_vector_export::native_vector_export_lottie::text_layer_factor;
-use crate::object_render_scene::{ordered_entries, ObjectPaintPlan, PaintEntry};
+use crate::object_render_scene::{viewport_checker::review_ghost::exported_entries, ObjectPaintPlan, PaintEntry};
 use kurbo::BezPath;
 use serde_json::{Number, Value};
 use std::collections::HashMap;
@@ -186,7 +186,7 @@ fn strokes_by_layer(
     layers: usize,
 ) -> Result<Vec<Vec<Stroke>>, RiveExportError> {
     let mut out: Vec<Vec<Stroke>> = (0..layers).map(|_| Vec::new()).collect();
-    for entry in ordered_entries(plan) {
+    for entry in exported_entries(plan) {
         let refuse = |source_object_index, reason| {
             Err(RiveExportError::Unsupported {
                 source_object_index,

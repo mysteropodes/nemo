@@ -433,6 +433,10 @@ mod object_group_combine_render;
 #[cfg(test)]
 #[path = "../tests/object_group_combine_export.rs"]
 mod object_group_combine_export;
+// #2371: every export leaves the team-review ghosts out.
+#[cfg(test)]
+#[path = "../tests/object_export_review_ghost.rs"]
+mod object_export_review_ghost;
 #[cfg(test)]
 #[path = "../tests/object_compositor.rs"]
 mod tests;

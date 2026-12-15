@@ -12,7 +12,7 @@
 //! Output is detached (owned bytes and pin strings). The byte cap is checked by
 //! an exact counting pass BEFORE the output buffer is allocated.
 use crate::object_render_scene::{
-    ordered_entries, ObjectPaintCommand, ObjectPaintPlan, PaintEntry,
+    viewport_checker::review_ghost::exported_entries, ObjectPaintCommand, ObjectPaintPlan, PaintEntry,
 };
 use crate::render_geometry::ClosedCubicPath;
 use crate::scheduler::OutputSpec;
@@ -318,7 +318,7 @@ fn emit_frame(
     }
     // Unsupported mixed content must refuse the whole frame before even the
     // document header is counted, never disappear behind a successful subset.
-    if let Some(index) = ordered_entries(plan).find_map(|entry| match entry {
+    if let Some(index) = exported_entries(plan).find_map(|entry| match entry {
         PaintEntry::Raster(index) => Some(index),
         _ => None,
     }) {
@@ -326,7 +326,7 @@ fn emit_frame(
     }
     // Refuse an unsupported component paint before counting/writing ANY header,
     // matching the existing all-or-nothing mixed raster policy.
-    for entry in ordered_entries(plan) {
+    for entry in exported_entries(plan) {
         if let PaintEntry::Video(index) = entry {
             return Err(unsupported_video(plan, index));
         }
@@ -381,7 +381,7 @@ fn emit_frame(
         camera::begin(sink, camera)?;
     }
     let mut count = 0;
-    for entry in ordered_entries(plan) {
+    for entry in exported_entries(plan) {
         match entry {
             PaintEntry::Contour(command) => {
                 if count > 0 {

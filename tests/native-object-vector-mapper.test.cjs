@@ -214,7 +214,8 @@ test('members the record cannot carry without changing the look refuse; the rest
   assert.deepEqual(kept.record.vectorExt.fillTrace, { seed: [1, 2], gapPx: 0 }, 'zero is persisted as a value');
   assert.deepEqual(Stroke.toDict(kept.record).fillSeed, [1, 2]);
   assert.equal(Stroke.toDict(kept.record).fillGapPx, 0);
-  assert.deepEqual(kept.unmapped, ['groupId', 'tweenOn', 'ownerId'], 'only fields without native storage stay explicitly unmapped');
+  assert.deepEqual(kept.unmapped, ['groupId', 'tweenOn'], 'only fields without native storage stay explicitly unmapped');
+  assert.deepEqual(kept.record.vectorExt.review, { ownerId: 'u1' }, 'the review owner is stored (#2371)');
   assert.deepEqual([kept.record.vectorExt.xformAnchorKey, kept.record.vectorExt.xformAnchorCustom], ['tl', [12.5, -3]], 'the Select pivot is stored (serP xformAnchorKey / xformAnchorCustom)');
   assert.deepEqual([Stroke.toDict(kept.record).xformAnchorKey, Stroke.toDict(kept.record).xformAnchorCustom], ['tl', [12.5, -3]]);
   assert.equal(Stroke.toRecord(cases.get('stroke-id-kept').in, WHERE).authoredStrokeId, 'st_01');

@@ -31,6 +31,24 @@ pub(super) const MAPPED: &[&str] = &[
     "bitmapBrushSpec",
     "bitmapPressureProfile",
     "effects",
+    "ownerId",
+    "ownerName",
+    "ownerColor",
+    "revisionParentId",
+    "isRevisionGhost",
+    "revisionAction",
+    "preRevisionOpacity",
+];
+
+/// #2371: the baseline team-review tags, gathered into `vectorExt.review` under their own names.
+const REVIEW: &[&str] = &[
+    "ownerId",
+    "ownerName",
+    "ownerColor",
+    "revisionParentId",
+    "isRevisionGhost",
+    "revisionAction",
+    "preRevisionOpacity",
 ];
 
 /// Native `vectorExt` member for each group of baseline members, in the order a refusal is probed.
@@ -66,6 +84,7 @@ pub(super) const EXT_MEMBERS: &[(&str, &[&str])] = &[
             "preTextureStroke",
         ],
     ),
+    ("review", REVIEW),
 ];
 
 fn truthy(map: &Map<String, Value>, key: &str) -> bool {
@@ -176,6 +195,23 @@ pub(super) fn build(
             "unknown_field",
             "a pressure profile without a bitmap brush spec is not carried over",
         );
+    }
+    // serP writes the review texts and the ghost flag when truthy, preRevisionOpacity whenever it is defined (#2371). The
+    // ghost's own opacity already holds its dimmed value, so it paints as the baseline shows it.
+    let mut review = Map::new();
+    for key in REVIEW {
+        if *key == "preRevisionOpacity" {
+            take(map, &mut review, key, key);
+        } else if *key == "isRevisionGhost" {
+            if truthy(map, key) {
+                review.insert((*key).into(), json!(true));
+            }
+        } else if truthy(map, key) {
+            take(map, &mut review, key, key);
+        }
+    }
+    if !review.is_empty() {
+        ext.insert("review".into(), Value::Object(review));
     }
     if truthy(map, "effects") {
         let effects = map.get("effects").filter(|v| v.is_array()).ok_or_else(|| {

@@ -38,3 +38,6 @@ impl NativeObjectHistory {
 #[cfg(test)]
 #[path = "../tests/object_tween_history.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../tests/object_tween_review_ghost.rs"]
+mod review_ghost_tests;

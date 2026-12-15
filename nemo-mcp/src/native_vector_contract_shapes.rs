@@ -216,12 +216,12 @@ fn extension(value: &Value, has_stroke: bool) -> bool {
             "xformAnchorKey",
             "xformAnchorCustom",
             "strokeGradientAlongPath",
+            "review",
         ],
     )
     .is_some_and(|object| {
         !object.is_empty()
-            && object.get("brushTexture").is_none_or(texture::brush_texture)
-            && object.get("shadow").is_none_or(texture::shadow)
+            && texture::tags(object)
             && object.get("isFillShape").is_none_or(|v| v == &Value::Bool(true))
             && object
                 .get("pressure")

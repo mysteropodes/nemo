@@ -768,6 +768,9 @@
         "strokeGradientAlongPath": {
           "$ref": "#/$defs/ObjectVectorStrokeAlong"
         },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -22806,6 +22809,9 @@
         "strokeGradientAlongPath": {
           "$ref": "#/$defs/ObjectVectorStrokeAlong"
         },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -23056,6 +23062,9 @@
         },
         "strokeGradientAlongPath": {
           "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
         },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
@@ -27886,6 +27895,44 @@
         }
       },
       "description": "#2372: replaces one colour on every stored frame of the listed layers of ONE context (fill, stroke, remembered texture stroke, gradient stops, text colour; masks and bitmap brush anchors are left alone) as one revision and one undo entry; a locked layer or one with an active path effect refuses the whole request. The receipt names the first layer and counts the colours (recoloured)."
+    },
+    "ObjectVectorReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "minProperties": 1,
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "revisionParentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "isRevisionGhost": {
+          "const": true
+        },
+        "revisionAction": {
+          "const": "delete"
+        },
+        "preRevisionOpacity": {
+          "$ref": "#/$defs/ObjectFiniteNumber"
+        }
+      },
+      "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. Stored only; nothing filters or stamps them yet."
     },
     "ObjectVectorStrokeAlong": {
       "type": "object",
