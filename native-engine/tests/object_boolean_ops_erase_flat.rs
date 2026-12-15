@@ -317,3 +317,38 @@ fn a_join_never_folds_into_an_entry_another_edit_left_on_top() {
     assert_eq!(again["result"], json!({"applied":true,"historyEntriesAdded":0}));
     assert_eq!(owner.history_depths(), (3, 0));
 }
+
+/// Better than base, Cyrill 2026-12-15: a hole erased in the middle of an outlined rectangle is stored as before (one ring
+/// with a zero-width slit, its outline restored), but the path every paint and export reads (`build_path`, which
+/// `VectorShape::new` uses) is the outer loop and the hole loop: nothing is stroked along the slit. The baseline stroked a
+/// line from a corner to the hole.
+#[test]
+fn an_erased_hole_in_an_outlined_rectangle_is_never_stroked_along_its_slit() {
+    use crate::object_render_scene::render_vector_path::build_path;
+    use crate::render_geometry::CubicSegment;
+    use vello::kurbo::{ParamCurveNearest, PathEl, Point, Shape};
+    let outlined = VectorSpec { stroke: Some(BLUE), width: 4.0, ..VectorSpec::default() };
+    let doc = document(2, vec![vector("L0", "r", 0, &rect(100.0, 100.0, 400.0, 300.0), &outlined)], None, None);
+    let mut owner = owner_of(&doc);
+    apply(&mut owner, "erase", &erase("L0", 0, "r", &ngon(300.0, 250.0, 20.0, 32))).unwrap();
+    let record = &frame_records(&state(&owner), "L0", 0)[0];
+    assert_eq!(record["vector"]["hasRealStroke"], true);
+    let ring = ring_points(record);
+    // stored model unchanged: 4 corners + 32 hole anchors + the hole's slit vertex again + the corner again
+    assert_eq!(ring.len(), 38);
+    let (corner, hole) = (Point::new(ring[0][0], ring[0][1]), Point::new(ring[1][0], ring[1][1]));
+    assert_eq!(ring[ring.len() - 5..ring.len() - 3], [ring[1], ring[0]][..]);
+    let segments: Vec<CubicSegment> = ring
+        .iter()
+        .map(|p| CubicSegment { point: *p, handle_in: [0.0, 0.0], handle_out: [0.0, 0.0] })
+        .collect();
+    let drawn = build_path(&segments, true);
+    let moves = drawn.elements().iter().filter(|e| matches!(e, PathEl::MoveTo(_))).count();
+    let closes = drawn.elements().iter().filter(|e| matches!(e, PathEl::ClosePath)).count();
+    assert_eq!((moves, closes), (2, 2), "the outer loop and the hole loop, each closed");
+    // same NonZero fill: the slit's two traversals cancel
+    assert!(near(drawn.area().abs(), shoelace(&ring).abs()));
+    // no drawn piece passes within a pixel of the slit's middle
+    let middle = corner.midpoint(hole);
+    assert!(drawn.segments().all(|piece| piece.nearest(middle, 1e-9).distance_sq > 1.0));
+}

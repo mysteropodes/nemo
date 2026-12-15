@@ -379,3 +379,49 @@ fn the_scene_draws_exactly_the_evaluated_vector_for_every_l01_h_oracle_row() {
     }
     assert_eq!((open, refused), (5, 3));
 }
+
+/// Better than base, Cyrill 2026-12-15 (`without_slits`): the stored slit ring of a rectangle with two holes, both slit
+/// to its first corner as `merge_hole_into_exterior` writes it, is drawn as three closed loops and no slit piece.
+#[test]
+fn a_closed_ring_with_slit_holes_is_drawn_as_its_loops() {
+    let hole = |x: f64| [seg(x, 40.), seg(x, 60.), seg(x + 20., 60.), seg(x + 20., 40.)];
+    let mut ring = vec![seg(0., 0.)];
+    for x in [20., 60.] {
+        ring.extend(hole(x));
+        ring.extend([seg(x, 40.), seg(0., 0.)]);
+    }
+    ring.extend([seg(100., 0.), seg(100., 100.), seg(0., 100.)]);
+    let drawn = build_path(&ring, true);
+    let starts: Vec<Point> = drawn.elements().iter().filter_map(|e| match e { PathEl::MoveTo(p) => Some(*p), _ => None }).collect();
+    assert_eq!(starts, [Point::new(20., 40.), Point::new(60., 40.), Point::new(0., 0.)]);
+    assert_eq!(drawn.elements().iter().filter(|e| matches!(e, PathEl::ClosePath)).count(), 3);
+    // 4 + 4 hole pieces + 4 outer pieces: the four slit pieces are gone
+    assert_eq!(drawn.elements().iter().filter(|e| matches!(e, PathEl::CurveTo(..))).count(), 12);
+    // the NonZero fill is the stored ring's: 100 x 100 minus two 20 x 20 holes
+    assert_eq!(vello::kurbo::Shape::area(&drawn).abs(), 9_200.);
+}
+
+/// Only a bridge between loops is a slit: an open back-and-forth line, a closed two-anchor line and a closed spike (one
+/// loop left once the pair is gone) keep exactly the path the baseline drew.
+#[test]
+fn a_back_and_forth_that_is_not_a_slit_is_drawn_as_stored() {
+    let plain = |segments: &[CubicSegment], closed: bool| {
+        let mut path = vello::kurbo::BezPath::new();
+        path.move_to((segments[0].point[0], segments[0].point[1]));
+        let n = segments.len();
+        for k in 1..=if closed { n } else { n - 1 } {
+            let (q, p) = (segments[k - 1].point, segments[k % n].point);
+            path.curve_to((q[0], q[1]), (p[0], p[1]), (p[0], p[1]));
+        }
+        if closed {
+            path.close_path();
+        }
+        path
+    };
+    let open = [seg(0., 0.), seg(50., 0.), seg(0., 0.), seg(50., 0.)];
+    let line = [seg(0., 0.), seg(50., 0.)];
+    let spike = [seg(0., 0.), seg(50., 0.), seg(80., 0.), seg(50., 0.), seg(50., 50.)];
+    for (segments, closed) in [(&open[..], false), (&line[..], true), (&spike[..], true)] {
+        assert_eq!(build_path(segments, closed), plain(segments, closed));
+    }
+}

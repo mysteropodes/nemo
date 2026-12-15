@@ -494,3 +494,24 @@ fn text_on_a_fully_transparent_layer_writes_at_its_glyph_opacity() {
         "properties":[{"property":"opacity","static":[0]}]}]);
     assert_eq!(export(&hidden).unwrap(), export(&with_text).unwrap());
 }
+
+/// Better than base, Cyrill 2026-12-15: a slit hole of an outlined record writes its two loops (no slit) under `st` and `fl`.
+#[test]
+fn an_outlined_record_with_a_slit_hole_writes_its_loops_not_the_slit() {
+    use super::{shapes::*, *};
+    use crate::{object_render_scene::render_vector_path::build_path, render_geometry::CubicSegment};
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let history = owner(&oracle["cases"][0]["document"]);
+    let mut record = plan(&history.acquire_snapshot(history.content_revision()).unwrap(), 0).packet().source_objects()[0].clone();
+    let paint = record.solid_fill().cloned();
+    let body = record.vector.value_mut().expect("a vector record");
+    (body.stroke, body.has_real_stroke) = (crate::object_document::Presence::Present(paint), true);
+    let at = |&(x, y): &(f64, f64)| CubicSegment { point: [x, y], handle_in: [0.0; 2], handle_out: [0.0; 2] };
+    let ring = [(0., 0.), (40., 40.), (40., 60.), (60., 60.), (60., 40.), (40., 40.), (0., 0.), (100., 0.), (100., 100.), (0., 100.)];
+    let path = build_path(&ring.iter().map(at).collect::<Vec<_>>(), true);
+    let written = || -> Result<Option<Shown>, LottieExportError> { shown_of!(&record, &path, 0, None, false) };
+    let shown = written().unwrap().expect("written");
+    assert!(shown.stroke.is_some());
+    let loops: Vec<&Value> = shown.shape.iter().map(|s| &s["v"]).collect();
+    assert_eq!(loops, [&json!([[40., 40.], [40., 60.], [60., 60.], [60., 40.]]), &json!([[0., 0.], [100., 0.], [100., 100.], [0., 100.]])]);
+}

@@ -11,6 +11,7 @@
 //! through [`GhostSource`] (`tween_ghost_underlay.rs`).
 use crate::object_frame_packet::ObjectRecord;
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
+use crate::object_render_scene::render_vector_path::without_slits;
 use crate::object_render_scene::{ordered_entries, ObjectCompositionWitness, PaintEntry};
 use serde::{Deserialize, Serialize};
 use vello::kurbo::{Affine, BezPath, Cap, Join, Stroke};
@@ -190,6 +191,8 @@ fn bez(segments: &[[f64; 6]], closed: bool) -> BezPath {
     if closed && segments.len() > 1 {
         edge(&mut path, &segments[segments.len() - 1], first);
         path.close_path();
+        // A ghost of a holed result is drawn like the live item: never stroked along its slit.
+        return without_slits(path);
     }
     path
 }

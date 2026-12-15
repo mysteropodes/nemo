@@ -6,8 +6,9 @@
 //! ids) and this module writes it back to both places, so a result lands where
 //! the baseline's `insertBooleanResult` put it and one Undo restores the whole
 //! previous document. Result records keep the style operand's family: a plain
-//! fill record for the legacy family, a fill-only vector record (no stroke
-//! unless the eraser redraws one) for the vector family.
+//! fill record for the legacy family, a vector record for the vector family,
+//! outlined when the eraser redraws the target's outline or, better than base
+//! (Cyrill 2026-12-15), when a boolean tool keeps its style source's outline.
 use std::collections::HashSet;
 
 use serde_json::Number;
@@ -139,6 +140,19 @@ pub(crate) struct OutlineSpec {
     pub(crate) width: Number,
     pub(crate) cap: String,
     pub(crate) join: String,
+    /// The rest of the source's stroke style (miter limit, dash, paint order), carried by a boolean-tool result only:
+    /// the eraser restores colour, width, cap and join as the baseline did.
+    pub(crate) rest: Option<OutlineRest>,
+}
+
+/// Better than base, Cyrill 2026-12-15: what a boolean-tool result keeps of its style source's outline beyond the
+/// colour, width, cap and join.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct OutlineRest {
+    pub(crate) miter_limit: Presence<Number>,
+    pub(crate) dash_array: Presence<Vec<Number>>,
+    pub(crate) dash_offset: Presence<Number>,
+    pub(crate) paint_order: Presence<String>,
 }
 
 /// What a result record takes from its style source.
@@ -151,7 +165,8 @@ pub(crate) struct ResultStyle<'a> {
     /// `booleanOp` assigns the style source's stroke width / cap / join to the result BEFORE it is
     /// flattened, so a result that stays one plain path (`IslandBuild::Single`) keeps them even though
     /// its stroke colour is dropped; compound children and slit-merged islands are fresh paths with
-    /// Paper's defaults (1 / butt / miter). Measured with `tools/probe_stroke_style.js`.
+    /// Paper's defaults (1 / butt / miter). Measured with `tools/probe_stroke_style.js`. An `outline`, which the
+    /// boolean tool now keeps (better than base, Cyrill 2026-12-15), sets them on every island instead.
     pub(crate) keep_source_stroke_style: bool,
 }
 
@@ -211,16 +226,17 @@ pub(crate) fn island_record(
         ),
         (None, None) => (number(1.0)?, "butt".to_string(), "miter".to_string()),
     };
+    let rest = style.outline.as_ref().and_then(|o| o.rest.clone());
     let body = VectorBody {
         stroke: Presence::Present(style.outline.as_ref().map(|o| o.paint.clone())),
         has_real_stroke: style.outline.is_some(),
         stroke_width,
         stroke_cap,
         stroke_join,
-        miter_limit: Presence::Missing,
-        dash_array: Presence::Missing,
-        dash_offset: Presence::Missing,
-        paint_order: Presence::Missing,
+        miter_limit: rest.as_ref().map_or(Presence::Missing, |r| r.miter_limit.clone()),
+        dash_array: rest.as_ref().map_or(Presence::Missing, |r| r.dash_array.clone()),
+        dash_offset: rest.as_ref().map_or(Presence::Missing, |r| r.dash_offset.clone()),
+        paint_order: rest.map_or(Presence::Missing, |r| r.paint_order),
         opacity: style.opacity.clone(),
     };
     // Baseline BOOL_KEEP_DATA_ALL carries the style source's gradient through Boolean/erase/Flatten.

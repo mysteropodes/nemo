@@ -262,3 +262,58 @@ pub(crate) fn combine_result(source: Stroke, id: String, (v, i, o, closed): Geom
         pre_texture_opacity: None,
     }
 }
+
+/// The anchor polygon's area (shoelace), the measure that tells the outer loop of a holed path from its holes.
+fn area((v, ..): &Geometry) -> f64 {
+    let n = v.len();
+    (0..n).map(|k| v[k][0] * v[(k + 1) % n][1] - v[(k + 1) % n][0] * v[k][1]).sum::<f64>().abs() / 2.0
+}
+
+/// A drawn path that `without_slits` (render_vector_path.rs) split into closed loops, folded back into the one slit
+/// ring it came from: every hole joins the largest loop at both loops' first anchors (the slit the stored contour has),
+/// so a Rive fill, which has no notion of a hole across separate shapes, keeps the hole. One loop is returned as it is.
+pub(crate) fn rejoin(mut parts: Vec<Geometry>) -> Vec<Geometry> {
+    if parts.len() < 2 || !parts.iter().all(|part| part.3) {
+        return parts;
+    }
+    let host = (0..parts.len()).max_by(|&a, &b| area(&parts[a]).total_cmp(&area(&parts[b]))).unwrap_or(0);
+    let (hv, hi, ho, _) = parts.swap_remove(host);
+    let zero = [0.0, 0.0];
+    let (mut v, mut i, mut o) = (vec![hv[0]], vec![hi[0]], vec![zero]);
+    let last = parts.len() - 1;
+    for (k, (pv, pi, po, _)) in parts.into_iter().enumerate() {
+        v.extend(pv.iter().copied().chain([pv[0], hv[0]]));
+        i.push(zero);
+        i.extend(pi[1..].iter().copied().chain([pi[0], zero]));
+        o.extend(po.iter().copied().chain([zero, if k == last { ho[0] } else { zero }]));
+    }
+    v.extend_from_slice(&hv[1..]);
+    i.extend_from_slice(&hi[1..]);
+    o.extend_from_slice(&ho[1..]);
+    vec![(v, i, o, true)]
+}
+
+/// Better than base, Cyrill 2026-12-15: the lanes of one holed stroke (several closed loops from `without_slits`) are
+/// one fill lane over the rejoined slit ring, with no stroke, then one stroke-only lane per loop, so the outline follows
+/// the outer edge and every hole without the slit. Lanes of a one-loop stroke are returned as they are.
+pub(crate) fn holed(lanes: Vec<Stroke>) -> Vec<Stroke> {
+    if lanes.len() < 2 || !lanes.iter().all(|lane| lane.closed) {
+        return lanes;
+    }
+    let first = lanes[0].clone();
+    let loops: Vec<Geometry> = lanes.into_iter().map(|l| (l.v, l.i, l.o, l.closed)).collect();
+    let mut out = Vec::with_capacity(loops.len() + 1);
+    let outlined = first.real && first.stroke.is_some();
+    if first.fill.is_some() {
+        let (v, i, o, closed) = rejoin(loops.clone()).swap_remove(0);
+        out.push(Stroke { v, i, o, closed, stroke: None, real: false, ..first.clone() });
+    }
+    if outlined {
+        let offset = out.len();
+        for (k, (v, i, o, closed)) in loops.into_iter().enumerate() {
+            let id = if offset + k == 0 { first.id.clone() } else { format!("{}#path{}", first.id, offset + k) };
+            out.push(Stroke { id, v, i, o, closed, fill: None, ..first.clone() });
+        }
+    }
+    out
+}
