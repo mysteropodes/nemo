@@ -4,8 +4,9 @@
 //! a pending delete: `markDeleteAsRevision` writes only `'delete'`) and `preRevisionOpacity` (the opacity Reject restores;
 //! the ghost's own opacity already holds the dimmed value). serP drops falsy strings and a false flag, so a present string
 //! is non-empty and a present flag is `true`; `preRevisionOpacity` is written whenever it is defined, zero included.
-//! Storage and admission live here; the export walkers leave the ghosts out (`object_export_review_ghost.rs`). Nothing
-//! filters the viewport, stamps or forks on these tags yet.
+//! Storage and admission live here; the export walkers leave the ghosts out (`object_export_review_ghost.rs`). Slice 2
+//! stamps the owner on the records a native edit writes for the current profile (`ReviewOwner`, `OwnerRule` below).
+//! Nothing filters the viewport or forks on these tags yet.
 use crate::object_document::{object_deserialize, Presence};
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
@@ -95,4 +96,93 @@ pub(crate) fn first_invalid_tag(review: &serde_json::Map<String, serde_json::Val
             serde_json::from_value::<ReviewTags>(one.into()).map_or(true, |tags| !tags.valid())
         })
         .map(|(key, _)| key.as_str())
+}
+
+/// #2371 slice 2: the profile a native edit names, the baseline `state.userProfile` (origin/main app.js:330-354): an id
+/// generated once per installation, and the name and colour the person edits. Texts follow the tag bounds above.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ReviewOwner {
+    owner_id: String,
+    owner_name: Presence<String>,
+    owner_color: Presence<String>,
+}
+object_deserialize!(ReviewOwner {
+    owner_id: String,
+    #[serde(default)] owner_name: Presence<String>,
+    #[serde(default)] owner_color: Presence<String>
+});
+
+impl ReviewOwner {
+    pub(crate) fn valid(&self) -> bool {
+        let text = |s: &String| !s.is_empty() && s.chars().count() <= REVIEW_TEXT_MAX;
+        text(&self.owner_id) && self.owner_name.value().is_none_or(text) && self.owner_color.value().is_none_or(text)
+    }
+}
+
+/// How an edit applies the profile to the records it writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OwnerRule {
+    /// `tagOwner` (tools.js:1978-2001): the record becomes the profile's, whatever it carried before.
+    Stamp,
+    /// `forkIfForeignOwner` (tools.js:2042-2066) without a team folder: a record another profile owns becomes this
+    /// profile's; an unowned record, one already this profile's and a review ghost are left as they are. The baseline
+    /// forks only when a team sync folder is set (`isTeamCollabActive`), which native projects do not have yet.
+    Reclaim,
+}
+
+impl OwnerRule {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value {
+            "stamp" => Some(Self::Stamp),
+            "reclaim" => Some(Self::Reclaim),
+            _ => None,
+        }
+    }
+}
+
+impl crate::object_document::ObjectRecord {
+    /// Applies `owner` by `rule`: the three owner tags are overwritten together (an absent name or colour is absent, as
+    /// serP drops an empty one); the revision link and ghost state are kept. A linked fill and a brush-texture dab are never
+    /// owned: tagOwner runs on the committed path only. True when the record changed.
+    pub(crate) fn apply_review_owner(&mut self, owner: &ReviewOwner, rule: OwnerRule) -> bool {
+        let ext = self.vector_ext.value();
+        let derived = ext.is_some_and(|e| {
+            e.is_linked_fill_companion.value() == Some(&true)
+                || e.brush_texture.value().is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true))
+        });
+        if self.schema_version != 1 || self.family != crate::object_document::VECTOR_FAMILY || derived {
+            return false;
+        }
+        let current = ext.and_then(|e| e.review.value());
+        if rule == OwnerRule::Reclaim
+            && (self.is_revision_ghost() || current.and_then(|t| t.owner_id.value()).is_none_or(|id| *id == owner.owner_id))
+        {
+            return false;
+        }
+        let mut tags = current.cloned().unwrap_or_default();
+        tags.owner_id = Presence::Present(owner.owner_id.clone());
+        tags.owner_name = owner.owner_name.clone();
+        tags.owner_color = owner.owner_color.clone();
+        if current == Some(&tags) {
+            return false;
+        }
+        let mut ext = ext.cloned().unwrap_or_default();
+        ext.review = Presence::Present(tags);
+        self.vector_ext = Presence::Present(ext);
+        true
+    }
+}
+
+/// Applies `owner` by `rule` to every record of `document` that `pick` names; true when any record changed.
+pub(crate) fn apply_review_owner_where(
+    document: &mut crate::object_document::ObjectDocument,
+    owner: &ReviewOwner,
+    rule: OwnerRule,
+    pick: impl Fn(&crate::object_document::ObjectRecord) -> bool,
+) -> bool {
+    let mut changed = false;
+    for record in document.objects.iter_mut().filter(|record| pick(record)) {
+        changed |= record.apply_review_owner(owner, rule);
+    }
+    changed
 }

@@ -157,7 +157,9 @@
     if (steps && JSON.stringify(steps).length > MAX_BYTES) { notice(root, 'Too much to transform at once — select fewer items.'); return 'refused'; }
     if (o.cancelled && o.cancelled()) return 'cancelled'; // Escape between the release and the send still cancels; once sent, the write is not cancellable (undo reverts it)
     if (o.release) o.release();
-    try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion' }) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
+    // #2371 slice 2: a canvas drag takes over what another profile owns (select-bridge.js forkIfForeignOwner on move/scale/rotate/distort); the fields and the nudge do not.
+    var owner = o.reclaim ? { owner: 'reclaim' } : {};
+    try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, Object.assign({ select: true, inherit: !!root.state && root.state.appMode === 'motion' }, owner)) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
     if (!result || result.status !== 'applied') { notice(root, 'The transform could not be applied.'); return 'failed'; }
     await reselect(root, sel, o.angle);
     return 'applied';
@@ -332,7 +334,8 @@
         if (!M) { notice(root, 'Moving an element is not available right now.'); return Promise.resolve('refused'); }
         return M.commitMove(root, g.sel, g.matrix, { pin: g.pin, stale: stale, cancelled: function () { return g.cancelled; }, release: function () { listen(false); } });
       }
-      return commitMatrix(root, g.sel, g.matrix, { pin: g.pin, stale: stale, cancelled: function () { return g.cancelled; }, release: function () { listen(false); }, angle: g.kind === 'rotate' ? g.angle : 0 });
+      return commitMatrix(root, g.sel, g.matrix, { pin: g.pin, stale: stale, cancelled: function () { return g.cancelled; }, release: function () { listen(false); }, angle: g.kind === 'rotate' ? g.angle : 0,
+        reclaim: true });
     }
     async function end(ev) {
       // A press that never became a drag ends here, except Alt+click inside the selection: the baseline cloned it in place at the press, so the copy stays (selected).

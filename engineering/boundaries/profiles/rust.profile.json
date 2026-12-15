@@ -1562,6 +1562,7 @@
         "legacy_project_import_review.rs",
         "object_export_review_ghost.rs",
         "object_fill_review_tags.rs",
+        "object_vector_review_stamp.rs",
         "object_vector_extensions_controls.rs",
         "object_vector_extensions_pins.rs",
         "object_vector_extensions_pair_controls.rs",

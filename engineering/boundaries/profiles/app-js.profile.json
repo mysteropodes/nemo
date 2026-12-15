@@ -4027,6 +4027,18 @@
       ]
     },
     {
+      "id": "app.native.review.owner",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-review-owner.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-review-owner.js"
+      ]
+    },
+    {
       "id": "app.native.object.vector.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

@@ -54,13 +54,15 @@
         if (!Vector) return Promise.resolve(Object.freeze({ status: 'unavailable', reason: 'no_vector_route' }));
         const held = heldContext(), skip = options && options.skipUnavailable === true ? { skipUnavailable: true } : {};
         const inherit = !!options && options.inherit === true, key = inherit ? {} : { keyframe: 'copy' };
+        // #2371 slice 2: `options.owner` ('stamp' | 'reclaim') asks the vector client to send the current profile with the batch.
+        const owner = options && (options.owner === 'stamp' || options.owner === 'reclaim') ? { owner: options.owner } : {};
         const sent = inherit ? steps.map((step) => {
           const named = step.order || step.reshape || step.clone || step.restyle, at = named && named.stableTarget && named.stableTarget.frameScope && named.stableTarget.frameScope.frame;
           return Number.isInteger(at) ? Object.assign({}, step, { frame: at }) : step;
         }) : steps;
-        if (held === 'scene-root') return Vector.create(session).batchStrokes(layerUid, frame, sent, Object.assign(key, skip));
+        if (held === 'scene-root') return Vector.create(session).batchStrokes(layerUid, frame, sent, Object.assign(key, skip, owner));
         if (!options || options.select !== true) return Promise.resolve(Object.freeze({ status: 'unavailable', reason: 'component_labs_unavailable' }));
-        return Vector.create(session, () => held).batchStrokes(layerUid, frame, sent, Object.assign(key, skip));
+        return Vector.create(session, () => held).batchStrokes(layerUid, frame, sent, Object.assign(key, skip, owner));
       },
       createStroke: (layerUid, frame, dict, opacity) => {
         const Vector = vectorRoute();

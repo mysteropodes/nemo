@@ -1053,6 +1053,16 @@
           "skipUnavailable": {
             "type": "boolean",
             "description": "Optional (absent or false = atomic: any step the engine refuses refuses the whole batch with nothing written). true lets restyle steps the engine cannot do (a texture anchor the edit would unhide) be skipped while the rest apply; the receipt then reports skippedSteps. A batch whose every step is skipped is still refused."
+          },
+          "owner": {
+            "$ref": "#/$defs/ObjectReviewOwner"
+          },
+          "ownerRule": {
+            "enum": [
+              "stamp",
+              "reclaim"
+            ],
+            "description": "With owner, and only with it (#2371 slice 2): 'stamp' (tagOwner) owns every record the steps write; 'reclaim' (forkIfForeignOwner without a team folder) takes over only those another profile owns, never an unowned record or a review ghost."
           }
         },
         "description": "#2361/#2362: 1..64 ordered create/replace/delete/order/reshape/restyle/clone/copy steps on the layers of ONE context, the scene root or a declared component (one or, for a Select spanning layers, several; a trimEnds batch is one layer) as one revision and one undo entry; the native owner refuses the whole batch when any step is refused."

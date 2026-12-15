@@ -99,7 +99,8 @@
     var c = t.cont, target = c.found.item.stableTarget;
     if (unchanged(t)) return Promise.resolve({ status: 'cancelled' });
     var motion = !!host.state && host.state.appMode === 'motion', at = motion && Number.isInteger(target.frameScope && target.frameScope.frame) ? target.frameScope.frame : t.frame;
-    var options = Object.assign({ origin: t.pin }, motion ? {} : { keyframe: 'copy' }), step;
+    // #2371 slice 2: finalizePen runs tagOwner on the continued path, so the profile owns it whoever drew it.
+    var options = Object.assign({ origin: t.pin, owner: 'stamp' }, motion ? {} : { keyframe: 'copy' }), step;
     if (dict && dict.isVectorBrush) {
       // finalizePen replaces the path by the tapered ribbon of the current style: a replace of the same stroke id (identity matrix only: the ribbon is stored in document space).
       if (!identity(c.matrix)) { t.refusal = 'Continuing a path with tapered ends is not available on a moved layer.'; return Promise.resolve({ status: 'unavailable', reason: 'taper_moved_layer' }); }

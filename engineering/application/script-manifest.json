@@ -87,6 +87,7 @@
     {"src":"js/adapters/native-object-vector-receipt.js"},
     {"src":"js/adapters/native-object-vector-contract.js"},
     {"src":"js/adapters/native-object-vector-stroke.js"},
+    {"src":"js/adapters/native-review-owner.js"},
     {"src":"js/adapters/native-object-vector-command.js"},
     {"src":"js/adapters/native-object-vector.js"},
     {"src":"js/vector-text-bridge.js"},
