@@ -411,6 +411,9 @@ impl NativeDispatch for NativeObjectHost {
             if serde_json::to_value(&request).ok().is_some_and(|wire| wire["payload"]["view"]["kind"] == "rig") { return self.dispatch_rig_view(&snapshot, request); }
             return self.dispatch_image_mesh_view(&snapshot, request);
         }
+        if request.operation() == "query.document.object.tween.arcs" {
+            return snapshot.dispatch_tween_arcs(request).map_err(|_| "native tween arc read correlation is invalid".into());
+        }
         let expression_state = request.operation() == "query.document.object.property.read"
             && serde_json::to_value(&request)
                 .ok()

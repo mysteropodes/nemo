@@ -3919,6 +3919,18 @@
       ]
     },
     {
+      "id": "app.native.object.tween.arcs",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-tween-arcs.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-tween-arcs.js"
+      ]
+    },
+    {
       "id": "app.native.object.item.contract",
       "layer": "domain",
       "dir": "src/js/adapters",

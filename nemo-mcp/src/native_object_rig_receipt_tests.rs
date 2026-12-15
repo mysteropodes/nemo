@@ -1,4 +1,5 @@
-use super::tests::{corpus, envelope, LABS, OPERATIONS, P, PRESET, TWEEN};
+use super::tests::{corpus, envelope, LABS, OPERATIONS, P, PRESET};
+use super::tween_tests::TWEEN;
 use super::*;
 use crate::contract::{NativeApplicationRequest, NativeApplicationResponse};
 use serde_json::{json, Value};
@@ -186,7 +187,7 @@ fn every_descriptor_example_is_a_valid_request_with_a_correlated_valid_response(
             seen += 1;
         }
     }
-    assert_eq!(seen, 22, "one copyable example per declared operation");
+    assert_eq!(seen, 23, "one copyable example per declared operation");
 }
 
 #[test]

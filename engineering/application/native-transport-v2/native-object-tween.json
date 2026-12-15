@@ -327,6 +327,116 @@
           }
         }
       }
+    },
+    "ObjectTweenArcEdit": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "matchIndex",
+          "which",
+          "offset"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "matchIndex": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "which": {
+            "enum": [
+              "out",
+              "in"
+            ]
+          },
+          "offset": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              {
+                "const": null
+              }
+            ]
+          }
+        },
+        "description": "One motion-arc handle of the span [from, to] (two consecutive drawn keys): matchIndex is the pair index the generator reports (negative for a forced pair), which names the out or in handle, offset is the handle position minus its anchor stroke's bounds centre, null clears that handle."
+      }
+    },
+    "ObjectTweenArcPayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "layerUid",
+          "arc"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.tween.arc"
+          },
+          "layerUid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contextId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "options": {
+            "$ref": "#/$defs/ObjectTweenOptions"
+          },
+          "starts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "maxItems": 4096
+          },
+          "selection": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "maxItems": 4096
+          },
+          "arc": {
+            "$ref": "#/$defs/ObjectTweenArcEdit"
+          }
+        },
+        "not": {
+          "required": [
+            "starts",
+            "selection"
+          ]
+        }
+      }
     }
   },
   "requests": [
@@ -404,6 +514,26 @@
               },
               "payload": {
                 "$ref": "#/$defs/ObjectTweenReassignPayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 158,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "command.document.object.tween.arc"
+              },
+              "payload": {
+                "$ref": "#/$defs/ObjectTweenArcPayload"
               }
             }
           }

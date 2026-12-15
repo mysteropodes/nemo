@@ -501,3 +501,6 @@ fn actual_property_key_edit_retains_existing_lock_and_new_key_omits_lock_without
         assert_eq!(bytes(retained.document()), before);
     }
 }
+
+#[path = "object_motion_arc_handles.rs"]
+mod motion_arc_handles;

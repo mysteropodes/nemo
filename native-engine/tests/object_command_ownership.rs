@@ -46,6 +46,7 @@ const APPLICATION_ONLY: &[&str] = &[
     "command.document.object.tween.regenerate",
     "command.document.object.tween.split",
     "command.document.object.tween.reassign",
+    "command.document.object.tween.arc",
 ];
 
 fn probe(operation: &str) -> OpacityRequest {
@@ -136,7 +137,7 @@ fn registered_families_are_named_once() {
 
 #[test]
 fn tween_family_is_available_only_with_its_application_dependencies() {
-    for operation in ["generate", "regenerate", "split", "reassign"] {
+    for operation in ["generate", "regenerate", "split", "reassign", "arc"] {
         let operation = format!("command.document.object.tween.{operation}");
         let owner = families::owner(&operation);
         assert_eq!(

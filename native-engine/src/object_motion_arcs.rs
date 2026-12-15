@@ -303,6 +303,49 @@ impl ObjectDocument {
             ),
         }
     }
+    /// Baseline setArcHandle (tweens.js): one side of one pair's arc, as the offset from its endpoint anchor. A new key is appended and
+    /// an existing key keeps its place (JS assignment order); `None` drops that side and, once nothing is left, the entry itself.
+    pub(crate) fn set_motion_arc_handle(
+        &mut self,
+        layer: &str,
+        a_frame: u32,
+        b_frame: u32,
+        index: i32,
+        out: bool,
+        offset: Option<[f64; 2]>,
+    ) -> Result<(), MotionArcError> {
+        check_pairs(layer, &[(a_frame.into(), b_frame.into(), a_frame.into(), b_frame.into())])?;
+        let value = match offset {
+            Some(p) => Some([
+                Number::from_f64(p[0]).ok_or(MotionArcError::Invalid)?,
+                Number::from_f64(p[1]).ok_or(MotionArcError::Invalid)?,
+            ]),
+            None => None,
+        };
+        let mut arcs = self.motion_arcs.value().cloned().flatten().unwrap_or_default();
+        let key = format!("{layer}:{a_frame}-{b_frame}-{index}");
+        let at = arcs.entries.iter().position(|(k, _)| k == &key);
+        let mut record = at.and_then(|i| arcs.entries[i].1.clone()).unwrap_or_default();
+        let clearing = value.is_none();
+        let slot = if out { &mut record.out } else { &mut record.incoming };
+        *slot = match value {
+            Some(v) => Presence::Present(Some(v)),
+            None => Presence::Missing,
+        };
+        let empty = [&record.out, &record.incoming].iter().all(|s| s.missing())
+            && [&record.cx, &record.cy].iter().all(|s| s.missing());
+        match (at, clearing && empty) {
+            (Some(i), true) => {
+                arcs.entries.remove(i);
+            }
+            (None, true) => return Ok(()),
+            (Some(i), false) => arcs.entries[i].1 = Some(record),
+            (None, false) => arcs.entries.push((key, Some(record))),
+        }
+        arcs.checked()?;
+        self.motion_arcs = Presence::Present(Some(arcs));
+        Ok(())
+    }
     /// Prepare the entire Arc replacement before field assignment; caller later seals the SAME document with content/range/Motion.
     pub(crate) fn retime_motion_arcs(
         &mut self,
