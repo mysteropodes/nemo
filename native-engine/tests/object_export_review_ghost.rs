@@ -32,6 +32,13 @@ fn document(ghost: bool) -> Value {
     scene_doc(&[square(8., [1., 0., 0., 1.]), blue])
 }
 
+/// The red square (stroke `a`) as a LEGACY closed solid fill, the only record family SVG admits.
+fn to_legacy(value: &mut Value) {
+    let red = value["objects"].as_array_mut().unwrap().iter_mut().find(|r| r["target"]["strokeId"] == "a").unwrap();
+    red["family"] = json!("closed-solid-fill-cubic-path");
+    red.as_object_mut().unwrap().remove("vector");
+}
+
 fn lottie_shapes(plan: &ObjectPaintPlan) -> usize {
     let spec = LottieSpec {
         start: 0,
@@ -78,15 +85,13 @@ fn every_file_export_leaves_the_review_ghost_out_and_keeps_an_owned_stroke() {
 
     // SVG admits only the legacy closed fill, so any vector record refuses the frame; a ghost no longer does.
     let mut legacy = document(true);
-    legacy["objects"][0]["family"] = json!("closed-solid-fill-cubic-path");
-    legacy["objects"][0].as_object_mut().unwrap().remove("vector");
+    to_legacy(&mut legacy);
     let legacy_snapshot = snapshot(&legacy);
     let (paths, text) = svg_paths(&plan_of(&legacy_snapshot));
     assert_eq!(paths, 1, "svg: only the red square");
     assert!(text.contains("<path"), "{text}");
     let mut owned_legacy = document(false);
-    owned_legacy["objects"][0]["family"] = json!("closed-solid-fill-cubic-path");
-    owned_legacy["objects"][0].as_object_mut().unwrap().remove("vector");
+    to_legacy(&mut owned_legacy);
     let owned_snapshot = snapshot(&owned_legacy);
     let refused = serialize_svg_frame(&plan_of(&owned_snapshot), SvgFrameSpec::new(64, 64, 1 << 20).unwrap());
     assert!(refused.is_err(), "an owned vector stroke is still refused by SVG, as before");
