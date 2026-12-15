@@ -12,7 +12,7 @@ use crate::commands::object_fill_owner::object_frame_edit_document::{promote_cel
 use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     apply_stack, find_record, fresh_ids, stack_of, Scope,
 };
-use crate::object_document::ObjectDocument;
+use crate::object_document::{apply_review_owner_where, ObjectDocument, OwnerRule, ReviewOwner};
 use crate::object_document::object_group_kernels::object_boolean_ops::RingSeg;
 use crate::object_document::object_group_kernels::object_fill_trace_ops::brush::{
     plan_brush, Placement,
@@ -46,6 +46,9 @@ struct Payload {
     copies: Vec<[f64; 6]>,
     /// Labs multi-frame draw: the other selected frames of the layer the committed path is also stamped on.
     stamps: Vec<u32>,
+    /// #2371 slice 2: the current profile, which `tagOwner` writes on the committed path; absent, nothing is owned.
+    #[serde(default)]
+    owner: Option<ReviewOwner>,
 }
 
 /// multiframe-draw.js keys each stamped cell first (ensureKeyframe): a held or unexposed cell becomes a key holding what
@@ -116,6 +119,7 @@ impl ObjectFillOwner {
             || p.stamps.len() > 256
             || p.stamps.iter().enumerate().any(|(i, f)| *f == p.frame || p.stamps[..i].contains(f))
             || !p.copies.iter().all(|m| m.iter().all(|n| n.is_finite() && n.abs() <= 1.0e12))
+            || p.owner.as_ref().is_some_and(|owner| !owner.valid())
             || !(p.mask == serde_json::Value::Bool(false)
                 || p.mask.as_str().is_some_and(|m| !m.is_empty() && m.len() <= 64 && !m.chars().any(char::is_control)))
         {
@@ -163,6 +167,16 @@ impl ObjectFillOwner {
         let stamped = stamp(&mut plan.document, &scope, &shown, &p.stamps, origin.content_revision())?;
         plan.changed |= !stamped.is_empty();
         plan.created.extend(stamped);
+        // draw-bridge.js:1048 tags the committed path after the merge (the shape the merge handed back), the symmetry
+        // copies tag themselves (symmetry-bridge.js:279/303) and the Labs stamps copy the tagged path.
+        if let Some(owner) = &p.owner {
+            let frame = scope.frame;
+            apply_review_owner_where(&mut plan.document, owner, OwnerRule::Stamp, |r| {
+                r.target.context_id == scope.context_id
+                    && r.target.layer_uid == scope.layer_uid
+                    && (plan.created.contains(&r.target.stroke_id) || (r.target.frame() == frame && r.target.stroke_id == shown))
+            });
+        }
         if view.is_some() {
             plan.document = context::restore(plan.document, origin.document(), &scope.context_id)?;
         }

@@ -152,8 +152,12 @@ fn targets(ops: &[Value]) -> Option<Vec<&Value>> {
 }
 
 pub(super) fn request(payload: &Value) -> bool {
-    exact(payload, &["command", "ops"], &["keyframe", "trimEnds", "trimClip", "skipUnavailable"]).is_some()
+    exact(payload, &["command", "ops"], &["keyframe", "trimEnds", "trimClip", "skipUnavailable", "owner", "ownerRule"]).is_some()
         && trim_clip(payload)
+        // #2371 slice 2: the current profile and how the written records take it ('stamp' or 'reclaim'), both or neither.
+        && payload.get("owner").is_some() == payload.get("ownerRule").is_some()
+        && payload.get("owner").is_none_or(super::review_owner)
+        && payload.get("ownerRule").is_none_or(|r| r == "stamp" || r == "reclaim")
         && payload.get("keyframe").is_none_or(|k| k == "copy")
         && payload.get("skipUnavailable").is_none_or(Value::is_boolean)
         // A batch trims only when every step creates: the drawn stroke, its copies and its multi-frame stamps.

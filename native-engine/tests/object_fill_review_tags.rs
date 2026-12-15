@@ -66,3 +66,47 @@ fn a_regenerated_fill_keeps_its_owner_and_drops_its_revision_link() {
     assert_eq!(xmax, 60.0, "the fill was regenerated against the moved wall");
     assert_eq!(regenerated["vectorExt"]["review"], json!({"ownerId": "u_ana", "ownerName": "Ana", "ownerColor": "#4a9eff"}));
 }
+
+fn brush_payload(x: f64, owner: Option<Value>, copies: Value) -> Value {
+    let s = |px: f64, py: f64| json!({"point":[px,py],"handleIn":[0,0],"handleOut":[0,0]});
+    let mut p = json!({"command":"object.fill.brush","layerUid":"L0","contextId":"scene-root","frame":0,
+        "outline":[s(x, 0.0), s(x + 20.0, 0.0), s(x + 20.0, 20.0), s(x, 20.0)],"color":"#0000ffff","opacity":1.0,
+        "placement":"merge","mask":false,"copies":copies,"stamps":[]});
+    if let Some(owner) = owner {
+        p["owner"] = owner;
+    }
+    p
+}
+
+fn brush(owner: &mut crate::history::NativeObjectHistory, payload: &Value) -> Vec<Value> {
+    let candidate = owner.prepare_fill_brush_json(payload.to_string().as_bytes()).unwrap();
+    owner.commit_boolean_edit(candidate).unwrap();
+    f::frame_records(&f::state(owner), "L0", 0)
+}
+
+#[test]
+fn a_fill_brush_shape_its_symmetry_copy_and_the_shape_it_merged_into_take_the_profile() {
+    // #2371 slice 2: draw-bridge.js:1048 runs tagOwner on the committed Fill Brush path after the same-colour merge, and
+    // symmetry-bridge.js tags each copy; without a profile nothing is owned.
+    let ana = json!({"ownerId": "u_ana", "ownerName": "Ana", "ownerColor": "#4a9eff"});
+    let mut owner = f::owner_of(&f::document(1, vec![], None, None));
+    let plain = brush(&mut owner, &brush_payload(0.0, None, json!([])));
+    assert!(plain.iter().all(|r| r["vectorExt"].get("review").is_none()), "no profile, no owner");
+    let mut owner = f::owner_of(&f::document(1, vec![], None, None));
+    let drawn = brush(&mut owner, &brush_payload(0.0, Some(ana.clone()), json!([[1, 0, 0, 1, 100, 0]])));
+    assert_eq!(drawn.len(), 2, "the shape and its copy");
+    assert!(drawn.iter().all(|r| r["vectorExt"]["review"] == ana), "{drawn:?}");
+    // Bo's blue shape absorbs Ana's touching stroke: the merged shape is the one tagOwner tags.
+    let mut state = f::state(&owner);
+    for record in state["objects"].as_array_mut().unwrap() {
+        record["vectorExt"]["review"] = json!({"ownerId": "u_bo"});
+    }
+    let mut owner = f::owner_of(&state);
+    let merged = brush(&mut owner, &brush_payload(10.0, Some(ana.clone()), json!([])));
+    assert_eq!(merged.len(), 2, "merged into the first shape: {merged:?}");
+    let reviews: Vec<&Value> = merged.iter().map(|r| &r["vectorExt"]["review"]).collect();
+    assert!(reviews.contains(&&ana) && reviews.contains(&&json!({"ownerId": "u_bo"})), "the merged shape is Ana's, the copy stays Bo's: {reviews:?}");
+    for bad in [json!({"ownerId": ""}), json!({"ownerId": "u", "role": "x"}), json!({"ownerName": "Ana"})] {
+        assert!(owner.prepare_fill_brush_json(brush_payload(0.0, Some(bad.clone()), json!([])).to_string().as_bytes()).is_err(), "{bad}");
+    }
+}

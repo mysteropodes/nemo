@@ -4,9 +4,10 @@
   const common=typeof module==='object'&&module.exports;
   const command=common?require('./native-object-vector-command.js'):root.NemoNativeObjectVectorCommand;
   const contract=common?require('./native-object-edit-contract.js'):root.NemoNativeObjectEditContract;
-  const api=factory(command,contract);
+  const owner=common?require('./native-review-owner.js'):root.NemoNativeReviewOwner;
+  const api=factory(command,contract,owner);
   if(common)module.exports=api;else root.NemoNativeFillDesktop=api;
-}(typeof globalThis==='object'?globalThis:this,function(command,contract){
+}(typeof globalThis==='object'?globalThis:this,function(command,contract,Owner){
   'use strict';
   const OP='command.document.object.fill.trace',BRUSH='command.document.object.fill.brush';
   const PIN=['instanceId','documentId','lifecycleGeneration','contentRevision','documentSnapshotId'];
@@ -47,6 +48,8 @@
       const payload={command:'object.fill.brush',contextId:target.contextId||'scene-root',layerUid:target.layerUid,frame:target.frame,
         outline:input.outline.map((s)=>({point:s.point.slice(),handleIn:s.handleIn.slice(),handleOut:s.handleOut.slice()})),
         color:hex(input.color),opacity:input.opacity,placement:input.placement,mask:typeof input.mask==='string'?input.mask:false,copies:(input.copies||[]).map((m)=>m.slice()),stamps:(input.stamps||[]).slice()};
+      // #2371 slice 2: draw-bridge.js runs tagOwner on the committed Fill Brush path: the current profile, when there is one, owns it.
+      const profile=Owner.profile();if(profile)payload.owner=profile;
       contract.payload(BRUSH,payload);
       return command.create(session,'fill',contract).execute(BRUSH,(current)=>{
         if(ports.current()!==session||!ports.ready(session,current)||!PIN.every((key)=>pin[key]===current[key]))

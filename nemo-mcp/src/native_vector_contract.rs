@@ -135,6 +135,14 @@ pub(crate) fn trim_clip(payload: &Value) -> bool {
         && used.iter().collect::<std::collections::HashSet<_>>().len() == used.len()
 }
 
+/// #2371 slice 2: the current profile an edit stamps (`owner` of a vector batch and of a Fill Brush commit): a non-empty
+/// `ownerId` and an optional non-empty `ownerName` and `ownerColor`, each at most 1024 characters.
+pub(crate) fn review_owner(value: &Value) -> bool {
+    let text = |v: &Value| v.as_str().is_some_and(|s| !s.is_empty() && s.chars().count() <= 1024);
+    exact(value, &["ownerId"], &["ownerName", "ownerColor"])
+        .is_some_and(|o| text(&o["ownerId"]) && ["ownerName", "ownerColor"].iter().all(|k| o.get(*k).is_none_or(text)))
+}
+
 pub(crate) fn request(operation: &str, payload: &Value) -> bool {
     let Some(command) = payload["command"].as_str() else {
         return false;

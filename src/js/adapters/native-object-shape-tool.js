@@ -146,9 +146,9 @@
       if(ports.freehand&&dict&&!dict.isFillShape&&!dict.isVectorBrush&&dict.segments&&dict.segments.length<2)return Promise.resolve({status:'cancelled'}); // tap: a one-anchor Path draws nothing
       // Labs predictive stroke (draw-bridge.js onStrokeCommitted @1065e9d8) reshapes a freehand stroke before it is committed.
       if(ports.freehand&&root.SMLabs&&typeof root.SMLabs.predictStrokeDict==='function')dict=root.SMLabs.predictStrokeDict(dict)||dict;
-      // Mask mode (tools.js tagOwner @1065e9d8, on every Draw/Pen/shape commit): the shape becomes a mask of the layer
-      // with the chosen combine mode; its symmetry copies and multi-frame stamps carry the same tags. tagOwner tags the committed path only, so a pressure ribbon's linked fill stays an ordinary fill.
-      if(root.state.maskMode)dict=Object.assign({},dict,{isMask:true,maskMode:root.state.maskModeType||'add'});
+      // tagOwner (tools.js @1065e9d8, on every Draw/Pen/shape commit): Mask mode makes the shape a mask of the layer and (#2371) the profile
+      // owns it; its symmetry copies, multi-frame stamps and a bitmap anchor carry the same tags, a Fill Brush shape is owned natively. tagOwner tags the committed path only, so a pressure ribbon's linked fill stays an ordinary fill.
+      dict=Paint.tagOwner(root,dict);
       // No second queue: only add a current-intent check to the real Project resource action. While that action runs, its own pending count hides presentation.
       var wrap=function(route){return function(action){return s[route](function(ctx){
         if(!current(t,false,ctx))throw Object.assign(new Error('Native shape intent changed'),{code:'unavailable',reason:'intent_changed'});

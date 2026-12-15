@@ -16,6 +16,8 @@ pub(super) enum Field {
     Copies,
     /// Labs multi-frame stamps: up to 256 distinct frame indices.
     Stamps,
+    /// #2371 slice 2: the current profile stamped on the committed shape.
+    Owner,
 }
 pub(super) fn check(field: Field, value: &Value) -> bool {
     match field {
@@ -64,6 +66,7 @@ pub(super) fn check(field: Field, value: &Value) -> bool {
                     f.as_u64().is_some_and(|n| n <= u64::from(u32::MAX)) && !frames[..i].contains(f)
                 })
         }),
+        Field::Owner => crate::native_contract::vector::review_owner(value),
         Field::Mask => {
             value == &Value::Bool(false)
                 || value.as_str().is_some_and(|m| {

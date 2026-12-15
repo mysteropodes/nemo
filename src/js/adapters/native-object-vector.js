@@ -9,10 +9,11 @@
   const command = commonjs ? require('./native-object-vector-command.js') : root.NemoNativeObjectVectorCommand;
   const contract = commonjs ? require('./native-object-vector-contract.js') : root.NemoNativeObjectVectorContract;
   const stroke = commonjs ? require('./native-object-vector-stroke.js') : root.NemoNativeObjectVectorStroke;
-  const api = factory(command, contract, stroke);
+  const owner = commonjs ? require('./native-review-owner.js') : root.NemoNativeReviewOwner;
+  const api = factory(command, contract, stroke, owner);
   if (commonjs) module.exports = api;
   else root.NemoNativeObjectVector = api;
-}(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract, Stroke) {
+}(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract, Stroke, Owner) {
   'use strict';
 
   const PIN_KEYS = ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId'];
@@ -139,7 +140,9 @@
           step.keyframe === 'copy' ? { keyframe: 'copy' } : {}));
       }
       const body = Object.assign({ command: 'object.vector.batch', ops }, options && options.keyframe === 'copy' ? { keyframe: 'copy' } : {},
-        options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {});
+        options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {},
+        // #2371 slice 2: `options.owner` 'stamp' (tagOwner) or 'reclaim' (forkIfForeignOwner without a team folder) sends the current profile.
+        Owner.batchMembers(options && options.owner));
       return send(Contract.VECTOR, body, options, (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds }), context);
     }
     // #2372 PAL-REPLACE across frames: every stored frame of `layerUids` (1..64 layers of the held context) has the colour `from` replaced by `to`

@@ -7543,7 +7543,34 @@
             "$ref": "#/$defs/ObjectFiniteNumber"
           }
         },
-        "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. Stored only; nothing filters or stamps them yet."
+        "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. A native edit stamps the owner tags for the current profile (ObjectReviewOwner); nothing filters on them yet."
+      }
+    },
+    "ObjectReviewOwner": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ownerId"
+        ],
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerColor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "description": "#2371 slice 2: the current profile (the baseline state.userProfile id, name and colour) a native edit stamps on the records it writes; a profile without a name or colour sends the id alone."
       }
     }
   }

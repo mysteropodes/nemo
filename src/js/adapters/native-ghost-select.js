@@ -191,7 +191,7 @@
     if (o.cancelled && o.cancelled()) return 'cancelled';
     if (o.release) o.release();
     var result;
-    try { result = await route.batchStrokes(fresh.read.layerUid, fresh.read.frame, steps, { select: true }); } catch (_) { result = null; }
+    try { result = await route.batchStrokes(fresh.read.layerUid, fresh.read.frame, steps, Object.assign({ select: true }, o.reclaim ? { owner: 'reclaim' } : {})); } catch (_) { result = null; } // #2371: a canvas drag takes over
     if (!result || result.status !== 'applied') { notice(root, 'The transform could not be applied.'); return 'failed'; }
     await reselect(root, sel);
     return 'applied';

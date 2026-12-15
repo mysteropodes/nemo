@@ -1,8 +1,9 @@
 /* Paint finishing of a native freehand stroke dictionary, as the baseline finishes the committed Path
  * (draw-bridge.js commitStroke and tools.js @1065e9d8): the brush-texture anchor camouflage and the Shadow Brush tag. */
-(function(root,factory){var api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+(function(root,factory){var node=typeof module==='object'&&module.exports;
+  var api=factory(node?require('./native-review-owner.js'):root.NemoNativeReviewOwner);if(node)module.exports=api;
   else root.NemoNativeDrawPaint=api;
-}(typeof globalThis==='object'?globalThis:this,function(){
+}(typeof globalThis==='object'?globalThis:this,function(Owner){
   'use strict';
   // The anchor's group and seed: draw-bridge's strokeSeed is a fresh uint32 per stroke, from which native stamps the dabs.
   function seed(out,preset){
@@ -109,5 +110,9 @@
     var error=new Error('Native Drawing cannot apply the Labs draw hook'+(names.length>1?'s':'')+' '+names.join(', ')+' yet. Turn '+(names.length>1?'them':'it')+' off in Labs to draw.');
     error.code='native-draw-labs-hook-unmigrated';error.hooks=names.slice();return error;
   }
-  return Object.freeze({labsRefusal:labsRefusal,textureRibbon:textureRibbon,texturePlain:texturePlain,shadow:shadow,shadowStyle:shadowStyle,shade:shade,fitRecord:fitRecord,fillBrush:fillBrush});
+  // tagOwner (tools.js @1065e9d8 and origin/main tools.js:1978), run by every Draw/Pen/shape commit on the committed path only:
+  // Mask mode's tags and (#2371 slice 2) the current profile's owner tags. Its symmetry copies and multi-frame stamps are
+  // copies of the tagged dictionary, as the baseline tags each copy; a pressure ribbon's linked fill is not tagged.
+  function tagOwner(root,dict){return Owner.tagOwner(root,dict);}
+  return Object.freeze({tagOwner:tagOwner,labsRefusal:labsRefusal,textureRibbon:textureRibbon,texturePlain:texturePlain,shadow:shadow,shadowStyle:shadowStyle,shade:shade,fitRecord:fitRecord,fillBrush:fillBrush});
 }));

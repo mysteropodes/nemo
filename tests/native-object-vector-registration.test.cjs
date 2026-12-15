@@ -13,6 +13,7 @@ const MODULES = [
   ['app.native.object.vector.receipt', 'domain', 'native-object-vector-receipt.js', 'Domain/application'],
   ['app.native.object.vector.stroke', 'domain', 'native-object-vector-stroke.js', 'Domain/application'],
   ['app.native.object.vector.command', 'application', 'native-object-vector-command.js', 'Domain/application'],
+  ['app.native.review.owner', 'adapters', 'native-review-owner.js', 'Platform/engine adapter'],
   ['app.native.object.vector.adapter', 'adapters', 'native-object-vector.js', 'Platform/engine adapter'],
 ];
 const ORDER = ['native-font-contract', 'native-font-resources', 'native-object-vector-contract', 'native-object-vector-stroke', 'native-object-vector-command',

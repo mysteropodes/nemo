@@ -62,6 +62,8 @@ struct VectorPayload {
     stable_target: Presence<ObjectTarget>,
     mask_edit: Presence<mask_edit::MaskEdit>,
     recolour: Presence<recolour::Recolour>,
+    owner: Presence<crate::object_document::ReviewOwner>,
+    owner_rule: Presence<String>,
 }
 object_deserialize!(VectorPayload {
     command: String,
@@ -75,7 +77,9 @@ object_deserialize!(VectorPayload {
     #[serde(default)] ops: Presence<Vec<batch_ops::BatchOp>>,
     #[serde(default)] stable_target: Presence<ObjectTarget>,
     #[serde(default)] mask_edit: Presence<mask_edit::MaskEdit>,
-    #[serde(default)] recolour: Presence<recolour::Recolour>
+    #[serde(default)] recolour: Presence<recolour::Recolour>,
+    #[serde(default)] owner: Presence<crate::object_document::ReviewOwner>,
+    #[serde(default)] owner_rule: Presence<String>
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,6 +352,14 @@ impl ObjectFillOwner {
             return Err(DispatchErrorCode::InvalidRequest);
         }
         let skip_unavailable = payload.skip_unavailable.value() == Some(&true);
+        // #2371 slice 2: a batch may name the current profile (`owner`) and how its records take it (`ownerRule`), both or neither.
+        let review = match (payload.owner, payload.owner_rule) {
+            (Presence::Missing, Presence::Missing) => None,
+            (Presence::Present(owner), Presence::Present(rule)) if payload.command == "object.vector.batch" && owner.valid() => {
+                Some((owner, crate::object_document::OwnerRule::parse(&rule).ok_or(DispatchErrorCode::InvalidRequest)?))
+            }
+            _ => return Err(DispatchErrorCode::InvalidRequest),
+        };
         let mut rebakes: Vec<batch_ops::rebake::Rebake> = Vec::new();
         let mut recoloured = None;
         let mut edit = match (
@@ -390,8 +402,18 @@ impl ObjectFillOwner {
                 let Presence::Present(ops) = payload.ops else {
                     return Err(DispatchErrorCode::InvalidRequest);
                 };
-                let (edit, steps) = batch_ops::batch(&origin, base, &context, ops, copy_key, trim, skip_unavailable)?;
+                let (mut edit, steps) = batch_ops::batch(&origin, base, &context, ops, copy_key, trim, skip_unavailable)?;
                 rebakes = steps;
+                if let Some((owner, rule)) = &review {
+                    // The records the steps wrote: a step's own stroke (never a linked fill, a dab or a regenerated fill,
+                    // which the receipt does not name) that is new or differs from the origin.
+                    let picked: Vec<ObjectTarget> = edit.document.objects.iter()
+                        .filter(|r| edit.stroke_ids.contains(&r.target.stroke_id)
+                            && base.objects.iter().find(|b| b.target == r.target).is_none_or(|b| !same_record(b, r)))
+                        .map(|r| r.target.clone())
+                        .collect();
+                    edit.changed |= crate::object_document::apply_review_owner_where(&mut edit.document, owner, *rule, |r| picked.contains(&r.target));
+                }
                 edit
             }
             ("object.vector.recolour", Presence::Missing, Presence::Missing, Presence::Missing) => {

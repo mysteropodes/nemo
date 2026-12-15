@@ -243,6 +243,7 @@ pub(super) static SPECS: [(&str, &str, &[Member]); 22] = [
             ("mask", K::Fill(fill::Field::Mask), false),
             ("copies", K::Fill(fill::Field::Copies), false),
             ("stamps", K::Fill(fill::Field::Stamps), false),
+            ("owner", K::Fill(fill::Field::Owner), true),
         ],
     ),
     (
