@@ -154,29 +154,6 @@ impl ObjectPreviewNavigation {
             self.rotation(),
         )
     }
-    /// The live viewport witness of exactly this navigation (zoom, pan and canvas rotation), through the
-    /// one viewport producer; the stored camera, the document and every export are untouched.
-    #[cfg(all(feature = "application", feature = "project_media_codec"))]
-    pub fn compose(
-        self,
-        plan: &crate::object_render_scene::ObjectPaintPlan,
-        expected: &crate::object_frame_packet::ObjectFrameSelector<'_>,
-        previous: Option<&crate::object_render_scene::ObjectCompositionWitness>,
-        mode: ObjectPreviewView,
-    ) -> Result<
-        crate::object_render_scene::ObjectCompositionWitness,
-        crate::object_render_scene::ObjectSceneError,
-    > {
-        crate::object_render_scene::prepare_object_rotated_viewport_composition(
-            plan,
-            expected,
-            previous,
-            mode == ObjectPreviewView::StoredCamera,
-            self.zoom,
-            self.pan,
-            self.rotation(),
-        )
-    }
 }
 
 #[derive(Debug, Serialize)]

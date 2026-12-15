@@ -338,9 +338,15 @@ impl NativeObjectHost {
             compositor,
             |previous| {
                 // Zoom, pan and the view-only canvas rotation (#2371) in one navigation witness.
-                navigation
-                    .compose(&plan, expected, previous, view)
-                    .map_err(|e| format!("preview reference: {e:?}"))
+                plan.navigated_viewport(
+                    expected,
+                    previous,
+                    view == ObjectPreviewView::StoredCamera,
+                    navigation.zoom(),
+                    navigation.pan(),
+                    navigation.rotation(),
+                )
+                .map_err(|e| format!("preview reference: {e:?}"))
             },
         )?;
         let view = ObjectViewProjection::from_navigation(

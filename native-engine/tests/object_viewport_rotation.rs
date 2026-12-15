@@ -116,7 +116,9 @@ fn navigation_composes_the_rotated_witness_and_its_receipt_round_trips_screen_an
     let (p, selector) = (plan(&s), pins(&s));
     for (zoom, pan, rotation) in [(1., [0., 0.], FRAC_PI_2), (2., [15., -7.], 0.6), (0.5, [-40., 20.], -2.2)] {
         let nav = ObjectPreviewNavigation::rotated(zoom, pan, rotation).unwrap();
-        let witness = nav.compose(&p, &selector, None, ObjectPreviewView::Canvas).unwrap();
+        let witness = p
+            .navigated_viewport(&selector, None, false, nav.zoom(), nav.pan(), nav.rotation())
+            .unwrap();
         let forward = witness.viewport_document_transform().unwrap();
         assert!(close(apply(forward, [37.5, 81.25]), baseline(zoom, pan, rotation, [37.5, 81.25])));
         assert_eq!(witness.expected_quality(), nav.quality(ObjectPreviewView::Canvas));

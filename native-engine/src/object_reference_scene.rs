@@ -92,6 +92,30 @@ pub fn prepare_object_navigated_viewport_composition(
     )
 }
 
+impl ObjectPaintPlan {
+    /// The live viewport witness of this plan under the session navigation (zoom, pan and the
+    /// view-only canvas rotation, #2371); the stored camera, the document and every export are untouched.
+    pub fn navigated_viewport(
+        &self,
+        expected: &ObjectFrameSelector<'_>,
+        previous: Option<&ObjectCompositionWitness>,
+        camera_view: bool,
+        zoom: f64,
+        pan: [f64; 2],
+        rotation: f64,
+    ) -> Result<ObjectCompositionWitness, ObjectSceneError> {
+        prepare_object_rotated_viewport_composition(
+            self,
+            expected,
+            previous,
+            camera_view,
+            zoom,
+            pan,
+            rotation,
+        )
+    }
+}
+
 /// Baseline viewport (engine.rs `Viewport::transform` fed by engine-bridge.js `syncViewport`):
 /// `screen = centre + zoom * (rotate(world - centre) - pan)`. The artboard centre is the fixed
 /// rotation pivot and the pan is applied after the rotation, so a pan drag follows the pointer and
