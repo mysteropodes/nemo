@@ -110,3 +110,28 @@ fn a_fill_brush_shape_its_symmetry_copy_and_the_shape_it_merged_into_take_the_pr
         assert!(owner.prepare_fill_brush_json(brush_payload(0.0, Some(bad.clone()), json!([])).to_string().as_bytes()).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn a_fill_brush_merge_that_leaves_two_islands_stamps_only_the_one_it_hands_back() {
+    // #2371: applyFillBrushPlacement (tools.js:5296-5297) returns islands[0] and tagOwner (draw-bridge.js:1048) tags only
+    // that path; the other island is inserted with the target's data, so it keeps the target's owner.
+    let ana = json!({"ownerId": "u_ana", "ownerName": "Ana", "ownerColor": "#4a9eff"});
+    let mut owner = f::owner_of(&f::document(1, vec![], None, None));
+    brush(&mut owner, &brush_payload(0.0, None, json!([])));
+    // Bo's blue triangle x <= 0.4 y: its box reaches x = 16, so the new square at 15..35 x 0..20 is its merge target,
+    // but the two shapes never touch and their union is two islands.
+    let mut state = f::state(&owner);
+    let s = |x: f64, y: f64| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
+    let objects = state["objects"].as_array_mut().unwrap();
+    assert_eq!(objects.len(), 1);
+    objects[0]["geometry"]["segments"] = json!([s(0.0, 0.0), s(0.0, 40.0), s(16.0, 40.0)]);
+    objects[0]["vectorExt"]["review"] = json!({"ownerId": "u_bo"});
+    let target = objects[0]["target"]["strokeId"].clone();
+    let mut owner = f::owner_of(&state);
+    let merged = brush(&mut owner, &brush_payload(15.0, Some(ana.clone()), json!([])));
+    assert_eq!(merged.len(), 2, "two islands: {merged:?}");
+    for record in &merged {
+        let expected = if record["target"]["strokeId"] == target { ana.clone() } else { json!({"ownerId": "u_bo"}) };
+        assert_eq!(record["vectorExt"]["review"], expected, "{record}");
+    }
+}

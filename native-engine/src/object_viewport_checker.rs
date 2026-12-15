@@ -16,6 +16,9 @@ pub(crate) mod solo;
 // #2371: and the review ghosts every export leaves out (the viewport keeps them).
 #[path = "object_export_review_ghost.rs"]
 pub(crate) mod review_ghost;
+// #2371: and the Review view (filter and owner-colour outline), viewport only.
+#[path = "object_viewport_review.rs"]
+pub(crate) mod review;
 use vello::kurbo::{Affine, Rect};
 use vello::peniko::{Color, Fill};
 

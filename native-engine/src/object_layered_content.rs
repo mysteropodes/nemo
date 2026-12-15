@@ -63,7 +63,8 @@ impl<'w> LayerContext<'w> {
             non_contour,
             // Outline and hidden guides change how a CONTOUR is drawn, so every layer takes the entry path.
             every_layer: witness.viewport_outline().is_some()
-                || witness.viewport_hides_shadow_guides(),
+                || witness.viewport_hides_shadow_guides()
+                || witness.viewport_review().is_some(),
         })
     }
 
@@ -91,6 +92,8 @@ impl<'w> LayerContext<'w> {
         let hide_shadow = self.witness.viewport_hides_shadow_guides();
         // #2371: and an export leaves the review ghosts out, as the flat frame does.
         let skip_ghosts = self.witness.skips_review_ghosts();
+        // #2371: and the viewport's Review view leaves out what it hides (its outline is drawn by the flat path only).
+        let review = self.witness.viewport_review();
         self.entries
             .get(&layer)
             .into_iter()
@@ -98,6 +101,7 @@ impl<'w> LayerContext<'w> {
             .copied()
             .filter(|entry| !(hide_shadow && is_shadow_guide(entry)))
             .filter(|entry| !(skip_ghosts && is_review_ghost(entry)))
+            .filter(|entry| !review.is_some_and(|review| review.hides(entry)))
             .collect()
     }
 

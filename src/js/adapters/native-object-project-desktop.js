@@ -301,6 +301,8 @@
       hideShadowGuides:function(){return !!(root.state&&root.state.showShadowGuides===false);},
       // Layer Solo (#2371): the soloed layer uids of this lifecycle, a view fact the renderer reads and the export honours (as the baseline).
       soloLayers:function(info){var solo=root.NemoNativeLayerSolo;return solo&&typeof solo.read==='function'?solo.read(root,info):[];},
+      // Review view (#2371): the view and the current profile id, a view fact the renderer filters and outlines with (never an export).
+      review:function(){var R=root.NemoNativeReviewView;return R&&typeof R.request==='function'?R.request(root):null;},
       displayFilter:function(){var labs=root.SMLabs,color=labs&&typeof labs.getViewFilter==='function'?labs.getViewFilter():'none';
         return labs&&typeof labs.isMirrored==='function'&&labs.isMirrored()?(color==='none'?'mirrored':color+'-mirrored'):color;},
       subscribeWindowOcclusion:root.__TAURI__.event&&typeof root.__TAURI__.event.listen==='function'?async function(hint,cancel){

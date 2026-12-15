@@ -47,6 +47,6 @@ test('tags the baseline never writes are refused by the mapper and by the contra
   }
 });
 
-test('the Revision view control stays unavailable on native projects in this slice', () => {
-  assert.equal(Unavailable.noticeFor('btn-revision-view'), 'Revision view is not available on native projects');
+test('the Revision view control has a native owner now (native-review-view.js): no unavailable notice', () => {
+  assert.equal(Unavailable.noticeFor('btn-revision-view'), null);
 });

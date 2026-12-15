@@ -56,7 +56,19 @@
     if(selected.hideShadowGuides)request.hideShadowGuides=true;
     // Solo (#2371): the renderer paints only these layers (and the children of a soloed folder layer); a view fact, never a command.
     if(selected.solo&&selected.solo.length)request.soloLayers=selected.solo.slice();
+    // Review view (#2371): the renderer filters and outlines the presented frame for this view and profile; a view fact, never a command.
+    if(selected.review)request.review=reviewSel(selected.review);
   }
+  // The Review view as the closed { view, ownerId? } the request and the receipt both carry; null for none.
+  function reviewSel(value){
+    if(value===undefined||value===null)return null;
+    var keys=Object.keys(value).sort().join(',');
+    if(!['view','ownerId,view'].includes(keys)||!['all','mine','revisions'].includes(value.view)||
+      (value.ownerId!==undefined&&!(typeof value.ownerId==='string'&&value.ownerId.length>0&&Array.from(value.ownerId).length<=1024)))throw new Error('Native review view is unavailable');
+    var out={view:value.view};if(value.ownerId!==undefined)out.ownerId=value.ownerId;
+    return out;
+  }
+  function reviewKey(value){return JSON.stringify(reviewSel(value));}
   // The Solo set as a closed, sorted list of plain ids (the request and the receipt both carry exactly it); [] for none.
   function soloSel(value){
     if(value===undefined||value===null)return [];
@@ -64,7 +76,7 @@
     return Array.from(new Set(value)).sort();
   }
   function soloKey(value){return JSON.stringify(soloSel(value));}
-  function sameView(a,b){return a.mode===b.mode&&equalNav(a.navigation,b.navigation)&&a.displayFilter===b.displayFilter&&!!a.alphaChecker===!!b.alphaChecker&&!!a.currentOutline===!!b.currentOutline&&!!a.hideShadowGuides===!!b.hideShadowGuides&&soloKey(a.solo)===soloKey(b.solo)&&ghostKey(a.ghosts)===ghostKey(b.ghosts);}
+  function sameView(a,b){return a.mode===b.mode&&equalNav(a.navigation,b.navigation)&&a.displayFilter===b.displayFilter&&!!a.alphaChecker===!!b.alphaChecker&&!!a.currentOutline===!!b.currentOutline&&!!a.hideShadowGuides===!!b.hideShadowGuides&&soloKey(a.solo)===soloKey(b.solo)&&reviewKey(a.review)===reviewKey(b.review)&&ghostKey(a.ghosts)===ghostKey(b.ghosts);}
   function projection(value,mode,navigation){
     if(!['canvas','stored-camera'].includes(mode))return null;
     var wanted;try{wanted=nav(navigation);}catch(_){return null;}
@@ -82,7 +94,7 @@
     var result={mode:mode,cameraAvailable:available,documentToComposition:forward,compositionToDocument:inverse};if(navigationValue!==undefined)result.navigation=actual;return result;
   }
   // The existing session owns desired presentation only. No geometry/camera keys live here.
-  function navigation(readMode,observe,readFilter,readGhosts,readChecker,readOutline,readHideShadow,readSolo){
+  function navigation(readMode,observe,readFilter,readGhosts,readChecker,readOutline,readHideShadow,readSolo,readReview){
     var owner=null,mode=null,desired=nav(),gesture=null;
     function observedBegin(kind,code){
       var tag=['pan','zoom','rotate'].includes(kind)?kind:'other';
@@ -96,9 +108,10 @@
       var outline=false;try{outline=readOutline?readOutline(info)===true:false;}catch(_){outline=false;}
       var hide=false;try{hide=readHideShadow?readHideShadow(info)===true:false;}catch(_){hide=false;}
       var solo=[];try{solo=readSolo?soloSel(readSolo(info)):[];}catch(_){solo=[];}
-      return {mode:mode,navigation:nav(desired),displayFilter:displayFilter(readFilter?readFilter():undefined),ghosts:ghosts,alphaChecker:checker,currentOutline:outline,hideShadowGuides:hide,solo:solo};
+      var review=null;try{review=readReview?reviewSel(readReview(info)):null;}catch(_){review=null;}
+      return {mode:mode,navigation:nav(desired),displayFilter:displayFilter(readFilter?readFilter():undefined),ghosts:ghosts,alphaChecker:checker,currentOutline:outline,hideShadowGuides:hide,solo:solo,review:review};
     }
-    function matches(p,info){try{var value=read(info);return !!p&&!!p.view&&p.view.mode===value.mode&&equalNav(nav(p.view.navigation),value.navigation)&&displayFilter(p.displayFilter)===value.displayFilter&&(p.alphaChecker===true)===value.alphaChecker&&(p.currentOutline===true)===value.currentOutline&&(p.hideShadowGuides===true)===value.hideShadowGuides&&soloKey(p.soloLayers)===soloKey(value.solo)&&ghostKey(p.ghosts&&p.ghosts.selected)===ghostKey(value.ghosts);}catch(_){return false;}}
+    function matches(p,info){try{var value=read(info);return !!p&&!!p.view&&p.view.mode===value.mode&&equalNav(nav(p.view.navigation),value.navigation)&&displayFilter(p.displayFilter)===value.displayFilter&&(p.alphaChecker===true)===value.alphaChecker&&(p.currentOutline===true)===value.currentOutline&&(p.hideShadowGuides===true)===value.hideShadowGuides&&soloKey(p.soloLayers)===soloKey(value.solo)&&reviewKey(p.review)===reviewKey(value.review)&&ghostKey(p.ghosts&&p.ghosts.selected)===ghostKey(value.ghosts);}catch(_){return false;}}
     function begin(p,info,frame,mapping,shownBounds,kind,point){
       var selected=read(info),b=mapping&&mapping.cssBounds;
       if(!p||p.frame!==frame||p.view.mode!==selected.mode||!b||!shownBounds||!['x','y','width','height'].every(function(k){return Number.isFinite(b[k])&&b[k]===shownBounds[k];})||b.width<=0||b.height<=0||!['pan','zoom','rotate'].includes(kind)){
@@ -215,7 +228,7 @@
       clearWanted: function () { wanted = null; }
     });
   }
-  function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo){
+  function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo,wantedReview){
     if(!ownerMatches)return {failure:'owner'};
     if(!receipt)return {failure:'receipt'};
     var status=receipt.status;
@@ -236,12 +249,15 @@
     if(wantedHideShadow===true?receipt.hideShadowGuides!==true:receipt.hideShadowGuides!==undefined)return {failure:'shadow-guides'};
     // The Solo set (#2371) is echoed only when asked for, and then exactly the sorted set that was sent.
     var solo;try{solo=soloSel(wantedSolo);if(solo.length?soloKey(receipt.soloLayers)!==JSON.stringify(solo):receipt.soloLayers!==undefined)return {failure:'solo-layers'};}catch(_){return {failure:'solo-layers'};}
+    // The Review view (#2371) is echoed only when asked for, and then exactly as it was sent.
+    var review;try{review=reviewSel(wantedReview);if(review?reviewKey(receipt.review)!==JSON.stringify(review):receipt.review!==undefined)return {failure:'review-view'};}catch(_){return {failure:'review-view'};}
     var done={failure:null,status:status,workId:workId,viewGeneration:viewGeneration,view:view,displayFilter:actual};
     if(ghosts)done.ghosts=ghosts;
     if(wantedChecker===true)done.alphaChecker=true;
     if(wantedOutline===true)done.currentOutline=true;
     if(wantedHideShadow===true)done.hideShadowGuides=true;
     if(solo.length)done.soloLayers=solo;
+    if(review)done.review=review;
     return done;
   }
   // What the renderer did with the onion selection: exactly the selection asked for, or nothing at all when none was asked for.
@@ -263,6 +279,7 @@
     if(receipt.currentOutline===true)shown.currentOutline=true;
     if(receipt.hideShadowGuides===true)shown.hideShadowGuides=true;
     if(receipt.soloLayers&&receipt.soloLayers.length)shown.soloLayers=receipt.soloLayers.slice();
+    if(receipt.review)shown.review=Object.assign({},receipt.review);
     return shown;
   }
   function create(subscribe,guard){
