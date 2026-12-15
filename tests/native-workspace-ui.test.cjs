@@ -366,3 +366,11 @@ test('a refused workspace change and a workspace read that keeps failing are not
   const n = reads(); await ticks(40); assert.equal(reads(), n, 'no read/drain loop after the refusal'); assert.ok(n <= 3, 'reads: ' + n);
   assert.ok(f.session.readPresentedObjectSession(), 'the canvas is presented (not busy)');
 });
+test('a layer-column resize of a new project: same settle, no self-refusal and no present loop', async () => {
+  const f = await fixture(undefined, false, false, true), seen = presentsOnResize(f);
+  f.resize('layer'); await f.settled(); await ticks(30);
+  assert.equal(f.elements['layer-panel'].style.width, f.metadata().layerPanelWidth); assert.deepEqual(f.notices, []);
+  const after = seen.previews; await ticks(30); assert.equal(seen.previews, after, 'presentations settle');
+  assert.ok(f.session.readPresentedObjectSession(), 'the canvas is presented (not busy) again');
+  f.resize('timeline'); await f.settled(); await ticks(10); assert.equal(f.edits().length, 2); assert.deepEqual(f.notices, []);
+});
