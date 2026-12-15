@@ -107,6 +107,7 @@
       "Creating a new project replaces the current project.": "La création d’un nouveau projet remplace le projet actuel.",
       "Too many layers to replace a colour in at once ({max} at most).": "Trop de calques pour remplacer une couleur en une fois ({max} au maximum).",
       "A layer in the scope is locked or cannot be edited — nothing was replaced.": "Un calque de la portée est verrouillé ou ne peut pas être modifié : rien n’a été remplacé.",
+      "Onion skin and Ghost All are unavailable inside a component.": "La pelure d’oignon et Ghost All ne sont pas disponibles dans un composant.",
     },
     ja: {
       "Flattening text is not available on native projects yet.": "テキストのフラット化はネイティブプロジェクトではまだ利用できません。",
@@ -206,6 +207,7 @@
       "Creating a new project replaces the current project.": "新規プロジェクトを作成すると、現在のプロジェクトが置き換えられます。",
       "Too many layers to replace a colour in at once ({max} at most).": "一度に色を置き換えるにはレイヤーが多すぎます（最大 {max}）。",
       "A layer in the scope is locked or cannot be edited — nothing was replaced.": "範囲内のレイヤーがロックされているか編集できません。何も置き換えられませんでした。",
+      "Onion skin and Ghost All are unavailable inside a component.": "コンポーネント内ではオニオンスキンと Ghost All は使用できません。",
     },
     es: {
       "Flattening text is not available on native projects yet.": "Aplanar texto aún no está disponible en los proyectos nativos.",
@@ -305,6 +307,7 @@
       "Creating a new project replaces the current project.": "Crear un proyecto nuevo reemplaza el proyecto actual.",
       "Too many layers to replace a colour in at once ({max} at most).": "Demasiadas capas para reemplazar un color de una vez ({max} como máximo).",
       "A layer in the scope is locked or cannot be edited — nothing was replaced.": "Una capa del ámbito está bloqueada o no se puede editar: no se reemplazó nada.",
+      "Onion skin and Ghost All are unavailable inside a component.": "La piel de cebolla y Ghost All no están disponibles dentro de un componente.",
     },
   };
   if (typeof module === 'object' && module.exports) { module.exports = TABLES; return; }
