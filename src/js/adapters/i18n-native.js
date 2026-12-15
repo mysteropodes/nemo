@@ -15,6 +15,7 @@
     },
     fr: {
       "Aligning is not available right now.": "L’alignement n’est pas disponible pour le moment.",
+      "Audio tracks are not available right now.": "Les pistes audio ne sont pas disponibles pour le moment.",
       "Boolean operations are not available right now.": "Les opérations booléennes ne sont pas disponibles pour le moment.",
       "Close Gap is unavailable.": "Fermer les écarts n’est pas disponible.",
       "Closing the active project tab is unavailable in this build.": "La fermeture de l’onglet de projet actif n’est pas disponible dans cette version.",
@@ -42,6 +43,7 @@
       "Key lock is only available on scene layers.": "Le verrouillage des clés n’est disponible que sur les calques de la scène.",
       "Key lock was refused or the project changed; open the menu again.": "Le verrouillage des clés a été refusé ou le projet a changé ; rouvrez le menu.",
       "La gomme n’a pas pu confirmer la dernière coupe.": "La gomme n’a pas pu confirmer la dernière coupe.",
+      "Linked and embedded media settings are not available right now.": "Les réglages de médias liés et intégrés ne sont pas disponibles pour le moment.",
       "Matte is only available on scene layers.": "Le matte n’est disponible que sur les calques de la scène.",
       "Moving an element is not available right now.": "Le déplacement d’un élément n’est pas disponible pour le moment.",
       "Native Drawing Add is unavailable.": "L’ajout au dessin n’est pas disponible.",
@@ -143,6 +145,7 @@
     },
     ja: {
       "Aligning is not available right now.": "整列は現在利用できません。",
+      "Audio tracks are not available right now.": "オーディオトラックは現在利用できません。",
       "Boolean operations are not available right now.": "ブーリアン演算は現在利用できません。",
       "Close Gap is unavailable.": "隙間を閉じる機能は利用できません。",
       "Closing the active project tab is unavailable in this build.": "このビルドでは、アクティブなプロジェクトタブを閉じることはできません。",
@@ -170,6 +173,7 @@
       "Key lock is only available on scene layers.": "キーロックはシーンのレイヤーでのみ利用できます。",
       "Key lock was refused or the project changed; open the menu again.": "キーロックが拒否されたか、プロジェクトが変更されました。メニューを開き直してください。",
       "La gomme n’a pas pu confirmer la dernière coupe.": "消しゴムは最後のカットを確認できませんでした。",
+      "Linked and embedded media settings are not available right now.": "リンク/埋め込みメディアの設定は現在利用できません。",
       "Matte is only available on scene layers.": "マットはシーンのレイヤーでのみ利用できます。",
       "Moving an element is not available right now.": "要素の移動は現在利用できません。",
       "Native Drawing Add is unavailable.": "描画への追加は利用できません。",
@@ -271,6 +275,7 @@
     },
     es: {
       "Aligning is not available right now.": "La alineación no está disponible en este momento.",
+      "Audio tracks are not available right now.": "Las pistas de audio no están disponibles en este momento.",
       "Boolean operations are not available right now.": "Las operaciones booleanas no están disponibles en este momento.",
       "Close Gap is unavailable.": "Cerrar huecos no está disponible.",
       "Closing the active project tab is unavailable in this build.": "Cerrar la pestaña del proyecto activo no está disponible en esta versión.",
@@ -298,6 +303,7 @@
       "Key lock is only available on scene layers.": "El bloqueo de claves solo está disponible en las capas de la escena.",
       "Key lock was refused or the project changed; open the menu again.": "El bloqueo de claves fue rechazado o el proyecto cambió; vuelve a abrir el menú.",
       "La gomme n’a pas pu confirmer la dernière coupe.": "La goma no pudo confirmar el último corte.",
+      "Linked and embedded media settings are not available right now.": "Los ajustes de medios vinculados e incrustados no están disponibles en este momento.",
       "Matte is only available on scene layers.": "El matte solo está disponible en las capas de la escena.",
       "Moving an element is not available right now.": "Mover un elemento no está disponible en este momento.",
       "Native Drawing Add is unavailable.": "Añadir al dibujo no está disponible.",
