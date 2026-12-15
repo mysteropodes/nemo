@@ -5,8 +5,8 @@
  * generateTweens. Every entry returns null when the host is not in native mode (the baseline path then runs) and otherwise a
  * Promise of a typed result, never a rejection: {status: applied | unchanged | unavailable | refused | unconfirmed, code?, receipt?}.
  * The Reassign flow takes its key span from the native cells read and its clicked identities from the native hit-test listing
- * (reassignSpan, pickStroke), never from frames[] or Paper items. Motion-arc drags and the D23/D24 reads have no native
- * operation and stay typed-unavailable. */
+ * (reassignSpan, pickStroke), never from frames[] or Paper items. Motion-arc drags have no native
+ * operation (no arc handle write, no match read) and stay typed-unavailable; onion / Ghost All and Flip preview have their own native adapters. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
