@@ -4028,12 +4028,12 @@
     },
     {
       "id": "app.native.review.owner",
-      "layer": "adapters",
+      "layer": "domain",
       "dir": "src/js/adapters",
       "files": [
         "native-review-owner.js"
       ],
-      "sizeProfile": "Platform/engine adapter",
+      "sizeProfile": "Domain/application",
       "publicApi": [
         "native-review-owner.js"
       ]
