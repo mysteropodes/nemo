@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "075bea371316c1c2b831b0e03863f8f3e498a949",
-  "describe": "075bea371"
+  "head": "6869005046f72c1475ee64de072eb496f9d577a9",
+  "describe": "686900504"
  },
- "inputsDigest": "8c116cf8a9cf830fe6d276be8a904e72eb502bb3555af01eea0b4d47c9b6a956",
+ "inputsDigest": "dcf3f196bb48ecc331b8fc2784c1c07921ee7cec5edbee4a0b5ea702c9f86c4b",
  "states": [
   "inventoried",
   "characterized",
@@ -181,7 +181,7 @@
   },
   "SM": {
    "file": "src/js/timeline.js",
-   "line": 11577,
+   "line": 11582,
    "members": 0
   },
   "SMKitsu": {
@@ -361,7 +361,7 @@
   },
   "SMShapeGroup": {
    "file": "src/js/timeline.js",
-   "line": 9954,
+   "line": 9956,
    "members": 0
   },
   "SMTrackerPanel": {
@@ -429,7 +429,7 @@
    "capability": "Menu",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9009 initAppMenu()"
+    "src/js/timeline.js:9011 initAppMenu()"
    ],
    "events": [
     "click"
@@ -602,7 +602,7 @@
    "capability": "New layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11085"
+    "src/js/timeline.js:11090"
    ],
    "events": [
     "click"
@@ -640,7 +640,7 @@
    "capability": "Show transparency — preview the canvas background as alpha (checkerboard) instead of its solid color, while editing",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10482"
+    "src/js/timeline.js:10487"
    ],
    "events": [
     "click"
@@ -725,7 +725,7 @@
    "capability": "Forcer le cache de lecture (normalement automatique si la lecture décroche)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10811"
+    "src/js/timeline.js:10816"
    ],
    "events": [
     "click"
@@ -765,7 +765,7 @@
    "capability": "Exclude — keep everything except the overlap (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10397 wireBoolBtn()"
+    "src/js/timeline.js:10402 wireBoolBtn()"
    ],
    "events": [
     "click"
@@ -813,7 +813,7 @@
    "capability": "Intersect — keep only the overlapping area (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10397 wireBoolBtn()"
+    "src/js/timeline.js:10402 wireBoolBtn()"
    ],
    "events": [
     "click"
@@ -861,7 +861,7 @@
    "capability": "Subtract — cut later shapes out of the first (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10397 wireBoolBtn()"
+    "src/js/timeline.js:10402 wireBoolBtn()"
    ],
    "events": [
     "click"
@@ -909,7 +909,7 @@
    "capability": "Union — merge shapes into one (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10397 wireBoolBtn()"
+    "src/js/timeline.js:10402 wireBoolBtn()"
    ],
    "events": [
     "click"
@@ -1139,7 +1139,7 @@
    "capability": "Hide artwork outside the canvas bounds — off by default, so you can see and work with content that spills over the edge",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10462"
+    "src/js/timeline.js:10467"
    ],
    "events": [
     "click"
@@ -1184,7 +1184,7 @@
    "capability": "Exclude — keep everything except the overlap (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11317"
+    "src/js/timeline.js:11322"
    ],
    "events": [
     "click"
@@ -1217,8 +1217,8 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:242 paintPanel()",
-     "src/js/timeline.js:11267 updateCombinePanel()",
-     "src/js/timeline.js:11283 updateCombinePanel()"
+     "src/js/timeline.js:11272 updateCombinePanel()",
+     "src/js/timeline.js:11288 updateCombinePanel()"
     ]
    },
    "fixtures": [
@@ -1237,7 +1237,7 @@
    "capability": "Flatten",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11333"
+    "src/js/timeline.js:11338"
    ],
    "events": [
     "click"
@@ -1284,7 +1284,7 @@
    "capability": "Intersect — keep only the overlapping area (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11317"
+    "src/js/timeline.js:11322"
    ],
    "events": [
     "click"
@@ -1317,8 +1317,8 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:242 paintPanel()",
-     "src/js/timeline.js:11267 updateCombinePanel()",
-     "src/js/timeline.js:11283 updateCombinePanel()"
+     "src/js/timeline.js:11272 updateCombinePanel()",
+     "src/js/timeline.js:11288 updateCombinePanel()"
     ]
    },
    "fixtures": [
@@ -1337,7 +1337,7 @@
    "capability": "Remove from group",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11325"
+    "src/js/timeline.js:11330"
    ],
    "events": [
     "click"
@@ -1384,7 +1384,7 @@
    "capability": "Subtract — cut later shapes out of the first (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11317"
+    "src/js/timeline.js:11322"
    ],
    "events": [
     "click"
@@ -1417,8 +1417,8 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:242 paintPanel()",
-     "src/js/timeline.js:11267 updateCombinePanel()",
-     "src/js/timeline.js:11283 updateCombinePanel()"
+     "src/js/timeline.js:11272 updateCombinePanel()",
+     "src/js/timeline.js:11288 updateCombinePanel()"
     ]
    },
    "fixtures": [
@@ -1437,7 +1437,7 @@
    "capability": "Union — merge shapes into one (Alt+click: non-destructive combine)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11317"
+    "src/js/timeline.js:11322"
    ],
    "events": [
     "click"
@@ -1470,8 +1470,8 @@
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:242 paintPanel()",
-     "src/js/timeline.js:11267 updateCombinePanel()",
-     "src/js/timeline.js:11283 updateCombinePanel()"
+     "src/js/timeline.js:11272 updateCombinePanel()",
+     "src/js/timeline.js:11288 updateCombinePanel()"
     ]
    },
    "fixtures": [
@@ -1490,7 +1490,7 @@
    "capability": "Convert layer to component",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11099"
+    "src/js/timeline.js:11104"
    ],
    "events": [
     "click"
@@ -1532,7 +1532,7 @@
    "capability": "Bake into layer",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11101"
+    "src/js/timeline.js:11106"
    ],
    "events": [
     "click"
@@ -1578,7 +1578,7 @@
    "capability": "Edit component…",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11100"
+    "src/js/timeline.js:11105"
    ],
    "events": [
     "click"
@@ -1623,7 +1623,7 @@
    "capability": "Preview window…",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11000 initCompPreview()"
+    "src/js/timeline.js:11005 initCompPreview()"
    ],
    "events": [
     "click"
@@ -1713,7 +1713,7 @@
    "capability": "Cycle — repeats the selected frame range N times (walk cycles)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:8905 initCycleAndPropagate()"
+    "src/js/timeline.js:8907 initCycleAndPropagate()"
    ],
    "events": [
     "click"
@@ -1760,7 +1760,7 @@
    "capability": "Link width/height (keep proportions)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10086"
+    "src/js/timeline.js:10091"
    ],
    "events": [
     "click"
@@ -1804,7 +1804,7 @@
    "capability": "Delete active layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11097"
+    "src/js/timeline.js:11102"
    ],
    "events": [
     "click"
@@ -1849,7 +1849,7 @@
    "capability": "+ Effector",
    "area": "effects-masks",
    "handler": [
-    "src/js/timeline.js:11150"
+    "src/js/timeline.js:11155"
    ],
    "events": [
     "click"
@@ -1893,7 +1893,7 @@
    "capability": "Edit source shape…",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11171"
+    "src/js/timeline.js:11176"
    ],
    "events": [
     "click"
@@ -1924,7 +1924,7 @@
     "functionsVisited": 139,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7345 updateDuplicatorPanel()"
+     "src/js/timeline.js:7347 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -1941,7 +1941,7 @@
    "capability": "New random seed",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11141"
+    "src/js/timeline.js:11146"
    ],
    "events": [
     "click"
@@ -1987,7 +1987,7 @@
    "capability": "Duplicate active layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11098"
+    "src/js/timeline.js:11103"
    ],
    "events": [
     "click"
@@ -2032,7 +2032,7 @@
    "capability": "Edit the curve…",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10453"
+    "src/js/timeline.js:10458"
    ],
    "events": [
     "click"
@@ -2118,7 +2118,7 @@
    "capability": "export",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11414"
+    "src/js/timeline.js:11419"
    ],
    "events": [
     "click"
@@ -2144,7 +2144,7 @@
     "functionsVisited": 12,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:9065 action()"
+     "src/js/timeline.js:9067 action()"
     ]
    },
    "fixtures": [
@@ -2160,7 +2160,7 @@
    "capability": "Go to first frame",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11062"
+    "src/js/timeline.js:11067"
    ],
    "events": [
     "click"
@@ -2245,7 +2245,7 @@
    "capability": "Fit — fit the canvas to the viewport",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10735"
+    "src/js/timeline.js:10740"
    ],
    "events": [
     "click"
@@ -2315,7 +2315,7 @@
     "via": "chain",
     "references": [
      "src/js/images.js:758",
-     "src/js/timeline.js:7166 updateFootagePanel()"
+     "src/js/timeline.js:7168 updateFootagePanel()"
     ]
    },
    "fixtures": [
@@ -2331,7 +2331,7 @@
    "capability": "Ghost all keyframes — shows every keyframe of the active layer at once",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10810"
+    "src/js/timeline.js:10815"
    ],
    "events": [
     "click"
@@ -2378,7 +2378,7 @@
    "capability": "Select all keyframes' content to move/transform together",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10900"
+    "src/js/timeline.js:10905"
    ],
    "events": [
     "click"
@@ -2495,7 +2495,7 @@
     "functionsVisited": 95,
     "via": "variable histBtn",
     "references": [
-     "src/js/timeline.js:9036 action()"
+     "src/js/timeline.js:9038 action()"
     ]
    },
    "fixtures": [
@@ -2582,7 +2582,7 @@
     "functionsVisited": 206,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:9038 action()"
+     "src/js/timeline.js:9040 action()"
     ]
    },
    "fixtures": [
@@ -2608,7 +2608,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:9040 action())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:9042 action())",
    "source": "src/index.html:1628",
    "meta": {
     "data": {},
@@ -2618,7 +2618,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:9040 action()"
+     "src/js/timeline.js:9042 action()"
     ]
    },
    "fixtures": [
@@ -2666,7 +2666,7 @@
     "via": "chain",
     "references": [
      "src/js/images.js:705",
-     "src/js/timeline.js:9039 action()"
+     "src/js/timeline.js:9041 action()"
     ]
    },
    "fixtures": [
@@ -2706,7 +2706,7 @@
     "functionsVisited": 40,
     "via": "helper el()",
     "references": [
-     "src/js/timeline.js:9025 action()"
+     "src/js/timeline.js:9027 action()"
     ]
    },
    "fixtures": [
@@ -2747,7 +2747,7 @@
     "functionsVisited": 10,
     "via": "helper el()",
     "references": [
-     "src/js/timeline.js:9087 action()"
+     "src/js/timeline.js:9089 action()"
     ]
    },
    "fixtures": [
@@ -2762,7 +2762,7 @@
    "capability": "Go to last frame",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11066"
+    "src/js/timeline.js:11071"
    ],
    "events": [
     "click"
@@ -2802,7 +2802,7 @@
    "capability": "Analyse and apply",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11023 initLipSync()"
+    "src/js/timeline.js:11028 initLipSync()"
    ],
    "events": [
     "click"
@@ -2848,8 +2848,8 @@
    "capability": "Loop playback (work area) — right-click for ping-pong",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10966",
-    "src/js/timeline.js:10967"
+    "src/js/timeline.js:10971",
+    "src/js/timeline.js:10972"
    ],
    "events": [
     "click",
@@ -2935,8 +2935,8 @@
    "capability": "Flou de mouvement de la composition — clic droit : échantillons et obturateur",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:8963 bindMotionBlur()",
-    "src/js/timeline.js:8964 bindMotionBlur()"
+    "src/js/timeline.js:8965 bindMotionBlur()",
+    "src/js/timeline.js:8966 bindMotionBlur()"
    ],
    "events": [
     "click",
@@ -3370,7 +3370,7 @@
    "capability": "Next frame",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11065"
+    "src/js/timeline.js:11070"
    ],
    "events": [
     "click"
@@ -3490,9 +3490,9 @@
    "capability": "Onion skin on/off (O)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10809",
-    "src/js/timeline.js:10974 initOnionPopover()",
-    "src/js/timeline.js:11057 initOnionTintShift()"
+    "src/js/timeline.js:10814",
+    "src/js/timeline.js:10979 initOnionPopover()",
+    "src/js/timeline.js:11062 initOnionTintShift()"
    ],
    "events": [
     "click",
@@ -3533,7 +3533,7 @@
    "capability": "Onion skin outlines only",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10920"
+    "src/js/timeline.js:10925"
    ],
    "events": [
     "click"
@@ -3799,7 +3799,7 @@
    "capability": "Previous frame",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11063"
+    "src/js/timeline.js:11068"
    ],
    "events": [
     "click"
@@ -3839,7 +3839,7 @@
    "capability": "Play / Stop (Enter)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11064"
+    "src/js/timeline.js:11069"
    ],
    "events": [
     "click"
@@ -3888,7 +3888,7 @@
    "capability": "Collapse",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10392"
+    "src/js/timeline.js:10397"
    ],
    "events": [
     "click"
@@ -3927,7 +3927,7 @@
    "capability": "Corner",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10389"
+    "src/js/timeline.js:10394"
    ],
    "events": [
     "click"
@@ -3966,7 +3966,7 @@
    "capability": "Smooth",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10390"
+    "src/js/timeline.js:10395"
    ],
    "events": [
     "click"
@@ -4005,7 +4005,7 @@
    "capability": "Symmetric",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10391"
+    "src/js/timeline.js:10396"
    ],
    "events": [
     "click"
@@ -4127,7 +4127,7 @@
    "capability": "Reset View — restore zoom/pan/rotation to default",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10736"
+    "src/js/timeline.js:10741"
    ],
    "events": [
     "click"
@@ -4253,7 +4253,7 @@
    "capability": "All",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10911"
+    "src/js/timeline.js:10916"
    ],
    "events": [
     "click"
@@ -4298,7 +4298,7 @@
    "capability": "Auto-assign",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11210"
+    "src/js/timeline.js:11215"
    ],
    "events": [
     "click"
@@ -4346,7 +4346,7 @@
    "capability": "Commit pose",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11240"
+    "src/js/timeline.js:11245"
    ],
    "events": [
     "click"
@@ -4394,7 +4394,7 @@
    "capability": "2. Auto-assign shapes to bones (by proximity, Shapper-style)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11204"
+    "src/js/timeline.js:11209"
    ],
    "events": [
     "click"
@@ -4423,8 +4423,8 @@
     "functionsVisited": 183,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:11192 renderRigModeUI()",
-     "src/js/timeline.js:11197 renderRigModeUI()"
+     "src/js/timeline.js:11197 renderRigModeUI()",
+     "src/js/timeline.js:11202 renderRigModeUI()"
     ]
    },
    "fixtures": [
@@ -4443,7 +4443,7 @@
    "capability": "1. Draw new bones",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11204"
+    "src/js/timeline.js:11209"
    ],
    "events": [
     "click"
@@ -4472,8 +4472,8 @@
     "functionsVisited": 183,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:11192 renderRigModeUI()",
-     "src/js/timeline.js:11197 renderRigModeUI()"
+     "src/js/timeline.js:11197 renderRigModeUI()",
+     "src/js/timeline.js:11202 renderRigModeUI()"
     ]
    },
    "fixtures": [
@@ -4492,7 +4492,7 @@
    "capability": "3. Move / pose the bones already drawn",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11204"
+    "src/js/timeline.js:11209"
    ],
    "events": [
     "click"
@@ -4521,8 +4521,8 @@
     "functionsVisited": 183,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:11192 renderRigModeUI()",
-     "src/js/timeline.js:11197 renderRigModeUI()"
+     "src/js/timeline.js:11197 renderRigModeUI()",
+     "src/js/timeline.js:11202 renderRigModeUI()"
     ]
    },
    "fixtures": [
@@ -4541,7 +4541,7 @@
    "capability": "Reset",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11245"
+    "src/js/timeline.js:11250"
    ],
    "events": [
     "click"
@@ -4589,7 +4589,7 @@
    "capability": "Rulers — drag out from the top/left bar to place a guide; drag a guide back onto its bar to remove it",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10467"
+    "src/js/timeline.js:10472"
    ],
    "events": [
     "click"
@@ -4618,7 +4618,7 @@
     "functionsVisited": 60,
     "via": "variable _btnRulers",
     "references": [
-     "src/js/timeline.js:10763 action()"
+     "src/js/timeline.js:10768 action()"
     ]
    },
    "fixtures": [
@@ -4634,7 +4634,7 @@
    "capability": "Broadcast-safe overlay guides: 90% action-safe / 80% title-safe margins, standard TV/film safe areas",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10463"
+    "src/js/timeline.js:10468"
    ],
    "events": [
     "click"
@@ -4783,10 +4783,10 @@
     "functionsVisited": 23,
     "via": "variable btn",
     "references": [
-     "src/js/timeline.js:9052 action()",
-     "src/js/timeline.js:9068 action()",
+     "src/js/timeline.js:9054 action()",
      "src/js/timeline.js:9070 action()",
-     "src/js/timeline.js:9075 action()"
+     "src/js/timeline.js:9072 action()",
+     "src/js/timeline.js:9077 action()"
     ]
    },
    "fixtures": []
@@ -4798,7 +4798,7 @@
    "capability": "Show/hide Shadow Brush guide lines across all layers and components",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10901"
+    "src/js/timeline.js:10906"
    ],
    "events": [
     "click"
@@ -4843,7 +4843,7 @@
    "capability": "Hide “shy” layers (right-click a layer to mark it)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:8977 bindShy()"
+    "src/js/timeline.js:8979 bindShy()"
    ],
    "events": [
     "click"
@@ -4892,7 +4892,7 @@
    "capability": "Link width/height (keep proportions)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10319"
+    "src/js/timeline.js:10324"
    ],
    "events": [
     "click"
@@ -4936,7 +4936,7 @@
    "capability": "Animate text…",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8586 updateTextActionsPanel()"
+    "src/js/timeline.js:8588 updateTextActionsPanel()"
    ],
    "events": [
     "click"
@@ -4980,7 +4980,7 @@
    "capability": "Split by character",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8581 updateTextActionsPanel()"
+    "src/js/timeline.js:8583 updateTextActionsPanel()"
    ],
    "events": [
     "click"
@@ -5025,7 +5025,7 @@
    "capability": "Personnaliser les boutons visibles de la barre",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10845 initToolbarCustomization()"
+    "src/js/timeline.js:10850 initToolbarCustomization()"
    ],
    "events": [
     "click"
@@ -5286,7 +5286,7 @@
    "capability": "Tween (T)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10808"
+    "src/js/timeline.js:10813"
    ],
    "events": [
     "click"
@@ -5372,7 +5372,7 @@
    "capability": "Show/hide easing curves under layers with tweens — click a segment to edit it individually. Inside the editor: click empty space to add a point, double-click a point to remove it",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10899"
+    "src/js/timeline.js:10904"
    ],
    "events": [
     "click"
@@ -5419,7 +5419,7 @@
    "capability": "Fill color",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9966"
+    "src/js/timeline.js:9968"
    ],
    "events": [
     "input"
@@ -5449,10 +5449,10 @@
     "functionsVisited": 83,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:9967",
+     "src/js/timeline.js:9969",
      "src/js/tools.js:7559 onMouseDown()",
      "src/js/timeline.js:3782 updateFsSelPanel()",
-     "src/js/timeline.js:6324 paintFillSwatches()",
+     "src/js/timeline.js:6326 paintFillSwatches()",
      "src/js/viewtools-bridge.js:140 setColorUI()"
     ]
    },
@@ -5470,7 +5470,7 @@
    "capability": "Stroke color",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9974"
+    "src/js/timeline.js:9976"
    ],
    "events": [
     "input"
@@ -5500,11 +5500,11 @@
     "functionsVisited": 94,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:9975",
+     "src/js/timeline.js:9977",
      "src/js/tools.js:7556 onMouseDown()",
      "src/js/tools.js:7558 onMouseDown()",
      "src/js/timeline.js:3794 updateFsSelPanel()",
-     "src/js/timeline.js:6314 paintStrokeSwatches()",
+     "src/js/timeline.js:6316 paintStrokeSwatches()",
      "src/js/viewtools-bridge.js:136 setColorUI()"
     ]
    },
@@ -5522,7 +5522,7 @@
    "capability": "Delete this comment",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7857 initCommentPopover()"
+    "src/js/timeline.js:7859 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -5553,7 +5553,7 @@
     "functionsVisited": 451,
     "via": "variable delBtn",
     "references": [
-     "src/js/timeline.js:7750 openCommentPopover()"
+     "src/js/timeline.js:7752 openCommentPopover()"
     ]
    },
    "fixtures": [
@@ -5579,7 +5579,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7753 openCommentPopover())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7755 openCommentPopover())",
    "source": "src/index.html:2079",
    "meta": {
     "data": {},
@@ -5589,8 +5589,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7753 openCommentPopover()",
-     "src/js/timeline.js:7823 initCommentPopover()"
+     "src/js/timeline.js:7755 openCommentPopover()",
+     "src/js/timeline.js:7825 initCommentPopover()"
     ]
    },
    "fixtures": [
@@ -5614,7 +5614,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7746 openCommentPopover())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7748 openCommentPopover())",
    "source": "src/index.html:2091",
    "meta": {
     "data": {},
@@ -5624,8 +5624,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7746 openCommentPopover()",
-     "src/js/timeline.js:7828 initCommentPopover()"
+     "src/js/timeline.js:7748 openCommentPopover()",
+     "src/js/timeline.js:7830 initCommentPopover()"
     ]
    },
    "fixtures": [
@@ -5649,7 +5649,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7746 openCommentPopover())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7748 openCommentPopover())",
    "source": "src/index.html:2088",
    "meta": {
     "data": {},
@@ -5659,8 +5659,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7746 openCommentPopover()",
-     "src/js/timeline.js:7828 initCommentPopover()"
+     "src/js/timeline.js:7748 openCommentPopover()",
+     "src/js/timeline.js:7830 initCommentPopover()"
     ]
    },
    "fixtures": [
@@ -5675,7 +5675,7 @@
    "capability": "⏺ Record actions",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7783 initCommentPopover()"
+    "src/js/timeline.js:7785 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -5699,7 +5699,7 @@
     "functionsVisited": 15,
     "via": "variable recordBtn",
     "references": [
-     "src/js/timeline.js:7676 updateRecordUI()"
+     "src/js/timeline.js:7678 updateRecordUI()"
     ]
    },
    "fixtures": [
@@ -5725,7 +5725,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7749 openCommentPopover())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7751 openCommentPopover())",
    "source": "src/index.html:2110",
    "meta": {
     "data": {},
@@ -5735,9 +5735,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7749 openCommentPopover()",
-     "src/js/timeline.js:7844 initCommentPopover()",
-     "src/js/timeline.js:7847 initCommentPopover()"
+     "src/js/timeline.js:7751 openCommentPopover()",
+     "src/js/timeline.js:7846 initCommentPopover()",
+     "src/js/timeline.js:7849 initCommentPopover()"
     ]
    },
    "fixtures": [
@@ -5754,7 +5754,7 @@
    "capability": "Save",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7841 initCommentPopover()"
+    "src/js/timeline.js:7843 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -5800,7 +5800,7 @@
    "capability": "Save as feedback",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:7816 initCommentPopover()"
+    "src/js/timeline.js:7818 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -5840,7 +5840,7 @@
    "capability": "comment shot input",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7800 initCommentPopover()"
+    "src/js/timeline.js:7802 initCommentPopover()"
    ],
    "events": [
     "change"
@@ -5888,7 +5888,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7745 openCommentPopover())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7747 openCommentPopover())",
    "source": "src/index.html:2064",
    "meta": {
     "data": {},
@@ -5898,11 +5898,11 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7745 openCommentPopover()",
-     "src/js/timeline.js:7761 openCommentPopover()",
-     "src/js/timeline.js:7821 initCommentPopover()",
-     "src/js/timeline.js:7844 initCommentPopover()",
+     "src/js/timeline.js:7747 openCommentPopover()",
+     "src/js/timeline.js:7763 openCommentPopover()",
+     "src/js/timeline.js:7823 initCommentPopover()",
      "src/js/timeline.js:7846 initCommentPopover()",
+     "src/js/timeline.js:7848 initCommentPopover()",
      "src/js/tutorial.js:1121 measure()"
     ]
    },
@@ -5920,7 +5920,7 @@
    "capability": "Main-timeline frame at which this instance's own timeline starts",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11105"
+    "src/js/timeline.js:11110"
    ],
    "events": [
     "change"
@@ -5953,7 +5953,7 @@
     "functionsVisited": 61,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7187 updateCompInstancePanel()"
+     "src/js/timeline.js:7189 updateCompInstancePanel()"
     ]
    },
    "fixtures": [
@@ -5970,7 +5970,7 @@
    "capability": "comp playmode",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11102"
+    "src/js/timeline.js:11107"
    ],
    "events": [
     "change"
@@ -6001,7 +6001,7 @@
     "functionsVisited": 85,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7181 updateCompInstancePanel()"
+     "src/js/timeline.js:7183 updateCompInstancePanel()"
     ]
    },
    "fixtures": [
@@ -6018,7 +6018,7 @@
    "capability": "comp singleframe",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11103"
+    "src/js/timeline.js:11108"
    ],
    "events": [
     "change"
@@ -6051,7 +6051,7 @@
     "functionsVisited": 61,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7185 updateCompInstancePanel()"
+     "src/js/timeline.js:7187 updateCompInstancePanel()"
     ]
    },
    "fixtures": [
@@ -6067,7 +6067,7 @@
    "capability": "comp speed",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11104"
+    "src/js/timeline.js:11109"
    ],
    "events": [
     "change"
@@ -6100,7 +6100,7 @@
     "functionsVisited": 61,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7186 updateCompInstancePanel()"
+     "src/js/timeline.js:7188 updateCompInstancePanel()"
     ]
    },
    "fixtures": [
@@ -6160,7 +6160,7 @@
    "capability": "dup anim direction",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11146"
+    "src/js/timeline.js:11151"
    ],
    "events": [
     "change"
@@ -6191,7 +6191,7 @@
     "functionsVisited": 55,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7336 updateDuplicatorPanel()"
+     "src/js/timeline.js:7338 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6208,7 +6208,7 @@
    "capability": "dup anim enabled",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11144"
+    "src/js/timeline.js:11149"
    ],
    "events": [
     "change"
@@ -6239,7 +6239,7 @@
     "functionsVisited": 55,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7333 updateDuplicatorPanel()"
+     "src/js/timeline.js:7335 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6256,7 +6256,7 @@
    "capability": "Frames of offset between each copy",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11145"
+    "src/js/timeline.js:11150"
    ],
    "events": [
     "change"
@@ -6289,7 +6289,7 @@
     "functionsVisited": 57,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7335 updateDuplicatorPanel()"
+     "src/js/timeline.js:7337 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6306,7 +6306,7 @@
    "capability": "dup cols",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -6339,7 +6339,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7314 updateDuplicatorPanel()"
+     "src/js/timeline.js:7316 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6356,7 +6356,7 @@
    "capability": "dup count",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -6389,7 +6389,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7317 updateDuplicatorPanel()"
+     "src/js/timeline.js:7319 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6406,7 +6406,7 @@
    "capability": "dup mode",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11132"
+    "src/js/timeline.js:11137"
    ],
    "events": [
     "change"
@@ -6437,7 +6437,7 @@
     "functionsVisited": 54,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7305 updateDuplicatorPanel()"
+     "src/js/timeline.js:7307 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6454,7 +6454,7 @@
    "capability": "dup path align",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11139"
+    "src/js/timeline.js:11144"
    ],
    "events": [
     "change"
@@ -6485,7 +6485,7 @@
     "functionsVisited": 54,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7321 updateDuplicatorPanel()"
+     "src/js/timeline.js:7323 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6502,7 +6502,7 @@
    "capability": "dup path layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11140"
+    "src/js/timeline.js:11145"
    ],
    "events": [
     "change"
@@ -6533,7 +6533,7 @@
     "functionsVisited": 54,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7337 updateDuplicatorPanel()"
+     "src/js/timeline.js:7339 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6549,7 +6549,7 @@
    "capability": "dup radial orient",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11138"
+    "src/js/timeline.js:11143"
    ],
    "events": [
     "change"
@@ -6580,7 +6580,7 @@
     "functionsVisited": 54,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7320 updateDuplicatorPanel()"
+     "src/js/timeline.js:7322 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6597,7 +6597,7 @@
    "capability": "dup radius",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -6630,7 +6630,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7318 updateDuplicatorPanel()"
+     "src/js/timeline.js:7320 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6647,7 +6647,7 @@
    "capability": "dup rand hue",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11169 wireRand()"
+    "src/js/timeline.js:11174 wireRand()"
    ],
    "events": [
     "change"
@@ -6678,7 +6678,7 @@
     "functionsVisited": 54,
     "via": "helper wireRand()",
     "references": [
-     "src/js/timeline.js:7328 updateDuplicatorPanel()"
+     "src/js/timeline.js:7330 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6695,7 +6695,7 @@
    "capability": "dup rand op",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11169 wireRand()"
+    "src/js/timeline.js:11174 wireRand()"
    ],
    "events": [
     "change"
@@ -6726,7 +6726,7 @@
     "functionsVisited": 54,
     "via": "helper wireRand()",
     "references": [
-     "src/js/timeline.js:7327 updateDuplicatorPanel()"
+     "src/js/timeline.js:7329 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6743,7 +6743,7 @@
    "capability": "dup rand pos",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11169 wireRand()"
+    "src/js/timeline.js:11174 wireRand()"
    ],
    "events": [
     "change"
@@ -6774,7 +6774,7 @@
     "functionsVisited": 54,
     "via": "helper wireRand()",
     "references": [
-     "src/js/timeline.js:7324 updateDuplicatorPanel()"
+     "src/js/timeline.js:7326 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6791,7 +6791,7 @@
    "capability": "dup rand rot",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11169 wireRand()"
+    "src/js/timeline.js:11174 wireRand()"
    ],
    "events": [
     "change"
@@ -6822,7 +6822,7 @@
     "functionsVisited": 54,
     "via": "helper wireRand()",
     "references": [
-     "src/js/timeline.js:7325 updateDuplicatorPanel()"
+     "src/js/timeline.js:7327 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6839,7 +6839,7 @@
    "capability": "dup rand scale",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11169 wireRand()"
+    "src/js/timeline.js:11174 wireRand()"
    ],
    "events": [
     "change"
@@ -6870,7 +6870,7 @@
     "functionsVisited": 54,
     "via": "helper wireRand()",
     "references": [
-     "src/js/timeline.js:7326 updateDuplicatorPanel()"
+     "src/js/timeline.js:7328 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6887,7 +6887,7 @@
    "capability": "dup rows",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -6920,7 +6920,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7313 updateDuplicatorPanel()"
+     "src/js/timeline.js:7315 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6937,7 +6937,7 @@
    "capability": "dup seed",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -6970,7 +6970,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7322 updateDuplicatorPanel()"
+     "src/js/timeline.js:7324 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -6987,7 +6987,7 @@
    "capability": "dup source add",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7388 renderDuplicatorSourcePool()"
+    "src/js/timeline.js:7390 renderDuplicatorSourcePool()"
    ],
    "events": [
     "change"
@@ -7032,7 +7032,7 @@
    "capability": "Spacing between copies (px)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -7065,7 +7065,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7315 updateDuplicatorPanel()"
+     "src/js/timeline.js:7317 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -7082,7 +7082,7 @@
    "capability": "dup spacingy",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -7115,7 +7115,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7316 updateDuplicatorPanel()"
+     "src/js/timeline.js:7318 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -7132,7 +7132,7 @@
    "capability": "Start angle (degrees)",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:11131 wireNum()"
+    "src/js/timeline.js:11136 wireNum()"
    ],
    "events": [
     "change"
@@ -7165,7 +7165,7 @@
     "functionsVisited": 58,
     "via": "helper wireNum()",
     "references": [
-     "src/js/timeline.js:7319 updateDuplicatorPanel()"
+     "src/js/timeline.js:7321 updateDuplicatorPanel()"
     ]
    },
    "fixtures": [
@@ -7180,7 +7180,7 @@
    "capability": "alpha",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11427"
+    "src/js/timeline.js:11432"
    ],
    "events": [
     "click"
@@ -7204,7 +7204,7 @@
     "functionsVisited": 0,
     "via": "container delegation #export-modal",
     "references": [
-     "src/js/timeline.js:11445"
+     "src/js/timeline.js:11450"
     ]
    },
    "fixtures": [
@@ -7221,7 +7221,7 @@
    "capability": "Cancel",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11434"
+    "src/js/timeline.js:11439"
    ],
    "events": [
     "click"
@@ -7261,7 +7261,7 @@
    "capability": "format",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11397"
+    "src/js/timeline.js:11402"
    ],
    "events": [
     "change"
@@ -7301,7 +7301,7 @@
    "capability": "h",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11405"
+    "src/js/timeline.js:11410"
    ],
    "events": [
     "input"
@@ -7342,7 +7342,7 @@
    "capability": "include shadow",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11427"
+    "src/js/timeline.js:11432"
    ],
    "events": [
     "click"
@@ -7366,7 +7366,7 @@
     "functionsVisited": 0,
     "via": "container delegation #export-modal",
     "references": [
-     "src/js/timeline.js:11450"
+     "src/js/timeline.js:11455"
     ]
    },
    "fixtures": [
@@ -7383,7 +7383,7 @@
    "capability": "range",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11427"
+    "src/js/timeline.js:11432"
    ],
    "events": [
     "click"
@@ -7407,7 +7407,7 @@
     "functionsVisited": 0,
     "via": "container delegation #export-modal",
     "references": [
-     "src/js/timeline.js:11350"
+     "src/js/timeline.js:11355"
     ]
    },
    "fixtures": [
@@ -7423,7 +7423,7 @@
    "capability": "Export",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11442"
+    "src/js/timeline.js:11447"
    ],
    "events": [
     "click"
@@ -7466,7 +7466,7 @@
    "capability": "Vector content — scaling stays crisp at any factor",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11398"
+    "src/js/timeline.js:11403"
    ],
    "events": [
     "change"
@@ -7505,7 +7505,7 @@
    "capability": "w",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11404"
+    "src/js/timeline.js:11409"
    ],
    "events": [
     "input"
@@ -7546,7 +7546,7 @@
    "capability": "&times;",
    "area": "media-import-export",
    "handler": [
-    "src/js/timeline.js:11426"
+    "src/js/timeline.js:11431"
    ],
    "events": [
     "click"
@@ -7584,7 +7584,7 @@
    "capability": "↻ Refresh",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:9348 initGithubFeedbackUI()"
+    "src/js/timeline.js:9350 initGithubFeedbackUI()"
    ],
    "events": [
     "click"
@@ -7623,7 +7623,7 @@
    "capability": "&times;",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:9347 initGithubFeedbackUI()"
+    "src/js/timeline.js:9349 initGithubFeedbackUI()"
    ],
    "events": [
     "click"
@@ -7660,7 +7660,7 @@
    "capability": "📋 Open feedback board",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/timeline.js:9346 initGithubFeedbackUI()"
+    "src/js/timeline.js:9348 initGithubFeedbackUI()"
    ],
    "events": [
     "click"
@@ -7694,7 +7694,7 @@
    "capability": "Pull the team's feedback",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/timeline.js:9152 initFeedbackUI()"
+    "src/js/timeline.js:9154 initFeedbackUI()"
    ],
    "events": [
     "click"
@@ -7919,7 +7919,7 @@
    "capability": "Enable/disable fill",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10024"
+    "src/js/timeline.js:10029"
    ],
    "events": [
     "click"
@@ -7967,7 +7967,7 @@
    "capability": "Enable/disable fill",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9972"
+    "src/js/timeline.js:9974"
    ],
    "events": [
     "click"
@@ -8023,7 +8023,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7158 updateFootagePanel())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7160 updateFootagePanel())",
    "source": "src/index.html:1384",
    "meta": {
     "data": {},
@@ -8033,7 +8033,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7158 updateFootagePanel()"
+     "src/js/timeline.js:7160 updateFootagePanel()"
     ]
    },
    "fixtures": []
@@ -8054,7 +8054,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7135 updateFootagePanel())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7137 updateFootagePanel())",
    "source": "src/index.html:1382",
    "meta": {
     "data": {},
@@ -8064,7 +8064,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7135 updateFootagePanel()"
+     "src/js/timeline.js:7137 updateFootagePanel()"
     ]
    },
    "fixtures": []
@@ -8076,7 +8076,7 @@
    "capability": "footage interp mode",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:7147 updateFootagePanel()"
+    "src/js/timeline.js:7149 updateFootagePanel()"
    ],
    "events": [
     "change"
@@ -8124,7 +8124,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7122 updateFootagePanel())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7124 updateFootagePanel())",
    "source": "src/index.html:1378",
    "meta": {
     "data": {},
@@ -8134,7 +8134,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7122 updateFootagePanel()"
+     "src/js/timeline.js:7124 updateFootagePanel()"
     ]
    },
    "fixtures": []
@@ -8155,7 +8155,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7126 updateFootagePanel())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7128 updateFootagePanel())",
    "source": "src/index.html:1379",
    "meta": {
     "data": {},
@@ -8165,8 +8165,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7126 updateFootagePanel()",
-     "src/js/timeline.js:7127 updateFootagePanel()"
+     "src/js/timeline.js:7128 updateFootagePanel()",
+     "src/js/timeline.js:7129 updateFootagePanel()"
     ]
    },
    "fixtures": []
@@ -8187,7 +8187,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7134 updateFootagePanel())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7136 updateFootagePanel())",
    "source": "src/index.html:1381",
    "meta": {
     "data": {},
@@ -8197,7 +8197,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7134 updateFootagePanel()"
+     "src/js/timeline.js:7136 updateFootagePanel()"
     ]
    },
    "fixtures": []
@@ -8233,7 +8233,7 @@
     "functionsVisited": 3,
     "via": "container delegation #settings-modal",
     "references": [
-     "src/js/timeline.js:9338 initGithubFeedbackUI()"
+     "src/js/timeline.js:9340 initGithubFeedbackUI()"
     ]
    },
    "fixtures": []
@@ -8245,7 +8245,7 @@
    "capability": "Save",
    "area": "preferences-workspace",
    "handler": [
-    "src/js/timeline.js:9342 initGithubFeedbackUI()"
+    "src/js/timeline.js:9344 initGithubFeedbackUI()"
    ],
    "events": [
     "click"
@@ -8745,7 +8745,7 @@
    "capability": "lip end",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11011 initLipSync()"
+    "src/js/timeline.js:11016 initLipSync()"
    ],
    "events": [
     "input"
@@ -8771,8 +8771,8 @@
     "functionsVisited": 8,
     "via": "callback id",
     "references": [
-     "src/js/timeline.js:7219 renderLipSyncPanel()",
-     "src/js/timeline.js:11015 initLipSync()"
+     "src/js/timeline.js:7221 renderLipSyncPanel()",
+     "src/js/timeline.js:11020 initLipSync()"
     ]
    },
    "fixtures": [
@@ -8789,7 +8789,7 @@
    "capability": "lip hold",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11011 initLipSync()"
+    "src/js/timeline.js:11016 initLipSync()"
    ],
    "events": [
     "input"
@@ -8815,8 +8815,8 @@
     "functionsVisited": 8,
     "via": "callback id",
     "references": [
-     "src/js/timeline.js:7222 renderLipSyncPanel()",
-     "src/js/timeline.js:11017 initLipSync()"
+     "src/js/timeline.js:7224 renderLipSyncPanel()",
+     "src/js/timeline.js:11022 initLipSync()"
     ]
    },
    "fixtures": [
@@ -8833,7 +8833,7 @@
    "capability": "lip sens",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:11011 initLipSync()"
+    "src/js/timeline.js:11016 initLipSync()"
    ],
    "events": [
     "input"
@@ -8859,8 +8859,8 @@
     "functionsVisited": 8,
     "via": "callback id",
     "references": [
-     "src/js/timeline.js:7222 renderLipSyncPanel()",
-     "src/js/timeline.js:11016 initLipSync()"
+     "src/js/timeline.js:7224 renderLipSyncPanel()",
+     "src/js/timeline.js:11021 initLipSync()"
     ]
    },
    "fixtures": [
@@ -8877,7 +8877,7 @@
    "capability": "lip start",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:11011 initLipSync()"
+    "src/js/timeline.js:11016 initLipSync()"
    ],
    "events": [
     "input"
@@ -8903,8 +8903,8 @@
     "functionsVisited": 8,
     "via": "callback id",
     "references": [
-     "src/js/timeline.js:7219 renderLipSyncPanel()",
-     "src/js/timeline.js:11014 initLipSync()"
+     "src/js/timeline.js:7221 renderLipSyncPanel()",
+     "src/js/timeline.js:11019 initLipSync()"
     ]
    },
    "fixtures": [
@@ -8919,7 +8919,7 @@
    "capability": "lip track",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:11021 initLipSync()"
+    "src/js/timeline.js:11026 initLipSync()"
    ],
    "events": [
     "change"
@@ -8943,7 +8943,7 @@
     "functionsVisited": 5,
     "via": "variable sel",
     "references": [
-     "src/js/timeline.js:7206 renderLipSyncPanel()"
+     "src/js/timeline.js:7208 renderLipSyncPanel()"
     ]
    },
    "fixtures": [
@@ -9472,7 +9472,7 @@
    "capability": "±1",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10954"
+    "src/js/timeline.js:10959"
    ],
    "events": [
     "click"
@@ -9510,7 +9510,7 @@
    "capability": "±2",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10955"
+    "src/js/timeline.js:10960"
    ],
    "events": [
     "click"
@@ -9548,7 +9548,7 @@
    "capability": "±5",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10956"
+    "src/js/timeline.js:10961"
    ],
    "events": [
     "click"
@@ -9586,7 +9586,7 @@
    "capability": "All",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10957"
+    "src/js/timeline.js:10962"
    ],
    "events": [
     "click"
@@ -9809,7 +9809,7 @@
    "capability": "Normal",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10611 initBlendDropdown()"
+    "src/js/timeline.js:10616 initBlendDropdown()"
    ],
    "events": [
     "click"
@@ -9853,7 +9853,7 @@
    "capability": "brushpreset",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10412"
+    "src/js/timeline.js:10417"
    ],
    "events": [
     "change"
@@ -9942,7 +9942,7 @@
    "capability": "cap grp",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -9975,8 +9975,8 @@
     "references": [
      "src/js/timeline.js:3535 _restoreDrawingDefaults()",
      "src/js/timeline.js:3681 updateSelPropsPanel()",
-     "src/js/timeline.js:10165",
-     "src/js/timeline.js:10233 syncStrokePropsForVectorBrush()"
+     "src/js/timeline.js:10170",
+     "src/js/timeline.js:10238 syncStrokePropsForVectorBrush()"
     ]
    },
    "fixtures": [
@@ -9993,7 +9993,7 @@
    "capability": "cbg",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10461"
+    "src/js/timeline.js:10466"
    ],
    "events": [
     "input"
@@ -10034,8 +10034,8 @@
    "capability": "ch",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10106",
-    "src/js/timeline.js:10460"
+    "src/js/timeline.js:10111",
+    "src/js/timeline.js:10465"
    ],
    "events": [
     "input",
@@ -10062,7 +10062,7 @@
     "functionsVisited": 30,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:10102"
+     "src/js/timeline.js:10107"
     ]
    },
    "fixtures": [
@@ -10325,7 +10325,7 @@
    "capability": "current outline",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10927"
+    "src/js/timeline.js:10932"
    ],
    "events": [
     "change"
@@ -10370,8 +10370,8 @@
    "capability": "cw",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10098",
-    "src/js/timeline.js:10459"
+    "src/js/timeline.js:10103",
+    "src/js/timeline.js:10464"
    ],
    "events": [
     "input",
@@ -10398,7 +10398,7 @@
     "functionsVisited": 30,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:10110"
+     "src/js/timeline.js:10115"
     ]
    },
    "fixtures": [
@@ -10415,7 +10415,7 @@
    "capability": "Shifts the dash pattern along the stroke — only visible when Style is Dashed or Dotted",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10134"
+    "src/js/timeline.js:10139"
    ],
    "events": [
     "change"
@@ -10463,7 +10463,7 @@
    "capability": "Front = new strokes on top, Behind = new strokes under existing artwork",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10449"
+    "src/js/timeline.js:10454"
    ],
    "events": [
     "change"
@@ -10502,7 +10502,7 @@
    "capability": "erasersize",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10410"
+    "src/js/timeline.js:10415"
    ],
    "events": [
     "input"
@@ -10545,7 +10545,7 @@
    "capability": "Dégradé de fill — sélectionne une seule forme avec l'outil Sélection",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8871 initFillGradientButton()"
+    "src/js/timeline.js:8873 initFillGradientButton()"
    ],
    "events": [
     "click"
@@ -10569,7 +10569,7 @@
     "functionsVisited": 19,
     "via": "variable btn",
     "references": [
-     "src/js/timeline.js:8889 syncFillGradientButton()"
+     "src/js/timeline.js:8891 syncFillGradientButton()"
     ]
    },
    "fixtures": [
@@ -10586,8 +10586,8 @@
    "capability": "Hex code — type to change",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10051",
-    "src/js/timeline.js:10078"
+    "src/js/timeline.js:10056",
+    "src/js/timeline.js:10083"
    ],
    "events": [
     "change",
@@ -10618,7 +10618,7 @@
     "functionsVisited": 106,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:6325 paintFillSwatches()"
+     "src/js/timeline.js:6327 paintFillSwatches()"
     ]
    },
    "fixtures": [
@@ -10635,7 +10635,7 @@
    "capability": "fill on",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9968"
+    "src/js/timeline.js:9970"
    ],
    "events": [
     "change"
@@ -10684,7 +10684,7 @@
    "capability": "fillbrushmode grp",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -10715,7 +10715,7 @@
     "functionsVisited": 50,
     "via": "helper wireIconGroup()",
     "references": [
-     "src/js/timeline.js:10168"
+     "src/js/timeline.js:10173"
     ]
    },
    "fixtures": [
@@ -10732,7 +10732,7 @@
    "capability": "fillbrushsize",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10411"
+    "src/js/timeline.js:10416"
    ],
    "events": [
     "input"
@@ -10948,8 +10948,8 @@
     "via": "variable onCb",
     "references": [
      "src/js/gradient-bridge.js:67 renderGradientPanel()",
-     "src/js/timeline.js:8868 initFillGradientButton()",
-     "src/js/timeline.js:8890 syncFillGradientButton()",
+     "src/js/timeline.js:8870 initFillGradientButton()",
+     "src/js/timeline.js:8892 syncFillGradientButton()",
      "src/js/tutorial.js:1269 check()"
     ]
    },
@@ -10967,7 +10967,7 @@
    "capability": "harmonize tween",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10807"
+    "src/js/timeline.js:10812"
    ],
    "events": [
     "change"
@@ -11186,8 +11186,8 @@
    "capability": "join grp",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()",
-    "src/js/timeline.js:10173"
+    "src/js/timeline.js:10154 wireIconGroup()",
+    "src/js/timeline.js:10178"
    ],
    "events": [
     "click"
@@ -11220,10 +11220,10 @@
     "references": [
      "src/js/timeline.js:3535 _restoreDrawingDefaults()",
      "src/js/timeline.js:3681 updateSelPropsPanel()",
-     "src/js/timeline.js:10166",
-     "src/js/timeline.js:10172 syncMiterLimitEnabled()",
-     "src/js/timeline.js:10193 syncJoinEnabledForGradient()",
-     "src/js/timeline.js:10233 syncStrokePropsForVectorBrush()"
+     "src/js/timeline.js:10171",
+     "src/js/timeline.js:10177 syncMiterLimitEnabled()",
+     "src/js/timeline.js:10198 syncJoinEnabledForGradient()",
+     "src/js/timeline.js:10238 syncStrokePropsForVectorBrush()"
     ]
    },
    "fixtures": [
@@ -11335,7 +11335,7 @@
    "capability": "maskmode",
    "area": "effects-masks",
    "handler": [
-    "src/js/timeline.js:10457"
+    "src/js/timeline.js:10462"
    ],
    "events": [
     "change"
@@ -11372,7 +11372,7 @@
    "capability": "Add = union with this layer's other masks · Subtract = punches a hole · Intersect = keeps only the overlap",
    "area": "effects-masks",
    "handler": [
-    "src/js/timeline.js:10458"
+    "src/js/timeline.js:10463"
    ],
    "events": [
     "change"
@@ -11409,7 +11409,7 @@
    "capability": "None",
    "area": "effects-masks",
    "handler": [
-    "src/js/timeline.js:10721 initMatteDropdown()"
+    "src/js/timeline.js:10726 initMatteDropdown()"
    ],
    "events": [
     "click"
@@ -11438,7 +11438,7 @@
     "via": "variable dd",
     "references": [
      "src/js/timeline.js:3253 updatePropsContext()",
-     "src/js/timeline.js:6870 action()"
+     "src/js/timeline.js:6872 action()"
     ]
    },
    "fixtures": [
@@ -11453,7 +11453,7 @@
    "capability": "Miter limit — how far a sharp Join:Miter corner can extend before falling back to a bevel",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10133"
+    "src/js/timeline.js:10138"
    ],
    "events": [
     "change"
@@ -11485,8 +11485,8 @@
     "references": [
      "src/js/timeline.js:3537 _restoreDrawingDefaults()",
      "src/js/timeline.js:3683 updateSelPropsPanel()",
-     "src/js/timeline.js:10172 syncMiterLimitEnabled()",
-     "src/js/timeline.js:10199 syncJoinEnabledForGradient()"
+     "src/js/timeline.js:10177 syncMiterLimitEnabled()",
+     "src/js/timeline.js:10204 syncJoinEnabledForGradient()"
     ]
    },
    "fixtures": [
@@ -11599,7 +11599,7 @@
    "capability": "om follow",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10961"
+    "src/js/timeline.js:10966"
    ],
    "events": [
     "change"
@@ -11637,7 +11637,7 @@
    "capability": "omode",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11034"
+    "src/js/timeline.js:11039"
    ],
    "events": [
     "change"
@@ -11661,7 +11661,7 @@
     "functionsVisited": 16,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:10922"
+     "src/js/timeline.js:10927"
     ]
    },
    "fixtures": [
@@ -11677,7 +11677,7 @@
    "capability": "onion shift next",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11054 initOnionTintShift()"
+    "src/js/timeline.js:11059 initOnionTintShift()"
    ],
    "events": [
     "change"
@@ -11717,7 +11717,7 @@
    "capability": "Zero",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11055 initOnionTintShift()"
+    "src/js/timeline.js:11060 initOnionTintShift()"
    ],
    "events": [
     "click"
@@ -11757,7 +11757,7 @@
    "capability": "Horizontal ghost offset",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11054 initOnionTintShift()"
+    "src/js/timeline.js:11059 initOnionTintShift()"
    ],
    "events": [
     "input"
@@ -11799,7 +11799,7 @@
    "capability": "Vertical ghost offset",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11054 initOnionTintShift()"
+    "src/js/timeline.js:11059 initOnionTintShift()"
    ],
    "events": [
     "input"
@@ -11841,7 +11841,7 @@
    "capability": "Tint for next frames",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11048 initOnionTintShift()"
+    "src/js/timeline.js:11053 initOnionTintShift()"
    ],
    "events": [
     "input"
@@ -11881,7 +11881,7 @@
    "capability": "Tint for previous frames",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11047 initOnionTintShift()"
+    "src/js/timeline.js:11052 initOnionTintShift()"
    ],
    "events": [
     "input"
@@ -11921,7 +11921,7 @@
    "capability": "Default",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11049 initOnionTintShift()"
+    "src/js/timeline.js:11054 initOnionTintShift()"
    ],
    "events": [
     "click"
@@ -11964,7 +11964,7 @@
    "capability": "onop",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11061"
+    "src/js/timeline.js:11066"
    ],
    "events": [
     "input"
@@ -12004,8 +12004,8 @@
    "capability": "opacity",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10128",
-    "src/js/timeline.js:10129"
+    "src/js/timeline.js:10133",
+    "src/js/timeline.js:10134"
    ],
    "events": [
     "input",
@@ -12036,7 +12036,7 @@
     "via": "chain",
     "references": [
      "src/js/timeline.js:3673 updateSelPropsPanel()",
-     "src/js/timeline.js:6330 paintFillSwatches()"
+     "src/js/timeline.js:6332 paintFillSwatches()"
     ]
    },
    "fixtures": [
@@ -12053,7 +12053,7 @@
    "capability": "opop",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11060"
+    "src/js/timeline.js:11065"
    ],
    "events": [
     "input"
@@ -12093,7 +12093,7 @@
    "capability": "paintorder grp",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -12126,7 +12126,7 @@
     "references": [
      "src/js/timeline.js:3536 _restoreDrawingDefaults()",
      "src/js/timeline.js:3682 updateSelPropsPanel()",
-     "src/js/timeline.js:10167"
+     "src/js/timeline.js:10172"
     ]
    },
    "fixtures": [
@@ -12143,7 +12143,7 @@
    "capability": "Pressure response: sqrt/cbrt = a light touch already widens the line (soft felt-tip), pow2/pow3 = you must press hard to thicken it (hard pencil)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/timeline.js:10452"
+    "src/js/timeline.js:10457"
    ],
    "events": [
     "change"
@@ -12184,7 +12184,7 @@
    "capability": "pinv",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10454"
+    "src/js/timeline.js:10459"
    ],
    "events": [
     "change"
@@ -12223,7 +12223,7 @@
    "capability": "Width at full pressure (% of brush size)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10451"
+    "src/js/timeline.js:10456"
    ],
    "events": [
     "input"
@@ -12264,7 +12264,7 @@
    "capability": "Width at zero pressure (% of brush size)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10450"
+    "src/js/timeline.js:10455"
    ],
    "events": [
     "input"
@@ -12305,7 +12305,7 @@
    "capability": "poststroke smooth",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10141"
+    "src/js/timeline.js:10146"
    ],
    "events": [
     "change"
@@ -12528,7 +12528,7 @@
    "capability": "resamp",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10804"
+    "src/js/timeline.js:10809"
    ],
    "events": [
     "input"
@@ -12569,7 +12569,7 @@
    "capability": "shadowmode",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10456"
+    "src/js/timeline.js:10461"
    ],
    "events": [
     "change"
@@ -12614,7 +12614,7 @@
    "capability": "skipmanual",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10806"
+    "src/js/timeline.js:10811"
    ],
    "events": [
     "change"
@@ -12653,7 +12653,7 @@
    "capability": "Simplifies the curve AFTER the fact (fewer points, more efficient stroke) — has no effect on shakiness while drawing, that's what Stabilizer above handles. At 0: the point count isn't reduced, but the stroke can still look visibly smoothed if Stabilizer is enabled.",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10130"
+    "src/js/timeline.js:10135"
    ],
    "events": [
     "input"
@@ -12696,7 +12696,7 @@
    "capability": "Smooths POSITION live while you draw (corrects hand shake) — acts BEFORE the stroke is laid down, independent of Smooth below. Off/Low/Medium/High: classic sliding average. Quill: physical spring-damper model (Google ink-stroke-modeler, like rnote), catches up to the tip on release. Set this to Off if you want a stroke that follows your hand pixel-perfectly.",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10131"
+    "src/js/timeline.js:10136"
    ],
    "events": [
     "change"
@@ -12882,7 +12882,7 @@
    "capability": "step",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10805"
+    "src/js/timeline.js:10810"
    ],
    "events": [
     "change"
@@ -12921,8 +12921,8 @@
    "capability": "Stroke opacity (color alpha)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10074",
-    "src/js/timeline.js:10075"
+    "src/js/timeline.js:10079",
+    "src/js/timeline.js:10080"
    ],
    "events": [
     "input",
@@ -12955,7 +12955,7 @@
     "functionsVisited": 91,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:6316 paintStrokeSwatches()"
+     "src/js/timeline.js:6318 paintStrokeSwatches()"
     ]
    },
    "fixtures": [
@@ -12972,8 +12972,8 @@
    "capability": "Hex code — type to change",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10057",
-    "src/js/timeline.js:10078"
+    "src/js/timeline.js:10062",
+    "src/js/timeline.js:10083"
    ],
    "events": [
     "change",
@@ -13004,7 +13004,7 @@
     "functionsVisited": 118,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:6315 paintStrokeSwatches()"
+     "src/js/timeline.js:6317 paintStrokeSwatches()"
     ]
    },
    "fixtures": [
@@ -13021,8 +13021,8 @@
    "capability": "strokegrad along",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9990",
-    "src/js/timeline.js:10201"
+    "src/js/timeline.js:9998",
+    "src/js/timeline.js:10206"
    ],
    "events": [
     "change"
@@ -13049,11 +13049,11 @@
     "container": "p-strokegrad-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 66,
+    "functionsVisited": 65,
     "via": "chain",
     "references": [
      "src/js/timeline.js:3660 updateSelPropsPanel()",
-     "src/js/timeline.js:10194 syncJoinEnabledForGradient()"
+     "src/js/timeline.js:10199 syncJoinEnabledForGradient()"
     ]
    },
    "fixtures": [
@@ -13090,7 +13090,7 @@
     "functionsVisited": 0,
     "references": [
      "src/js/timeline.js:3666 updateSelPropsPanel()",
-     "src/js/timeline.js:10006"
+     "src/js/timeline.js:10012"
     ]
    },
    "fixtures": [
@@ -13107,7 +13107,7 @@
    "capability": "strokegrad from c",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10003"
+    "src/js/timeline.js:10010"
    ],
    "events": [
     "input"
@@ -13134,11 +13134,11 @@
     "container": "p-strokegrad-from",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 66,
+    "functionsVisited": 65,
     "via": "chain",
     "references": [
      "src/js/timeline.js:3665 updateSelPropsPanel()",
-     "src/js/timeline.js:9995"
+     "src/js/timeline.js:10000"
     ]
    },
    "fixtures": [
@@ -13175,7 +13175,7 @@
     "functionsVisited": 0,
     "references": [
      "src/js/timeline.js:3668 updateSelPropsPanel()",
-     "src/js/timeline.js:10015"
+     "src/js/timeline.js:10020"
     ]
    },
    "fixtures": [
@@ -13192,7 +13192,7 @@
    "capability": "strokegrad to c",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10012"
+    "src/js/timeline.js:10018"
    ],
    "events": [
     "input"
@@ -13219,11 +13219,11 @@
     "container": "p-strokegrad-to",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 66,
+    "functionsVisited": 65,
     "via": "chain",
     "references": [
      "src/js/timeline.js:3667 updateSelPropsPanel()",
-     "src/js/timeline.js:9996"
+     "src/js/timeline.js:10001"
     ]
    },
    "fixtures": [
@@ -13240,7 +13240,7 @@
    "capability": "strokestyle",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10132"
+    "src/js/timeline.js:10137"
    ],
    "events": [
     "change"
@@ -13271,9 +13271,9 @@
     "via": "chain",
     "references": [
      "src/js/timeline.js:3541 _restoreDrawingDefaults()",
-     "src/js/timeline.js:6297 nativeStyleReadback()",
-     "src/js/timeline.js:6308 nativeStyleReadbackEnd()",
-     "src/js/timeline.js:10243 syncStrokePropsForVectorBrush()"
+     "src/js/timeline.js:6299 nativeStyleReadback()",
+     "src/js/timeline.js:6310 nativeStyleReadbackEnd()",
+     "src/js/timeline.js:10248 syncStrokePropsForVectorBrush()"
     ]
    },
    "fixtures": [
@@ -13290,7 +13290,7 @@
    "capability": "Stroke width (px) — also drives Bitmap Brush dab size",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9956"
+    "src/js/timeline.js:9958"
    ],
    "events": [
     "change"
@@ -13349,7 +13349,7 @@
    "capability": "taper",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10455"
+    "src/js/timeline.js:10460"
    ],
    "events": [
     "change"
@@ -13523,7 +13523,7 @@
    "capability": "vecbrush",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10247"
+    "src/js/timeline.js:10252"
    ],
    "events": [
     "change"
@@ -14343,7 +14343,7 @@
     "references": [
      "src/js/timeline.js:695 _syncFillEnabledUI()",
      "src/js/timeline.js:3781 updateFsSelPanel()",
-     "src/js/timeline.js:6323 paintFillSwatches()",
+     "src/js/timeline.js:6325 paintFillSwatches()",
      "src/js/tools.js:7559 onMouseDown()",
      "src/js/viewtools-bridge.js:141 setColorUI()"
     ]
@@ -14362,7 +14362,7 @@
    "capability": "pm fill c",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9967"
+    "src/js/timeline.js:9969"
    ],
    "events": [
     "input"
@@ -14394,7 +14394,7 @@
     "references": [
      "src/js/tools.js:7559 onMouseDown()",
      "src/js/timeline.js:3782 updateFsSelPanel()",
-     "src/js/timeline.js:6324 paintFillSwatches()",
+     "src/js/timeline.js:6326 paintFillSwatches()",
      "src/js/viewtools-bridge.js:140 setColorUI()"
     ]
    },
@@ -14439,7 +14439,7 @@
     "via": "exported ColorPicker.wireColorSwatches()",
     "references": [
      "src/js/timeline.js:3793 updateFsSelPanel()",
-     "src/js/timeline.js:6313 paintStrokeSwatches()",
+     "src/js/timeline.js:6315 paintStrokeSwatches()",
      "src/js/tools.js:7556 onMouseDown()",
      "src/js/tools.js:7558 onMouseDown()",
      "src/js/viewtools-bridge.js:137 setColorUI()"
@@ -14459,7 +14459,7 @@
    "capability": "pm stroke c",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9975"
+    "src/js/timeline.js:9977"
    ],
    "events": [
     "input"
@@ -14492,7 +14492,7 @@
      "src/js/tools.js:7556 onMouseDown()",
      "src/js/tools.js:7558 onMouseDown()",
      "src/js/timeline.js:3794 updateFsSelPanel()",
-     "src/js/timeline.js:6314 paintStrokeSwatches()",
+     "src/js/timeline.js:6316 paintStrokeSwatches()",
      "src/js/viewtools-bridge.js:136 setColorUI()"
     ]
    },
@@ -14702,7 +14702,7 @@
    "capability": "proj fps",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10733"
+    "src/js/timeline.js:10738"
    ],
    "events": [
     "change"
@@ -14742,7 +14742,7 @@
    "capability": "proj frames",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10734"
+    "src/js/timeline.js:10739"
    ],
    "events": [
     "change"
@@ -14816,7 +14816,7 @@
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
      "src/js/project.js:660",
-     "src/js/timeline.js:9021 action()"
+     "src/js/timeline.js:9023 action()"
     ]
    },
    "fixtures": [
@@ -14865,7 +14865,7 @@
    "capability": "Collapse panel",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11576 initPropsPanelCollapse()"
+    "src/js/timeline.js:11581 initPropsPanelCollapse()"
    ],
    "events": [
     "click"
@@ -14889,7 +14889,7 @@
     "functionsVisited": 9,
     "via": "variable btn",
     "references": [
-     "src/js/timeline.js:11569 syncPropsPanelCollapseTitle()"
+     "src/js/timeline.js:11574 syncPropsPanelCollapseTitle()"
     ]
    },
    "fixtures": [
@@ -14984,7 +14984,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:11225)",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:11230)",
    "source": "src/index.html:1589",
    "meta": {
     "data": {},
@@ -14994,7 +14994,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:11225"
+     "src/js/timeline.js:11230"
     ]
    },
    "fixtures": [
@@ -15019,7 +15019,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:11224)",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:11229)",
    "source": "src/index.html:1588",
    "meta": {
     "data": {},
@@ -15029,7 +15029,7 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:11224"
+     "src/js/timeline.js:11229"
     ]
    },
    "fixtures": [
@@ -15069,7 +15069,7 @@
     "references": [
      "src/js/adapters/native-object-rig-canvas.js:45",
      "src/js/rig-bridge.js:194 panelSoftness()",
-     "src/js/timeline.js:11219"
+     "src/js/timeline.js:11224"
     ]
    },
    "fixtures": [
@@ -15108,7 +15108,7 @@
     "functionsVisited": 0,
     "references": [
      "src/js/rig-bridge.js:193 panelRotate()",
-     "src/js/timeline.js:11218"
+     "src/js/timeline.js:11223"
     ]
    },
    "fixtures": [
@@ -15152,7 +15152,7 @@
      "src/js/adapters/native-object-rig-canvas.js:44",
      "src/js/engine-bridge.js:3663 buildRigPreviewItems()",
      "src/js/rig-bridge.js:192 panelDefaultRadius()",
-     "src/js/timeline.js:11217"
+     "src/js/timeline.js:11222"
     ]
    },
    "fixtures": [
@@ -15517,8 +15517,8 @@
    "capability": "Height",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10262 wireLiveXformField()",
-    "src/js/timeline.js:10266 wireLiveXformField()"
+    "src/js/timeline.js:10267 wireLiveXformField()",
+    "src/js/timeline.js:10271 wireLiveXformField()"
    ],
    "events": [
     "input",
@@ -15552,7 +15552,7 @@
     "via": "helper wireLiveXformField()",
     "references": [
      "src/js/timeline.js:3759 updateSelPropsPanel()",
-     "src/js/timeline.js:10328"
+     "src/js/timeline.js:10333"
     ]
    },
    "fixtures": [
@@ -15569,8 +15569,8 @@
    "capability": "Rotation relative to selection state (degrees)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10262 wireLiveXformField()",
-    "src/js/timeline.js:10266 wireLiveXformField()"
+    "src/js/timeline.js:10267 wireLiveXformField()",
+    "src/js/timeline.js:10271 wireLiveXformField()"
    ],
    "events": [
     "input",
@@ -15620,8 +15620,8 @@
    "capability": "Width",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10262 wireLiveXformField()",
-    "src/js/timeline.js:10266 wireLiveXformField()"
+    "src/js/timeline.js:10267 wireLiveXformField()",
+    "src/js/timeline.js:10271 wireLiveXformField()"
    ],
    "events": [
     "input",
@@ -15655,7 +15655,7 @@
     "via": "helper wireLiveXformField()",
     "references": [
      "src/js/timeline.js:3758 updateSelPropsPanel()",
-     "src/js/timeline.js:10339"
+     "src/js/timeline.js:10344"
     ]
    },
    "fixtures": [
@@ -15672,8 +15672,8 @@
    "capability": "X — drag to scrub, click to type",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10262 wireLiveXformField()",
-    "src/js/timeline.js:10266 wireLiveXformField()"
+    "src/js/timeline.js:10267 wireLiveXformField()",
+    "src/js/timeline.js:10271 wireLiveXformField()"
    ],
    "events": [
     "input",
@@ -15723,8 +15723,8 @@
    "capability": "Y — drag to scrub, click to type",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10262 wireLiveXformField()",
-    "src/js/timeline.js:10266 wireLiveXformField()"
+    "src/js/timeline.js:10267 wireLiveXformField()",
+    "src/js/timeline.js:10271 wireLiveXformField()"
    ],
    "events": [
     "input",
@@ -15965,7 +15965,7 @@
    "capability": "Enable/disable stroke",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10025"
+    "src/js/timeline.js:10030"
    ],
    "events": [
     "click"
@@ -16013,7 +16013,7 @@
    "capability": "Enable/disable stroke",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9973"
+    "src/js/timeline.js:9975"
    ],
    "events": [
     "click"
@@ -16215,7 +16215,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7910 resetTextPopoverFields())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7912 resetTextPopoverFields())",
    "source": "src/index.html:2006",
    "meta": {
     "data": {},
@@ -16225,8 +16225,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7910 resetTextPopoverFields()",
-     "src/js/timeline.js:8393 commitText()"
+     "src/js/timeline.js:7912 resetTextPopoverFields()",
+     "src/js/timeline.js:8395 commitText()"
     ]
    },
    "fixtures": [
@@ -16243,7 +16243,7 @@
    "capability": "Place text",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8445 initTextPopover()"
+    "src/js/timeline.js:8447 initTextPopover()"
    ],
    "events": [
     "click"
@@ -16290,7 +16290,7 @@
    "capability": "Cancel",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8446 initTextPopover()"
+    "src/js/timeline.js:8448 initTextPopover()"
    ],
    "events": [
     "click"
@@ -16338,7 +16338,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7911 resetTextPopoverFields())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7913 resetTextPopoverFields())",
    "source": "src/index.html:2003",
    "meta": {
     "data": {},
@@ -16348,8 +16348,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7911 resetTextPopoverFields()",
-     "src/js/timeline.js:8394 commitText()"
+     "src/js/timeline.js:7913 resetTextPopoverFields()",
+     "src/js/timeline.js:8396 commitText()"
     ]
    },
    "fixtures": [
@@ -16375,7 +16375,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7909 resetTextPopoverFields())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7911 resetTextPopoverFields())",
    "source": "src/index.html:1998",
    "meta": {
     "data": {},
@@ -16385,8 +16385,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7909 resetTextPopoverFields()",
-     "src/js/timeline.js:8392 commitText()"
+     "src/js/timeline.js:7911 resetTextPopoverFields()",
+     "src/js/timeline.js:8394 commitText()"
     ]
    },
    "fixtures": [
@@ -16403,7 +16403,7 @@
    "capability": "text input",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8455 initTextPopover()"
+    "src/js/timeline.js:8457 initTextPopover()"
    ],
    "events": [
     "keydown"
@@ -16433,11 +16433,11 @@
     "functionsVisited": 103,
     "via": "chain",
     "references": [
-     "src/js/timeline.js:7907 resetTextPopoverFields()",
-     "src/js/timeline.js:7917 openTextPopover()",
-     "src/js/timeline.js:7927 openTextPopoverForBox()",
-     "src/js/timeline.js:7944 openTextPopoverForEdit()",
-     "src/js/timeline.js:8389 commitText()",
+     "src/js/timeline.js:7909 resetTextPopoverFields()",
+     "src/js/timeline.js:7919 openTextPopover()",
+     "src/js/timeline.js:7929 openTextPopoverForBox()",
+     "src/js/timeline.js:7946 openTextPopoverForEdit()",
+     "src/js/timeline.js:8391 commitText()",
      "src/js/tutorial.js:83 measureTextInputLength()"
     ]
    },
@@ -16464,7 +16464,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7908 resetTextPopoverFields())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:7910 resetTextPopoverFields())",
    "source": "src/index.html:1997",
    "meta": {
     "data": {
@@ -16476,8 +16476,8 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:7908 resetTextPopoverFields()",
-     "src/js/timeline.js:8391 commitText()"
+     "src/js/timeline.js:7910 resetTextPopoverFields()",
+     "src/js/timeline.js:8393 commitText()"
     ]
    },
    "fixtures": [
@@ -16494,7 +16494,7 @@
    "capability": "cf",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11074"
+    "src/js/timeline.js:11079"
    ],
    "events": [
     "change"
@@ -16542,7 +16542,7 @@
    "capability": "fps",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11067"
+    "src/js/timeline.js:11072"
    ],
    "events": [
     "change"
@@ -16582,7 +16582,7 @@
    "capability": "total",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11068"
+    "src/js/timeline.js:11073"
    ],
    "events": [
     "change"
@@ -16668,7 +16668,7 @@
    "capability": "Comment",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -16725,7 +16725,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8638 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8640 fillNativeTextProps())",
    "source": "src/index.html:566",
    "meta": {
     "data": {},
@@ -16735,9 +16735,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8638 fillNativeTextProps()",
-     "src/js/timeline.js:8681 updateTextPropsPanel()",
-     "src/js/timeline.js:8718 applyTextPropsEdit()"
+     "src/js/timeline.js:8640 fillNativeTextProps()",
+     "src/js/timeline.js:8683 updateTextPropsPanel()",
+     "src/js/timeline.js:8720 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -16754,7 +16754,7 @@
    "capability": "Text content",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8770"
+    "src/js/timeline.js:8772"
    ],
    "events": [
     "blur"
@@ -16785,9 +16785,9 @@
     "functionsVisited": 131,
     "via": "variable contentEl",
     "references": [
-     "src/js/timeline.js:8635 fillNativeTextProps()",
-     "src/js/timeline.js:8670 updateTextPropsPanel()",
-     "src/js/timeline.js:8711 applyTextPropsEdit()"
+     "src/js/timeline.js:8637 fillNativeTextProps()",
+     "src/js/timeline.js:8672 updateTextPropsPanel()",
+     "src/js/timeline.js:8713 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -16813,7 +16813,7 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unmapped",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8648 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8650 fillNativeTextProps())",
    "source": "src/index.html:608",
    "meta": {
     "data": {
@@ -16825,11 +16825,11 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8648 fillNativeTextProps()",
-     "src/js/timeline.js:8694 updateTextPropsPanel()",
-     "src/js/timeline.js:8732 applyTextPropsEdit()",
-     "src/js/timeline.js:8793",
-     "src/js/timeline.js:8794"
+     "src/js/timeline.js:8650 fillNativeTextProps()",
+     "src/js/timeline.js:8696 updateTextPropsPanel()",
+     "src/js/timeline.js:8734 applyTextPropsEdit()",
+     "src/js/timeline.js:8795",
+     "src/js/timeline.js:8796"
     ]
    },
    "fixtures": [
@@ -16856,7 +16856,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8636 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8638 fillNativeTextProps())",
    "source": "src/index.html:551",
    "meta": {
     "data": {},
@@ -16866,10 +16866,10 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8636 fillNativeTextProps()",
-     "src/js/timeline.js:8677 updateTextPropsPanel()",
-     "src/js/timeline.js:8716 applyTextPropsEdit()",
-     "src/js/timeline.js:8819 confirmAddGoogleFont()"
+     "src/js/timeline.js:8638 fillNativeTextProps()",
+     "src/js/timeline.js:8679 updateTextPropsPanel()",
+     "src/js/timeline.js:8718 applyTextPropsEdit()",
+     "src/js/timeline.js:8821 confirmAddGoogleFont()"
     ]
    },
    "fixtures": [
@@ -16886,7 +16886,7 @@
    "capability": "Add a Google Font by name",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8806"
+    "src/js/timeline.js:8808"
    ],
    "events": [
     "click"
@@ -16925,7 +16925,7 @@
    "capability": "Add",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8844"
+    "src/js/timeline.js:8846"
    ],
    "events": [
     "click"
@@ -16971,7 +16971,7 @@
    "capability": "tp font add input",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8845"
+    "src/js/timeline.js:8847"
    ],
    "events": [
     "keydown"
@@ -17025,7 +17025,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8643 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8645 fillNativeTextProps())",
    "source": "src/index.html:592",
    "meta": {
     "data": {
@@ -17037,9 +17037,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8643 fillNativeTextProps()",
-     "src/js/timeline.js:8686 updateTextPropsPanel()",
-     "src/js/timeline.js:8726 applyTextPropsEdit()"
+     "src/js/timeline.js:8645 fillNativeTextProps()",
+     "src/js/timeline.js:8688 updateTextPropsPanel()",
+     "src/js/timeline.js:8728 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -17066,7 +17066,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8644 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8646 fillNativeTextProps())",
    "source": "src/index.html:596",
    "meta": {
     "data": {
@@ -17078,9 +17078,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8644 fillNativeTextProps()",
-     "src/js/timeline.js:8688 updateTextPropsPanel()",
-     "src/js/timeline.js:8727 applyTextPropsEdit()"
+     "src/js/timeline.js:8646 fillNativeTextProps()",
+     "src/js/timeline.js:8690 updateTextPropsPanel()",
+     "src/js/timeline.js:8729 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -17107,7 +17107,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8637 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8639 fillNativeTextProps())",
    "source": "src/index.html:565",
    "meta": {
     "data": {
@@ -17119,9 +17119,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8637 fillNativeTextProps()",
-     "src/js/timeline.js:8679 updateTextPropsPanel()",
-     "src/js/timeline.js:8717 applyTextPropsEdit()"
+     "src/js/timeline.js:8639 fillNativeTextProps()",
+     "src/js/timeline.js:8681 updateTextPropsPanel()",
+     "src/js/timeline.js:8719 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -17148,7 +17148,7 @@
    "platforms": "browser and desktop",
    "status": "unmapped",
    "reason": "helper parameter has no proved registration or unchanged returned lookup (reassignment, shadowing or unsupported return flow)",
-   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8645 fillNativeTextProps())",
+   "nextGate": "R03 follow-up: bind a handler or record unavailable-with-reason (referenced without an event registration at src/js/timeline.js:8647 fillNativeTextProps())",
    "source": "src/index.html:602",
    "meta": {
     "data": {
@@ -17160,9 +17160,9 @@
     "hiddenAtLoad": true,
     "functionsVisited": 0,
     "references": [
-     "src/js/timeline.js:8645 fillNativeTextProps()",
-     "src/js/timeline.js:8690 updateTextPropsPanel()",
-     "src/js/timeline.js:8728 applyTextPropsEdit()"
+     "src/js/timeline.js:8647 fillNativeTextProps()",
+     "src/js/timeline.js:8692 updateTextPropsPanel()",
+     "src/js/timeline.js:8730 applyTextPropsEdit()"
     ]
    },
    "fixtures": [
@@ -17525,7 +17525,7 @@
    "capability": "zoom scrub",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10742"
+    "src/js/timeline.js:10747"
    ],
    "events": [
     "input"
@@ -17575,7 +17575,7 @@
    "capability": "Align bottom",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17622,7 +17622,7 @@
    "capability": "Align center horizontally",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17669,7 +17669,7 @@
    "capability": "Align center vertically",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17716,7 +17716,7 @@
    "capability": "Align left",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17763,7 +17763,7 @@
    "capability": "Align right",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17810,7 +17810,7 @@
    "capability": "Align top",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10384"
+    "src/js/timeline.js:10389"
    ],
    "events": [
     "click"
@@ -17857,7 +17857,7 @@
    "capability": "Distribute horizontally",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10387"
+    "src/js/timeline.js:10392"
    ],
    "events": [
     "click"
@@ -17904,7 +17904,7 @@
    "capability": "Distribute vertically",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10387"
+    "src/js/timeline.js:10392"
    ],
    "events": [
     "click"
@@ -18098,7 +18098,7 @@
    "capability": "🐞",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:7775 initCommentPopover()"
+    "src/js/timeline.js:7777 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -18137,7 +18137,7 @@
    "capability": "💡",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:7775 initCommentPopover()"
+    "src/js/timeline.js:7777 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -18176,7 +18176,7 @@
    "capability": "⚡",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:7775 initCommentPopover()"
+    "src/js/timeline.js:7777 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -18215,7 +18215,7 @@
    "capability": "✨",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/timeline.js:7775 initCommentPopover()"
+    "src/js/timeline.js:7777 initCommentPopover()"
    ],
    "events": [
     "click"
@@ -18254,7 +18254,7 @@
    "capability": "Butt",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18300,7 +18300,7 @@
    "capability": "Round",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18346,7 +18346,7 @@
    "capability": "Square",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18392,7 +18392,7 @@
    "capability": "Above — on top of existing fills",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18438,7 +18438,7 @@
    "capability": "Below — behind existing fills (background patch)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18484,7 +18484,7 @@
    "capability": "Merge — unite with any existing fill it overlaps",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18530,7 +18530,7 @@
    "capability": "Bevel",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18576,7 +18576,7 @@
    "capability": "Miter",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18622,7 +18622,7 @@
    "capability": "Round",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18668,7 +18668,7 @@
    "capability": "Fill in front of Stroke",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -18714,7 +18714,7 @@
    "capability": "Stroke in front of Fill",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:10149 wireIconGroup()"
+    "src/js/timeline.js:10154 wireIconGroup()"
    ],
    "events": [
     "click"
@@ -19472,7 +19472,7 @@
    "capability": "Ellipse",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -19519,7 +19519,7 @@
    "capability": "Line (U in Animation 2D — Motion mode reserves U to reveal animated properties)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -19566,7 +19566,7 @@
    "capability": "Rectangle",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -19613,7 +19613,7 @@
    "capability": "Speech bubble — rounded rect with an auto tail, drag to size (D)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -19660,7 +19660,7 @@
    "capability": "Star / Polygon — drag to size, adjust point count / inner radius / corner rounding in the panel (K)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -19707,7 +19707,7 @@
    "capability": "Scene",
    "area": "unclassified",
    "handler": [
-    "src/js/timeline.js:7076 renderSymbolTabs()"
+    "src/js/timeline.js:7078 renderSymbolTabs()"
    ],
    "events": [],
    "exposure": [
@@ -19718,8 +19718,8 @@
    "consumers": {},
    "platforms": "browser and desktop",
    "status": "unavailable-with-reason",
-   "reason": "static placeholder: #symbol-tabs is emptied and rebuilt at runtime by src/js/timeline.js:7076 renderSymbolTabs(); the live controls are created and bound there",
-   "nextGate": "none for the static markup; characterize the runtime-built controls through src/js/timeline.js:7076 renderSymbolTabs()",
+   "reason": "static placeholder: #symbol-tabs is emptied and rebuilt at runtime by src/js/timeline.js:7078 renderSymbolTabs(); the live controls are created and bound there",
+   "nextGate": "none for the static markup; characterize the runtime-built controls through src/js/timeline.js:7078 renderSymbolTabs()",
    "source": "src/index.html:2130",
    "meta": {
     "data": {
@@ -19742,7 +19742,7 @@
    "capability": "B",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8782"
+    "src/js/timeline.js:8784"
    ],
    "events": [
     "click"
@@ -19790,7 +19790,7 @@
    "capability": "I",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8782"
+    "src/js/timeline.js:8784"
    ],
    "events": [
     "click"
@@ -19838,7 +19838,7 @@
    "capability": "S",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8782"
+    "src/js/timeline.js:8784"
    ],
    "events": [
     "click"
@@ -19886,7 +19886,7 @@
    "capability": "U",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8782"
+    "src/js/timeline.js:8784"
    ],
    "events": [
     "click"
@@ -19934,7 +19934,7 @@
    "capability": "Auto width",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8791"
+    "src/js/timeline.js:8793"
    ],
    "events": [
     "click"
@@ -19982,7 +19982,7 @@
    "capability": "Ab",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8785"
+    "src/js/timeline.js:8787"
    ],
    "events": [
     "click"
@@ -20030,7 +20030,7 @@
    "capability": "Center",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8776"
+    "src/js/timeline.js:8778"
    ],
    "events": [
     "click"
@@ -20078,7 +20078,7 @@
    "capability": "Fixed width",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8791"
+    "src/js/timeline.js:8793"
    ],
    "events": [
     "click"
@@ -20126,7 +20126,7 @@
    "capability": "Left",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8776"
+    "src/js/timeline.js:8778"
    ],
    "events": [
     "click"
@@ -20174,7 +20174,7 @@
    "capability": "aa",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8785"
+    "src/js/timeline.js:8787"
    ],
    "events": [
     "click"
@@ -20222,7 +20222,7 @@
    "capability": "Aa",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8785"
+    "src/js/timeline.js:8787"
    ],
    "events": [
     "click"
@@ -20270,7 +20270,7 @@
    "capability": "Right",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8776"
+    "src/js/timeline.js:8778"
    ],
    "events": [
     "click"
@@ -20318,7 +20318,7 @@
    "capability": "AA",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:8785"
+    "src/js/timeline.js:8787"
    ],
    "events": [
     "click"
@@ -20366,7 +20366,7 @@
    "capability": "Brush",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20413,7 +20413,7 @@
    "capability": "Eraser (E in Animation 2D — Motion mode reserves E to reveal Effects)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20460,7 +20460,7 @@
    "capability": "Eyedropper",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20507,7 +20507,7 @@
    "capability": "Fill",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20554,7 +20554,7 @@
    "capability": "Fill Brush",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20601,7 +20601,7 @@
    "capability": "Fill/Stroke Select — click a fill or a stroke segment to select it independently (M in Animation 2D — Motion mode reserves M to reveal Mattes)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20648,7 +20648,7 @@
    "capability": "Hand",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20695,7 +20695,7 @@
    "capability": "Pen",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20742,7 +20742,7 @@
    "capability": "Rig — 3 steps in the panel: 1. Draw (click=anchor, drag=curve) 2. Assign (link shapes to bones) 3. Move (drag an anchor to pose) (S in Animation 2D — Motion mode reserves S for Scale)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20789,7 +20789,7 @@
    "capability": "Rotate canvas",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20836,7 +20836,7 @@
    "capability": "Select",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20883,7 +20883,7 @@
    "capability": "Subselect (nodes)",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20930,7 +20930,7 @@
    "capability": "Text",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -20977,7 +20977,7 @@
    "capability": "Zoom",
    "area": "drawing-selection",
    "handler": [
-    "src/js/timeline.js:9937"
+    "src/js/timeline.js:9939"
    ],
    "events": [
     "click"
@@ -21024,7 +21024,7 @@
    "capability": "Bottom-center",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21068,7 +21068,7 @@
    "capability": "Bottom-left",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21112,7 +21112,7 @@
    "capability": "Bottom-right",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21156,7 +21156,7 @@
    "capability": "Center",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21200,7 +21200,7 @@
    "capability": "Middle-left",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21244,7 +21244,7 @@
    "capability": "Middle-right",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21288,7 +21288,7 @@
    "capability": "Top-center",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21332,7 +21332,7 @@
    "capability": "Top-left",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -21376,7 +21376,7 @@
    "capability": "Top-right",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10377"
+    "src/js/timeline.js:10382"
    ],
    "events": [
     "click"
@@ -30576,7 +30576,7 @@
    "capability": "Break apart the component",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6817 renderLayerList()"
+    "src/js/timeline.js:6819 renderLayerList()"
    ],
    "events": [
     "click"
@@ -30597,7 +30597,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6817",
+   "source": "src/js/timeline.js:6819",
    "meta": {
     "i18n": "ctxBreakApartComponent",
     "functionsVisited": 134
@@ -30615,7 +30615,7 @@
    "capability": "Break apart the group",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6829 renderLayerList()"
+    "src/js/timeline.js:6831 renderLayerList()"
    ],
    "events": [
     "click"
@@ -30636,7 +30636,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6829",
+   "source": "src/js/timeline.js:6831",
    "meta": {
     "i18n": "ctxBreakApartGroup",
     "functionsVisited": 134
@@ -30654,7 +30654,7 @@
    "capability": "Convert to component",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6816 renderLayerList()"
+    "src/js/timeline.js:6818 renderLayerList()"
    ],
    "events": [
     "click"
@@ -30672,7 +30672,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6816",
+   "source": "src/js/timeline.js:6818",
    "meta": {
     "i18n": "ctxConvertToComponent",
     "functionsVisited": 36
@@ -30688,717 +30688,6 @@
    "kind": "menu",
    "surface": "dynamic menu (renderLayerList)",
    "capability": "Cut at the playhead  (⌘⇧D)",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6810 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "history": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3,
-    "animation": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6810",
-   "meta": {
-    "i18n": "ctxCutAtPlayhead",
-    "functionsVisited": 201
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxdeletelayer",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Delete the layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6799 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "history": 2,
-    "animation": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6799",
-   "meta": {
-    "i18n": "ctxDeleteLayer",
-    "functionsVisited": 203
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxduplicatelayer",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Duplicate the layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6798 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "history": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3,
-    "animation": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6798",
-   "meta": {
-    "i18n": "ctxDuplicateLayer",
-    "functionsVisited": 102
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxeditfill",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Edit Fill",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6825 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "animation": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6825",
-   "meta": {
-    "i18n": "ctxEditFill",
-    "functionsVisited": 107
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxeditline",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Edit Line",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6824 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "animation": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6824",
-   "meta": {
-    "i18n": "ctxEditLine",
-    "functionsVisited": 107
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxeditshadow",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Edit Shadow",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6826 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "animation": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6826",
-   "meta": {
-    "i18n": "ctxEditShadow",
-    "functionsVisited": 107
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxgroupintofolder",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Group into a folder",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6803 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "history": 2,
-    "render": 2,
-    "animation": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6803",
-   "meta": {
-    "i18n": "ctxGroupIntoFolder",
-    "functionsVisited": 148
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxgrouplfs",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Group (Line/Fill/Shadow)",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6823 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 3,
-    "history": 3,
-    "render": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6823",
-   "meta": {
-    "i18n": "ctxGroupLFS",
-    "functionsVisited": 16
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayer",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert a layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6785 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6785",
-   "meta": {
-    "i18n": "ctxInsertLayer",
-    "functionsVisited": 16
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayereffect",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert an effect layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6788 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6788",
-   "meta": {
-    "i18n": "ctxInsertLayerEffect",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerfolder",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert a folder",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6787 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6787",
-   "meta": {
-    "i18n": "ctxInsertLayerFolder",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerguide",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert a Guide layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6789 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6789",
-   "meta": {
-    "i18n": "ctxInsertLayerGuide",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerjoystick",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Joystick layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6790 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6790",
-   "meta": {
-    "i18n": "ctxInsertLayerJoystick",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayernull",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert a Null layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6786 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6786",
-   "meta": {
-    "i18n": "ctxInsertLayerNull",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerslider",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Slider layer",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6791 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6791",
-   "meta": {
-    "i18n": "ctxInsertLayerSlider",
-    "functionsVisited": 7
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxlayerblend",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Blend mode",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6846 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "selection": 2,
-    "persist": 2,
-    "animation": 2,
-    "render": 2,
-    "history": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6846",
-   "meta": {
-    "i18n": "ctxLayerBlend",
-    "functionsVisited": 190
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxmattesource",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Matte source…",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6859 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "render": 1,
-    "history": 2,
-    "animation": 2,
-    "persist": 3,
-    "selection": 3,
-    "native": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6859",
-   "meta": {
-    "i18n": "ctxMatteSource",
-    "functionsVisited": 399
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxmenuappearance",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Appearance…",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6832 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "animation": 1,
-    "selection": 2,
-    "persist": 2,
-    "render": 2,
-    "history": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6832",
-   "meta": {
-    "i18n": "ctxMenuAppearance",
-    "functionsVisited": 192
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxmenuinsert",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Insert…",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6784 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6784",
-   "meta": {
-    "i18n": "ctxMenuInsert",
-    "functionsVisited": 19
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxmenulfs",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Line / Fill / Shadow…",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6820 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 3,
-    "history": 3,
-    "render": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6820",
-   "meta": {
-    "i18n": "ctxMenuLFS",
-    "functionsVisited": 30
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxmenuorganise",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Organise…",
    "area": "timeline-layers-frames",
    "handler": [
     "src/js/timeline.js:6812 renderLayerList()"
@@ -31424,8 +30713,8 @@
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:6812",
    "meta": {
-    "i18n": "ctxMenuOrganise",
-    "functionsVisited": 132
+    "i18n": "ctxCutAtPlayhead",
+    "functionsVisited": 201
    },
    "fixtures": [
     "keyed-props",
@@ -31434,52 +30723,13 @@
    ]
   },
   {
-   "id": "menu:timeline.js:renderLayerList:ctxmergeselectedlayers",
+   "id": "menu:timeline.js:renderLayerList:ctxdeletelayer",
    "kind": "menu",
    "surface": "dynamic menu (renderLayerList)",
-   "capability": "Merge the selected layers",
+   "capability": "Delete the layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6813 renderLayerList()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "persist": 2,
-    "history": 2,
-    "render": 2,
-    "selection": 3,
-    "native": 3,
-    "animation": 3
-   },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6813",
-   "meta": {
-    "i18n": "ctxMergeSelectedLayers",
-    "functionsVisited": 131
-   },
-   "fixtures": [
-    "keyed-props",
-    "held-frames",
-    "components"
-   ]
-  },
-  {
-   "id": "menu:timeline.js:renderLayerList:ctxobjectduplicatorellipsis",
-   "kind": "menu",
-   "surface": "dynamic menu (renderLayerList)",
-   "capability": "Object-mode Duplicator…",
-   "area": "timeline-layers-frames",
-   "handler": [
-    "src/js/timeline.js:6804 renderLayerList()"
+    "src/js/timeline.js:6801 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31500,10 +30750,10 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6804",
+   "source": "src/js/timeline.js:6801",
    "meta": {
-    "i18n": "ctxObjectDuplicatorEllipsis",
-    "functionsVisited": 171
+    "i18n": "ctxDeleteLayer",
+    "functionsVisited": 203
    },
    "fixtures": [
     "keyed-props",
@@ -31512,10 +30762,49 @@
    ]
   },
   {
-   "id": "menu:timeline.js:renderLayerList:ctxpropagatefillotherframes",
+   "id": "menu:timeline.js:renderLayerList:ctxduplicatelayer",
    "kind": "menu",
    "surface": "dynamic menu (renderLayerList)",
-   "capability": "Propagate Fill to the other frames",
+   "capability": "Duplicate the layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6800 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3,
+    "animation": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6800",
+   "meta": {
+    "i18n": "ctxDuplicateLayer",
+    "functionsVisited": 102
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxeditfill",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Edit Fill",
    "area": "timeline-layers-frames",
    "handler": [
     "src/js/timeline.js:6827 renderLayerList()"
@@ -31530,19 +30819,18 @@
    "sdk": "none",
    "consumers": {
     "persist": 2,
-    "history": 2,
+    "animation": 2,
     "render": 2,
     "selection": 3,
-    "native": 3,
-    "animation": 3
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:6827",
    "meta": {
-    "i18n": "ctxPropagateFillOtherFrames",
-    "functionsVisited": 122
+    "i18n": "ctxEditFill",
+    "functionsVisited": 107
    },
    "fixtures": [
     "keyed-props",
@@ -31551,10 +30839,48 @@
    ]
   },
   {
-   "id": "menu:timeline.js:renderLayerList:ctxpropagateshadowotherframes",
+   "id": "menu:timeline.js:renderLayerList:ctxeditline",
    "kind": "menu",
    "surface": "dynamic menu (renderLayerList)",
-   "capability": "Propagate Shadow to the other frames",
+   "capability": "Edit Line",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6826 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "animation": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6826",
+   "meta": {
+    "i18n": "ctxEditLine",
+    "functionsVisited": 107
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxeditshadow",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Edit Shadow",
    "area": "timeline-layers-frames",
    "handler": [
     "src/js/timeline.js:6828 renderLayerList()"
@@ -31569,19 +30895,18 @@
    "sdk": "none",
    "consumers": {
     "persist": 2,
-    "history": 2,
+    "animation": 2,
     "render": 2,
     "selection": 3,
-    "native": 3,
-    "animation": 3
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:6828",
    "meta": {
-    "i18n": "ctxPropagateShadowOtherFrames",
-    "functionsVisited": 122
+    "i18n": "ctxEditShadow",
+    "functionsVisited": 107
    },
    "fixtures": [
     "keyed-props",
@@ -31590,13 +30915,348 @@
    ]
   },
   {
-   "id": "menu:timeline.js:renderLayerList:ctxremovefromfolder",
+   "id": "menu:timeline.js:renderLayerList:ctxgroupintofolder",
    "kind": "menu",
    "surface": "dynamic menu (renderLayerList)",
-   "capability": "Remove from the folder",
+   "capability": "Group into a folder",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6814 renderLayerList()"
+    "src/js/timeline.js:6805 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "animation": 3
+   },
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6805",
+   "meta": {
+    "i18n": "ctxGroupIntoFolder",
+    "functionsVisited": 148
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxgrouplfs",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Group (Line/Fill/Shadow)",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6825 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6825",
+   "meta": {
+    "i18n": "ctxGroupLFS",
+    "functionsVisited": 16
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayer",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert a layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6787 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6787",
+   "meta": {
+    "i18n": "ctxInsertLayer",
+    "functionsVisited": 16
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayereffect",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert an effect layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6790 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6790",
+   "meta": {
+    "i18n": "ctxInsertLayerEffect",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerfolder",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert a folder",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6789 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6789",
+   "meta": {
+    "i18n": "ctxInsertLayerFolder",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerguide",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert a Guide layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6791 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6791",
+   "meta": {
+    "i18n": "ctxInsertLayerGuide",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerjoystick",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Joystick layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6792 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6792",
+   "meta": {
+    "i18n": "ctxInsertLayerJoystick",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayernull",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert a Null layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6788 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6788",
+   "meta": {
+    "i18n": "ctxInsertLayerNull",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxinsertlayerslider",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Slider layer",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6793 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6793",
+   "meta": {
+    "i18n": "ctxInsertLayerSlider",
+    "functionsVisited": 7
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxlayerblend",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Blend mode",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6848 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "selection": 2,
+    "persist": 2,
+    "animation": 2,
+    "render": 2,
+    "history": 3
+   },
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6848",
+   "meta": {
+    "i18n": "ctxLayerBlend",
+    "functionsVisited": 190
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmattesource",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Matte source…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6861 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31617,7 +31277,347 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6861",
+   "meta": {
+    "i18n": "ctxMatteSource",
+    "functionsVisited": 399
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmenuappearance",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Appearance…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6834 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "animation": 1,
+    "selection": 2,
+    "persist": 2,
+    "render": 2,
+    "history": 3
+   },
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6834",
+   "meta": {
+    "i18n": "ctxMenuAppearance",
+    "functionsVisited": 192
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmenuinsert",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Insert…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6786 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {},
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6786",
+   "meta": {
+    "i18n": "ctxMenuInsert",
+    "functionsVisited": 19
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmenulfs",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Line / Fill / Shadow…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6822 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
+   "platforms": "browser and desktop",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6822",
+   "meta": {
+    "i18n": "ctxMenuLFS",
+    "functionsVisited": 30
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmenuorganise",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Organise…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6814 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3,
+    "animation": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/timeline.js:6814",
+   "meta": {
+    "i18n": "ctxMenuOrganise",
+    "functionsVisited": 132
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxmergeselectedlayers",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Merge the selected layers",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6815 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3,
+    "animation": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6815",
+   "meta": {
+    "i18n": "ctxMergeSelectedLayers",
+    "functionsVisited": 131
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxobjectduplicatorellipsis",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Object-mode Duplicator…",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6806 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "animation": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6806",
+   "meta": {
+    "i18n": "ctxObjectDuplicatorEllipsis",
+    "functionsVisited": 171
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxpropagatefillotherframes",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Propagate Fill to the other frames",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6829 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3,
+    "animation": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6829",
+   "meta": {
+    "i18n": "ctxPropagateFillOtherFrames",
+    "functionsVisited": 122
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxpropagateshadowotherframes",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Propagate Shadow to the other frames",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6830 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "persist": 2,
+    "history": 2,
+    "render": 2,
+    "selection": 3,
+    "native": 3,
+    "animation": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6830",
+   "meta": {
+    "i18n": "ctxPropagateShadowOtherFrames",
+    "functionsVisited": 122
+   },
+   "fixtures": [
+    "keyed-props",
+    "held-frames",
+    "components"
+   ]
+  },
+  {
+   "id": "menu:timeline.js:renderLayerList:ctxremovefromfolder",
+   "kind": "menu",
+   "surface": "dynamic menu (renderLayerList)",
+   "capability": "Remove from the folder",
+   "area": "timeline-layers-frames",
+   "handler": [
+    "src/js/timeline.js:6816 renderLayerList()"
+   ],
+   "events": [
+    "click"
+   ],
+   "exposure": [
+    "contextual menu"
+   ],
+   "mcp": "none (R14)",
+   "sdk": "none",
+   "consumers": {
+    "render": 1,
+    "history": 2,
+    "animation": 2,
+    "persist": 3,
+    "selection": 3,
+    "native": 3
+   },
+   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "status": "inventoried",
+   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
+   "source": "src/js/timeline.js:6816",
    "meta": {
     "i18n": "ctxRemoveFromFolder",
     "functionsVisited": 398
@@ -31635,7 +31635,7 @@
    "capability": "Remove from the folder (parent)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6815 renderLayerList()"
+    "src/js/timeline.js:6817 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31649,7 +31649,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6815",
+   "source": "src/js/timeline.js:6817",
    "meta": {
     "i18n": "ctxRemoveFromFolderParent",
     "functionsVisited": 10
@@ -31667,7 +31667,7 @@
    "capability": "Split into layers (one shape per layer)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6809 renderLayerList()"
+    "src/js/timeline.js:6811 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31686,7 +31686,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6809",
+   "source": "src/js/timeline.js:6811",
    "meta": {
     "i18n": "ctxSplitIntoLayers",
     "functionsVisited": 31
@@ -31704,7 +31704,7 @@
    "capability": "Split into Stroke/Fill/Shadow (3 linked layers, shared keyframes)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6821 renderLayerList()"
+    "src/js/timeline.js:6823 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31722,7 +31722,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6821",
+   "source": "src/js/timeline.js:6823",
    "meta": {
     "i18n": "ctxSplitStrokeFillShadow",
     "functionsVisited": 28
@@ -31740,7 +31740,7 @@
    "capability": "Unlink this layer from the Stroke/Fill/Shadow group",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6822 renderLayerList()"
+    "src/js/timeline.js:6824 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31761,7 +31761,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6822",
+   "source": "src/js/timeline.js:6824",
    "meta": {
     "i18n": "ctxUnlinkFromLFSGroup",
     "functionsVisited": 399
@@ -31779,7 +31779,7 @@
    "capability": "Widget settings…",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6797 renderLayerList()"
+    "src/js/timeline.js:6799 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31797,7 +31797,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6797",
+   "source": "src/js/timeline.js:6799",
    "meta": {
     "i18n": "ctxWidgetSettingsEllipsis",
     "functionsVisited": 52
@@ -31815,7 +31815,7 @@
    "capability": "Dissoudre le dossier",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6486 renderLayerList()"
+    "src/js/timeline.js:6488 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31834,7 +31834,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6486",
+   "source": "src/js/timeline.js:6488",
    "meta": {
     "i18n": null,
     "functionsVisited": 131
@@ -31852,7 +31852,7 @@
    "capability": "Rename",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6801 renderLayerList()"
+    "src/js/timeline.js:6803 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31870,7 +31870,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6801",
+   "source": "src/js/timeline.js:6803",
    "meta": {
     "i18n": "elementsRename",
     "functionsVisited": 91
@@ -31888,7 +31888,7 @@
    "capability": "Renommer le dossier",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:6485 renderLayerList()"
+    "src/js/timeline.js:6487 renderLayerList()"
    ],
    "events": [
     "click"
@@ -31906,7 +31906,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:6485",
+   "source": "src/js/timeline.js:6487",
    "meta": {
     "i18n": null,
     "functionsVisited": 156
@@ -32485,7 +32485,7 @@
    "capability": "Insert a layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11088"
+    "src/js/timeline.js:11093"
    ],
    "events": [
     "click"
@@ -32499,7 +32499,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11088",
+   "source": "src/js/timeline.js:11093",
    "meta": {
     "i18n": "ctxInsertLayer",
     "functionsVisited": 16
@@ -32517,7 +32517,7 @@
    "capability": "Insert an effect layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11091"
+    "src/js/timeline.js:11096"
    ],
    "events": [
     "click"
@@ -32531,7 +32531,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11091",
+   "source": "src/js/timeline.js:11096",
    "meta": {
     "i18n": "ctxInsertLayerEffect",
     "functionsVisited": 7
@@ -32549,7 +32549,7 @@
    "capability": "Insert a folder",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11090"
+    "src/js/timeline.js:11095"
    ],
    "events": [
     "click"
@@ -32563,7 +32563,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11090",
+   "source": "src/js/timeline.js:11095",
    "meta": {
     "i18n": "ctxInsertLayerFolder",
     "functionsVisited": 7
@@ -32581,7 +32581,7 @@
    "capability": "Insert a Guide layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11092"
+    "src/js/timeline.js:11097"
    ],
    "events": [
     "click"
@@ -32595,7 +32595,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11092",
+   "source": "src/js/timeline.js:11097",
    "meta": {
     "i18n": "ctxInsertLayerGuide",
     "functionsVisited": 7
@@ -32613,7 +32613,7 @@
    "capability": "Joystick layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11093"
+    "src/js/timeline.js:11098"
    ],
    "events": [
     "click"
@@ -32627,7 +32627,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11093",
+   "source": "src/js/timeline.js:11098",
    "meta": {
     "i18n": "ctxInsertLayerJoystick",
     "functionsVisited": 7
@@ -32645,7 +32645,7 @@
    "capability": "Insert a Null layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11089"
+    "src/js/timeline.js:11094"
    ],
    "events": [
     "click"
@@ -32659,7 +32659,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11089",
+   "source": "src/js/timeline.js:11094",
    "meta": {
     "i18n": "ctxInsertLayerNull",
     "functionsVisited": 7
@@ -32677,7 +32677,7 @@
    "capability": "Slider layer",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11094"
+    "src/js/timeline.js:11099"
    ],
    "events": [
     "click"
@@ -32691,7 +32691,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:11094",
+   "source": "src/js/timeline.js:11099",
    "meta": {
     "i18n": "ctxInsertLayerSlider",
     "functionsVisited": 7
@@ -32826,7 +32826,7 @@
    "capability": "Fit",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10758"
+    "src/js/timeline.js:10763"
    ],
    "events": [
     "click"
@@ -32840,7 +32840,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:10758",
+   "source": "src/js/timeline.js:10763",
    "meta": {
     "i18n": "Fit",
     "functionsVisited": 7
@@ -32897,7 +32897,7 @@
    "capability": "Reset View (100%)",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:10759"
+    "src/js/timeline.js:10764"
    ],
    "events": [
     "click"
@@ -32911,7 +32911,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/timeline.js:10759",
+   "source": "src/js/timeline.js:10764",
    "meta": {
     "i18n": "Reset View (100%)",
     "functionsVisited": 5
