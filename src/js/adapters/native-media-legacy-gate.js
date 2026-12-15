@@ -1,5 +1,5 @@
 /* Media/audio controls that still belong to the legacy writers (#2359). On a native desktop document the audio-track
- * import (#btn-audio, its file input and the Motion menu entry that clicks it), the linked/embedded switch and the
+ * import (#btn-audio, its file input, the Motion menu entry that clicks it and the StoryBoard "Importer un son" file input), the linked/embedded switch and the
  * bulk "Convert media" button would write to the JavaScript state (state.audioTracks, state.mediaMode, the Paper
  * strokes) that the native document neither reads nor saves: the control looks done and the result is lost at the next
  * save or reopen. Until native owners exist for them these controls report "unavailable" and change nothing; a
@@ -16,7 +16,7 @@
   const AUDIO = 'Audio tracks are not available right now.';
   const MEDIA = 'Linked and embedded media settings are not available right now.';
   const CLICKS = Object.freeze({
-    'btn-audio': AUDIO,
+    'btn-audio': AUDIO, 'sb-sound-input': AUDIO,
     'btn-convert-media': MEDIA, 'btn-media-mode-embedded': MEDIA, 'btn-media-mode-linked': MEDIA,
   });
   const CHANGES = Object.freeze({ 'audio-file-input': AUDIO });

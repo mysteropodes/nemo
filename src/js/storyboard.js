@@ -1136,7 +1136,7 @@
   function importSoundAt(x, y) {
     if (!_soundInput) {
       _soundInput = document.createElement('input');
-      _soundInput.type = 'file';
+      _soundInput.type = 'file'; _soundInput.id = 'sb-sound-input';
       _soundInput.accept = 'audio/*';
       _soundInput.style.display = 'none';
       document.body.appendChild(_soundInput);
