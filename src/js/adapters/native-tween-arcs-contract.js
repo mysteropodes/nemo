@@ -1,9 +1,10 @@
 /* #2358: the JS lane of query.document.object.tween.arcs, the motion-arc pairs native-tween-arcs.js draws. The desktop UI
  * sends every read through the public application adapter (native-application.js), which refuses an operation no lane
- * admits: without this lane the arc read never left the page, so the Select tool showed no arc. Pure validation with the
- * interface of the other lanes (admitted, requiresRevision, payload, result, correlate, paths, byte limits, compose); it
- * mirrors the transport declaration (native-transport-v2/native-object-tween-arcs.json) and nemo-mcp arcs_result. A pinned
- * read: no expectedRevision; the page answers the request's own (atRevision, documentSnapshotId). */
+ * admits: without this lane the arc read never left the page, so the Select tool showed no arc. It rides the rig lane
+ * (native-object-rig-contract.js compose), which carries tween.arc. Pure validation with the interface of the other lanes
+ * (admitted, requiresRevision, payload, result, correlate, paths, byte limits, compose); it mirrors the transport declaration
+ * (native-transport-v2/native-object-tween-arcs.json) and nemo-mcp arcs_result. A pinned read: no expectedRevision; the page
+ * answers the request's own (atRevision, documentSnapshotId). */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -77,12 +78,13 @@
   } });
   function paths(operation) { return admitted(operation) ? OPAQUE : null; }
   function compose(base) {
-    function pick(operation) { if (admitted(operation)) return api; if (!base) fail('operation is not declared'); return base; }
+    if (!base) return api;
+    function pick(operation) { return admitted(operation) ? api : base; }
     return Object.freeze(Object.assign({}, base, {
-      admitted: function (operation) { return admitted(operation) || !!base && base.admitted(operation); },
-      requiresRevision: function (operation) { return !admitted(operation) && !!base && base.requiresRevision(operation); },
-      requestByteLimit: function (operation) { return admitted(operation) ? 4096 : base && base.requestByteLimit ? base.requestByteLimit(operation) : 4096; },
-      responseByteLimit: function (operation) { return admitted(operation) ? 4096 : base && base.responseByteLimit ? base.responseByteLimit(operation) : 4096; },
+      admitted: function (operation) { return admitted(operation) || base.admitted(operation); },
+      requiresRevision: function (operation) { return !admitted(operation) && base.requiresRevision(operation); },
+      requestByteLimit: function (operation) { return admitted(operation) ? 4096 : base.requestByteLimit ? base.requestByteLimit(operation) : 4096; },
+      responseByteLimit: function (operation) { return admitted(operation) ? 4096 : base.responseByteLimit ? base.responseByteLimit(operation) : 4096; },
       payload: function (operation, value, envelope) { return pick(operation).payload(operation, value, envelope); },
       result: function (operation, value) { return pick(operation).result(operation, value); },
       correlate: function (request, response) { return pick(request.operation).correlate(request, response); },
