@@ -67,6 +67,22 @@ test('a row whose range never arrived is asked again on the next frame, others a
   tick(f,1);await turn();
   assert.equal(f.grid.children[0],rows);assert.equal(f.counter.reads,before+1,'only the unpainted row is re-read');assert.ok(rows.children[1].nativeRange);
 });
+test('Motion layer selection: range reads that land while the presentation is not ready are asked again, so the bars and markers come back without a mode switch',async()=>{
+  const f=fixture(),timers=[];let presenting=true;f.root.state.appMode='motion';f.root.setTimeout=(fn,ms)=>{timers.push({fn,ms});};
+  const presented=f.session.readPresentedObjectSession;
+  f.session.readPresentedObjectSession=()=>{const p=presented();return presenting?{...p,presentation:{...p.presentation,status:'presenting'}}:p;};
+  tick(f,0,false);await turn();
+  const rows=f.grid.children[0];assert.ok(rows.children.every(r=>!r.nativeRange),'both reads dropped: the bars are blank');assert.equal(f.counter.reads,2);
+  presenting=false;
+  tick(f,0);await turn();
+  assert.equal(f.grid.children[0],rows,'the same rows');assert.equal(f.counter.reads,4,'the next repaint at the same frame asks both rows again');
+  assert.ok(rows.children.every(r=>r.nativeRange),'the bars are painted again');
+  // Without a repaint, the short retry asks again on its own.
+  const g=fixture(),later=[];let busy=true;g.root.state.appMode='motion';g.root.setTimeout=fn=>{later.push(fn);};
+  const p0=g.session.readPresentedObjectSession;g.session.readPresentedObjectSession=()=>{const p=p0();return busy?{...p,presentation:{...p.presentation,status:'presenting'}}:p;};
+  tick(g,0,false);await turn();assert.equal(later.length,2,'one retry per dropped row');busy=false;later.splice(0).forEach(fn=>fn());await turn();
+  assert.ok(g.grid.children[0].children.every(r=>r.nativeRange),'the retry paints the bars');assert.equal(g.counter.reads,4);
+});
 test('without frameOnly the ruler strip is rebuilt as before (full renders keep their semantics)',async()=>{
   const f=fixture();tick(f,0,false);await turn();const strip=f.caption.children[0];
   tick(f,1,false);assert.notEqual(f.caption.children[0],strip);

@@ -177,6 +177,13 @@ impl EvaluationKey {
         &self.declared_resource_versions
     }
 
+    /// The same key for another output spec (the desktop preview's scaled target), validated again.
+    pub fn with_output_spec(mut self, output_spec: OutputSpec) -> Result<Self, ScheduleError> {
+        self.output_spec = output_spec;
+        self.validate()?;
+        Ok(self)
+    }
+
     fn validate(&self) -> Result<(), ScheduleError> {
         self.output_spec.validate()?;
         if self.document_snapshot_id.is_empty()

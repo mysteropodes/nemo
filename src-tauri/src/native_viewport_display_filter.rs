@@ -27,7 +27,8 @@ impl DisplayFilterBlitter {
                     binding: 0,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        // The compositor target is Rgba8Unorm (filterable): the surface is a stretch of it.
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
                     },
@@ -36,7 +37,7 @@ impl DisplayFilterBlitter {
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
                     visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -78,9 +79,19 @@ impl DisplayFilterBlitter {
         let pipeline = |entry| stage("vs_main", entry);
         let mirrored = ["fs_copy", "fs_values", "fs_contrast", "fs_dim"]
             .map(|entry| stage("vs_mirror", entry));
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
+        // Linear, clamped: any residual source/surface ratio (rounded or capped supersampling, a surface smaller
+        // than the document) is resampled smoothly instead of nearest stair steps; at exactly 1:1 every
+        // fragment samples a texel centre, so the bytes are unchanged.
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("native-display-filter-linear"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         Self {
-            unfiltered: wgpu::util::TextureBlitter::new(device, format),
+            unfiltered: wgpu::util::TextureBlitterBuilder::new(device, format)
+                .sample_type(wgpu::FilterMode::Linear)
+                .build(),
             values: pipeline("fs_values"),
             contrast: pipeline("fs_contrast"),
             dim: pipeline("fs_dim"),

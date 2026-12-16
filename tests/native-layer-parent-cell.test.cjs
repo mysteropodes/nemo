@@ -105,7 +105,7 @@ test('the click menu lists Parent A at native names, folders and descendants dis
   assert.equal(h.menus.length, 1);
   assert.deepEqual([h.menus[0].x, h.menus[0].y], [10, 31]);
   const items = h.menus[0].items;
-  const entry = (name) => items.find((i) => i.label && i.label.startsWith('Parent A : ' + name));
+  const entry = (name) => items.find((i) => i.label && i.label.startsWith('Parent A: ' + name));
   assert.equal(entry('Beta').disabled, true, 'Beta descends from Alpha');
   assert.equal(entry('Folder').disabled, true);
   assert.equal(entry('Gamma').disabled, false);

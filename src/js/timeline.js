@@ -11506,7 +11506,12 @@ setInterval(function(){
   // A native OBJECT project has its own Rust-side crash-recovery writer (adapters/native-object-recovery.js, #2360) and
   // no JSON to persist here; this tick only warned every 30 s (Mac trial 7d8d0e32). Native opacity projects still autosave below.
   try{var objectProject=window.NemoNativeObjectProject&&window.NemoNativeObjectProject.desktop(window);
-    if(objectProject&&(typeof objectProject.blocksLegacy==='function'?objectProject.blocksLegacy()===true:typeof objectProject.isActive==='function'&&objectProject.isActive()===true))return {status:'native-recovery'};
+    if(objectProject&&(typeof objectProject.blocksLegacy==='function'?objectProject.blocksLegacy()===true:typeof objectProject.isActive==='function'&&objectProject.isActive()===true)){
+      // Base v15 version history: the Rust host writes this tick's native snapshot into the same history folder.
+      var versions=window.NemoNativeObjectVersionHistory&&window.NemoNativeObjectVersionHistory.desktop(window);
+      if(versions)versions.snapshot();
+      return {status:'native-recovery'};
+    }
     // Desktop start screen: neither native session holds a document, so there is nothing to persist. The tick used to
     // throw and warn every 30 s here (Mac trial abad5e0b); it now skips quietly. Writes nothing either way.
     var cut=window.NemoNativeOpacityCutover;

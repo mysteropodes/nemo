@@ -41,6 +41,16 @@ fn check_flat_masks(witness: &ObjectCompositionWitness) -> Result<(), Compositor
     Ok(())
 }
 
+impl ObjectCompositionWitness {
+    /// Whether `compose_scheduled_object` paints this witness through the flat path, the only one that honours a
+    /// scaled output (the layered stack refuses one). A supersampled viewport falls back to 1x otherwise.
+    pub fn composes_scaled_output(&self) -> bool {
+        self.scene_effects().is_none_or(|effects| {
+            matches!(select_composition_path(effects, self.plan()), Ok(PathSelection::Flat))
+        })
+    }
+}
+
 impl Compositor {
     /// Retire the old image's CPU Blob in Vello's private resolver before the
     /// caller decodes its replacement. The compositor/device/queue stay fixed.
@@ -262,7 +272,7 @@ impl Compositor {
             let brush = vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
             self.scene.draw_image(&brush, transform);
         }
-        self.emit_object_paint_sequence(prepared)?;
+        self.emit_object_paint_sequence(prepared, output.downscale())?;
         output.scale_scene(&mut self.scene);
         let background = Color::new(
             output

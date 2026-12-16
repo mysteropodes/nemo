@@ -227,7 +227,8 @@ impl Compositor {
         };
         let mut drawn = Ok(());
         for entry in entries.iter().copied() {
-            drawn = emit_entry(witness, entry, scene, outline);
+            // The layered path is never scaled (`composes_scaled_output`).
+            drawn = emit_entry(witness, entry, scene, outline, 1.);
             if drawn.is_err() {
                 break;
             }
