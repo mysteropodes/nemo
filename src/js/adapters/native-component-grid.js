@@ -120,7 +120,12 @@
         applyRuns(row.nativeCells, runs); layer.frames = framesOf(st.totalFrames, runs);
       });
       ask(host, function () { return current() && row.parentNode === grid; }, function () { return ports.read('range', layer.layerUid); }, function (result) {
-        if (result.range) paintBar(host, row, result.range);
+        if (!result.range) return;
+        paintBar(host, row, result.range);
+        // The layer's own markers ride this row as on a scene row (markers.js draws them from the same range read, in the component's context,
+        // and pins an edit of one to the revision this read was taken at).
+        row.nativeRange = Object.freeze({ pin: { layers: st.rows }, contextId: st.contextId, revision: result.atRevision, range: result.range });
+        try { if (host.SMMarkers && typeof host.SMMarkers.render === 'function') host.SMMarkers.render(); } catch (_) { /* presentation only */ }
       });
     });
     return true;

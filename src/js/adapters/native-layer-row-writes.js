@@ -2,7 +2,7 @@
  * collapse, split into layers) over the pinned native project session, and the script's layer marker (#2354). Each method is
  * ONE typed request, so one user gesture is one revision and one history entry: rename / delete / duplicate / reorder go through
  * the layer lifecycle intent, the colour label is the declared layer.color.set, the folder chevron is the compositing edit,
- * "split into layers" is the declared layer.split and the marker is the declared layer.marker.add. The adapter holds no document
+ * "split into layers" is the declared layer.split and the marker is the declared layer.marker.add / layer.marker.edit. The adapter holds no document
  * state and has no fallback writer: an absent project, route or declaration is a typed refusal, and a layer uid the owner no
  * longer lists is refused as stale before anything is sent. Resolves {ok, applied, ...}. */
 (function (root, factory) {
@@ -117,6 +117,18 @@
         const body = { command: 'object.layer.marker.add', layerUid, frame };
         if (name) body.name = name;
         return guarded(() => commands.execute(Contract.MARKER_ADD, () => body).then(applied));
+      },
+      // A drawn layer marker renamed, dragged or removed (the baseline renameMarker / startDrag / removeMarker): ONE layer.marker.edit,
+      // `body` built by native-layer-marker-ui.js (layerUid, frame, occurrence?, edit, newFrame?, name?) for a scene layer.
+      // `revision`: the revision of the range read the marker was drawn from; a newer one is stale_revision, since its frame + occurrence
+      // address may now name another marker.
+      editMarker(body, revision) {
+        if (!body || body.command !== 'object.layer.marker.edit' || body.contextId !== undefined || !Number.isSafeInteger(revision)) return Promise.resolve(refused('invalid_request'));
+        if (!has(body.layerUid)) return Promise.resolve(gone([body.layerUid]));
+        return guarded(() => commands.execute(Contract.MARKER_EDIT, (pin) => {
+          if (pin.contentRevision !== revision) throw Command.fault('stale_revision', 'The marker was drawn from an older revision');
+          return Object.assign({}, body);
+        }).then(applied));
       },
       // "Split into layers": one layer per shape of the playhead frame, named with the locale's shape and stroke words.
       split(layerUid, frame) {
