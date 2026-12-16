@@ -1,11 +1,13 @@
 'use strict';
 // 2026-12-16 parity pass on the native desktop app (base: origin/main JavaScript).
 // 1. Motion's layer-row menu offers "Add a marker on this layer" (origin/main motion.js:7489); on a native project the entry goes through
-//    the real SMMarkers.addLayerMarker (markers.js nativeAddLayerMarker), which is ONE layer.marker.add and refuses inside a component.
+//    the real SMMarkers.addLayerMarker (markers.js nativeAddLayerMarker -> native-layer-marker-ui.js), which is ONE layer.marker.add;
+//    an entered component's own rows offer it too (native-component-layer-edit.js), writing in the component's context.
 // 2. The layer-row and bar menus, the BPM dialog and the Version History list read the app language: English sentences that are their own
 //    i18n-native keys, with fr/ja/es rows in i18n-native-labels.js, through the real runtime over the real tables.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 globalThis.NemoNativeObjectLayerLifecycleIntent = require('../src/js/adapters/native-object-layer-lifecycle-intent.js');
+const MarkerUi = require('../src/js/adapters/native-layer-marker-ui.js'), CompLayerEdit = require('../src/js/adapters/native-component-layer-edit.js');
 const RowUi = require('../src/js/adapters/native-layer-row-ui.js'), RangeMenu = require('../src/js/adapters/native-layer-range-menu.js');
 const Labels = require('../src/js/adapters/i18n-native-labels.js'), Runtime = require('../src/js/adapters/i18n-runtime.js');
 const F = require('./helpers/native-layer-row-fixture.cjs');
@@ -18,7 +20,7 @@ const MARKER = 'Add a marker on this layer';
 function motionHost(mode) {
   const { host } = F.makeHost(), s = F.session(LAYERS);
   host.NemoNativeObjectProject = { desktop: () => s, selectLayerUI: (h, index) => { h._layerSel = [index]; h.state.activeLayerIdx = index; return true; } };
-  host.SM = { t: (k) => k }; host.NemoNativeLayerRowUi = RowUi; host.__TAURI__ = { core: {} };
+  host.SM = { t: (k) => k }; host.NemoNativeLayerRowUi = RowUi; host.NemoNativeLayerMarkerUi = MarkerUi; host.__TAURI__ = { core: {} };
   Object.assign(host.state, { appMode: mode, currentFrame: 3, totalFrames: 30, layers: [] });
   const doc = { readyState: 'complete', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [],
     createElement: () => ({ style: { setProperty() {} }, addEventListener() {}, appendChild() {} }) };
@@ -41,12 +43,29 @@ test('Animation 2D: the row menu has no marker entry (the baseline timeline.js r
   assert.equal(RowUi.menuItems(host, 0).some((i) => i.label === MARKER), false);
 });
 
-test('inside an entered component the marker entry is the markers.js refusal (#2962): a notice and no write', async () => {
+test('a component context that lists no row is the markers.js refusal: a notice and no scene write', async () => {
   const { host, s } = motionHost('motion');
-  host.NemoNativeComponentContext = { presented: () => ({ id: 'sym' }) };
+  host.NemoNativeComponentContext = { presented: () => ({ id: 'sym' }), layers: () => [] };
   RowUi.menuItems(host, 0).find((i) => i.label === MARKER).action(); await settle();
   assert.deepEqual(s.requests, []);
   assert.deepEqual(host.toasts, ['Native markers are unavailable.']);
+});
+
+test('Motion inside an entered component: the component row menu offers the entry; it writes ONE layer.marker.add in that context', async () => {
+  const { host, s } = motionHost('motion'), sent = [];
+  host.NemoNativeComponentContext = { presented: () => ({ contextId: 'sym' }), layers: () => [{ layerUid: 'c0' }, { layerUid: 'c1' }], selectLayer() {} };
+  host.NemoNativeObjectProject.desktop = () => Object.assign({}, s, { runComponentCommand: () => Promise.resolve() });
+  host.NemoNativeObjectRigContract = {};
+  host.NemoNativeObjectRigCommand = { create: () => ({ execute: (op, body) => { sent.push([op, body()]); return Promise.resolve({ applied: true }); } }) };
+  const menus = [], row = { appendChild() {}, addEventListener: (k, f) => { if (k === 'contextmenu') row.menu = f; } };
+  host.showContextMenu = (x, y, items) => menus.push(items); host.document = { createElement: () => ({ addEventListener() {}, style: {} }) };
+  CompLayerEdit.decorate(host, row, { layerUid: 'c1', visible: true }, 1);
+  row.menu({ preventDefault() {}, clientX: 0, clientY: 0 });
+  menus[0].find((i) => i.label === MARKER).action(); await settle();
+  assert.deepEqual(sent, [['command.document.object.layer.marker.add', { command: 'object.layer.marker.add', contextId: 'sym', layerUid: 'c1', frame: 3 }]]);
+  assert.deepEqual(s.requests, [], 'never a scene root write');
+  host.state.appMode = 'draw'; menus.length = 0; row.menu({ preventDefault() {}, clientX: 0, clientY: 0 });
+  assert.equal(menus[0].some((i) => i.label === MARKER), false, 'Animation 2D: no marker entry, as on the scene rows');
 });
 
 // ---- language

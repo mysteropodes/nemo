@@ -197,6 +197,7 @@ fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErro
 fn refusal_code(error: &LifecycleError) -> DispatchErrorCode {
     match error {
         LifecycleError::UnknownLayer(_) => DispatchErrorCode::NotFound,
+        LifecycleError::UnknownMarker { .. } => DispatchErrorCode::NotFound,
         LifecycleError::LastLayer
         | LifecycleError::ParentSelf(_)
         | LifecycleError::ParentCycle { .. }

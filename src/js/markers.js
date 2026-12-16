@@ -58,20 +58,20 @@
     refresh();
     return m;
   }
-  // Native: ONE object.layer.marker.add through the layer-row writes of the pinned project (the owner clamps the frame, keeps one
-  // marker per frame and colours it); the row repaints from the range read once the edit reconciles. No bound row = unavailable.
+  // Native: ONE object.layer.marker.add (native-layer-marker-ui.js): through the layer-row writes of the pinned project at the scene root,
+  // through the component route with the held context id inside an entered component, where li indexes the component's own rows as the
+  // baseline's swapped state.layers did. The owner clamps the frame, keeps one marker per frame and colours it; the row repaints from
+  // the range read once the edit reconciles. No bound row = unavailable.
   function nativeAddLayerMarker(li, frame, name) {
-    // With a component entered, li indexes the component's own rows, not the root layers the write addresses: refuse.
-    var cc = window.NemoNativeComponentContext, inside = false;
-    try { inside = !!(cc && cc.presented(window)); } catch (_) { inside = true; }
-    if (inside) { unavailable(); return; }
-    var ui = window.NemoNativeLayerRowUi, held = ui && typeof ui.native === 'function' ? ui.native(window) : null;
-    var info = held && held.session.isActive() ? held.session.info() : null, layer = info && info.layers && info.layers[li];
-    if (!layer) { unavailable(); return; }
-    var at = frame == null ? state.currentFrame : frame;
-    held.writes.addMarker(layer.layerUid, at, name || '').then(function (r) {
-      if (r && r.ok === false) unavailable();
-    }).catch(unavailable);
+    var ui = window.NemoNativeLayerMarkerUi;
+    if (!ui) { unavailable(); return; }
+    ui.add(window, li, frame, name || '').then(function (r) { if (!r || r.ok === false) unavailable(); }).catch(unavailable);
+  }
+  // A drawn native layer marker renamed, dragged or removed: ONE object.layer.marker.edit (native-layer-marker-ui.js).
+  function nativeEditLayerMarker(m, change) {
+    var ui = window.NemoNativeLayerMarkerUi;
+    if (!ui) { unavailable(); return; }
+    ui.edit(window, m.target, change).then(function (r) { if (!r || r.ok === false) unavailable(); }).catch(unavailable);
   }
   function addLayerMarker(li, frame, name) {
     if (native()) { nativeAddLayerMarker(li, frame, name); return null; }
@@ -86,6 +86,7 @@
     return m;
   }
   function removeMarker(list, m, origin) {
+    if (m.target) { nativeEditLayerMarker(m, { remove: true }); return; }
     if (native()) { var index = ordinal(m, origin); if (index) intent({ kind: 'removeMarker', ordinal: index }, origin); else unavailable(); return; }
     var i = list.indexOf(m);
     if (i < 0) return;
@@ -94,9 +95,10 @@
     refresh();
   }
   function renameMarker(list, m, origin) {
-    if (native() && !ordinal(m, origin)) { unavailable(); return; }
+    if (native() && !m.target && !ordinal(m, origin)) { unavailable(); return; }
     var v = prompt('Nom du repère', m.name || '');
     if (v === null) return;
+    if (m.target) { nativeEditLayerMarker(m, { name: v }); return; }
     if (native()) { intent({ kind: 'updateMarker', ordinal: m.ordinal, name: v }, origin); return; }
     if (window.pushUndo) pushUndo();
     m.name = v;
@@ -159,21 +161,28 @@
   }
 
   // Native layer markers: the pinned range read of each native bar row (native-layer-range-desktop.js `row.nativeRange`,
-  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers, each in its stored colour. The
-  // read leaves out the colour layer.marker.add stores (the layer's label, or DEFAULT_COLOR), so an absent colour is the label of
-  // the pin the read was taken at; a relabel since or an imported colour is printed, and null (none stored) is DEFAULT_COLOR.
+  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers, each in its stored colour. The rows of
+  // an entered component carry the same read of the component's own layers (native-component-grid.js), as the baseline's swapped
+  // state.layers did. The read leaves out the colour layer.marker.add stores (the layer's label, or DEFAULT_COLOR), so an absent colour
+  // is the label of the pin the read was taken at; a relabel since or an imported colour is printed, and null (none stored) is DEFAULT_COLOR.
+  // Each drawn marker keeps its address (layer, context, frame, occurrence on that frame in read order) for rename, drag and remove.
   function nativeLayerMarkers(inRange) {
     var grid = document.getElementById('frame-grid');
     if (!grid || typeof grid.querySelectorAll !== 'function') return;
-    Array.prototype.slice.call(grid.querySelectorAll('.native-layer-range-row')).forEach(function (row) {
+    var rows = ['.native-layer-range-row', '.native-component-row'].reduce(function (all, sel) { return all.concat(Array.prototype.slice.call(grid.querySelectorAll(sel))); }, []);
+    rows.forEach(function (row) {
       var v = row.nativeRange, range = v && v.range, li = Number(row.dataset && row.dataset.layer);
       if (!range || !Array.isArray(range.markers) || !range.markers.length || !Number.isInteger(li)) return;
       var layer = v.pin && Array.isArray(v.pin.layers) ? v.pin.layers[li] : null;
       if (!layer || layer.layerUid !== row.dataset.layerUid) return;
       var label = typeof layer.color === 'string' && MARKER_HEX.test(layer.color) ? layer.color : DEFAULT_COLOR;
-      range.markers.filter(inRange).forEach(function (m) {
+      var seen = {};
+      range.markers.forEach(function (m) {
+        var occurrence = seen[m.frame] || 0; seen[m.frame] = occurrence + 1;
+        if (!inRange(m)) return;
         var color = m.color === undefined ? label : typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
-        row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color }, null, li));
+        var target = { layerUid: layer.layerUid, contextId: v.contextId || null, frame: m.frame, occurrence: occurrence };
+        row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color, target: target }, null, li));
       });
     });
   }
@@ -215,6 +224,10 @@
   // mousedown), same convention as the layer bars' own drag.
   var _drag = null;
   function startDrag(m, list, e, origin) {
+    if (m.target) {
+      _drag = { m: m, startX: e.clientX, orig: m.frame, frame: m.frame, layer: true, element: e.currentTarget };
+      return;
+    }
     if (native()) {
       if (!ordinal(m, origin)) { unavailable(); return; }
       _drag = { m: m, startX: e.clientX, orig: m.frame, frame: m.frame, origin: origin, element: e.currentTarget };
@@ -227,7 +240,7 @@
     if (!_drag) return;
     var dx = Math.round((e.clientX - _drag.startX) / FC);
     var nf = Math.max(0, Math.min(state.totalFrames - 1, _drag.orig + dx));
-    if (_drag.origin) {
+    if (_drag.origin || _drag.layer) {
       _drag.frame = nf;
       if (_drag.element) _drag.element.style.left = (nf * FC) + 'px';
       return;
@@ -238,6 +251,11 @@
   });
   document.addEventListener('mouseup', function () {
     if (!_drag) return;
+    if (_drag.layer) {
+      var moved = _drag; _drag = null;
+      if (moved.frame !== moved.orig) nativeEditLayerMarker(moved.m, { newFrame: moved.frame });
+      render(); return;
+    }
     if (_drag.origin) {
       var drag = _drag; _drag = null;
       if (drag.frame !== drag.orig) intent({ kind: 'updateMarker', ordinal: drag.m.ordinal, frame: drag.frame }, drag.origin);

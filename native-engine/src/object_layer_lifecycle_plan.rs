@@ -85,6 +85,11 @@ impl LayerEditPolicy for BaselineLayerEditPolicy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LifecycleError {
     UnknownLayer(String),
+    /// A layer marker edit names no stored marker of the layer (that frame, that occurrence).
+    UnknownMarker {
+        layer_uid: String,
+        frame: u32,
+    },
     /// The document must keep one layer; checked before any selection is read.
     LastLayer,
     NonFiniteGap,
