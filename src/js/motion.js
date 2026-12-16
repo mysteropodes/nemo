@@ -13352,7 +13352,7 @@ var n20RequireLegacyWrite=typeof n20RequireLegacyWrite==='function'?n20RequireLe
       // longer installs that grip at all — see renderTimelineMotion's own
       // comment on why (the bar's mousedown arms reordering itself now).
       // .layer-inout-bar's own exemption below is what that relies on.
-      if (e.target.closest('.fc.motion-fc, .layer-inout-handle, .layer-inout-key, .layer-inout-bar, .motion-key-connect, .native-opacity-diamond, .native-opacity-connector, #frame-hdr, #playhead-flag, #bars-row, #motion-graph-resize')) return;
+      if (e.target.closest('.fc.motion-fc, .layer-inout-handle, .layer-inout-key, .layer-inout-bar, .motion-key-connect, .motion-key-ease-box, .native-opacity-diamond, .native-opacity-connector, #frame-hdr, #playhead-flag, #bars-row, #motion-graph-resize')) return;
       // Scrollbar clicks land on the wrap itself but outside its client
       // area — intercepting them would break scrollbar dragging.
       var r = wrap.getBoundingClientRect();

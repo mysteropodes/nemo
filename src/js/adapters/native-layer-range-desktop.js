@@ -101,7 +101,7 @@
     value.tracks.map(function(track){return [trackIdentity(track),track.items.map(function(k){return k.frame;})];})]);}
   function keyAddress(track,frame){return {target:{kind:'property',target:track.target,property:track.property},frame:frame};}
   function selectedAddresses(value){var keys=[];value.tracks.forEach(function(track){track.items.forEach(function(key){if(key.selected)keys.push(keyAddress(track,key.frame));});});return keys;}
-  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.keySig=null;if(w.box)w.box.remove();}
+  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[],w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.easeNodes=[];w.keySig=null;if(w.box)w.box.remove();}
   function keyRows(root,w,layout){
     if(layout.length&&(!w.ports||typeof w.ports.setKeyTimelineRows!=='function'||w.ports.setKeyTimelineRows(layout,w.info)!==true))throw Error('Native property label rows unavailable');
     if(!layout.length&&w.ports&&typeof w.ports.setKeyTimelineRows==='function')w.ports.setKeyTimelineRows([],w.info);
@@ -164,16 +164,17 @@
         var group=groups.get(index)||[];group.push(track);groups.set(index,group);
       });
       groups.forEach(function(tracks,index){
-        if(tracks.length>1)layout.push({layerUid:w.info.layers[index].layerUid,labels:tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;})});
+        // Cyrill 2026-12-16: a property key never sits on the layer row itself; every open track is its own labelled row under it, even alone.
+        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;})});
         tracks.forEach(function(track,lane){track.items.forEach(function(key){
           // Preflight ALL coordinates in ALL tracks before publishing labels or nodes.
-          var left=(key.frame+0.5)*fc-4.5,top=(tracks.length>1?(lane+1)*22:0)+6;
+          var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*22+6;
           if(!Number.isFinite(left)||!Number.isFinite(top))throw Error('Native key coordinate overflow');
           positions.push({track:track,key:key,index:index,left:left,top:top});
         });});
       });
       var signature=keySignature(root,w,fc,layout,positions);
-      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;return;}
+      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;easeBoxes(root,w,value,fc);return;}
       resetKeys(root,w);keyRows(root,w,layout);w.keyValue=value;
       // #2377: the duration blocks and connector bars behind the keys, tinted like the keys (baseline motion.js trackRowHtml).
       if(root.NemoNativeMotionKeySpans){
@@ -206,7 +207,7 @@
         row.appendChild(node);w.keyNodes.push(node);
       });
       w.keySig=signature;
-      boxUpdate(root,w);
+      boxUpdate(root,w);easeBoxes(root,w,value,fc);
     }catch(_){clearKeys(w);try{keyRows(root,w,[]);}catch(_){}notice(root,'Native key timeline coordinates are unavailable.');}
   }
   // A press on a connector selects its two end keys (baseline: "le trait est une cible") and moves the playhead to the first of them.
@@ -249,6 +250,9 @@
       tracks:function(){try{var v=keyViews(root,w);return v&&v.tracks;}catch(_){return null;}},onEnd:function(){w.keyDrag=null;}});
   }
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
+  // Ease-influence boxes beside the selected key (baseline buildKeyEaseBox): checked on every key refresh, since a curve change keeps the signature.
+  function easeBoxes(root,w,value,fc){var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
+    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
     if(!w.box)w.box=root.NemoNativeMotionKeyBox.attach({doc:root.document,host:root,
@@ -424,7 +428,7 @@
     menu.openCells(root,event,{li:li,frame:frame,keys:keys,controller:controller});
   }
   function buildBar(root,row,li){var w=works.get(root);if(!w||w.rows[li]!==row)return true;
-    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');
+    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');var named=w.info&&w.info.layers[li];if(named)bar.dataset.name=named.name===undefined?named.layerUid:String(named.name);
     ['in','out'].forEach(function(part){var handle=root.document.createElement('div');handle.className='layer-inout-handle '+(part==='in'?'left':'right');
       handle.addEventListener('mousedown',function(event){w.ports.barUi.onDown(li,row,part,event,handle);});bar.appendChild(handle);});
     bar.addEventListener('mousedown',function(event){if(event.target===bar)w.ports.barUi.onDown(li,row,'both',event);});
@@ -454,7 +458,7 @@
     clearKeys(w);if(w.node&&w.node.parentNode)w.node.parentNode.removeChild(w.node);
     var node=root.document.createElement('div');node.className='native-layer-range-rows';w.node=node;
     w.rows=info.layers.map(function(layer,li){var row=root.document.createElement('div');row.className='frow native-layer-range-row';row.dataset.layer=String(li);row.dataset.layerUid=layer.layerUid;
-      row.style.position='relative';row.style.height='22px';row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
+      row.style.position='relative';row.style.height='22px';if(typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)&&typeof row.style.setProperty==='function')row.style.setProperty('--layer-color',layer.color);row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
       return row;});
     w.rows.forEach(function(row,li){node.appendChild(row);if(w.barUiReady)w.ports.barUi.buildBar(row,li);});grid.appendChild(node);refreshKeys(root);sceneCells(root,w,s);
     if(!s||typeof s.readLayerRange!=='function')return;

@@ -10,6 +10,7 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
@@ -67,6 +68,7 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
@@ -156,6 +158,7 @@
      "className": "native-object-layer lrow act sel",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
@@ -213,6 +216,7 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
@@ -270,6 +274,7 @@
      "className": "native-object-layer lrow sel",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "3",
       "layerUid": "C"
      },
      "children": [
@@ -359,6 +364,7 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
@@ -417,6 +423,7 @@
      "hidden": true,
      "style.display": "none",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
@@ -474,6 +481,7 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "3",
       "layerUid": "C"
      },
      "children": [
