@@ -49,10 +49,12 @@
       return ids.length ? { layer: index, layerUid: uid, frame: st.currentFrame, ids: ids.slice(0, MAX_IDS) } : null;
     } catch (_) { return null; }
   }
-  // Every page of the read for one target, pinned to one revision: {from, to, items} or null.
+  // Every page of the read for one target, pinned to one revision: {from, to, items}, or null when no native session is
+  // presented. A refused, uncorrelated or malformed answer rejects with its reason, which draw() reports.
   function fetch(root, t) {
     var P = root.NemoNativeObjectProject, session = P && P.desktop(root), info = session && session.isActive() && session.info();
     if (!info || typeof session.runResourceQuery !== 'function' || typeof session.requestId !== 'function') return Promise.resolve(null);
+    var failed = function (reason) { throw new Error(reason); };
     return session.runResourceQuery(async function (context) {
       var items = [], cursor = 0;
       for (var page = 0; page < MAX_PAGES; page++) {
@@ -60,22 +62,33 @@
           operation: READ, payload: { atRevision: info.contentRevision, documentSnapshotId: info.documentSnapshotId, contextId: 'scene-root',
             layerUid: t.layerUid, frame: t.frame, strokeIds: t.ids, cursor: cursor } };
         var reply = await context.dispatch(request), r = reply && reply.ok === true && reply.requestId === request.requestId && reply.result;
-        if (!r || r.atRevision !== info.contentRevision || !Array.isArray(r.items)) return null;
+        if (!r) failed(reply && reply.ok === false && reply.error ? 'refused: ' + reply.error.code : 'uncorrelated answer');
+        if (r.atRevision !== info.contentRevision || !Array.isArray(r.items)) failed('answer not at the pinned revision');
         if (r.from === null) return { from: null, to: null, items: [] };
         items = items.concat(r.items);
         if (r.nextCursor === null) return { from: r.from, to: r.to, items: items };
-        if (!(r.nextCursor > cursor)) return null;
+        if (!(r.nextCursor > cursor)) failed('page cursor did not advance');
         cursor = r.nextCursor;
       }
-      return null;
-    }).catch(function () { return null; });
+      failed('page budget exceeded');
+    });
+  }
+  // A failed read draws no arc, as before, but is never silent: the reason goes to the console once until it changes
+  // (#2358: the desktop transport refused the read before it left the page, and nothing said so).
+  function report(root, s, error) {
+    var reason = String((error && error.message) || error);
+    if (s.reported === reason) return;
+    s.reported = reason;
+    try { if (root.console) root.console.warn('Nemo motion arcs: the arc read failed (' + reason + ')'); } catch (_) { /* reporting never breaks drawing */ }
   }
   // The baseline renderArcs drawing, item by item (a multi-pair selection draws all of them white and faint).
   function paint(root, s) {
     if (s.group) { s.group.remove(); s.group = null; }
     s.handles = [];
     var data = s.data, svg = s.svg, c = s.c;
-    if (!data || !data.items.length || !svg || !svg.isConnected || !c) return;
+    // The Select overlay calls draw() on its fresh SVG BEFORE attaching it to the page (native-select-overlay.js refresh), so a
+    // connected-only test here dropped the arcs on every redraw of the selection (a hover, a resize, a new presentation).
+    if (!data || !data.items.length || !svg || !c) return;
     var V = c.V, k = c.pin.canvasW / c.bounds.width, multi = data.items.length > 1, g = node(root, 'g', {});
     data.items.forEach(function (item, di) {
       var col = multi ? '#ffffff' : COLORS[di % COLORS.length], pts = [];
@@ -111,10 +124,15 @@
     var key = JSON.stringify([c.ctx, t.layerUid, t.frame, t.ids]);
     if (key === s.key) { paint(root, s); return; }
     s.key = key; s.data = null; s.target = t; paint(root, s);
-    fetch(root, t).then(function (data) {
+    fetch(root, t).catch(function (error) { report(root, s, error); return null; }).then(function (data) {
+      if (data) s.reported = null;
       if (s.key !== key || s.drag) return;
       s.data = data && data.from !== null ? { from: data.from, to: data.to, items: data.items } : null;
       paint(root, s);
+      // The overlay dropped the SVG this read was asked for (the native queue hid the presentation while the read was pending):
+      // ask it for one redraw, which paints the answer into its new SVG.
+      var overlay = root.NemoNativeSelectOverlay;
+      if (s.data && !(s.svg && s.svg.isConnected) && overlay && typeof overlay.notify === 'function') overlay.notify(root);
     });
   }
   function viewBoxPoint(s, e) {

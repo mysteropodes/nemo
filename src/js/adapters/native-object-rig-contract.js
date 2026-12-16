@@ -5,10 +5,12 @@
  * that generator is absent. The original corpus stays unchanged, with separate binding agreement controls.
  * No owner, writer or host: the native owner stays the only authority and repeats every rule on original bytes. */
 (function (root, factory) {
-  const api = factory();
+  // #2358: the motion-arc read, the read half of tween.arc, rides this lane into the public adapter (native-application.js).
+  const arcs = typeof module === 'object' && module.exports ? require('./native-tween-arcs-contract.js') : root.NemoNativeTweenArcsContract;
+  const api = factory(arcs);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoNativeObjectRigContract = api;
-}(typeof globalThis === 'object' ? globalThis : this, function () {
+}(typeof globalThis === 'object' ? globalThis : this, function (Arcs) {
   'use strict';
 
   const PREFIX = 'command.document.object.';
@@ -157,6 +159,7 @@
   const own = Object.freeze({ admitted, requiresRevision: admitted, payload, result, correlate, paths: (operation) => (admitted(operation) ? OPAQUE : null) });
 
   function compose(base) {
+    if (Arcs) base = Arcs.compose(base); // query.document.object.tween.arcs (native-tween-arcs-contract.js)
     if (!base) return own;
     return Object.freeze({
       admitted: (op) => admitted(op) || base.admitted(op),
