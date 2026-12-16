@@ -17,7 +17,7 @@ use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use std::collections::BTreeMap;
 
 #[path = "object_scene_vector_parent.rs"]
-mod parent;
+pub(crate) mod parent;
 
 pub(super) struct PreparedVector {
     pub(super) geometry: EvaluatedVector,

@@ -342,6 +342,7 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
         return false;
     }
     document.property_holders().is_none_or(|holders| {
+        let authored = AuthoredRecords::of(document);
         holders.iter().all(|holder| {
             let remaining = if evaluated {
                 crate::object_frame_packet::duplicators::remaining_holder_with_motion(
@@ -361,14 +362,41 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
                     .controls
                     .value()
                     .is_none_or(|controls| controls.is_empty()),
-                Some(ref remaining) => holder_consumed(document, remaining),
-                None => holder_consumed(document, holder),
+                Some(ref remaining) => holder_consumed(document, &authored, remaining),
+                None => holder_consumed(document, &authored, holder),
             }
         })
     })
 }
 
-fn holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
+/// The document's authored records grouped by stroke id, in document order: one pass instead of one scan of every
+/// record per element holder.
+pub(crate) struct AuthoredRecords<'a>(std::collections::HashMap<&'a str, Vec<&'a ObjectRecord>>);
+
+impl<'a> AuthoredRecords<'a> {
+    pub(crate) fn of(document: &'a ObjectDocument) -> Self {
+        let mut map = std::collections::HashMap::<_, Vec<_>>::new();
+        for record in document.objects() {
+            if record.target.frame_scope.kind == FrameScopeKind::Authored {
+                map.entry(record.target.stroke_id.as_str()).or_default().push(record);
+            }
+        }
+        Self(map)
+    }
+
+    /// The authored records of `stroke` on `target`'s context and layer.
+    pub(crate) fn of_stroke<'s>(
+        &'s self,
+        target: &'s PropertyHolderTarget,
+        stroke: &str,
+    ) -> impl Iterator<Item = &'a ObjectRecord> + 's {
+        self.0.get(stroke).map_or(&[][..], Vec::as_slice).iter().copied().filter(|record| {
+            record.target.context_id == target.context_id() && record.target.layer_uid == target.layer_uid()
+        })
+    }
+}
+
+fn holder_consumed(document: &ObjectDocument, authored: &AuthoredRecords, holder: &PropertyHolder) -> bool {
     if crate::object_document::bitmap_brush::trim_holder_consumed(document, holder) {
         return true;
     }
@@ -378,7 +406,7 @@ fn holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
             .controls
             .value()
             .is_none_or(|controls| controls.is_empty())
-            && (rest.properties().is_empty() || holder_consumed(document, &rest));
+            && (rest.properties().is_empty() || holder_consumed(document, authored, &rest));
     }
     if let Some(consumed) = crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::component_holder_consumed(document, holder) {
         return consumed;
@@ -404,15 +432,7 @@ fn holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
         });
     }
     let mut matched = false;
-    for record in document.objects() {
-        let owner = &record.target;
-        if owner.context_id != target.context_id()
-            || owner.layer_uid != target.layer_uid()
-            || owner.stroke_id != stroke_id
-            || owner.frame_scope.kind != FrameScopeKind::Authored
-        {
-            continue;
-        }
+    for record in authored.of_stroke(target, stroke_id) {
         matched = true;
         if record.family != VECTOR_FAMILY {
             return false;

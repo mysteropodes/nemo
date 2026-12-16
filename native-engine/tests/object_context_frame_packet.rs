@@ -9,7 +9,7 @@ use crate::object_frame_packet::{
 use crate::revision::ObjectSnapshot;
 use serde_json::{json, Value};
 
-fn source() -> Value {
+pub(crate) fn source() -> Value {
     let mut value: Value = serde_json::from_str(world::json("D")).unwrap();
     for component in value["componentTables"]["components"]["components"]
         .as_array_mut()
@@ -33,14 +33,14 @@ fn source() -> Value {
     }
     value
 }
-fn admitted(value: &Value) -> ObjectSnapshot {
+pub(crate) fn admitted(value: &Value) -> ObjectSnapshot {
     ObjectSnapshot::from_admitted(
         "component-frame-owner".into(),
         decode_storage_project(value.to_string().as_bytes()).unwrap(),
     )
     .unwrap()
 }
-fn selector<'a>(
+pub(crate) fn selector<'a>(
     snapshot: &'a ObjectSnapshot,
     context: &'a str,
     frame: u32,

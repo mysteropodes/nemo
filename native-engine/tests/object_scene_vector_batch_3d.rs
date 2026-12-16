@@ -132,10 +132,13 @@ fn animated_drawing(strokes: usize, per_layer: usize, element: bool) -> Value {
 #[test]
 #[ignore = "timing benchmark"]
 fn playback_cost_per_frame_of_animated_vector_documents() {
-    for (strokes, per_layer, element) in [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true)] {
+    let cases = [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true), (500, 500, true), (2000, 2000, true)];
+    for (strokes, per_layer, element) in cases {
         let o = owner(&animated_drawing(strokes, per_layer, element));
         let s = o.acquire_snapshot(0).unwrap();
+        let cold = std::time::Instant::now();
         let _ = plan(&packet(&o, &s, 0));
+        let cold = cold.elapsed().as_secs_f64() * 1000.;
         let started = std::time::Instant::now();
         let mut commands = 0;
         for frame in 0..24 {
@@ -144,7 +147,7 @@ fn playback_cost_per_frame_of_animated_vector_documents() {
         }
         assert_eq!(commands, strokes * 24);
         let ms = started.elapsed().as_secs_f64() * 1000. / 24.;
-        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame");
+        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame, first {cold:.1} ms");
     }
 }
 
@@ -170,6 +173,14 @@ fn mixed_owner(level: u8) -> NativeObjectHistory {
     if level >= 2 {
         source["propertyHolders"][0]["properties"][0] = json!({"property":"position","static":[0,0],
             "expression":{"enabled":true,"code":"[frame*2,frame-3]"}});
+    }
+    if level >= 4 {
+        // Stroke ids shared across layers (and, after the conversion, across contexts): s0-1 and s5-1 both become s-1.
+        let mut text = source.to_string();
+        for layer in 0..8 {
+            text = text.replace(&format!("\"s{layer}-"), "\"s-");
+        }
+        source = serde_json::from_str(&text).unwrap();
     }
     let mut o = owner(&source);
     if level >= 3 {
@@ -273,6 +284,7 @@ fn revision_index_lookups_match_the_document_scans() {
         }
     }
     targets.push(target("scene-root", "absent", None));
+    record_lookups_match_the_document_scans(&o, &targets);
     let mut motion = 0;
     for t in &targets {
         let scanned: Vec<_> = holders.iter().filter(|h| h.target() == t).collect();
@@ -314,4 +326,92 @@ fn revision_index_lookups_match_the_document_scans() {
         }
     }
     assert!(motion > 0 && targets.len() > 60, "{motion} common layers of {} targets", targets.len());
+}
+
+/// The same parity on the document whose stroke ids repeat across layers and contexts, plus the record lookups.
+#[test]
+fn revision_index_record_lookups_match_the_document_scans_with_shared_stroke_ids() {
+    use crate::object_document::{Presence, PropertyHolderTarget};
+    let o = mixed_owner(4);
+    let s = o.acquire_snapshot(o.content_revision()).unwrap();
+    let document = s.document();
+    let shared = document.objects().iter().filter(|r| r.target.stroke_id == "s-1").count();
+    assert!(shared > 2, "{shared} records share one stroke id");
+    let mut targets = vec![];
+    for record in document.objects() {
+        for layer in document.layers().iter().map(|l| l.layer_uid()).chain([record.target.layer_uid.as_str()]) {
+            targets.push(PropertyHolderTarget {
+                context_id: record.target.context_id.clone(),
+                layer_uid: layer.to_owned(),
+                stroke_id: Presence::Present(record.target.stroke_id.clone()),
+            });
+        }
+    }
+    record_lookups_match_the_document_scans(&o, &targets);
+    // The Motion route refuses a document holding a converted component, so the scene packet comes from level 2 and the
+    // component packet from the component-context frame fixture.
+    let scene = mixed_owner(2);
+    let snapshot = scene.acquire_snapshot(scene.content_revision()).unwrap();
+    let scene_context = source_layer_lookups_match_the_scans(&snapshot, &packet(&scene, &snapshot, 5));
+    use crate::object_frame_packet::context_frame_tests as fixture;
+    let snapshot = fixture::admitted(&fixture::source());
+    let component =
+        crate::object_frame_packet::prepare_object_frame(&snapshot, &fixture::selector(&snapshot, "sym_comp", 7)).unwrap();
+    let component_context = source_layer_lookups_match_the_scans(&snapshot, &component);
+    assert_eq!([scene_context, component_context], ["scene-root", "sym_comp"]);
+}
+
+/// Each keyed record lookup (`authored_record`, `layer_object_indices`, `AuthoredRecords`) against the document scan it
+/// replaced, for every target and every stroke id of the document.
+fn record_lookups_match_the_document_scans(o: &NativeObjectHistory, targets: &[crate::object_document::PropertyHolderTarget]) {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::params::AuthoredRecords;
+    use crate::object_frame_packet::SnapshotIndex;
+    let s = o.acquire_snapshot(o.content_revision()).unwrap();
+    let document = s.document();
+    let index = SnapshotIndex::of(&s);
+    let authored = AuthoredRecords::of(document);
+    let mut strokes: Vec<_> = document.objects().iter().map(|r| r.target.stroke_id.as_str()).collect();
+    strokes.extend(["absent"]);
+    let mut found = 0;
+    for t in targets {
+        let on_layer = |r: &&crate::object_document::ObjectRecord| {
+            r.target.context_id == t.context_id() && r.target.layer_uid == t.layer_uid()
+        };
+        let indices: Vec<_> = (0..document.objects().len()).filter(|&i| on_layer(&&document.objects()[i])).collect();
+        assert_eq!(index.layer_object_indices(t.context_id(), t.layer_uid()), indices, "{t:?}");
+        for &stroke in &strokes {
+            let scanned: Vec<_> = document
+                .objects()
+                .iter()
+                .filter(on_layer)
+                .filter(|r| r.target.stroke_id == stroke && r.target.frame_scope.kind == FrameScopeKind::Authored)
+                .map(|r| r as *const _)
+                .collect();
+            let keyed: Vec<_> = authored.of_stroke(t, stroke).map(|r| r as *const _).collect();
+            assert_eq!(keyed, scanned, "{t:?} {stroke}");
+            assert_eq!(index.authored_record(t.context_id(), t.layer_uid(), stroke), !scanned.is_empty(), "{t:?} {stroke}");
+            found += usize::from(!scanned.is_empty());
+        }
+    }
+    assert!(found > 0, "some targets hold authored records");
+}
+
+/// The parent chain's source-layer position against the scan of the packet's source layers, for every layer uid of the
+/// document and its components. Returns the packet's context.
+fn source_layer_lookups_match_the_scans(s: &ObjectSnapshot, packet: &ObjectFramePacket) -> String {
+    let document = s.document();
+    let index = crate::object_frame_packet::SnapshotIndex::of(s);
+    let mut uids: Vec<_> = document.layers().iter().map(|l| l.layer_uid().to_owned()).collect();
+    for component in document.component_set().iter().flat_map(|set| &set.components) {
+        uids.extend(component.layers().iter().map(|l| l.layer_uid().to_owned()));
+    }
+    uids.push("absent".to_owned());
+    let mut found = 0;
+    for uid in &uids {
+        let scanned = packet.source_layers().iter().position(|l| l.layer_uid() == uid);
+        assert_eq!(super::super::batch::parent::source_layer_index(packet, &index, uid), scanned, "{uid}");
+        found += usize::from(scanned.is_some());
+    }
+    assert!(found > 0 && found < uids.len(), "{found} of {} uids are the packet's layers", uids.len());
+    packet.context_id().to_owned()
 }
