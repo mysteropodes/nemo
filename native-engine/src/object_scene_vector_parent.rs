@@ -14,6 +14,16 @@ use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The position of `uid` among `packet`'s source layers. The index maps the document's own layers; a component context
+/// keeps the scan of its layers.
+pub(crate) fn source_layer_index(packet: &ObjectFramePacket, lookup: &SnapshotIndex, uid: &str) -> Option<usize> {
+    if std::ptr::eq(packet.source_layers(), packet.snapshot().document().layers()) {
+        lookup.layer(uid)
+    } else {
+        packet.source_layers().iter().position(|l| l.layer_uid() == uid)
+    }
+}
+
 pub(super) fn chain(
     packet: &ObjectFramePacket,
     start: usize,
@@ -27,18 +37,12 @@ pub(super) fn chain(
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
     let lookup = SnapshotIndex::of(packet.snapshot());
-    // The index maps the document's own layers; a component context keeps the scan of its layers.
-    let document_layers = std::ptr::eq(packet.source_layers(), packet.snapshot().document().layers());
     while let Some(uid) = next {
         if seen.len() > CHAIN_NODE_LIMIT {
             return Err("ordinary vector parent chain exceeds64 ancestors");
         }
-        let index = if document_layers {
-            lookup.layer(uid)
-        } else {
-            packet.source_layers().iter().position(|l| l.layer_uid() == uid)
-        }
-        .ok_or("ordinary vector parent target is unavailable")?;
+        let index = source_layer_index(packet, &lookup, uid)
+            .ok_or("ordinary vector parent target is unavailable")?;
         if !seen.insert(index) {
             return Err("ordinary vector parent chain is cyclic");
         }

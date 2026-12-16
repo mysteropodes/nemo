@@ -371,10 +371,10 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
 
 /// The document's authored records grouped by stroke id, in document order: one pass instead of one scan of every
 /// record per element holder.
-struct AuthoredRecords<'a>(std::collections::HashMap<&'a str, Vec<&'a ObjectRecord>>);
+pub(crate) struct AuthoredRecords<'a>(std::collections::HashMap<&'a str, Vec<&'a ObjectRecord>>);
 
 impl<'a> AuthoredRecords<'a> {
-    fn of(document: &'a ObjectDocument) -> Self {
+    pub(crate) fn of(document: &'a ObjectDocument) -> Self {
         let mut map = std::collections::HashMap::<_, Vec<_>>::new();
         for record in document.objects() {
             if record.target.frame_scope.kind == FrameScopeKind::Authored {
@@ -385,7 +385,7 @@ impl<'a> AuthoredRecords<'a> {
     }
 
     /// The authored records of `stroke` on `target`'s context and layer.
-    fn of_stroke<'s>(
+    pub(crate) fn of_stroke<'s>(
         &'s self,
         target: &'s PropertyHolderTarget,
         stroke: &str,
