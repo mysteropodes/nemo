@@ -38,9 +38,11 @@ test('a Pen path and a freehand stroke keep their widths and curve handles consi
   assert.equal(Pose.localize(t, null, local).end, null, 'a Pen path has no end point');
 });
 
-test('only a layer whose row says it carries Motion needs a pose', () => {
+test('only a layer whose row says it carries Motion, or names a parent, needs a pose', () => {
   assert.equal(Pose.needs({ layerUid: 'a', hasMotion: true }), true);
-  for (const row of [null, { layerUid: 'a' }, { layerUid: 'a', hasMotion: false }, { hasMotion: 'yes' }]) assert.equal(Pose.needs(row), false);
+  // Mac trial of abad5e0b: a child layer was refused; the baseline layerMotionPointMap maps the pointer through the parent chain.
+  assert.equal(Pose.needs({ layerUid: 'a', hasMotion: false, parentLayerUid: 'p' }), true);
+  for (const row of [null, { layerUid: 'a' }, { layerUid: 'a', hasMotion: false }, { hasMotion: 'yes' }, { layerUid: 'a', parentLayerUid: null }, { layerUid: 'a', parentLayerUid: '' }]) assert.equal(Pose.needs(row), false);
 });
 
 test('the read asks for no geometry, correlates the pin and frame it began on, and refuses anything else', async () => {
