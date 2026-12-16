@@ -216,7 +216,7 @@ test('adopted nemo-desktop policy holds at HEAD: exact edges, no debt, MCP and n
       'object_render_scene::ObjectCompositionWitness', 'object_snapshot::ObjectSnapshot',
       'object_snapshot::ImageMeshReadFailure', 'object_snapshot::ImageMeshReadProjection',
       'resource_leases::WorkId', 'scheduler::EvaluationKey', 'scheduler::FrameScheduler',
-      'scheduler::ObjectSchedulePins', 'scheduler::ObjectScheduleScope', 'scheduler::OutputSpec',
+      'scheduler::ObjectSchedulePins', 'scheduler::ObjectScheduleScope', 'scheduler::OutputScale', 'scheduler::OutputSpec',
       'scheduler::ScheduledFrame', 'application::prepare_object_motion_exposure_frame_for_control',
       'application::prepare_object_motion_fallback_frame_for_control', 'application::ObjectMotionFrameControl',
       'application::finalize_object_motion_frame_effects_for_owner', 'application::ObjectMotionEffectsCommit',

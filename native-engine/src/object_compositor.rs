@@ -271,7 +271,7 @@ impl Compositor {
             let brush = vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
             self.scene.draw_image(&brush, transform);
         }
-        self.emit_object_paint_sequence(prepared)?;
+        self.emit_object_paint_sequence(prepared, output.downscale())?;
         output.scale_scene(&mut self.scene);
         let background = Color::new(
             output

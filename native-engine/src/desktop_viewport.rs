@@ -71,16 +71,14 @@ impl ViewportMapping {
         let scale_y = self.css_bounds.height / f64::from(self.composition.height);
         Ok(CssEdges { x0: edges.x0 * scale_x, y0: edges.y0 * scale_y, x1: edges.x1 * scale_x, y1: edges.y1 * scale_y })
     }
-    /// The output scale an on-screen preview composes at so the surface stretch is ~1:1 (baseline parity: the
-    /// browser engine renders at the canvas backing store). Composition units stay document px for every mapping;
-    /// only the target is denser. Uniform (the smaller axis ratio), never below 1x, capped so no scaled side passes
-    /// `OutputScale::MAX_SIDE`. An export never reads this.
+    /// The on-screen preview's output scale: the target matches the surface (as the baseline renders at the canvas
+    /// backing store), on Retina and on a 1x screen smaller than the document; uniform, 1/16 to `MAX_SIDE`. Not export.
     pub fn supersample_scale(self) -> OutputScale {
         let ratio = |physical: u32, composition: u32| f64::from(physical) / f64::from(composition);
         let fit = ratio(self.physical.width, self.composition.width).min(ratio(self.physical.height, self.composition.height));
         let cap = f64::from(OutputScale::MAX_SIDE) / f64::from(self.composition.width.max(self.composition.height));
-        let factor = fit.min(cap);
-        if factor > 1. { OutputScale::from_factor(factor).unwrap_or_default() } else { OutputScale::ONE }
+        let factor = fit.min(cap).max(1. / 16.); // below 1x: never a display-side two-tap shrink, which steps edges
+        if factor == 1. { OutputScale::ONE } else { OutputScale::from_factor(factor).unwrap_or_default() }
     }
     fn scale_point(self, client: CssPoint, target: PhysicalExtent) -> CssPoint {
         CssPoint { x: (client.x - self.css_bounds.x) * f64::from(target.width) / self.css_bounds.width, y: (client.y - self.css_bounds.y) * f64::from(target.height) / self.css_bounds.height }
@@ -304,17 +302,9 @@ impl<P: SurfacePort> DesktopViewportHost<P> {
     }
     /// The source must be the composition extent at the scheduled output's own scale (1x unless the preview was
     /// supersampled, see `ViewportMapping::supersample_scale`); any other extent is refused.
-    pub(crate) fn require_extent(
-        &self,
-        actual: PhysicalExtent,
-        identity: &ScheduledFrameIdentity,
-    ) -> Result<(), ViewportError> {
-        let composition = self.mapping.composition_extent();
-        let (width, height) = identity
-            .evaluation_key()
-            .output_spec()
-            .scale()
-            .scaled_extent((composition.width, composition.height));
+    pub(crate) fn require_extent(&self, actual: PhysicalExtent, identity: &ScheduledFrameIdentity) -> Result<(), ViewportError> {
+        let PhysicalExtent { width, height } = self.mapping.composition_extent();
+        let (width, height) = identity.evaluation_key().output_spec().scale().scaled_extent((width, height));
         let expected = PhysicalExtent { width, height };
         if actual != expected {
             return Err(ViewportError::CompositionExtentMismatch { expected, actual });

@@ -65,9 +65,11 @@ impl Compositor {
             self.renderer.mark_override_image_dirty(image);
         }
     }
+    /// `downscale`: the output scale when below 1 (a preview composed under the document size), else 1.
     pub(super) fn emit_object_paint_sequence(
         &mut self,
         prepared: &ObjectCompositionWitness,
+        downscale: f64,
     ) -> Result<(), CompositorError> {
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         self.restore_object_images(prepared);
@@ -125,7 +127,7 @@ impl Compositor {
                 }
                 outlines.extend(outline_of(review, &entry));
             }
-            emit_entry(prepared, entry, scene, outline)?;
+            emit_entry(prepared, entry, scene, outline, downscale)?;
         }
         draw_review_outlines(&outlines, scene);
         if let Some(matrix) = camera {
@@ -149,7 +151,9 @@ pub(super) fn emit_entry(
     entry: PaintEntry<'_>,
     scene: &mut vello::Scene,
     outline: Option<f64>,
+    downscale: f64,
 ) -> Result<(), CompositorError> {
+    let _ = downscale; // read only by the media-codec raster arm
     match entry {
         PaintEntry::Contour(command) => {
             paint_item(&prepare_command(command)?, scene, command.path(), outline)
@@ -186,7 +190,7 @@ pub(super) fn emit_entry(
             #[cfg(all(feature = "application", feature = "project_media_codec"))]
             {
                 if !prepared
-                    .replay_raster_mesh(index, scene)
+                    .replay_raster_mesh(index, scene, downscale)
                     .map_err(CompositorError::new)?
                 {
                     let (image, transform, opacity) =
