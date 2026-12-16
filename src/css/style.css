@@ -3045,8 +3045,14 @@ body.mode-motion #layer-panel{width:390px;}
 /* Mockup conformance (2026-12-16, PR after the ease boxes): the column header under the #layer-hdr buttons, the layer number,
    and bars filled with the layer's colour (30 %, 55 % when selected) with its name inside. A layer with no colour keeps a grey bar.
    The bar of the layer whose keys are open shows no name (mockup: none on the selected layer). Its width and gaps follow the Motion row (.lrow: 6px padding, 3px gap). */
-body.mode-motion #layer-hdr:has(>.native-layer-colhdr){flex-direction:column;align-items:stretch;justify-content:center;padding:0;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr){flex-direction:column;align-items:stretch;justify-content:center;padding:0;position:relative;container-type:inline-size;}
 body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#layer-ctrls{padding:0 6px;}
+/* Mac run 6/7: the legacy Motion header tools (#motion-header-tools: context label + filter button, motion.js) also live in #layer-hdr.
+   In the column layout they became a third row, and the column header was squeezed to 0 px. They sit on the buttons' row instead. */
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>.native-layer-colhdr,body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#layer-ctrls{flex:none;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#motion-header-tools{position:absolute;top:2px;right:6px;height:22px;margin:0;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#motion-header-tools #motion-filter-trigger{width:22px;height:22px;}
+@container (max-width:300px){#motion-header-tools #motion-context-label{display:none;}} /* a narrow panel keeps the buttons clear: only the filter button stays */
 .native-layer-colhdr{display:none;}
 body.mode-motion .native-layer-colhdr{display:flex;align-items:center;gap:3px;height:16px;padding:0 6px;font-size:9.5px;color:var(--text-dark);white-space:nowrap;overflow:hidden;cursor:default;user-select:none;}
 .native-layer-colhdr>span{flex:none;display:flex;align-items:center;justify-content:center;}
