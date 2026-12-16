@@ -3042,3 +3042,6 @@ body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){backgr
    "L…" once the switch, 3D and parent columns are shown; still resizable,
    and a width the user dragged (workspace record) still wins. */
 body.mode-motion #layer-panel{width:390px;}
+/* Property key rows under a layer (Cyrill 2026-12-16: a property key never sits on the layer row): the name button stacks the
+   layer name and one 22px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
+body.mode-motion #layer-list .native-object-layer>button.lnm>span+span{padding-left:16px;color:var(--text-dim);text-transform:capitalize;font-size:10px;}
