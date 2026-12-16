@@ -44,7 +44,7 @@ const SPEC: &str = r####"{
 "layer.marker.edit": {"command":"object.layer.marker.edit","result":"command","node":{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":128},"frame":{"t":"int","min":0,"max":4294967295},"edit":{"t":"enum","v":["update","remove"]}},"opt":{"contextId":{"t":"str","min":1,"max":256},"occurrence":{"t":"int","min":0,"max":4095},"newFrame":{"t":"int","min":0,"max":4294967295},"name":{"t":"str","min":0,"max":1024}}}}
 }"####;
 
-const DECLARED: [&str; 31] = [
+const DECLARED: [&str; 32] = [
     "image.mesh.edit",
     "widget.create",
     "widget.write",
