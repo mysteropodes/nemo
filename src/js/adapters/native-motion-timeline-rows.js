@@ -169,6 +169,19 @@
   // Cyrill's mockup: an open layer shows two lines above its property rows, its links (Parent, Matte, Path chips) and the
   // Transform group title. native-layer-range-desktop.js asks for them so both panels reserve the same lines (CLAUDE.md §11).
   function headLines(root) { return motion(root) ? [word(root, 'Links'), word(root, 'Transform')] : []; }
+  // Cyrill's mockup: a property with an enabled expression is followed by its expression line. One list of lines per open layer,
+  // used by the grid for its labels and lanes and by decorate for what each line shows, so both panels agree (CLAUDE.md §11).
+  function hasExpr(root, track) { var r = motion(root) ? panelRow(root.document, track.target, track.property) : null; return !!r && !!r._nemoExprSource && !!r.querySelector('.motion-expr-btn.on'); }
+  function entries(root, tracks) {
+    var out = headLines(root).map(function (label, i) { return { head: i, label: label }; });
+    tracks.forEach(function (t) { out.push({ track: t }); if (hasExpr(root, t)) out.push({ track: t, expr: true, label: word(root, 'Expression') + ': ' + t.property }); });
+    return out;
+  }
+  function lanes(root, tracks, label) {
+    var list = entries(root, tracks), at = new Map();
+    list.forEach(function (e, i) { if (e.track && !e.expr) at.set(e.track, i); });
+    return { labels: list.map(function (e) { return e.track && !e.expr ? label(e.track) : e.label; }), lane: function (t) { return at.get(t); } };
+  }
   var BARE = ['folder', 'null', 'effect']; // no matte and no path on these (native-motion-layer-link-rows.js)
   function links(root, uid) {
     var P = root.NemoNativeLayerParent, A = null, C = null;
@@ -228,6 +241,37 @@
     line.textContent = ''; line.appendChild(box); line._tlBox = box; delete line.dataset.tlTrack;
     place(root, line, box);
   }
+  // The expression line: "= Expression : <name>" on the left, the expression's text on the grid row (mockup .exprline). A click on
+  // either opens the panel's expression editor (its f(x) button), the only place the expression is edited.
+  // A grid text whose line is gone or now shows something else is removed (after a reset, a relayout or a close).
+  function sweep(root) {
+    var grid = root.document && root.document.getElementById && root.document.getElementById('frame-grid'); if (!grid) return;
+    Array.prototype.forEach.call(grid.querySelectorAll('.tl-expr-code'), function (n) { var l = n._tlLine; if (!l || !l.isConnected || l._tlCode !== n || !l._tlBox || !l._tlBox.classList.contains('tl-expr')) n.parentNode.removeChild(n); });
+  }
+  var sources = new WeakMap(); // panel row -> {text}; a panel repaint after an edit makes a new row, so the text is read again
+  function buildExpr(root, line, track, uid, lane) {
+    var doc = root.document, panel = panelRow(doc, track.target, track.property), name = panel && panel.querySelector('.motion-prop-name');
+    var open = function (event) { stop(event); event.preventDefault(); var live = panelRow(doc, track.target, track.property), fx = live && live.querySelector('.motion-expr-btn'); if (fx) click(root, fx, { detail: 1 }); };
+    var got = panel && sources.get(panel);
+    if (panel && !got && panel._nemoExprSource) { got = { text: null }; sources.set(panel, got);
+      Promise.resolve().then(function () { return panel._nemoExprSource(); }).then(function (src) { got.text = src && typeof src.code === 'string' ? src.code : ''; line._tlSig = null; refresh(root); }, function () { got.text = ''; }); }
+    var text = got && typeof got.text === 'string' ? got.text.replace(/\s+/g, ' ').trim() : '';
+    var sig = JSON.stringify([targetKey(track.target), track.property, 'expr', name ? name.textContent : '', text, lane, state(root).generation]);
+    if (line._tlSig === sig && line._tlBox && line._tlBox.parentNode === line && line._tlCode && line._tlCode.parentNode) return;
+    line._tlSig = sig;
+    var box = control(doc, 'tl-prop tl-expr', ''), label = control(doc, 'tl-name', '= ' + word(root, 'Expression') + ' : ' + (name ? name.textContent : track.property));
+    box.appendChild(label); box.addEventListener('click', open);
+    ['mousedown', 'dblclick', 'contextmenu'].forEach(function (type) { box.addEventListener(type, stop); });
+    line.textContent = ''; line.appendChild(box); line._tlBox = box; delete line.dataset.tlTrack;
+    place(root, line, box);
+    // The grid side: the text on the layer's frame row, at this line's lane (native-layer-range-desktop.js lays lane i at (i+1)*24).
+    if (line._tlCode && line._tlCode.parentNode) line._tlCode.parentNode.removeChild(line._tlCode);
+    var grid = doc.getElementById('frame-grid'), row = grid && Array.prototype.find.call(grid.querySelectorAll('.native-layer-range-row'), function (r) { return r.dataset.layerUid === uid; });
+    if (!row) return;
+    var code = control(doc, 'tl-expr-code', text, word(root, 'Edit expression')); code.style.top = ((lane + 1) * 24) + 'px';
+    code.addEventListener('click', open); ['mousedown', 'dblclick', 'contextmenu'].forEach(function (type) { code.addEventListener(type, stop); });
+    code._tlLine = line; row.appendChild(code); line._tlCode = code;
+  }
   // The row spans the whole layer row like the mockup: arrows under the switches, the name under the layer name, the value
   // from the 3D column on. The line sits inside the layer's name button, so the box is placed from the row's own geometry.
   function place(root, line, box) {
@@ -270,6 +314,7 @@
     // The grid resets before every redraw, and draws nothing when no track is open at all: only a reset that no redraw
     // follows in the same task means every track closed.
     // (A failed or not-yet-ready redraw also lands here; reopening is then a no-op: the panel reuses an open drawer.)
+    if (!value) sweep(root);
     if (!value) setTimeout(function () { if (!st.reset || st.lastValue) return; var l = doc0(root); if (l) Array.prototype.forEach.call(l.querySelectorAll('.native-object-layer'), function (row) { reopen(root, st, row, row.dataset.layerUid, 0); }); }, 0);
     if (!again && !root.state.playing) { clearTimeout(st.later); st.later = setTimeout(function () { decorate(root, value, true); }, 250); }
     var doc = root.document, list = doc && doc.getElementById && doc.getElementById('layer-list'); if (!list) return;
@@ -285,9 +330,17 @@
       if (value) reopen(root, st, row, uid, tracks.length); // a reset (null) is not a close
       if (tw) { tw.classList.toggle('open', tracks.length > 0); tw.title = word(root, tracks.length ? 'Hide properties' : 'Show properties'); }
       var pick = row.querySelector('.lnm'), lines = pick ? Array.prototype.slice.call(pick.children).slice(1) : [];
-      var head = tracks.length ? Math.max(0, Math.min(headLines(root).length, lines.length - tracks.length)) : 0; // the links and Transform lines come first
-      lines.forEach(function (line, i) { if (line === st.scrubbing) return; if (i < head) buildHead(root, line, uid, i); else if (tracks[i - head]) build(root, line, tracks[i - head]); });
+      var list = tracks.length ? entries(root, tracks) : [];
+      // An expression switched on or off since the grid laid these lines out: lay them out again (once per change).
+      if (list.length !== lines.length) {
+        if (list.some(function (e) { return e.expr; }) || lines.some(function (l) { return !!l._tlCode; })) { var ask = uid + ':' + list.length; if (st.asked !== ask) { st.asked = ask; Promise.resolve().then(function () { refresh(root); }); } }
+        // Until then (or for lines laid out without the head lines) the links and Transform lines come first, then one per track.
+        var head = Math.max(0, Math.min(headLines(root).length, lines.length - tracks.length));
+        list = list.filter(function (e) { return !e.expr && (e.track || e.head < head); });
+      }
+      lines.forEach(function (line, i) { var e = list[i]; if (!e || line === st.scrubbing) return; if (e.expr) buildExpr(root, line, e.track, uid, i); else if (e.track) build(root, line, e.track); else buildHead(root, line, uid, e.head); });
     });
+    sweep(root);
   }
   // The layers opened with their twirl, for the Motion panel's scope (several open at once, independent of the selection).
   // The binding passes the layer table it reads: a layer no longer in it (deleted, another project or component) is forgotten.
@@ -297,5 +350,5 @@
     if (Array.isArray(table)) opened.forEach(function (m, u) { if (table.indexOf(u) < 0) opened.delete(u); });
     return Array.from(opened.keys());
   }
-  return Object.freeze({ collapsed: collapsed, openLayers: openLayers, headLines: headLines, decorate: decorate, install: install, targetKey: targetKey });
+  return Object.freeze({ collapsed: collapsed, openLayers: openLayers, headLines: headLines, lanes: lanes, decorate: decorate, install: install, targetKey: targetKey });
 }));

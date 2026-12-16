@@ -188,3 +188,15 @@ test('unavailable owner: a failed read is a typed in-drawer message, never a wri
   assert.equal(named(host, 'motion-expr-error').textContent, 'T:nativeExprUnavailable');
   named(host, 'motion-expr-code').fire('blur'); await settle(); assert.deepEqual(h.sent, []);
 });
+
+// The Motion timeline's expression line reads the text through the same pinned read as the editor.
+test('readSource is one pinned expressionSource read and refuses a foreign answer', async () => {
+  const E = require('../src/js/adapters/native-motion-expression-editor.js');
+  let sel = null;
+  const ports = { readContext: () => ({ pin: { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 7, documentSnapshotId: 's' } }),
+    readProperty: async (s) => { sel = s; return { kind: 'expressionSource', property: 'rotation', expression: { enabled: true, code: 'time * 45' } }; } };
+  assert.deepEqual(await E.readSource(ports, { layerUid: 'L' }, 'rotation'), { enabled: true, code: 'time * 45' });
+  assert.deepEqual(sel, { instanceId: 'i', documentId: 'd', atRevision: 7, documentSnapshotId: 's', view: { kind: 'expressionSource', target: { layerUid: 'L' }, property: 'rotation' } });
+  ports.readProperty = async () => ({ kind: 'expressionSource', property: 'scale', expression: null });
+  await assert.rejects(E.readSource(ports, { layerUid: 'L' }, 'rotation'));
+});

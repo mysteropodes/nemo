@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "fefaa8f782d8767851d320bc4918cab0a35c5541",
-  "describe": "fefaa8f78"
+  "head": "d735f0d0ecbf56d242db2228a49b4575242b22b6",
+  "describe": "d735f0d0e-dirty"
  },
- "inputsDigest": "af83967ed26b64006eec49b997d80f252c1a375831241dfca4610eb6dfe2c2e9",
+ "inputsDigest": "1feaad64baf91e75096b30f44796bee116a54f888b5c83f65e434207bd3a4cd8",
  "states": [
   "inventoried",
   "characterized",
@@ -2703,7 +2703,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 42,
+    "functionsVisited": 43,
     "via": "helper el()",
     "references": [
      "src/js/timeline.js:9027 action()"
@@ -8419,7 +8419,7 @@
     "container": "kitsu-step-browse",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 44,
+    "functionsVisited": 45,
     "via": "helper el()",
     "references": []
    },
@@ -8534,7 +8534,7 @@
     "container": "kitsu-step-login",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 75,
+    "functionsVisited": 76,
     "via": "helper el()",
     "references": []
    },

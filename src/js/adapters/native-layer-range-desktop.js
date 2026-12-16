@@ -167,9 +167,10 @@
       groups.forEach(function(tracks,index){
         // Cyrill 2026-12-16: a property key never sits on the layer row itself; every open track is its own labelled row under it, even alone,
         // after the open layer's links and Transform lines (native-motion-timeline-rows.js headLines).
-        var head=Rows&&typeof Rows.headLines==='function'?Rows.headLines(root):[];
-        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:head.concat(tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;}))});
-        tracks.forEach(function(track,lane){lane+=head.length;track.items.forEach(function(key){
+        // An enabled expression adds its own line after its property (Rows.lanes): every lane comes from that one list.
+        var label=function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;},lay=Rows&&typeof Rows.lanes==='function'?Rows.lanes(root,tracks,label):{labels:tracks.map(label),lane:function(t){return tracks.indexOf(t);}};
+        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:lay.labels});
+        tracks.forEach(function(track){var lane=lay.lane(track);track.items.forEach(function(key){
           // Preflight ALL coordinates in ALL tracks before publishing labels or nodes.
           var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*24+7;
           if(!Number.isFinite(left)||!Number.isFinite(top))throw Error('Native key coordinate overflow');

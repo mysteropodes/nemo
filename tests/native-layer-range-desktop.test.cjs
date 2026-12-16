@@ -552,9 +552,21 @@ test('the key menu lists the colour palette and the per-key lock rows, and reach
 // Cyrill's mockup: an open layer's links and Transform lines come before its property rows, on both panels.
 test('the timeline rows adapter head lines are reserved on both panels and shift the key lanes',async()=>{
  const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
- h.root.NemoNativeMotionTimelineRows={collapsed:()=>false,headLines:()=>['Links','Transform'],decorate:()=>{}};
+ h.root.NemoNativeMotionTimelineRows={collapsed:()=>false,lanes:(root,tracks,label)=>({labels:['Links','Transform'].concat(tracks.map(label)),lane:(t)=>2+tracks.indexOf(t)}),decorate:()=>{}};
  Range.refreshKeys(h.root);
  assert.equal(h.rows()[0].style.height,'96px');assert.equal(h.leftRows[0].style.height,'96px');
  assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','Links','Transform','position']);
  assert.deepEqual(h.keyNodes().map(n=>n.style.top),['79px','79px']);
+});
+
+// Cyrill's mockup: a property with an enabled expression is followed by its expression line; the next property moves down one lane.
+test('an expression line reserved by the timeline rows adapter moves the following lanes down on both panels',async()=>{
+ const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]}]},{target,property:'rotation',dimension:1,items:[{frame:9,v:[4]}]}]});
+ const Rows=require('../src/js/adapters/native-motion-timeline-rows.js'),real=Rows.lanes;
+ h.root.NemoNativeMotionTimelineRows={collapsed:()=>false,decorate:()=>{},lanes:(root,tracks,label)=>{const l=real({state:{appMode:'other'}},tracks,label);const labels=['Links','Transform'],at=new Map();
+  tracks.forEach((t)=>{at.set(t,labels.length);labels.push(l.labels[l.lane(t)]);if(t.property==='position')labels.push('Expression: position');});return {labels,lane:(t)=>at.get(t)};}};
+ Range.refreshKeys(h.root);
+ assert.equal(h.rows()[0].style.height,'144px');assert.equal(h.leftRows[0].style.height,'144px');
+ assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','Links','Transform','position','Expression: position','rotation']);
+ assert.deepEqual(h.keyNodes().map(n=>n.style.top),['79px','127px']);
 });

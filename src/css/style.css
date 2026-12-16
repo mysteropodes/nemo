@@ -3134,3 +3134,7 @@ body.mode-motion #frame-grid .frow.folder-drop-target{background-image:none;} /*
 .tl-prop .tl-chip:hover{border-color:var(--accent-hover);color:var(--text);}
 .tl-prop .tl-chip.on{border-style:solid;border-color:transparent;background:var(--accent-dim);color:var(--accent-hover);}
 .tl-prop.tl-group .tl-name{left:var(--tl-clock-x,40px);color:var(--text-dim);font-size:10.5px;}
+/* Cyrill's mockup: the expression line under its property ("= Expression : name") and the expression text on the grid row. */
+.tl-prop.tl-expr{cursor:pointer;}
+.tl-prop.tl-expr .tl-name{left:var(--tl-clock-x,40px);width:auto;right:6px;color:var(--text-dim);font-size:11px;}
+.tl-expr-code{position:absolute;left:6px;right:6px;height:18px;margin-top:3px;box-sizing:border-box;display:flex;align-items:center;padding:0 8px;border:1px solid var(--accent);border-radius:4px;background:#1a191e;color:var(--text);font:11px/1 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:text;z-index:6;}

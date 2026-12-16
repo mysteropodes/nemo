@@ -14,6 +14,8 @@
       "Links": "Liens",
       "Matte": "Cache",
       "Path": "Tracé",
+      "Expression": "Expression",
+      "Edit expression": "Modifier l'expression",
       "Hide properties": "Masquer les propriétés",
       "Previous key": "Clé précédente",
       "Next key": "Clé suivante",
@@ -61,6 +63,8 @@
     ja: {
       "Show properties": "プロパティを表示",
       "Links": "リンク",
+      "Expression": "エクスプレッション",
+      "Edit expression": "エクスプレッションを編集",
       "Matte": "マット",
       "Path": "パス",
       "Hide properties": "プロパティを隠す",
@@ -110,6 +114,8 @@
     es: {
       "Show properties": "Mostrar propiedades",
       "Links": "Vínculos",
+      "Expression": "Expresión",
+      "Edit expression": "Editar la expresión",
       "Matte": "Mate",
       "Path": "Trazado",
       "Hide properties": "Ocultar propiedades",
