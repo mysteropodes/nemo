@@ -115,12 +115,16 @@
     // Each one whose row is painted again, in order; a later refresh (ticket) stops the rest.
     async function restoreDrawers(list,ticket){
       for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;try{await reopenKeys(d.target,d.property,d.frames);}catch(_){}}
-      if(ticket===serial)pendingDrawers=null;
+      // Only the list this restore was given: a no-context refresh does not bump the ticket and may have carried a newer one meanwhile.
+      if(ticket===serial&&pendingDrawers===list)pendingDrawers=null;
     }
     // A write's refresh and its revision's repaint overlap: the later refresh finds the drawers already closed by the
     // earlier one, so the drawers still waiting to be reopened carry over to it (key drag, value edit, ease).
     function drawersToReopen(){
-      var list=openDrawers(),seen=new Set(list.map(function(d){return rowId(d.target,d.property);}));
+      // A drawer still being reopened has no selection yet: it keeps the frames it was carried with.
+      var list=openDrawers(),carried=new Map((pendingDrawers||[]).map(function(d){return [rowId(d.target,d.property),d];}));
+      list=list.map(function(d){var c=carried.get(rowId(d.target,d.property));return !d.frames.length&&c?c:d;});
+      var seen=new Set(list.map(function(d){return rowId(d.target,d.property);}));
       (pendingDrawers||[]).forEach(function(d){if(!seen.has(rowId(d.target,d.property)))list.push(d);});
       pendingDrawers=list;return list;
     }
@@ -444,7 +448,10 @@
     }
     async function refresh(force,repaint){var ticket=serial,token,selection;
       try{token=View.captureContext(ports.readContext());selection=selectionInfo();}catch(_){token=null;}
-      if(!token){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
+      // No context: a write's publication repaints while its queue hides the presented session, or the session has really closed.
+      // The drawers closed here are carried to the next painted refresh (after the settled write: value edit, drawer ease), as the
+      // baseline Motion rows stay expanded. A really closed session retires this panel, and the carried drawers go with it.
+      if(!token){drawersToReopen();accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }

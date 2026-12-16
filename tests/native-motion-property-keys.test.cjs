@@ -118,7 +118,10 @@ const Binding=integratedModule('native-motion-property-binding',{'./native-motio
 function ordinary(options={}){
  const h=fixture(options);h.editor.dispose();const queries=[],rawReads=[],expressionReads=[],layerTarget={contextId:target.contextId,layerUid:target.layerUid};
  const root={document:h.doc,state:{appMode:'motion',currentFrame:10,activeLayerIdx:0,activeSymbolId:null},_layerSel:[0]};Object.defineProperty(root.state,'layers',{get(){throw Error('Legacy layer owner accessed');}});
- const session={isActive:()=>true,info:()=>({...h.context().pin,totalFrames:21,layers:[{layerUid:target.layerUid,name:'Native layer'}]}),readPresentedObjectSession:()=>({...h.context().presented,kind:'native-object'})};
+ // options.publish models the actual Project queue (native-object-project.js enqueue/mutation): while a write is pending the presented
+ // session is hidden, the new revision is published and the UI repaints (updateUI) before the receipt settles.
+ let busy=false;const queued=async write=>{if(!options.publish)return write();busy=true;try{const result=await write();h.revision();options.publish(binding);return result;}finally{busy=false;}};
+ const session={isActive:()=>true,info:()=>({...h.context().pin,totalFrames:21,layers:[{layerUid:target.layerUid,name:'Native layer'}]}),readPresentedObjectSession:()=>busy?null:({...h.context().presented,kind:'native-object'})};
  const ui={currentSession:()=>session,projectionReady:()=>true,readProperty(q){
    if(q.view.kind==='expressionState'){
     assert.deepEqual(Object.keys(q).sort(),['atRevision','documentId','documentSnapshotId','instanceId','view']);
@@ -133,7 +136,8 @@ function ordinary(options={}){
    if(q.view.kind!=='rawSample')throw Error('Unsupported ordinary fixture property view: '+q.view.kind);
    rawReads.push(copy(q));return Promise.resolve({instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:'rawSample',target:copy(q.view.target),property:q.view.property,dimension:1,frame:q.view.frame,value:[75]});
   },
-  async editPropertyTrack(payload,pin,current){return {ok:true,result:await h.ports.editPropertyTrack(payload,pin,current)};}};
+  async editPropertyTrack(payload,pin,current){return {ok:true,result:await queued(()=>h.ports.editPropertyTrack(payload,pin,current))};}};
+ if(options.valueWrites)ui.editProperty=async(payload,pin,current)=>{assert.equal(current(),true);options.valueWrites.push(copy(payload));return {ok:true,result:await queued(()=>({applied:true,historyEntriesAdded:1}))};};
  if(options.readonly)delete ui.editPropertyTrack;
  async function query(q){queries.push(copy(q));const v=q.view,items=v.kind==='targets'?[{kind:'context',contextId:target.contextId},{kind:'layer',target:layerTarget}]:[{property:'opacity',dimension:1,unit:'%',defaultValue:[100],animatable:true,controlType:null,controlName:null,authored:{availability:'available',keyCount:3,hasStaticOverride:false,expressionEnabled:false},availability:{metadata:'available',applicability:'available',propertyWrite:'unavailable',reason:'Generic property writes remain unavailable.'}}];
   return {instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:v.kind,target:v.kind==='targets'?null:copy(v.target),items,nextOffset:null,unavailableCategories:[{category:'propertyWrites',state:'unavailable',reason:'Generic property writes remain unavailable.'}]};}
@@ -185,6 +189,48 @@ test('ordinary editor passes the real Project pending queue through actual SDK a
 });
 
 test('authored vector dimensions1 through4 stay literal and legacy global traps remain untouched',async()=>{for(const n of [1,2,3,4]){const h=fixture({dimension:n,keys:[{frame:-0.125,v:Array.from({length:n},(_,i)=>i+0.5),curvePoints:[],hOut:[0.25,0.75]}]});assert.equal(await h.open(),true);assert.match(h.editor.element.textContent,new RegExp('Frame -0.125'));assert.equal(h.checks().length,1);}assert.equal(legacyEffects.reads,0);});
+// Mac run e0767bbc: an open key track still folded after a key drag, a value edit and an ease. The publication of the new revision repaints
+// the inspector while the write is still pending (presented session hidden), and that repaint closed the drawers without carrying them.
+function busyPublication(options={}){
+ const updates=[],shownDuringPublication=[];let o=null;
+ o=ordinary({...options,publish:binding=>{updates.push(binding.update(false));shownDuringPublication.push(o.checks().length);}});
+ return Object.assign(o,{updates,shownDuringPublication,async settle(){await Promise.all(updates);for(let i=0;i<8;i++)await tick();}});
+}
+test('an open key track stays open after an ease whose publication repaints while the write is pending',async()=>{
+ const o=busyPublication();await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ await o.button('Ease Out').fire('click');await o.settle();
+ assert.equal(o.h.writes.length,1);assert.deepEqual(o.shownDuringPublication,[0],'the busy repaint cleared the drawer');
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'baseline Motion rows stay expanded, the key selection kept');assert.equal(o.keySection().hidden,false);o.binding.dispose();
+});
+test('an open key track stays open after a property value edit whose publication repaints while the write is pending',async()=>{
+ const valueWrites=[],o=busyPublication({valueWrites});await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[2];check.checked=true;await check.fire('change');
+ const input=o.tree().find(n=>/\bmotion-val\b/.test(n.className||''));assert.ok(input,'the opacity value field');assert.equal(input.disabled,false);
+ input.value='40';await input.fire('change');await o.settle();
+ assert.equal(valueWrites.length,1);assert.deepEqual(valueWrites[0].action.values,[40]);assert.deepEqual(o.shownDuringPublication,[0],'the busy repaint cleared the drawer');
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,false,true],'baseline Motion rows stay expanded, the key selection kept');assert.equal(o.keySection().hidden,false);o.binding.dispose();
+});
+// Parity guard, not a regression test: it passes without the busy-repaint carry too, because the key-edit route (KeyEdit's reopen port)
+// reopens its own tracks after the write. It checks that the carried drawers and that reopen agree on the moved selection.
+test('an open key track stays open after a key drag whose publication repaints while the write is pending',async()=>{
+ const keys=[{frame:0,v:[1]},{frame:4,v:[2]},{frame:10,v:[3]}];
+ const o=busyPublication({keys,writer:async payload=>{for(const s of payload.selections)keys.find(k=>k.frame===s.frame).frame+=payload.action.delta;keys.sort((a,b)=>a.frame-b.frame);return {applied:true,historyEntriesAdded:1};}});
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ assert.equal(await o.binding.editKeys({kind:'shift',delta:3}),true);await o.settle();
+ assert.equal(o.h.writes.length,1);assert.deepEqual(o.shownDuringPublication,[0],'the busy repaint cleared the drawer');
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the drawer is open, its selection on the moved key (0, 7, 10)');
+ assert.deepEqual(copy(o.binding.readKeyTimelines().tracks[0].items).map(k=>[k.frame,k.selected]),[[0,false],[7,true],[10,false]]);o.binding.dispose();
+});
+test('drawers carried by a no-context refresh are not dropped by an earlier restore that is still reopening',async()=>{
+ let gate=null;const o=ordinary({reader:(q,response)=>gate?gate.promise.then(()=>response(q)):Promise.resolve(response(q))});
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ // A refresh reopens the drawer; its key read is held, so that restore is still waiting.
+ gate=deferred();const reads=o.h.reads.length,first=o.binding.update(true);for(let i=0;i<500&&o.h.reads.length===reads;i++)await Promise.resolve();assert.equal(o.h.reads.length,reads+1,'the restore is reading the keys');
+ // A refresh with no context (the frame is out of range) closes the drawer and carries it.
+ o.root.state.currentFrame=99;assert.equal(await o.binding.update(false),false);assert.equal(o.checks().length,0);
+ o.root.state.currentFrame=10;const held=gate;gate=null;held.resolve();await first;for(let i=0;i<8;i++)await tick();
+ await o.binding.update(true);for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the carried drawer is reopened by the next painted refresh');o.binding.dispose();
+});
 async function repaintingOwner(options={}){
  const f=actualOwnerFixture();await f.open();const doc=new Node(null,'#document');doc.createElement=t=>new Node(doc,t);doc.getElementById=()=>({getBoundingClientRect:()=>({left:0,top:0,width:320,height:180})});const container=doc.createElement('div');doc.appendChild(container);f.root.document=doc;Object.assign(f.root.state,{appMode:'motion',activeLayerIdx:0,activeSymbolId:null,currentFrame:0});f.root._layerSel=[0];
  let activeSession=f.session,queries=0,busyRepaints=0,busyCleared=false,heldRefresh=false;const updates=[],errors=[],refreshEntered=deferred();
@@ -196,7 +242,7 @@ async function repaintingOwner(options={}){
  return {f,binding,container,button,checks,mainStatus,select,errors,updates,refreshEntered,get queries(){return queries;},get busyRepaints(){return busyRepaints;},get busyCleared(){return busyCleared;},replace(session){activeSession=session;}};
 }
 test('real publication repaint retires busy editor, then settled success restores ready controls and notice',async()=>{
- const o=await repaintingOwner();await o.select();await o.button('Ease').fire('click');await Promise.all(o.updates);assert.equal(o.f.session.info().contentRevision,1);assert.equal(o.f.requests.filter(q=>q.operation==='command.document.object.property.track.edit').length,1);assert.equal(o.busyRepaints,1);assert.equal(o.busyCleared,true,'publication synchronously clears editor while pending');assert.equal(o.queries,4);assert.equal(o.mainStatus(),'Keys updated.');assert.ok(o.button('Keys'));assert.equal(o.checks().length,0);await o.select();assert.equal(o.button('Hold').disabled,false,'fresh authored keys restore action availability');assert.equal(o.errors.length,0);o.binding.dispose();
+ const o=await repaintingOwner();await o.select();await o.button('Ease').fire('click');await Promise.all(o.updates);assert.equal(o.f.session.info().contentRevision,1);assert.equal(o.f.requests.filter(q=>q.operation==='command.document.object.property.track.edit').length,1);assert.equal(o.busyRepaints,1);assert.equal(o.busyCleared,true,'publication synchronously clears editor while pending');assert.equal(o.queries,4);assert.equal(o.mainStatus(),'Keys updated.');assert.ok(o.button('Keys'));for(let i=0;i<8;i++)await tick();/* baseline Motion rows stay expanded: the drawer closed by the busy repaint is reopened by the settled refresh, its key still selected */assert.deepEqual(o.checks().map(n=>n.checked),[true,false]);assert.equal(o.button('Hold').disabled,false,'fresh authored keys restore action availability');assert.equal(o.errors.length,0);o.binding.dispose();
 });
 test('typed native refusal recovers the busy inspector without retrying or reporting success',async()=>{
  const o=await repaintingOwner();await o.select();o.f.refuse('not_found');await o.button('Ease').fire('click');await Promise.all(o.updates);assert.equal(o.f.session.info().contentRevision,0);assert.equal(o.f.requests.filter(q=>q.operation==='command.document.object.property.track.edit').length,1);assert.equal(o.busyRepaints,1);assert.equal(o.busyCleared,true);assert.equal(o.queries,4);assert.equal(o.mainStatus(),'Key edit could not be confirmed.');assert.equal(o.errors.length,1);assert.match(o.errors[0].message,/Native command refused: not_found/);await o.select();assert.equal(o.button('Linear').disabled,false);o.binding.dispose();
