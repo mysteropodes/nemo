@@ -67,7 +67,7 @@ async function harness(options={}){
  if(options.markersRender)root.SMMarkers={render:options.markersRender};
  const legacyFn=()=>{legacy++;throw Error('LEGACY WRITER');},actual=actualHandlers(root,legacyFn);
  root.SMLayerInOut={...actual,getBarSelection:()=>Array.from(actual.readBars(),v=>({...v})),setBarSelection(v){barSel=v.slice();actual.writeBars(v.slice());}};
- const ports={readMotionKeyTimeline:()=>keyEditor?keyEditor.readKeyTimeline():null,barUi:root.SMLayerInOut,readLegacyMotionSelection:()=>root.SMMotion.getKeySelection(),readSelectedMotionKeys:pin=>root.NemoNativeObjectUI.readSelectedMotionKeys(root,pin),selectLayer(i,choice){root.state.activeLayerIdx=i;root._layerSel=choice&&choice.mode==='toggle'?(root._layerSel.includes(i)?root._layerSel.filter(v=>v!==i):root._layerSel.concat(i)):[i];return true;}};
+ const ports={setKeyTimelineRows:()=>true,readMotionKeyTimeline:()=>keyEditor?keyEditor.readKeyTimeline():null,barUi:root.SMLayerInOut,readLegacyMotionSelection:()=>root.SMMotion.getKeySelection(),readSelectedMotionKeys:pin=>root.NemoNativeObjectUI.readSelectedMotionKeys(root,pin),selectLayer(i,choice){root.state.activeLayerIdx=i;root._layerSel=choice&&choice.mode==='toggle'?(root._layerSel.includes(i)?root._layerSel.filter(v=>v!==i):root._layerSel.concat(i)):[i];return true;}};
  const controller=Desktop.install(root);await s.openPath('/range.json');await s.presentPreview(2);Range.mount(root,grid,s.info(),ports);await turn();await turn();
  if(options.propertyKeys){
   const Keys=require('../src/js/adapters/native-motion-property-keys.js'),container=doc.createElement('div');doc.body.appendChild(container);
@@ -273,6 +273,15 @@ test('real multi-property inspectors render paired native label/grid lanes and s
  assert.deepEqual(h.root.SMLayerInOut.getBarSelection(),[{li:0,part:'in'}]);assert.equal(h.commands().length,0);
  h.down(0,'both');h.move(120);h.up(120);await h.settle();
  assert.equal(h.commands().length,1);assert.deepEqual(h.commands()[0].q.payload.selectedKeys.map(k=>[k.target.property,k.frame]),[['opacity',2.25],['position',4.5]]);assert.equal(h.legacy(),0);
+});
+
+// Cyrill 2026-12-16: a property key never sits on the layer row; ONE open track is already its own labelled row under the layer.
+test('a single open property track draws on its own labelled row under the layer, both panels 44px',async()=>{
+ const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
+ assert.equal(h.rows()[0].style.height,'44px');assert.equal(h.leftRows[0].style.height,'44px');
+ assert.equal(h.rows()[1].style.height,'22px');assert.equal(h.leftRows[1].style.height,'22px');
+ assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','position']);
+ assert.equal(h.bar(0).style.height,'18px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['28px','28px']);
 });
 
 test('multi-property clicks preserve typed targets and Ctrl selections across native layer rows',async()=>{

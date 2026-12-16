@@ -3078,3 +3078,6 @@ body.mode-motion #frame-grid .native-layer-range-row:has(>.motion-key) .layer-in
 #frame-grid .motion-key-ease-box.in{transform:translate(calc(-100% - 2.5px),-3.5px);}
 #frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
 #frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}
+/* Property key rows under a layer (Cyrill 2026-12-16: a property key never sits on the layer row): the name button stacks the
+   layer name and one 22px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
+body.mode-motion #layer-list .native-object-layer>button.lnm>span+span{padding-left:16px;color:var(--text-dim);text-transform:capitalize;font-size:10px;}
