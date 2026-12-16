@@ -107,6 +107,14 @@
     if (!along(stored)) return null;
     return { strokeGradientAlongPath: { from: s.strokeAlongFrom !== undefined ? s.strokeAlongFrom : stored.from, to: s.strokeAlongTo !== undefined ? s.strokeAlongTo : stored.to } };
   }
+  // Turning the gradient on over a selection whose only takers would be brush strokes (a pressure ribbon, a texture or a bitmap brush): the baseline
+  // stored the tag on them and drew nothing (engine-bridge.js grades only an item with a stroke colour; a brush stroke is a filled shape). True when
+  // no selected item takes the edit and at least one is such a brush stroke, so the caller can say why instead of nothing.
+  function alongOnBrushOnly(paths, s) {
+    if (!s || !s.strokeGradientAlongPath || !paths.length) return false;
+    var brush = function (p) { return p.data.nativeRole === 'ribbon' || p.data.nativeRibbon === true || !!p.data.nativeBrush; };
+    return paths.some(brush) && !paths.some(function (p) { return !!alongFor(p, s, p.data.nativeRole); });
+  }
   // A colour as the panel and the engine compare it: lower case, the opaque alpha byte dropped (#rrggbbff is #rrggbb).
   function key(c) { var h = typeof c === 'string' ? c.toLowerCase() : ''; return /^#[0-9a-f]{8}$/.test(h) && h.slice(7) === 'ff' ? h.slice(0, 7) : h; }
   // A mask is a matte (its paint is never shown and the engine takes no paint edit on it) and an image has no paint colour at all (baseline: a Raster has no
@@ -154,5 +162,6 @@
     });
     return { layerUid: fresh.layerUid, frame: fresh.frame, steps: I.reshapeSteps(touched) };
   }
-  return Object.freeze({ valid: valid, alone: alone, styleFor: styleFor, restyleSteps: restyleSteps, key: key, coloursOf: coloursOf, recolourSteps: recolourSteps, smoothSteps: smoothSteps });
+  return Object.freeze({ valid: valid, alone: alone, styleFor: styleFor, restyleSteps: restyleSteps, key: key, coloursOf: coloursOf, recolourSteps: recolourSteps, smoothSteps: smoothSteps,
+    alongOnBrushOnly: alongOnBrushOnly });
 }));

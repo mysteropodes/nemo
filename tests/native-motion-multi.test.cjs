@@ -159,3 +159,13 @@ test('more entries than one batch holds is refused with a notice and nothing is 
   await scale.drag([790, 200], [1200, 250]);
   assert.equal(scale.edits.length, 0); assert.match(scale.toasts[0], /Select fewer layers/);
 });
+
+// The page layers the gizmo must stay under, read from the stylesheet (Mac run 2dcb02a3: it was drawn over the start screen and Settings).
+const pageLayers = () => { const css = fs.readFileSync(path.join(__dirname, '../src/css/style.css'), 'utf8'), z = (sel) => Number(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css)[1]); return Math.min(z('#start-screen'), z('.modal-overlay')); };
+
+test('the union-box overlay sits under the start screen and the modals, like the baseline engine overlay', async () => {
+  const h = harness({ perLayer: TWO });
+  await h.ready();
+  const z = Number(h.overlay().style.zIndex);
+  assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});

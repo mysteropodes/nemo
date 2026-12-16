@@ -33,7 +33,7 @@ function fixture() {
     getElementById:id=>elements[id]||body.querySelector('#'+id),
     createElement:tag=>{const el=node(tag);el.ownerDocument=document;created.push(el);return el;},
     createDocumentFragment:()=>node('fragment'),querySelector:()=>null,
-    querySelectorAll:selector=>selector==='.tl-marker'?elements['bars-row'].children.filter(x=>x.className.startsWith('tl-marker')):[]});
+    querySelectorAll:selector=>selector==='.tl-marker'?elements['bars-row'].children.filter(x=>x.className.startsWith('tl-marker')).concat(elements['frame-grid'].querySelectorAll('.tl-marker')):[]});
   body.parentNode=document;
   const persisted=Object.freeze([{frame:39,name:'legacy'}]),layerMarkers=Object.freeze([{frame:20}]);
   const state={markers:persisted,layers:[{markers:layerMarkers}],totalFrames:40,currentFrame:3,fps:24};
@@ -184,6 +184,23 @@ test('ordinary rename/remove and ruler clear retain native history ownership',as
   assert.deepEqual(h.edits()[1].payload.action,{kind:'removeMarker',ordinal:1});
   h.elements['bars-row'].fire('contextmenu');h.menus[1].find(x=>x.label==='Supprimer tous les repères').action();await h.settled();
   assert.deepEqual(h.edits()[2].payload.action,{kind:'clearMarkers'});assert.equal(h.root.SMMarkers.compMarkers().length,0);h.unchanged();
+});
+
+test('native layer markers of the pinned range read are drawn on their own row; no legacy ld.markers and no layer-marker writer',async()=>{
+  const h=fixture();await h.ready();
+  const row=h.document.createElement('div');row.className='frow native-layer-range-row';row.dataset={layer:'0',layerUid:'drawing'};
+  h.elements['frame-grid'].appendChild(row);
+  row.nativeRange={pin:{...h.fullInfo(),layers:[{layerUid:'drawing',visible:true,color:'#ff0000'}]},
+    range:{rawInPoint:0,rawOutPoint:39,inPoint:0,outPoint:39,hasCustomRange:false,hasTimeLink:false,markers:[{frame:5,name:'Hit'},{frame:12},{frame:45}]}};
+  const drawn=()=>row.children.filter(x=>x.className==='tl-marker tl-marker-layer');
+  h.root.SMMarkers.render();h.root.SMMarkers.render();
+  assert.deepEqual(drawn().map(x=>x.style.left),['50px','120px']);
+  assert.equal(drawn()[0].style['--marker-color'],'#ff0000');assert.equal(drawn()[0].textContent,'Hit');assert.equal(drawn()[1].textContent,'');
+  drawn()[0].fire('contextmenu');const menu=h.menus.at(-1);
+  menu.find(x=>x.label==='Aller à ce repère').action();assert.deepEqual(h.jumps,[5]);
+  menu.find(x=>x.label==='Supprimer le repère').action();drawn()[0].fire('dblclick');await h.settled();
+  assert.deepEqual(h.notices,['Native markers are unavailable.','Native markers are unavailable.']);
+  assert.equal(h.edits().length,0);h.unchanged();
 });
 
 test('unavailable, replaced prompt, and changed subscription never use a legacy writer',async()=>{

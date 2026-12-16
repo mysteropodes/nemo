@@ -70,7 +70,7 @@
     return m;
   }
   function removeMarker(list, m, origin) {
-    if (native()) { var index = ordinal(m, origin); if (index) intent({ kind: 'removeMarker', ordinal: index }, origin); return; }
+    if (native()) { var index = ordinal(m, origin); if (index) intent({ kind: 'removeMarker', ordinal: index }, origin); else unavailable(); return; }
     var i = list.indexOf(m);
     if (i < 0) return;
     if (window.pushUndo) pushUndo();
@@ -132,13 +132,31 @@
 
     // Layer markers ride their own row in the grid, so they scroll with it
     // and land exactly on the layer they annotate.
-    if (native()) return;
+    if (native()) { nativeLayerMarkers(inRange); return; }
     state.layers.forEach(function (ld, li) {
       if (!ld.markers || !ld.markers.length) return;
       var row = document.querySelector('#frame-grid .frow[data-layer="' + li + '"]');
       if (!row) return;
       if (getComputedStyle(row).position === 'static') row.style.position = 'relative';
       ld.markers.filter(inRange).forEach(function (m) { row.appendChild(buildEl(m, ld.markers, li)); });
+    });
+  }
+
+  // Native layer markers: the pinned range read of each native bar row (native-layer-range-desktop.js `row.nativeRange`,
+  // `range.markers` = {frame, name?}) on that same row, as the baseline draws ld.markers. The read carries no colour; the
+  // engine stored the layer's colour label (or DEFAULT_COLOR) when the marker was added, so the row's current label stands in.
+  function nativeLayerMarkers(inRange) {
+    var grid = document.getElementById('frame-grid');
+    if (!grid || typeof grid.querySelectorAll !== 'function') return;
+    Array.prototype.slice.call(grid.querySelectorAll('.native-layer-range-row')).forEach(function (row) {
+      var v = row.nativeRange, range = v && v.range, li = Number(row.dataset && row.dataset.layer);
+      if (!range || !Array.isArray(range.markers) || !range.markers.length || !Number.isInteger(li)) return;
+      var layer = v.pin && Array.isArray(v.pin.layers) ? v.pin.layers[li] : null;
+      if (!layer || layer.layerUid !== row.dataset.layerUid) return;
+      var color = typeof layer.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(layer.color) ? layer.color : DEFAULT_COLOR;
+      range.markers.filter(inRange).forEach(function (m) {
+        row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color }, null, li));
+      });
     });
   }
 

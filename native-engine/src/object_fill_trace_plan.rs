@@ -7,7 +7,7 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     apply_stack, find_record, fresh_ids, hex8, stack_of, ResultStyle, Scope,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::{
-    FillFacts, MergeDecision,
+    Bounds, FillFacts, MergeDecision,
 };
 use crate::object_document::object_group_kernels::object_fill_trace_ops::native::{
     self, NativeTrace,
@@ -18,6 +18,8 @@ use crate::object_document::object_group_kernels::object_fill_trace_ops::native_
 use crate::object_document::object_group_kernels::object_fill_trace_ops::{
     find_fill_region, plan_fill_trace_commit, ChildFacts, CommitInput, FillTracePlan,
 };
+use crate::object_document::object_raster_asset_kernels::object_item_local_form::{mul, turn};
+use crate::object_document::object_raster_asset_kernels::object_raster_asset_item::RasterItem;
 use crate::object_document::{
     FillTrace, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, Presence,
     SolidFill, VectorBody, VectorExt, VECTOR_FAMILY,
@@ -155,6 +157,58 @@ fn recolor(
     }
 }
 
+/// One element of the cell's stack. A layer may hold raster items (an image, a bitmap-brush companion) and text blocks
+/// beside its vector records; the order plan lists them all. The baseline fill walls only paths (`fillCollectWalls`) and
+/// matches only filled paths, but `fillInsertIndexFor` places the fill above the topmost Raster whose bounds hold the click.
+pub(crate) enum Child<'a> {
+    Record(&'a ObjectRecord),
+    /// A raster item's Paper `bounds` (its turned, mirrored and sheared rect); a text block has no layout here: `None`.
+    Item(Option<Bounds>),
+}
+pub(crate) fn child_of<'a>(
+    document: &'a ObjectDocument,
+    scope: &Scope,
+    id: &str,
+) -> Result<Child<'a>, PlanError> {
+    if let Some(i) = find_record(document, scope, id) {
+        return Ok(Child::Record(&document.objects[i]));
+    }
+    let items = document.items.value();
+    let owned = |t: &crate::object_document::ObjectTarget| scope.owns(t) && t.stroke_id == id;
+    if let Some(entry) = items
+        .into_iter()
+        .flat_map(|i| i.raster_entries())
+        .find(|e| owned(&e.target))
+    {
+        return Ok(Child::Item(Some(raster_bounds(&entry.item))));
+    }
+    if items
+        .into_iter()
+        .flat_map(|i| i.text_entries())
+        .any(|e| owned(&e.target))
+    {
+        return Ok(Child::Item(None));
+    }
+    Err(PlanError::FillUnavailable)
+}
+fn raster_bounds(item: &RasterItem) -> Bounds {
+    let ((cx, cy), (w, h)) = (item.center(), item.size());
+    let lin = mul(turn(item.rotation()), item.local_form().linear());
+    let corners: Vec<[f64; 2]> = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+        .iter()
+        .map(|(u, v)| {
+            [
+                cx + lin[0] * u * w + lin[2] * v * h,
+                cy + lin[1] * u * w + lin[3] * v * h,
+            ]
+        })
+        .collect();
+    Bounds::of_points(&corners)
+}
+/// Paper `Rectangle.contains(point)`: edges included.
+fn holds(b: &Bounds, p: [f64; 2]) -> bool {
+    p[0] >= b.x && p[1] >= b.y && p[0] <= b.x + b.width && p[1] <= b.y + b.height
+}
 fn companion(r: &ObjectRecord) -> bool {
     r.vector_ext
         .value()
@@ -179,14 +233,17 @@ pub(crate) fn plan_trace(
 ) -> Result<BooleanPlan, PlanError> {
     check_scope(document, scope)?;
     let ids = stack_of(document, scope);
-    let records: Vec<&ObjectRecord> = ids
+    let stack: Vec<Child> = ids
         .iter()
-        .map(|id| {
-            find_record(document, scope, id)
-                .map(|i| &document.objects[i])
-                .ok_or(PlanError::FillUnavailable)
-        })
+        .map(|id| child_of(document, scope, id))
         .collect::<Result<_, _>>()?;
+    let records: Vec<&ObjectRecord> = stack
+        .iter()
+        .filter_map(|c| match c {
+            Child::Record(r) => Some(*r),
+            Child::Item(_) => None,
+        })
+        .collect();
     let fallback = records
         .iter()
         .rev()
@@ -219,42 +276,62 @@ pub(crate) fn plan_trace(
             |i| recolor(document, i, paint, opacity, false),
         ));
     };
-    let rings: Vec<_> = records.iter().map(|r| native::ring(r)).collect();
-    let children: Vec<_> = records
+    let rings: Vec<_> = stack
         .iter()
-        .zip(&rings)
-        .map(|(r, ring)| ChildFacts {
-            filled_shape: r.solid_fill().is_some(),
-            // fillFindExistingMatch skips `isLinkedFillCompanion || isBrushTextureCopy` children.
-            excluded: companion(r) || dab(r),
-            bounds: native::bounds(ring),
-            area: native::area(ring),
-            covers_click: native::contains(ring, click),
+        .map(|c| match c {
+            Child::Record(r) => native::ring(r),
+            Child::Item(_) => Vec::new(),
         })
         .collect();
-    let facts: Vec<_> = records
+    let children: Vec<_> = stack
         .iter()
-        .map(|r| FillFacts {
-            is_path: true,
-            closed: r.geometry.closed,
-            fill_hex8: r.solid_fill().map(hex8),
-            stroked: r.vector().is_some_and(|v| v.solid_stroke().is_some()),
-            is_vector_brush: r.is_pressure_ribbon(),
-            is_linked_fill_companion: companion(r),
-            is_brush_texture_copy: dab(r),
-            is_revision_ghost: r.is_revision_ghost(),
-            is_fill_shape: r
-                .vector_ext
-                .value()
-                .is_some_and(|e| e.is_fill_shape.value() == Some(&true)),
-            stroke_id: Some(r.target.stroke_id.clone()),
-            fill_walls: r
-                .vector_ext
-                .value()
-                .and_then(|e| e.fill_trace.value())
-                .and_then(|t| t.walls.value())
-                .cloned(),
-            ..FillFacts::default()
+        .zip(&rings)
+        .map(|(c, ring)| match c {
+            Child::Record(r) => ChildFacts {
+                filled_shape: r.solid_fill().is_some(),
+                // fillFindExistingMatch skips `isLinkedFillCompanion || isBrushTextureCopy` children.
+                excluded: companion(r) || dab(r),
+                bounds: native::bounds(ring),
+                area: native::area(ring),
+                // fillInsertIndexFor tests `c.fillColor && c.contains(pt)`: an unfilled outline never covers the click.
+                covers_click: (r.solid_fill().is_some() || r.fill_gradient().is_some())
+                    && native::contains(ring, click),
+            },
+            Child::Item(b) => ChildFacts {
+                filled_shape: false,
+                excluded: false,
+                bounds: b.unwrap_or(Bounds::EMPTY),
+                area: b.map_or(0.0, |b| b.width * b.height),
+                covers_click: b.is_some_and(|b| holds(&b, click)),
+            },
+        })
+        .collect();
+    let facts: Vec<_> = stack
+        .iter()
+        .map(|c| match c {
+            Child::Item(_) => FillFacts::default(),
+            Child::Record(r) => FillFacts {
+                is_path: true,
+                closed: r.geometry.closed,
+                fill_hex8: r.solid_fill().map(hex8),
+                stroked: r.vector().is_some_and(|v| v.solid_stroke().is_some()),
+                is_vector_brush: r.is_pressure_ribbon(),
+                is_linked_fill_companion: companion(r),
+                is_brush_texture_copy: dab(r),
+                is_revision_ghost: r.is_revision_ghost(),
+                is_fill_shape: r
+                    .vector_ext
+                    .value()
+                    .is_some_and(|e| e.is_fill_shape.value() == Some(&true)),
+                stroke_id: Some(r.target.stroke_id.clone()),
+                fill_walls: r
+                    .vector_ext
+                    .value()
+                    .and_then(|e| e.fill_trace.value())
+                    .and_then(|t| t.walls.value())
+                    .cloned(),
+                ..FillFacts::default()
+            },
         })
         .collect();
     let at = crate::object_document::object_group_kernels::object_fill_trace_ops::fill_insert_index(
@@ -264,7 +341,10 @@ pub(crate) fn plan_trace(
     all_rings.insert(at, hit.ring.clone());
     let mut stroked: Vec<_> = facts.iter().map(|f| f.stroked).collect();
     stroked.insert(at, false);
-    let mut closed: Vec<_> = records.iter().map(|r| r.geometry.closed).collect();
+    let mut closed: Vec<_> = stack
+        .iter()
+        .map(|c| matches!(c, Child::Record(r) if r.geometry.closed))
+        .collect();
     closed.insert(at, true);
     let mut probe = NativeProbe {
         rings: all_rings.clone(),

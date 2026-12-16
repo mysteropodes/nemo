@@ -161,7 +161,7 @@
       });
     }
     items.push({ sep: true });
-    items.push({ label: 'Parent B (indisponible sur un projet natif)', disabled: true });
+    items.push({ label: tr(host, 'Parent B (unavailable on a native project)', 'Parent B (unavailable on a native project)'), disabled: true });
     return items;
   }
   const tr = (host, key, fallback) => { const value = host.SM && typeof host.SM.t === 'function' ? host.SM.t(key) : null; return typeof value === 'string' && value && value !== key ? value : fallback; };

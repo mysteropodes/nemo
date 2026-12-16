@@ -271,3 +271,15 @@ test('an opening or indeterminate native object project (blocksLegacy true, isAc
   legacy.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => false }; } };
   assert.notEqual((legacy.tick() || {}).status, 'native-recovery');
 });
+
+test('desktop start screen (no native document open) skips the tick quietly and writes nothing', () => {
+  const native = nativePin();
+  native.controller.isActive = () => false;
+  const fixture = harness({ native: native.controller });
+  fixture.window.__TAURI__ = { core: { invoke() {} } };
+  fixture.window.NemoNativeObjectProject = { desktop: () => ({ isActive: () => false, blocksLegacy: () => false }) };
+  assert.equal(fixture.tick().status, 'no-project');
+  assert.deepEqual(fixture.effects, []);
+  assert.equal(fixture.warnings.length, 0, 'no repeating console warning on the start screen');
+  assert.equal(native.reads(), 0);
+});
