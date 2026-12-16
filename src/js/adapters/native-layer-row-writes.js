@@ -120,10 +120,15 @@
       },
       // A drawn layer marker renamed, dragged or removed (the baseline renameMarker / startDrag / removeMarker): ONE layer.marker.edit,
       // `body` built by native-layer-marker-ui.js (layerUid, frame, occurrence?, edit, newFrame?, name?) for a scene layer.
-      editMarker(body) {
-        if (!body || body.command !== 'object.layer.marker.edit' || body.contextId !== undefined) return Promise.resolve(refused('invalid_request'));
+      // `revision`: the revision of the range read the marker was drawn from; a newer one is stale_revision, since its frame + occurrence
+      // address may now name another marker.
+      editMarker(body, revision) {
+        if (!body || body.command !== 'object.layer.marker.edit' || body.contextId !== undefined || !Number.isSafeInteger(revision)) return Promise.resolve(refused('invalid_request'));
         if (!has(body.layerUid)) return Promise.resolve(gone([body.layerUid]));
-        return guarded(() => commands.execute(Contract.MARKER_EDIT, () => Object.assign({}, body)).then(applied));
+        return guarded(() => commands.execute(Contract.MARKER_EDIT, (pin) => {
+          if (pin.contentRevision !== revision) throw Command.fault('stale_revision', 'The marker was drawn from an older revision');
+          return Object.assign({}, body);
+        }).then(applied));
       },
       // "Split into layers": one layer per shape of the playhead frame, named with the locale's shape and stroke words.
       split(layerUid, frame) {

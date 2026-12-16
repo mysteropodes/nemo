@@ -209,8 +209,8 @@ test('native layer markers of the pinned range read are drawn on their own row; 
 });
 
 test('a drawn native layer marker renames, drags and removes as ONE layer-marker edit each, addressed by frame and occurrence',async()=>{
-  const h=fixture();await h.ready();const layerEdits=[];
-  h.root.NemoNativeLayerMarkerUi={edit:(host,target,change)=>{layerEdits.push([target,change]);return Promise.resolve({ok:true,applied:true});}};
+  const h=fixture();await h.ready();const layerEdits=[];let answer={ok:true,applied:true};
+  h.root.NemoNativeLayerMarkerUi={edit:(host,target,change)=>{layerEdits.push([target,change]);return Promise.resolve(answer);}};
   const row=h.document.createElement('div');row.className='frow native-layer-range-row';row.dataset={layer:'0',layerUid:'drawing'};
   h.elements['frame-grid'].appendChild(row);
   // Two markers stacked on frame 12 (the baseline drag allows it): the second is occurrence 1.
@@ -220,7 +220,8 @@ test('a drawn native layer marker renames, drags and removes as ONE layer-marker
   h.root.SMMarkers.render();
   assert.equal(drawn().length,3);
   h.prompts.push('Renamed');drawn()[2].fire('dblclick');
-  const at=(frame,occurrence)=>({layerUid:'drawing',contextId:null,frame,occurrence});
+  // Each edit names the revision of the range read the marker was drawn from.
+  const at=(frame,occurrence)=>({layerUid:'drawing',contextId:null,frame,occurrence,revision:h.fullInfo().contentRevision});
   assert.deepEqual(clone(layerEdits.at(-1)),[at(12,1),{name:'Renamed'}]);
   assert.deepEqual(h.promptCalls.at(-1),['Nom du repère','b']);
   // A cancelled prompt sends nothing.
@@ -229,12 +230,38 @@ test('a drawn native layer marker renames, drags and removes as ONE layer-marker
   assert.equal(drawn()[0].style.left,'90px','the dragged marker follows the pointer before the release');
   h.document.fire('mouseup');
   assert.deepEqual(clone(layerEdits.at(-1)),[at(5,0),{newFrame:9}]);
+  // Until the fresh read arrives the dropped marker stays where it was dropped, repaints included.
+  assert.equal(drawn()[0].style.left,'90px','held at the dropped frame after the release');
+  h.root.SMMarkers.render();assert.equal(drawn()[0].style.left,'90px');
   // A press without a move is not an edit.
   drawn()[1].fire('mousedown',{clientX:0});h.document.fire('mouseup');assert.equal(layerEdits.length,2);
   drawn()[1].fire('contextmenu');h.menus.at(-1).find(x=>x.label==='Renommer le repère…');
   h.menus.at(-1).find(x=>x.label==='Supprimer le repère').action();
   assert.deepEqual(clone(layerEdits.at(-1)),[at(12,0),{remove:true}]);
-  await h.settled();assert.deepEqual(h.notices,[]);assert.equal(h.edits().length,0,'no composition edit');h.unchanged();
+  await h.settled();assert.deepEqual(h.notices,[]);assert.equal(h.edits().length,0,'no composition edit');
+  // A refused drop (a newer revision, say) is the notice and a repaint from the read: the marker returns to its frame.
+  answer={ok:false,applied:false,code:'stale_revision'};
+  drawn()[1].fire('mousedown',{clientX:0});h.document.fire('mousemove',{clientX:30});h.document.fire('mouseup');
+  assert.equal(drawn()[1].style.left,'150px','held while the edit is in flight');
+  await h.settled();assert.equal(h.notices.length,1);assert.equal(drawn()[1].style.left,'120px','back at its frame once refused');
+  h.unchanged();
+});
+
+test('inside an entered component a drawn layer marker lives on the component timeline: drawn and dragged within its length',async()=>{
+  const h=fixture();await h.ready();const layerEdits=[];
+  h.root.NemoNativeLayerMarkerUi={edit:(host,target,change)=>{layerEdits.push([target,change]);return Promise.resolve({ok:true,applied:true});}};
+  h.root.NemoNativeComponentContext={presented:()=>({contextId:'sym',totalFrames:10,fps:24}),layers:()=>[{layerUid:'inner'}]};
+  const row=h.document.createElement('div');row.className='frow native-component-row';row.dataset={layer:'0',layerUid:'inner'};
+  h.elements['frame-grid'].appendChild(row);
+  row.nativeRange={pin:{layers:[{layerUid:'inner'}]},contextId:'sym',revision:6,range:{rawInPoint:0,rawOutPoint:9,markers:[{frame:3},{frame:25}]}};
+  const drawn=()=>row.children.filter(x=>x.className==='tl-marker tl-marker-layer');
+  h.root.SMMarkers.render();
+  assert.equal(drawn().length,1,'a marker past the component\'s own end is not drawn (the composition is 40 frames)');
+  drawn()[0].fire('mousedown',{clientX:0});h.document.fire('mousemove',{clientX:300});
+  assert.equal(drawn()[0].style.left,'90px','clamped to the component\'s last frame');
+  h.document.fire('mouseup');
+  assert.deepEqual(clone(layerEdits),[[{layerUid:'inner',contextId:'sym',frame:3,occurrence:0,revision:6},{newFrame:9}]]);
+  await h.settled();assert.deepEqual(h.notices,[]);
 });
 
 test('unavailable, replaced prompt, and changed subscription never use a legacy writer',async()=>{

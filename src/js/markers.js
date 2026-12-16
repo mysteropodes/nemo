@@ -19,6 +19,12 @@
   function owner() { var s = window.NemoNativeComponentState; return s && s.active() ? s : window.NemoNativeCompositionController; }
   function projection() { var c = owner(); return c && c.read(); }
   function unavailable() { if (window.showToast) showToast('Native markers are unavailable.'); }
+  // The timeline the markers live on: an entered native component's own length (the owner clamps there), else the composition's.
+  function frames() {
+    var c = window.NemoNativeComponentContext, here = null;
+    try { here = native() && c && typeof c.presented === 'function' ? c.presented(window) : null; } catch (_) { here = null; }
+    return here && Number.isSafeInteger(here.totalFrames) && here.totalFrames > 0 ? here.totalFrames : state.totalFrames;
+  }
   function intent(action, origin) {
     var c = owner();
     if (!c || !origin) { unavailable(); return null; }
@@ -67,11 +73,16 @@
     if (!ui) { unavailable(); return; }
     ui.add(window, li, frame, name || '').then(function (r) { if (!r || r.ok === false) unavailable(); }).catch(unavailable);
   }
-  // A drawn native layer marker renamed, dragged or removed: ONE object.layer.marker.edit (native-layer-marker-ui.js).
+  // A drawn native layer marker renamed, dragged or removed: ONE object.layer.marker.edit (native-layer-marker-ui.js), pinned to the
+  // revision of the range read the marker was drawn from. A dropped marker stays at its new frame (`_moved`) while that read is still
+  // the one shown; a refusal (a stale read among them) is the notice and a repaint from the current read.
+  var _moved = null;
   function nativeEditLayerMarker(m, change) {
     var ui = window.NemoNativeLayerMarkerUi;
-    if (!ui) { unavailable(); return; }
-    ui.edit(window, m.target, change).then(function (r) { if (!r || r.ok === false) unavailable(); }).catch(unavailable);
+    var failed = function () { if (_moved && _moved.target === m.target) _moved = null; unavailable(); render(); };
+    if (!ui) { failed(); return; }
+    if (Number.isSafeInteger(change.newFrame)) _moved = { target: m.target, to: change.newFrame };
+    ui.edit(window, m.target, change).then(function (r) { if (!r || r.ok === false) failed(); }).catch(failed);
   }
   function addLayerMarker(li, frame, name) {
     if (native()) { nativeAddLayerMarker(li, frame, name); return null; }
@@ -150,7 +161,11 @@
 
     // Layer markers ride their own row in the grid, so they scroll with it
     // and land exactly on the layer they annotate.
-    if (native()) { nativeLayerMarkers(inRange); return; }
+    if (native()) {
+      var total = frames(); // the entered component's own length inside one
+      nativeLayerMarkers(function (m) { return m.frame >= 0 && m.frame < total; });
+      return;
+    }
     state.layers.forEach(function (ld, li) {
       if (!ld.markers || !ld.markers.length) return;
       var row = document.querySelector('#frame-grid .frow[data-layer="' + li + '"]');
@@ -181,8 +196,12 @@
         var occurrence = seen[m.frame] || 0; seen[m.frame] = occurrence + 1;
         if (!inRange(m)) return;
         var color = m.color === undefined ? label : typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
-        var target = { layerUid: layer.layerUid, contextId: v.contextId || null, frame: m.frame, occurrence: occurrence };
-        row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color, target: target }, null, li));
+        var revision = Number.isSafeInteger(v.revision) ? v.revision : v.pin.contentRevision;
+        var target = { layerUid: layer.layerUid, contextId: v.contextId || null, frame: m.frame, occurrence: occurrence, revision: revision };
+        var moved = _moved && _moved.target, at = m.frame;
+        if (moved && moved.layerUid === target.layerUid && moved.contextId === target.contextId && moved.frame === m.frame &&
+          moved.occurrence === occurrence && moved.revision === revision) at = _moved.to; // dropped, the fresh read not yet in
+        row.appendChild(buildEl({ frame: at, name: m.name || '', color: color, target: target }, null, li));
       });
     });
   }
@@ -239,7 +258,7 @@
   document.addEventListener('mousemove', function (e) {
     if (!_drag) return;
     var dx = Math.round((e.clientX - _drag.startX) / FC);
-    var nf = Math.max(0, Math.min(state.totalFrames - 1, _drag.orig + dx));
+    var nf = Math.max(0, Math.min((_drag.layer ? frames() : state.totalFrames) - 1, _drag.orig + dx));
     if (_drag.origin || _drag.layer) {
       _drag.frame = nf;
       if (_drag.element) _drag.element.style.left = (nf * FC) + 'px';

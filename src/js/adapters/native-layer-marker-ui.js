@@ -8,7 +8,9 @@
  * At the scene root it goes through the layer-row writes of the pinned session (native-layer-row-writes.js); inside an entered
  * component the same body carries the held context id and goes through the component command route (session.runComponentCommand).
  * A marker is addressed by its layer, its frame and its occurrence among the layer's markers on that frame, as the owner's range read
- * lists them. The adapter holds no document state and has no fallback writer: a missing route or row is a typed refusal.
+ * lists them, and an edit is pinned to the revision of the read the marker was drawn from: an intervening edit (another client's, say)
+ * may have shifted that address onto another marker, so a newer revision is a typed stale_revision refusal and the row repaints.
+ * The adapter holds no document state and has no fallback writer: a missing route or row is a typed refusal.
  * Resolves {ok, applied, code?}. */
 (function (root, factory) {
   var api = factory(root);
@@ -30,11 +32,17 @@
       function (e) { return refused(e && typeof e.code === 'string' ? e.code : 'unavailable'); });
   }
   // The component route: the rig command round trip over session.runComponentCommand with the shared contract.
-  function componentSend(host, operation, body) {
+  // `revision`, when given, is the revision the request must apply at (checked at execution against the current pin).
+  function componentSend(host, operation, body, revision) {
     var s = session(host), Command = host.NemoNativeObjectRigCommand, Contract = host.NemoNativeObjectRigContract;
     if (!s || typeof s.runComponentCommand !== 'function' || !Command || !Contract) return Promise.resolve(refused('unavailable'));
     var tx = Command.create(Object.freeze({ info: s.info, isActive: s.isActive, requestId: s.requestId, runResourceCommand: s.runComponentCommand.bind(s) }), 'layer-marker', Contract, 4096);
-    return guarded(function () { return tx.execute(P + operation, function () { return body; }); });
+    return guarded(function () {
+      return tx.execute(P + operation, function (pin) {
+        if (revision !== undefined && pin.contentRevision !== revision) throw Command.fault('stale_revision', 'The marker was drawn from an older revision');
+        return body;
+      });
+    });
   }
 
   // "Add a marker on this layer" of row `index` (the entered component's own row inside a component, else the scene row) at `frame`.
@@ -54,11 +62,12 @@
     return b.writes.addMarker(layer.layerUid, at, text);
   }
 
-  // One drawn marker: `marker` = {layerUid, contextId (null at the scene root), frame, occurrence}; `change` = {name} (rename),
+  // One drawn marker: `marker` = {layerUid, contextId (null at the scene root), frame, occurrence, revision (of the read it was drawn
+  // from)}; `change` = {name} (rename),
   // {newFrame} (drag release) or {remove: true}. The marker must still be on a row of the context it was drawn in.
   function edit(host, marker, change) {
     var c = change || {}, m = marker || {};
-    if (typeof m.layerUid !== 'string' || !Number.isSafeInteger(m.frame) || m.frame < 0) return Promise.resolve(refused('invalid_request'));
+    if (typeof m.layerUid !== 'string' || !Number.isSafeInteger(m.frame) || m.frame < 0 || !Number.isSafeInteger(m.revision)) return Promise.resolve(refused('invalid_request'));
     var body = { command: 'object.layer.marker.edit', layerUid: m.layerUid, frame: m.frame, edit: c.remove === true ? 'remove' : 'update' };
     if (Number.isSafeInteger(m.occurrence) && m.occurrence > 0) body.occurrence = m.occurrence;
     if (c.remove !== true) {
@@ -71,11 +80,11 @@
     if (here) {
       if (!componentRows(host).some(function (row) { return row.layerUid === m.layerUid; })) return Promise.resolve(refused('stale_selection'));
       body.contextId = here.contextId;
-      return componentSend(host, 'layer.marker.edit', body);
+      return componentSend(host, 'layer.marker.edit', body, m.revision);
     }
     var b = scene(host);
     if (!b || typeof b.writes.editMarker !== 'function') return Promise.resolve(refused('unavailable'));
-    return b.writes.editMarker(body);
+    return b.writes.editMarker(body, m.revision);
   }
   return Object.freeze({ add: add, edit: edit });
 }));

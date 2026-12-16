@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "3167e8565722954315ec1fd6c9e44b0152c2de0e",
-  "describe": "3167e8565-dirty"
+  "head": "1445760c13133a51fbfa2d7262adf3747eb131ee",
+  "describe": "1445760c1-dirty"
  },
- "inputsDigest": "fd40bc10f6724f4909c0b0713e89d0f8ba0f91e30757583c3fb8fc0b238bec8b",
+ "inputsDigest": "94716dafff2f561f4c298117604aa5d22729bf5fb67e0333539be1b8eb210a36",
  "states": [
   "inventoried",
   "characterized",
@@ -221,7 +221,7 @@
   },
   "SMMarkers": {
    "file": "src/js/markers.js",
-   "line": 339,
+   "line": 358,
    "members": 0
   },
   "SMMediaLibrary": {
@@ -24233,7 +24233,7 @@
    "capability": "Aller à ce repère",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:215 buildEl()"
+    "src/js/markers.js:234 buildEl()"
    ],
    "events": [
     "click"
@@ -24249,7 +24249,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:215",
+   "source": "src/js/markers.js:234",
    "meta": {
     "i18n": null,
     "functionsVisited": 1
@@ -24270,7 +24270,7 @@
    "capability": "Renommer le repère…",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:214 buildEl()"
+    "src/js/markers.js:233 buildEl()"
    ],
    "events": [
     "click"
@@ -24286,10 +24286,10 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:214",
+   "source": "src/js/markers.js:233",
    "meta": {
     "i18n": null,
-    "functionsVisited": 16
+    "functionsVisited": 19
    },
    "fixtures": [
     "static-props",
@@ -24307,7 +24307,7 @@
    "capability": "Supprimer le repère",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:217 buildEl()"
+    "src/js/markers.js:236 buildEl()"
    ],
    "events": [
     "click"
@@ -24323,10 +24323,10 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:217",
+   "source": "src/js/markers.js:236",
    "meta": {
     "i18n": null,
-    "functionsVisited": 19
+    "functionsVisited": 22
    },
    "fixtures": [
     "static-props",
@@ -24344,7 +24344,7 @@
    "capability": "Ajouter un repère ici (frame ",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:291 initRulerMenu()"
+    "src/js/markers.js:310 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24360,7 +24360,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:291",
+   "source": "src/js/markers.js:310",
    "meta": {
     "i18n": null,
     "functionsVisited": 21
@@ -24381,7 +24381,7 @@
    "capability": "Ajouter un repère nommé…",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:292 initRulerMenu()"
+    "src/js/markers.js:311 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24397,7 +24397,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:292",
+   "source": "src/js/markers.js:311",
    "meta": {
     "i18n": null,
     "functionsVisited": 22
@@ -24418,7 +24418,7 @@
    "capability": "Grille BPM…",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:300 initRulerMenu()"
+    "src/js/markers.js:319 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24432,7 +24432,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:300",
+   "source": "src/js/markers.js:319",
    "meta": {
     "i18n": null,
     "functionsVisited": 59
@@ -24453,7 +24453,7 @@
    "capability": "Réduire la composition à la zone de travail",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:301 initRulerMenu()"
+    "src/js/markers.js:320 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24469,7 +24469,7 @@
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:301",
+   "source": "src/js/markers.js:320",
    "meta": {
     "i18n": null,
     "functionsVisited": 40
@@ -24490,7 +24490,7 @@
    "capability": "Repère précédent  (Maj+←)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:298 initRulerMenu()"
+    "src/js/markers.js:317 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24509,7 +24509,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:298",
+   "source": "src/js/markers.js:317",
    "meta": {
     "i18n": null,
     "functionsVisited": 28
@@ -24530,7 +24530,7 @@
    "capability": "Repère suivant  (Maj+→)",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:297 initRulerMenu()"
+    "src/js/markers.js:316 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24549,7 +24549,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:297",
+   "source": "src/js/markers.js:316",
    "meta": {
     "i18n": null,
     "functionsVisited": 28
@@ -24570,7 +24570,7 @@
    "capability": "Supprimer tous les repères",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/markers.js:303 initRulerMenu()"
+    "src/js/markers.js:322 initRulerMenu()"
    ],
    "events": [
     "click"
@@ -24588,7 +24588,7 @@
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/markers.js:303",
+   "source": "src/js/markers.js:322",
    "meta": {
     "i18n": null,
     "functionsVisited": 21
