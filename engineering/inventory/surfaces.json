@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "866aa024cf0c4a2422744d9ba901538f01be2b62",
-  "describe": "866aa024c-dirty"
+  "head": "5aca20fe25b26d5cd5c16f4c0193d9ef5fe845f6",
+  "describe": "5aca20fe2"
  },
- "inputsDigest": "9fef977353a7793e122273c969871df4604754d1ef27961a2aa6db3739e46bf7",
+ "inputsDigest": "2692eedafbc586ccf08a619b0d87d98dc740d43ec31d26d39752dd67564ce209",
  "states": [
   "inventoried",
   "characterized",
@@ -26,16 +26,16 @@
   "native"
  ],
  "counts": {
-  "total": 945,
+  "total": 944,
   "byKind": {
    "dom": 485,
    "labs": 36,
-   "menu": 298,
+   "menu": 297,
    "sdk": 76,
    "shortcut": 50
   },
   "byStatus": {
-   "inventoried": 909,
+   "inventoried": 908,
    "unmapped": 35,
    "unavailable-with-reason": 1
   },
@@ -47,7 +47,7 @@
    "animation-rigs-expressions": 157,
    "effects-masks": 10,
    "preferences-workspace": 42,
-   "unclassified": 34,
+   "unclassified": 33,
    "labs": 61,
    "storyboard": 17
   },
@@ -22469,34 +22469,6 @@
    "meta": {
     "i18n": null,
     "functionsVisited": 28
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-parent.js:parentMenuItems:parent-a",
-   "kind": "menu",
-   "surface": "dynamic menu (parentMenuItems)",
-   "capability": "Parent A : ",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-parent.js:157 parentMenuItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:157",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 3
    },
    "fixtures": []
   },
