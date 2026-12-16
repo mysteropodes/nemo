@@ -10,6 +10,7 @@
   'use strict';
   var TABLES = {
     fr: {
+      "Layer name": "Nom du calque",
       "Plugins require the native script module (not loaded).": "Les plugins exigent le module natif des scripts (non chargé).",
       "Plugins run on an open native document only.": "Les plugins ne fonctionnent que sur un document natif ouvert.",
       "Scripts require the native script module (not loaded).": "Les scripts exigent le module natif des scripts (non chargé).",
@@ -50,6 +51,7 @@
       "Updating text animation…": "Mise à jour de l’animation du texte…",
     },
     ja: {
+      "Layer name": "レイヤー名",
       "Plugins require the native script module (not loaded).": "プラグインにはネイティブのスクリプトモジュールが必要です（未読み込み）。",
       "Plugins run on an open native document only.": "プラグインは開いているネイティブドキュメントでのみ動作します。",
       "Scripts require the native script module (not loaded).": "スクリプトにはネイティブのスクリプトモジュールが必要です（未読み込み）。",
@@ -90,6 +92,7 @@
       "Updating text animation…": "テキストアニメーションを更新中…",
     },
     es: {
+      "Layer name": "Nombre de la capa",
       "Plugins require the native script module (not loaded).": "Los plugins requieren el módulo nativo de scripts (no cargado).",
       "Plugins run on an open native document only.": "Los plugins solo funcionan en un documento nativo abierto.",
       "Scripts require the native script module (not loaded).": "Los scripts requieren el módulo nativo de scripts (no cargado).",

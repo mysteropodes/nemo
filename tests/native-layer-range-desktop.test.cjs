@@ -116,6 +116,14 @@ test('a layer range read carrying layer markers asks the ordinary marker strip t
  assert.equal(h.rows()[1].nativeRange.range.markers,undefined);
  assert.equal(h.legacy(),0);
 });
+test('a layer marker rides the range read with its stored colour; a colour that is not hex refuses the read',async()=>{
+ const marked={markers:[{frame:3,name:'Cut',color:'#4a9eff'},{frame:5,color:'#fff'},{frame:7,name:'\u{1D11E}'.repeat(32),color:null},{frame:9}]};
+ const h=await harness({rangeExtras:uid=>uid==='alpha'?marked:{}});
+ assert.deepEqual(h.rows()[0].nativeRange.range.markers,marked.markers);
+ const bad=await harness({rangeExtras:uid=>uid==='alpha'?{markers:[{frame:3,color:'red'}]}:{}});
+ assert.equal(bad.rows()[0].nativeRange&&bad.rows()[0].nativeRange.range,undefined);
+ assert.equal(h.legacy()+bad.legacy(),0);
+});
 test('real layer-inout native mount and handles render only qualified raw D27 points, never legacy ranges',async()=>{
  const h=await harness();assert.equal(h.rows().length,2);assert.equal(h.bar(0).style.left,'-25px');assert.equal(h.bar(0).style.width,'175px');assert.equal(h.bar(0).attrs['aria-disabled'],'false');
  assert.equal(h.legacy(),0);assert.equal(h.commands().length,0);assert.equal(h.calls.filter(c=>c.q?.payload?.view==='range').length,2);

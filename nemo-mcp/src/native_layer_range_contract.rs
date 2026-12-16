@@ -23,19 +23,27 @@ pub(super) fn request(value: &Value) -> bool {
                 .all(|k| p[*k].as_str().is_some_and(|s| !s.is_empty()))
     })
 }
-/// The layer's own markers: at most 64 `{frame, name?}`, a name of 1..=32 characters.
+/// The layer's own markers: at most 64 `{frame, name?, color?}`, a name of 1..=32 characters and a colour that is `null` (none
+/// stored) or `#rgb`, `#rrggbb` or `#rrggbbaa` (absent: the layer's label).
 fn markers(value: &Value) -> bool {
     value.as_array().is_some_and(|list| {
         list.len() <= 64
             && list.iter().all(|m| {
-                exact(m, &["frame"], &["name"]).is_some_and(|m| {
+                exact(m, &["frame"], &["name", "color"]).is_some_and(|m| {
                     m["frame"].as_u64().is_some()
                         && m.get("name").is_none_or(|n| {
                             n.as_str()
                                 .is_some_and(|n| (1..=32).contains(&n.chars().count()))
                         })
+                        && m.get("color")
+                            .is_none_or(|c| c.is_null() || c.as_str().is_some_and(hex_color))
                 })
             })
+    })
+}
+fn hex_color(color: &str) -> bool {
+    color.strip_prefix('#').is_some_and(|hex| {
+        matches!(hex.len(), 3 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit())
     })
 }
 /// The frames of the effect stack's keys, or of the layer's property keys: at most 512 whole frames.

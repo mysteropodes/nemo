@@ -2946,24 +2946,24 @@ body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-
 /* The shy mark is not a row column in the baseline: it is the row's context-menu entry (native-layer-row-ui.js) plus the #btn-shy
    switch. The control stays in the DOM (fourth child) and is not drawn. */
 .native-object-layer>button[data-policy-flag="shy"]{display:none;}
-/* Motion (owner request 2026-12-10, After Effects-like): the same controls in four groups with a thin divider between them and
-   fixed widths, so columns line up down the list: [dot eye lock S] | [arrow kind name badges] | [3D duplicator] | [parent]. */
-body.mode-motion .native-object-layer>.layer-color-dot{order:-9;}
-body.mode-motion .native-object-layer>button:not(.lnm){order:-8;}
-body.mode-motion .native-object-layer>.solo-btn{order:-7;}
-body.mode-motion .native-object-layer>.larrow,body.mode-motion .native-object-layer>.larrow-spacer{order:-6;}
-body.mode-motion .native-object-layer>.lkind{order:-5;}
-body.mode-motion .native-object-layer>button.lnm{order:-4;}
-body.mode-motion .native-object-layer>.native-layer-rename{order:-4!important;} /* the rename field takes the name's place (it carries an inline order 0) */
-body.mode-motion .native-object-layer>.comp-badge{order:-3;}
-body.mode-motion .native-object-layer>.motion-col-3d,body.mode-motion .native-object-layer>.motion-col-duplicator{order:-2;}
-body.mode-motion .native-object-layer>.lparent{order:-1;flex:0 1 84px;width:84px;margin-left:0;} /* fixed while the panel has room; it gives way before the switches are pushed out */
-body.mode-motion .native-object-layer>.solo-btn,body.mode-motion .native-object-layer:not(:has(>.solo-btn))>button[data-policy-flag="locked"],
+/* Motion (owner request 2026-12-10, After Effects-like; order revised to Cyrill's mockup 2026-12-16): the same controls in groups
+   with a thin divider between them and fixed widths, so columns line up down the list and under the column header:
+   [eye lock S] [dot number] | [arrow kind name badges] | [3D duplicator] | [parent]. */
+body.mode-motion .native-object-layer>button:not(.lnm){order:-9;}
+body.mode-motion .native-object-layer>.solo-btn{order:-8;}
+body.mode-motion .native-object-layer>.layer-color-dot{order:-7;}
+body.mode-motion .native-object-layer::before{order:-6;content:attr(data-layer-number);flex:none;width:14px;text-align:right;font-size:10px;font-variant-numeric:tabular-nums;color:var(--text-dark);box-sizing:content-box;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+body.mode-motion .native-object-layer>.larrow,body.mode-motion .native-object-layer>.larrow-spacer{order:-5;}
+body.mode-motion .native-object-layer>.lkind{order:-4;}
+body.mode-motion .native-object-layer>button.lnm{order:-3;}
+body.mode-motion .native-object-layer>.native-layer-rename{order:-3!important;} /* the rename field takes the name's place (it carries an inline order 0) */
+body.mode-motion .native-object-layer>.comp-badge{order:-2;}
+body.mode-motion .native-object-layer>.motion-col-3d,body.mode-motion .native-object-layer>.motion-col-duplicator{order:-1;}
+body.mode-motion .native-object-layer>.lparent{order:0;flex:0 1 84px;width:84px;margin-left:0;} /* fixed while the panel has room; it gives way before the switches are pushed out */
 body.mode-motion .native-object-layer>.motion-col-duplicator{box-sizing:content-box;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);border-radius:0;background-clip:content-box;}
 body.mode-motion .native-object-layer>.motion-col-3d{box-sizing:content-box;padding-left:5px;margin-left:2px;border-left:1px solid var(--border2);border-radius:0;background-clip:content-box;}
 /* A folder child indents its name group, not its switches: the first group stays one column down the list. */
-body.mode-motion .native-object-layer.in-folder{padding-left:6px;}
-body.mode-motion .native-object-layer.in-folder>.solo-btn,body.mode-motion .native-object-layer.in-folder:not(:has(>.solo-btn))>button[data-policy-flag="locked"]{margin-right:18px;}
+body.mode-motion .native-object-layer.in-folder::before{margin-right:18px;}
 /* Native frame grid and ruler (UI conformance batch B, 2026-12-10). Every selector is native-scoped: the baseline grid is untouched.
    The one-line timing text is read by assistive technology only. In the layout it sat above the first grid row, which put every
    grid row below its layer-list row (CLAUDE.md section 11: neither panel reserves a height the other does not). */
@@ -3042,6 +3042,42 @@ body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){backgr
    "L…" once the switch, 3D and parent columns are shown; still resizable,
    and a width the user dragged (workspace record) still wins. */
 body.mode-motion #layer-panel{width:390px;}
+/* Mockup conformance (2026-12-16, PR after the ease boxes): the column header under the #layer-hdr buttons, the layer number,
+   and bars filled with the layer's colour (30 %, 55 % when selected) with its name inside. A layer with no colour keeps a grey bar.
+   The bar of the layer whose keys are open shows no name (mockup: none on the selected layer). Its width and gaps follow the Motion row (.lrow: 6px padding, 3px gap). */
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr){flex-direction:column;align-items:stretch;justify-content:center;padding:0;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#layer-ctrls{padding:0 6px;}
+.native-layer-colhdr{display:none;}
+body.mode-motion .native-layer-colhdr{display:flex;align-items:center;gap:3px;height:16px;padding:0 6px;font-size:9.5px;color:var(--text-dark);white-space:nowrap;overflow:hidden;cursor:default;user-select:none;}
+.native-layer-colhdr>span{flex:none;display:flex;align-items:center;justify-content:center;}
+.native-layer-colhdr>.colhdr-eye,.native-layer-colhdr>.colhdr-lock{width:16px;height:16px;}
+.native-layer-colhdr>.colhdr-eye::before,.native-layer-colhdr>.colhdr-lock::before{content:'';width:12px;height:12px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;}
+.native-layer-colhdr>.colhdr-eye{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22 fill=%22%23000%22/%3E%3C/svg%3E");}
+.native-layer-colhdr>.colhdr-lock{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%225%22 y=%2211%22 width=%2214%22 height=%229%22 rx=%221.8%22 fill=%22%23000%22/%3E%3Cpath d=%22M8 11V8a4 4 0 018 0v3%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");}
+.native-layer-colhdr>.colhdr-solo{width:22px;}
+.native-layer-colhdr>.colhdr-dot{width:16px;}
+.native-layer-colhdr>.colhdr-num{width:14px;justify-content:flex-end;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-name{flex:1 1 0;min-width:0;justify-content:flex-start;padding-left:4px;}
+.native-layer-colhdr>.colhdr-col3d,.native-layer-colhdr>.colhdr-coldup{width:22px;height:16px;opacity:.7;}
+.native-layer-colhdr>.colhdr-col3d{padding-left:5px;margin-left:2px;border-left:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-coldup{padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-col3d svg,.native-layer-colhdr>.colhdr-coldup svg{width:12px;height:12px;}
+.native-layer-colhdr>.colhdr-parent{flex:0 1 84px;width:84px;justify-content:flex-start;padding-left:4px;}
+#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-coldup{display:none;} /* the rows hide those columns in these presets (above) */
+#layer-panel:not(:has(#layer-list>.native-object-layer)) .native-layer-colhdr{display:none!important;} /* no native rows (document closed, legacy list) */
+body.mode-motion #frame-grid .native-layer-range-row .layer-inout-bar{background:rgba(255,255,255,.07);border-color:transparent;border-radius:6px;}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar{background:color-mix(in srgb,var(--layer-color) 30%,transparent);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel{background:color-mix(in srgb,var(--layer-color) 55%,transparent);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar .layer-inout-handle{border-color:var(--layer-color);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel .layer-inout-handle{background:var(--layer-color);border-color:var(--layer-color);}
+body.mode-motion #frame-grid .layer-inout-bar[data-name]::after{content:attr(data-name);position:absolute;left:11px;right:8px;top:0;bottom:0;display:flex;align-items:center;font-size:10.5px;color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none;}
+body.mode-motion #frame-grid .native-layer-range-row:has(>.motion-key) .layer-inout-bar::after{content:none;} /* the layer whose keys are open */
+/* Native ease boxes (adapters/native-motion-key-ease-box.js): siblings of the key button in its row, placed from the key's own
+   left/top, revealed while the key or the box is hovered (mockup: "en roll over quand keyframe select"). */
+#frame-grid .motion-key-ease-box{top:auto;right:auto;}
+#frame-grid .motion-key-ease-box.in{transform:translate(calc(-100% - 2.5px),-3.5px);}
+#frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
+#frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}
 /* Property key rows under a layer (Cyrill 2026-12-16: a property key never sits on the layer row): the name button stacks the
    layer name and one 22px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
 body.mode-motion #layer-list .native-object-layer>button.lnm>span+span{padding-left:16px;color:var(--text-dim);text-transform:capitalize;font-size:10px;}

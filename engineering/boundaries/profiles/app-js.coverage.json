@@ -19,31 +19,31 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "2eabb739533ae29fafcc27978a7d5fd68045d8e6",
-    "sourceRootTree": "c748eba41781dc8f8b83e0a695bb785d78941d3f",
+    "candidateCommit": "0470539f16842e008d8e09841e8270b866084a85",
+    "sourceRootTree": "5ce0770225d5d675c87b58a8a9ddc588156cff27",
     "applicationTree": {
       "path": "src/js",
-      "gitTree": "a3304d3e1aedaf1548202a6def29415066f49605",
-      "lastChangedCommit": "2eabb739533ae29fafcc27978a7d5fd68045d8e6"
+      "gitTree": "80fec91c570307c64c62bda14db3a2ec541cb429",
+      "lastChangedCommit": "0470539f16842e008d8e09841e8270b866084a85"
     },
     "bootstrap": {
       "path": "src/index.html",
-      "gitBlob": "223759705d2fc8a5a445134e4efa352ee591c7e4",
-      "sha256": "75639520ff60ae3362e862ef21ea50745d037c99cf0f0b30e88e165af31cb6b7",
+      "gitBlob": "8fe5498a6443528494d53147345312899a2996fc",
+      "sha256": "688c77ff7bdb99d51db822f6334a56124849cbe6bf053e2bbc3e149e056652d5",
       "lastChangedCommit": "f606f3b2ea60c6bf5cdb7d031b8c54b3b60d291a"
     },
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
-      "value": "bf3560556dc69d2a51584a01d51a1641f832b5ccc73574a16b68758473baf437"
+      "value": "b5c069966abb9ef802f9bbe911644b283ef071f671c8a7f08d2b3924cc841fc7"
     },
     "profiles": [
       {
         "path": "engineering/boundaries/profiles/app-js.profile.json",
-        "gitBlob": "b0b680f1821841acb19b2f34de9b28ea9b1115a1",
-        "sha256": "6d040b865d394b512024023091549c13563599d61b2ead93a1040f9579c61cad",
+        "gitBlob": "c88f5a0b7503ffcbec964fd1bd2aa42d7ecd65fd",
+        "sha256": "f303fc781ef0291ac164d859a9688a1d53cf94080ba57bb5106c03c5560fcaa4",
         "moduleCount": 307,
-        "basedOnCommit": "2eabb739533ae29fafcc27978a7d5fd68045d8e6"
+        "basedOnCommit": "0470539f16842e008d8e09841e8270b866084a85"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -121,13 +121,13 @@
   "bootstrapObservations": {
     "path": "src/index.html",
     "scriptOrdinalConvention": "One-based order of all script start tags, including inline and excluded vendor tags.",
-    "totalScriptTags": 466,
-    "externalClassicTags": 463,
+    "totalScriptTags": 467,
+    "externalClassicTags": 464,
     "externalModuleTags": 2,
     "inlineClassicTags": 1,
-    "retainedClassicTags": 459,
+    "retainedClassicTags": 460,
     "retainedModuleTags": 2,
-    "classicTagsUnderSrcJsIncludingVendors": 462,
+    "classicTagsUnderSrcJsIncludingVendors": 463,
     "inlineScripts": [
       {
         "path": "src/index.html",
@@ -1063,8 +1063,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2814,
-          "scriptOrdinal": 460
+          "line": 2815,
+          "scriptOrdinal": 461
         }
       ]
     },
@@ -1075,8 +1075,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2815,
-          "scriptOrdinal": 461
+          "line": 2816,
+          "scriptOrdinal": 462
         }
       ]
     },
@@ -1087,8 +1087,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2816,
-          "scriptOrdinal": 462
+          "line": 2817,
+          "scriptOrdinal": 463
         }
       ]
     },
@@ -4894,14 +4894,26 @@
       ]
     },
     {
-      "path": "src/js/adapters/native-motion-connector-drag.js",
-      "moduleId": "app.native.motion-connector-drag.adapter",
+      "path": "src/js/adapters/native-motion-key-ease-box.js",
+      "moduleId": "app.native.motion-key-ease-box.adapter",
       "executionClass": "document-classic",
       "loadSites": [
         {
           "path": "src/index.html",
           "line": 2808,
           "scriptOrdinal": 454
+        }
+      ]
+    },
+    {
+      "path": "src/js/adapters/native-motion-connector-drag.js",
+      "moduleId": "app.native.motion-connector-drag.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2809,
+          "scriptOrdinal": 455
         }
       ]
     },
@@ -5140,8 +5152,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2812,
-          "scriptOrdinal": 458
+          "line": 2813,
+          "scriptOrdinal": 459
         }
       ]
     },
@@ -5236,25 +5248,13 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2817,
-          "scriptOrdinal": 463
-        }
-      ]
-    },
-    {
-      "path": "src/js/adapters/native-motion-vertices.js",
-      "moduleId": "app.native.motion.properties.adapter",
-      "executionClass": "document-classic",
-      "loadSites": [
-        {
-          "path": "src/index.html",
           "line": 2818,
           "scriptOrdinal": 464
         }
       ]
     },
     {
-      "path": "src/js/adapters/native-motion-text-bounds.js",
+      "path": "src/js/adapters/native-motion-vertices.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -5266,7 +5266,7 @@
       ]
     },
     {
-      "path": "src/js/adapters/native-motion-unified.js",
+      "path": "src/js/adapters/native-motion-text-bounds.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",
       "loadSites": [
@@ -5274,6 +5274,18 @@
           "path": "src/index.html",
           "line": 2820,
           "scriptOrdinal": 466
+        }
+      ]
+    },
+    {
+      "path": "src/js/adapters/native-motion-unified.js",
+      "moduleId": "app.native.motion.properties.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2821,
+          "scriptOrdinal": 467
         }
       ]
     },
@@ -5656,8 +5668,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2811,
-          "scriptOrdinal": 457
+          "line": 2812,
+          "scriptOrdinal": 458
         }
       ]
     },
@@ -5668,8 +5680,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2813,
-          "scriptOrdinal": 459
+          "line": 2814,
+          "scriptOrdinal": 460
         }
       ]
     },
@@ -5680,8 +5692,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2810,
-          "scriptOrdinal": 456
+          "line": 2811,
+          "scriptOrdinal": 457
         }
       ]
     },
@@ -5692,8 +5704,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2809,
-          "scriptOrdinal": 455
+          "line": 2810,
+          "scriptOrdinal": 456
         }
       ]
     },
