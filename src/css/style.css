@@ -3014,3 +3014,31 @@ body.mode-motion .native-object-layer>button:first-of-type~button:not([data-poli
 
 /* #2372 UNAVAIL-NOTICES: a control with no native owner on a native object project (adapters/native-inspector-unavailable.js) stays listed but reads as unavailable. */
 [data-native-unavailable="1"] { opacity: .45; cursor: not-allowed; }
+
+/* Motion timeline skin (2026-12-16, Cyrill's validated mockup
+   engineering/design/motion-timeline/maquette.html, PR 1 of the timeline
+   rework): visual only, no markup or gesture change. Layer rows read like
+   After Effects: a lighter layer row over the darker grid, a hairline between
+   every row, and on the selected layer the name and every icon turn white
+   (type icon drawn thicker). In/out handles become the bar's own edges, full
+   height, outlined until the bar is selected; keys are filled diamonds. */
+body.mode-motion #layer-list .lrow,body.mode-motion #frame-grid .frow{border-bottom:0;box-shadow:inset 0 -1px 0 rgba(255,255,255,.045);}
+body.mode-motion #layer-list .lrow.native-object-layer,body.mode-motion #frame-grid .frow.native-layer-range-row{background-color:#222128;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel,body.mode-motion #layer-list .lrow.native-object-layer.act{background-color:#2b3150;box-shadow:inset 3px 0 0 #4E6FF2,inset 0 -1px 0 rgba(255,255,255,.045);}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lnm,
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lico:not(.on):not(.layer-color-dot),
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lkind,
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lparent{color:#fff;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lico.off{opacity:.7;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lkind svg{stroke-width:3.2;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle{top:-1px;bottom:-1px;width:6px;background:transparent;border:1.5px solid rgba(255,255,255,.78);box-sizing:border-box;box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.left{left:-1px;border-radius:6px 1px 1px 6px;border-right-width:1px;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.right{right:-1px;border-radius:1px 6px 6px 1px;border-left-width:1px;}
+body.mode-motion #frame-grid .layer-inout-bar.sel .layer-inout-handle,
+body.mode-motion #frame-grid .layer-inout-handle.sel{background:#fff;border-color:#fff;box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-handle:hover,body.mode-motion #frame-grid .layer-inout-handle.hot{background:rgba(255,255,255,.35);box-shadow:none;}
+body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){background:#c8c8d4;border-color:#c8c8d4;}
+/* Wider Motion layer panel by default (mockup: 390px) so names are not cut to
+   "L…" once the switch, 3D and parent columns are shown; still resizable,
+   and a width the user dragged (workspace record) still wins. */
+body.mode-motion #layer-panel{width:390px;}
