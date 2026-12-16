@@ -134,3 +134,16 @@ test('at the scene root the scene layer table and context are used as before', (
   assert.equal(b.created.readContextId(), 'scene-root');
   assert.deepEqual(b.created.readSelection(), { contextId: 'scene-root', layerUid: 'S1' }, 'the scene row');
 });
+// Cyrill 2026-12-16: layers opened with their timeline twirl are listed with the selection, never instead of it, and only
+// when the presented table holds them (a stale uid is dropped, the table order is kept).
+test('layers opened with their twirl join the selected ones in the Motion scope', () => {
+  const b = binding();
+  b.root.NemoNativeMotionTimelineRows = { openLayers: () => ['gone', 'in-1'] };
+  assert.deepEqual(b.created.readSelections(), [{ contextId: 'comp-a', layerUid: 'in-2' }, { contextId: 'comp-a', layerUid: 'in-1' }]);
+  assert.deepEqual(b.created.readSelection(), { contextId: 'comp-a', layerUid: 'in-2' }, 'the active row stays the primary target');
+  const none = binding(); none.root._layerSel = []; none.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-1'] };
+  assert.deepEqual(none.created.readSelections(), [{ contextId: 'comp-a', layerUid: 'in-2' }, { contextId: 'comp-a', layerUid: 'in-1' }], 'with no selection the active row is kept first');
+  const before = binding(); const g = before.created.readContext().viewGeneration;
+  before.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-1'] };
+  assert.notEqual(before.created.readContext().viewGeneration, g, 'opening a layer is a scope change the panel reads again');
+});

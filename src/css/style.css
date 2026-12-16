@@ -3071,7 +3071,7 @@ body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .la
 body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar .layer-inout-handle{border-color:var(--layer-color);}
 body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel .layer-inout-handle{background:var(--layer-color);border-color:var(--layer-color);}
 body.mode-motion #frame-grid .layer-inout-bar[data-name]::after{content:attr(data-name);position:absolute;left:11px;right:8px;top:0;bottom:0;display:flex;align-items:center;font-size:10.5px;color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none;}
-body.mode-motion #frame-grid .native-layer-range-row:has(>.motion-key) .layer-inout-bar::after{content:none;} /* the layer whose keys are open */
+body.mode-motion #frame-grid .layer-inout-bar.sel::after{content:none;} /* mockup: no name on the selected layer's bar */
 /* Native ease boxes (adapters/native-motion-key-ease-box.js): siblings of the key button in its row, placed from the key's own
    left/top, revealed while the key or the box is hovered (mockup: "en roll over quand keyframe select"). */
 #frame-grid .motion-key-ease-box{top:auto;right:auto;}
@@ -3091,7 +3091,7 @@ body.mode-motion .native-object-layer>.ltwirl:hover{color:var(--text);}
 body.mode-motion #layer-list .native-object-layer>button.lnm:has(.tl-prop){overflow:visible;}
 body.mode-motion #layer-list .native-object-layer>button.lnm>span:has(>.tl-prop){position:relative;}
 body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{position:absolute;top:0;display:flex;align-items:center;height:22px;text-transform:none;}
-.tl-prop .tl-nav{position:absolute;left:0;}
+.tl-prop .tl-nav{position:absolute;left:var(--tl-nav-x,6px);}
 .tl-prop .tl-name{position:absolute;left:var(--tl-name-x,60px);width:calc(var(--tl-value-x,200px) - var(--tl-name-x,60px) - 6px);}
 .tl-prop .tl-values{position:absolute;left:var(--tl-value-x,200px);}
 .tl-prop .tl-nav{display:inline-flex;gap:1px;align-items:center;font-size:8px;color:var(--text-dark);}
@@ -3107,3 +3107,15 @@ body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{posit
 .tl-prop .tl-values{display:inline-flex;gap:6px;flex:none;}
 .tl-prop .tl-value{color:#6f8cff;cursor:ew-resize;font-variant-numeric:tabular-nums;}
 .tl-prop .tl-value:hover{text-decoration:underline dotted;}
+/* Mockup colours (Cyrill 2026-12-16 18:28 "pas pareil que notre maquette"): layer rows raised (#222128), property rows sunken
+   (#141317) on both sides with a separator on every row; a thin blue line between keys instead of the teal bar and block. */
+body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{background:#141317;box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
+body.mode-motion #frame-grid .native-layer-range-row{background-image:repeating-linear-gradient(to bottom,transparent 0 21px,rgba(255,255,255,.045) 21px 22px),linear-gradient(to bottom,#222128 0 22px,#141317 22px);}
+.tl-prop .tl-clock{position:absolute;left:var(--tl-clock-x,40px);width:11px;height:11px;box-sizing:border-box;border:1.4px solid var(--text-dark);border-radius:50%;cursor:pointer;}
+.tl-prop .tl-clock.on{border-color:#7EA0FA;}
+.tl-prop .tl-clock.on::after{content:'';position:absolute;left:3.6px;top:1px;width:1.4px;height:4px;background:#7EA0FA;}
+.tl-prop .tl-clock:hover{border-color:var(--text);}
+body.mode-motion #frame-grid .native-key-durblock{display:none;}
+body.mode-motion #frame-grid .native-key-connect,body.mode-motion #frame-grid .native-key-connect.tinted{background:linear-gradient(transparent calc(50% - 1px),#3F6BF5 calc(50% - 1px),#3F6BF5 calc(50% + 1px),transparent calc(50% + 1px));opacity:.6;filter:none;border-radius:0;}
+body.mode-motion #frame-grid .native-key-connect:hover{opacity:.9;}
+body.mode-motion #frame-grid .native-key-connect.sel{background:linear-gradient(transparent calc(50% - 2px),#7EA0FA calc(50% - 2px),#7EA0FA calc(50% + 2px),transparent calc(50% + 2px));opacity:1;filter:none;}

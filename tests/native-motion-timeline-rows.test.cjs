@@ -76,7 +76,7 @@ test('each open track line gets the panel name, value and key controls; the twir
   assert.equal(t.l2.querySelector('.tl-name').textContent, 'Rotation');
   assert.ok(!t.l2.querySelector('.tl-key').classList.contains('on'));
   // Placed from the row: values start at the 3D column.
-  assert.equal(box.style['--tl-value-x'], '244px');
+  assert.equal(box.style['--tl-value-x'], '250px');
 });
 
 test('previous/next move the playhead to the neighbouring key and are disabled past the ends', () => {
@@ -152,29 +152,25 @@ test('outside Motion the twirl does nothing', () => {
   assert.ok(!Rows.collapsed(t.root, 'L4'));
 });
 
-test('a layer opened with its twirl is opened again when a stopwatch toggle closes every track at once, not after one close', async () => {
+test('a layer opened with its twirl keeps every property open: tracks a write closed are opened again, whatever the selection', async () => {
   const t = setup();
   Rows.decorate(t.root, { tracks: [] }, true);
   t.doc.fire('click', ev('click', { target: t.tw }));
   await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(Rows.openLayers(t.root), ['L4']);
   const alts = [];
   t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
+  t.row.classList.remove('sel');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
-  Rows.decorate(t.root, { tracks: [] }, true);
   await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [], 'closed one by one: left closed');
-  Rows.decorate(t.root, { tracks: t.tracks }, true);
-  Rows.decorate(t.root, { tracks: [] }, true);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [true], 'all closed at once: opened again');
-  t.row.classList.remove('sel');
-  Rows.decorate(t.root, { tracks: t.tracks }, true); Rows.decorate(t.root, { tracks: [] }, true);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [true], 'another layer selected: forgotten');
+  assert.deepEqual(alts, [], 'not while the refreshes may still be settling');
+  await new Promise((r) => setTimeout(r, 330));
+  assert.deepEqual(alts, [true], 'opened again, though the layer is not selected');
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  assert.deepEqual(Rows.openLayers(t.root), [], 'the twirl closes it');
 });
 
-// Review of #2980: the grid's refreshKeys runs resetKeys (decorate(null)) before drawing the same tracks again.
 test('a key refresh (reset, then the same tracks) never reopens anything, in or out of Motion', async () => {
   const t = setup();
   Rows.decorate(t.root, { tracks: [] }, true);
@@ -235,6 +231,6 @@ test('a reset that no redraw follows (no track left open at all) counts as every
   t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   Rows.decorate(t.root, null, true);
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 360));
   assert.deepEqual(alts, [true]);
 });

@@ -15,6 +15,9 @@
   function key(t){return JSON.stringify([t.contextId,t.layerUid,t.strokeId===undefined?null:t.strokeId]);}
   // The entered component the workspace controller holds (its id, frame count and rows), or null at the scene root.
   function heldContext(root){try{var c=root.NemoNativeComponentContext,p=c&&typeof c.presented==='function'?c.presented(root):null,rows=p&&c.layers(root);return rows?{contextId:p.contextId,totalFrames:p.totalFrames,rows:rows}:null;}catch(_){return null;}}
+  // The layers opened with their twirl in the timeline (native-motion-timeline-rows.js) that this layer table holds, in table order.
+  function openedLayers(root,info){var R=root.NemoNativeMotionTimelineRows,uids=R&&typeof R.openLayers==='function'?R.openLayers(root):[];
+    return Array.isArray(uids)&&uids.length?info.layers.map(function(l){return l.layerUid;}).filter(function(uid){return uids.indexOf(uid)>=0;}):[];}
   function create(root,ui,reader,options){
     options=options||{};
     if(!root||!root.state||!root.document||!ui||typeof ui.currentSession!=='function'||typeof ui.projectionReady!=='function'||typeof reader!=='function'||!options.container)throw new TypeError('Native Motion binding ports are unavailable');
@@ -36,11 +39,11 @@
       var override=null;if(options.readTargetSelection){var raw=options.readTargetSelection(identity);if(!raw||!Array.isArray(raw.selected))return invalidate();
         override={primary:raw.primary==null?null:View.normalizeTarget(raw.primary),selected:raw.selected.map(function(t){var v=View.normalizeTarget(t);if(!v)throw new Error('Invalid native UI target');return v;})};if(raw.primary!=null&&!override.primary)return invalidate();}
       var explicit=options.readContextId?options.readContextId(info,presented):held?held.contextId:null;if(options.readContextId&&(typeof explicit!=='string'||!explicit))return invalidate();
-      var transport=options.readTransportGeneration?options.readTransportGeneration():null;
-      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport]);
+      var transport=options.readTransportGeneration?options.readTransportGeneration():null,opened=openedLayers(root,info);
+      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,opened]);
       if(lastSession!==session||lastSignature!==signature){generation++;lastSession=session;lastSignature=signature;}
       var context={pin:identity,presented:presented,frame:root.state.currentFrame,viewGeneration:generation},token=View.captureContext(context);if(!token)return invalidate();
-      return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,uiSignature:signature});
+      return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,opened:opened,uiSignature:signature});
     }catch(_){return invalidate();}}
     function sameBase(before,after){return !!after&&!retired&&before.session===after.session&&same(before.identity,after.identity)&&before.context.frame===after.context.frame&&View.isCurrentContext(before.token,after.context);}
     function cacheMatches(base){return contextCache&&contextCache.session===base.session&&same(contextCache.identity,base.identity)&&(contextCache.available||contextCache.baseGeneration===base.context.viewGeneration);}
@@ -48,7 +51,10 @@
     function scope(lease){var base=baseScope(lease);if(!base)return null;
       var contextId=base.explicit;if(!contextId&&uniqueContextAllowed()&&cacheMatches(base)&&contextCache.available)contextId=contextCache.contextId;if(!contextId)return null;
       var primary,selected;if(base.override){primary=base.override.primary;selected=base.override.selected;}
-      else{selected=base.indices.map(function(i){return Object.freeze({contextId:contextId,layerUid:base.info.layers[i].layerUid});});primary=base.info.layers.length?Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}):null;}
+      else{selected=base.indices.map(function(i){return Object.freeze({contextId:contextId,layerUid:base.info.layers[i].layerUid});});
+        // Layers opened with their timeline twirl (Cyrill 2026-12-16: several layers open, independent of the selection) are listed too.
+        if(base.opened.length&&!selected.length&&base.info.layers.length)selected.push(Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}));
+        base.opened.forEach(function(uid){if(!selected.some(function(t){return t.layerUid===uid;}))selected.push(Object.freeze({contextId:contextId,layerUid:uid}));});primary=base.info.layers.length?Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}):null;}
       var seen=new Set();if(primary&&primary.contextId!==contextId)return null;
       for(var t of selected){if(t.contextId!==contextId||seen.has(key(t)))return null;seen.add(key(t));}
       return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),primary:primary});

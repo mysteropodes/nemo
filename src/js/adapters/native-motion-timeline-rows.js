@@ -7,7 +7,8 @@
  * - on each property row: previous key / add-remove key / next key, the property's name and value as the panel shows them.
  *   Every write goes through the panel row's own controls (its stopwatch, its value field's change), so the panel stays the
  *   one owner of property edits, history and refusals; the previous/next arrows only move the playhead.
- * Limits: the panel lists the selected layer only, so opening a layer selects it; one layer's tracks are open at a time.
+ * Several layers can be open at once, independent of the selection: the Motion panel lists the opened layers next to the
+ * selected ones (native-motion-property-binding.js reads openLayers), so their rows and key tracks exist without selecting them.
  */
 (function (root, factory) {
   var api = factory();
@@ -16,7 +17,7 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
   var states = new WeakMap();
-  function state(root) { var s = states.get(root); if (!s) { s = { collapsed: new Map(), opened: new Map(), busy: false, installed: false, scrubbing: null, generation: 0 }; states.set(root, s); } return s; }
+  function state(root) { var s = states.get(root); if (!s) { s = { collapsed: new Map(), opened: new Map(), waiting: new Set(), busy: false, installed: false, scrubbing: null, generation: 0 }; states.set(root, s); } return s; }
   function collapsed(root, uid) { return state(root).collapsed.has(uid); }
   function word(root, key) { try { var v = root.SM && typeof root.SM.t === 'function' ? root.SM.t(key) : null; return typeof v === 'string' && v && v !== key ? v : key; } catch (_) { return key; } }
   // The panel's row key (native-motion-property-panel.js key/rowId): [contextId, layerUid, strokeId|null].
@@ -39,11 +40,14 @@
     if (typeof node.dispatchEvent === 'function') node.dispatchEvent(event);
   }
 
-  // Opening: select the layer, wait for the panel to list it, then open the key track of each of its rows.
+  // Opening: let the panel list the layer, wait for its rows, then open the key track of each. One layer at a time: a layer
+  // asked for meanwhile (several reopened after one write) waits its turn.
   async function expand(root, row, uid) {
-    var s = state(root), doc = root.document; if (s.busy || !motion(root)) return false; s.busy = true;
+    var s = state(root), doc = root.document; if (!motion(root)) return false;
+    if (s.busy) { s.waiting.add(uid); return false; } s.busy = true;
     try {
-      if (!row.classList.contains('sel')) { var pick = row.querySelector('.lnm'); if (pick) pick.click(); }
+      // The panel lists the opened layers next to the selection (native-motion-property-binding.js): ask it to read again.
+      if (typeof root.updateUI === 'function') root.updateUI();
       var rows = [];
       for (var i = 0; i < 90 && !rows.length; i++) { await frameWait(root); rows = layerRows(doc, uid); }
       if (!rows.length) { if (typeof root.showToast === 'function') root.showToast(word(root, 'The properties of this layer are not available right now.')); return false; }
@@ -53,7 +57,11 @@
         await frameWait(root);
       }
       return true;
-    } finally { s.busy = false; refresh(root); }
+    } finally {
+      s.busy = false; refresh(root);
+      var next = Array.from(s.waiting).find(function (u) { return s.opened.has(u); }); s.waiting.forEach(function (u) { if (!s.opened.has(u)) s.waiting.delete(u); });
+      if (next) { s.waiting.delete(next); expand(root, null, next); }
+    }
   }
   function tracksOf(value, uid) { return ((value && value.tracks) || []).filter(function (t) { return t.target.layerUid === uid; }).length; }
   function onTwirl(root, event) {
@@ -62,7 +70,7 @@
     event.preventDefault(); event.stopPropagation();
     if (!motion(root)) return;
     var uid = row.dataset.layerUid, s = state(root);
-    if (tw.classList.contains('open')) { s.collapsed.set(uid, tracksOf(s.lastValue, uid)); s.opened.delete(uid); refresh(root); return; }
+    if (tw.classList.contains('open')) { s.collapsed.set(uid, tracksOf(s.lastValue, uid)); s.opened.delete(uid); if (typeof root.updateUI === 'function') root.updateUI(); refresh(root); return; }
     s.collapsed.delete(uid); s.opened.set(uid, 0); expand(root, row, uid);
   }
   function install(root) {
@@ -82,6 +90,8 @@
   // One property row's controls, mirrored from its panel row.
   function stop(event) { event.stopPropagation(); }
   function control(doc, cls, text, title) { var el = doc.createElement('span'); el.className = cls; el.textContent = text; if (title) el.title = title; return el; }
+  // The value as read, at most three decimals (display only: the field keeps the full value and every write goes through it).
+  function shown(text) { var n = Number(text); return text !== '' && Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : String(text); }
   function keyHere(sw) { var p = sw && sw.querySelector('path'); return !!p && p.getAttribute('fill') === 'currentColor'; }
   function nearest(track, frame, dir) {
     var list = (track.items || []).map(function (k) { return k.frame; }).filter(function (f) { return dir < 0 ? f < frame - 1e-6 : f > frame + 1e-6; });
@@ -128,9 +138,13 @@
     // The panel stopwatch's keyboard path (detail 0) applies its one intent at once: animate, add the key here, or remove it.
     key.addEventListener('click', function (event) { stop(event); var live = panelRow(doc, track.target, track.property), s2 = live && live.querySelector('.motion-stopwatch'); if (s2) click(root, s2, { detail: 0 }); });
     nav.appendChild(prev); nav.appendChild(key); nav.appendChild(next); box.appendChild(nav);
+    // The mockup's stopwatch before the name: lit while the property is animated; a click is a click on the panel stopwatch.
+    var clock = control(doc, 'tl-clock', '', sw ? sw.title : ''); clock.classList.toggle('on', !!sw && sw.classList.contains('on'));
+    clock.addEventListener('click', function (event) { stop(event); var live = panelRow(doc, track.target, track.property), s2 = live && live.querySelector('.motion-stopwatch'); if (s2) click(root, s2, { detail: 1 }); });
+    box.appendChild(clock);
     box.appendChild(control(doc, 'tl-name', name ? name.textContent : track.property));
     var values = control(doc, 'tl-values', '');
-    inputs.forEach(function (input, i) { var v = control(doc, 'tl-value', input.value); v.addEventListener('mousedown', scrub(root, track, i, v)); values.appendChild(v); });
+    inputs.forEach(function (input, i) { var v = control(doc, 'tl-value', shown(input.value)); v.addEventListener('mousedown', scrub(root, track, i, v)); values.appendChild(v); });
     box.appendChild(values);
     ['mousedown', 'click', 'dblclick', 'contextmenu'].forEach(function (type) { box.addEventListener(type, stop); });
     line.textContent = ''; line.appendChild(box); line._tlBox = box; line.dataset.tlTrack = targetKey(track.target) + '|' + track.property;
@@ -147,20 +161,24 @@
       var r = row.getBoundingClientRect(), l = line.getBoundingClientRect(), p = pick.getBoundingClientRect(), col = row.querySelector('.motion-col-3d');
       if (!(r.width > 0)) return;
       var cr = col && col.getBoundingClientRect(), at = cr && cr.width ? cr.left : r.right - 96;
-      c = line._tlPlace = { gen: gen, left: (r.left + 6 - l.left) + 'px', width: Math.max(0, r.width - 12) + 'px',
-        name: Math.max(0, p.left - r.left - 6 + 14) + 'px', value: Math.max(0, at - r.left - 6) + 'px' }; // values start at the 3D column
+      // The box covers the whole row (its own sunken background); the arrows sit under the eye and lock switches (the row's
+      // second child, native-layer-list-presenter.js), the stopwatch and name are indented under the layer name.
+      var eye = row.children[1], er = eye && eye.getBoundingClientRect ? eye.getBoundingClientRect() : null;
+      c = line._tlPlace = { gen: gen, left: (r.left - l.left) + 'px', width: r.width + 'px', nav: Math.max(0, er && er.width ? er.left - r.left : 6) + 'px',
+        clock: Math.max(0, p.left - r.left + 18) + 'px', name: Math.max(0, p.left - r.left + 36) + 'px', value: Math.max(0, at - r.left) + 'px' }; // values start at the 3D column
     }
     box.style.left = c.left; box.style.width = c.width;
+    box.style.setProperty('--tl-nav-x', c.nav); box.style.setProperty('--tl-clock-x', c.clock);
     box.style.setProperty('--tl-name-x', c.name); box.style.setProperty('--tl-value-x', c.value);
   }
-  // A stopwatch toggle repaints the panel and closes every key track at once (pre-existing panel behaviour); a layer opened
-  // with its twirl is opened again then. One track closed at a time (the panel's own drawer close) is left closed, and a
-  // layer that is no longer the selected one is forgotten (the panel lists the selected layer only).
+  // A stopwatch toggle or a value write repaints the panel and closes key tracks (pre-existing panel behaviour). A layer opened
+  // with its twirl keeps all its properties open: its tracks are opened again (its twirl is the way to close them).
   function reopen(root, st, row, uid, count) {
     if (!st.opened.has(uid) || !motion(root)) return;
-    if (!row.classList.contains('sel')) { st.opened.delete(uid); return; }
-    var before = st.opened.get(uid); st.opened.set(uid, count);
-    if (count === 0 && before >= 2 && !st.busy) expand(root, row, uid);
+    // The most tracks this opened layer has shown: fewer now means a write's panel refresh closed some (several layers can lose
+    // theirs at once). They are opened again once the refreshes settle; a row that never opens does not lower the mark, so no loop.
+    var most = st.opened.get(uid); if (count > most) st.opened.set(uid, count);
+    if (count < most) { clearTimeout(st.heal); st.heal = setTimeout(function () { st.opened.forEach(function (m, u) { if (tracksOf(st.lastValue, u) < m) expand(root, null, u); }); }, 300); }
   }
   // Called by the frame grid after every key refresh: marks the twirls and dresses the property rows the grid just laid out.
   function decorate(root, value, again) {
@@ -187,5 +205,7 @@
       lines.forEach(function (line, i) { if (tracks[i] && line !== st.scrubbing) build(root, line, tracks[i]); });
     });
   }
-  return Object.freeze({ collapsed: collapsed, decorate: decorate, install: install, targetKey: targetKey });
+  // The layers opened with their twirl, for the Motion panel's scope (several open at once, independent of the selection).
+  function openLayers(root) { return Array.from(state(root).opened.keys()); }
+  return Object.freeze({ collapsed: collapsed, openLayers: openLayers, decorate: decorate, install: install, targetKey: targetKey });
 }));
