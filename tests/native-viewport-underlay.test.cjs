@@ -432,6 +432,11 @@ test('framed surface covers the canvas area with the document box centred and ma
  assert.equal(framedSurface({x:66,y:102,width:1038,height:504},area,1038,504,1),null,'a box filling the area keeps the document target');
  const capped=framedSurface({x:500,y:400,width:100,height:100},{left:0,top:0,width:8000,height:8000},4000,4000,1);
  assert.deepEqual(capped.compositionExtent,{width:4096,height:4096},'never beyond the host output bound');
+ // Retina at 1:1 (a 1920 document shown 1920 CSS px wide at DPR 2 renders at 2x): the pasteboard stops where a wider target
+ // would force the host below that 2x (4096 / width), so the page keeps the density the unframed preview gets.
+ const retina=framedSurface({x:540,y:0,width:1920,height:1080},{left:0,top:0,width:3000,height:1080},1920,1080,2);
+ assert.ok(retina.compositionExtent.width<=2048&&retina.compositionExtent.width>1920);assert.equal(retina.compositionExtent.height,1080);
+ assert.equal(framedSurface({x:540,y:0,width:1920,height:1080},{left:0,top:0,width:3000,height:1080},1920,1080,1).compositionExtent.width,3000);
  assert.equal(framedSurface({x:0,y:0,width:NaN,height:1},area,10,10,1),null);
 });
 test('the opening is the framed target when the host frames the box, and clear restores it',()=>{

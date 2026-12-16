@@ -23,9 +23,12 @@
     var sx = canvas.width / w, sy = canvas.height / h;
     if (![canvas.x, canvas.y, sx, sy, area.left, area.top, area.width, area.height, dpr].every(Number.isFinite) ||
         !(sx > 0) || !(sy > 0) || !(dpr > 0) || !Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w > MAX_SIDE || h > MAX_SIDE) return null;
+    // The host renders at the surface's density up to MAX_SIDE per side (desktop_viewport.rs supersample_scale): pasteboard
+    // is given up before the page's own density, so the target never grows past MAX_SIDE / (the unframed preview's scale).
+    var density = Math.min(dpr * sx, dpr * sy, MAX_SIDE / Math.max(w, h)), limit = Math.min(MAX_SIDE, Math.floor(MAX_SIDE / Math.max(density, 1)));
     function grow(before, after, scale, side) {
       var need = Math.ceil(Math.max(0, before, after) / scale - 1e-6);
-      return Math.max(0, Math.min(need, Math.floor((MAX_SIDE - side) / 2)));
+      return Math.max(0, Math.min(need, Math.floor((limit - side) / 2)));
     }
     var mx = grow(canvas.x - area.left, area.left + area.width - canvas.x - canvas.width, sx, w),
       my = grow(canvas.y - area.top, area.top + area.height - canvas.y - canvas.height, sy, h);

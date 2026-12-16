@@ -249,3 +249,19 @@ fn a_framed_viewport_centres_the_canvas_in_the_larger_target_with_the_pasteboard
     let export = prepare_object_composition(&p, &selector).unwrap();
     assert!(export.with_viewport_frame((300, 140)).is_err());
 }
+
+/// A bare drawing has no project canvas: the host pins its exact 320 x 180 compatibility extent, and the framing step every
+/// preview now passes through must leave it untouched rather than refuse it.
+#[test]
+fn a_bare_drawing_preview_passes_the_framing_step_unchanged() {
+    let drawing = decode_storage_project(&serde_json::to_vec(&paint_test_document(&[0])).unwrap()).unwrap();
+    let owner = NativeObjectHistory::new("bare", drawing).unwrap();
+    let s = owner.acquire_snapshot(0).unwrap();
+    assert!(s.project().is_none());
+    let (p, selector) = (plan(&s), pins(&s));
+    let plain = prepare_object_navigated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], 0.).unwrap();
+    let framed = plain.clone().with_viewport_frame((320, 180)).unwrap();
+    assert!(framed.same_identity_as(&plain));
+    assert_eq!(framed.viewport_document_transform(), plain.viewport_document_transform());
+    assert_eq!(framed.camera_clip_dimensions(), plain.camera_clip_dimensions());
+}

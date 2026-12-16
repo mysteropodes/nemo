@@ -228,20 +228,17 @@ impl ObjectCompositionWitness {
     /// (style.css `#drawing-canvas` 100%), so the pasteboard and off-page artwork reach its edges at any zoom and pan: a
     /// target larger than the project canvas holds the canvas centred and the rest is pasteboard. The framing is the
     /// outermost step, after navigation and the stored camera, and moves the reference image with the artwork. A target
-    /// equal to the canvas leaves the witness unchanged, bit for bit; a smaller one, an export or a framed witness refuse.
+    /// equal to the canvas leaves the witness unchanged, bit for bit, as does a bare drawing (no project canvas, the host
+    /// pins its exact compatibility extent); a smaller one, an export or a framed witness refuse.
     pub fn with_viewport_frame(mut self, target: (u32, u32)) -> Result<Self, ObjectSceneError> {
         let refused = ObjectSceneError::UnsupportedGeometry {
             source_object_index: 0,
             reason: "viewport frame unavailable",
         };
-        let page = self
-            .plan
-            .packet()
-            .snapshot()
-            .project()
-            .ok_or(ObjectSceneError::ReferenceUnavailable)?
-            .project()
-            .canvas_dimensions();
+        let Some(project) = self.plan.packet().snapshot().project() else {
+            return Ok(self);
+        };
+        let page = project.project().canvas_dimensions();
         if target == page {
             return Ok(self);
         }
