@@ -2925,9 +2925,10 @@ body.mode-motion .layer-inout-bar .layer-inout-handle{width:4px;border-radius:2p
 :where(:not(.native-object-layer)>button:not([class]):not([id])+button:not([class]):not([id])){margin-left:4px;}
 /* Native layer rows (native-layer-list-presenter.js) ARE the baseline .lrow: its height (34px, Motion 22px), hover, .act/.sel
    highlight, folder indent and .lnm name text apply as they are. Only what a <button> name and the fixed DOM order need is added here.
-   The adapters write a 22px inline height on both panels (Motion's row rhythm); outside Motion the baseline 34px wins on BOTH, so
-   a list row and its frame-grid row keep the same ordinate (CLAUDE.md section 11). */
+   The adapters write a 24px inline height on both panels (Motion's row rhythm, Cyrill's mockup); outside Motion the baseline 34px wins
+   on BOTH, so a list row and its frame-grid row keep the same ordinate (CLAUDE.md section 11). */
 .native-object-layer{min-width:0;overflow:hidden;}
+body.mode-motion #layer-list .native-object-layer.lrow{height:24px;} /* before the key-row adapter writes its inline height */
 body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-layer-range-row.frow{height:34px!important;}
 .native-object-layer>button{flex:none;}
 .native-object-layer>button.lnm{flex:1 1 0;min-width:0;height:100%;margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
@@ -3085,7 +3086,7 @@ body.mode-motion #frame-grid .layer-inout-bar.sel::after{content:none;} /* mocku
 #frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
 #frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}
 /* Property key rows under a layer (Cyrill 2026-12-16: a property key never sits on the layer row): the name button stacks the
-   layer name and one 22px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
+   layer name and one 24px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
 body.mode-motion #layer-list .native-object-layer>button.lnm>span+span{padding-left:16px;color:var(--text-dim);text-transform:capitalize;font-size:10px;}
 /* Motion property rows in the timeline (native-motion-timeline-rows.js, Cyrill's mockup): the twirl on each layer row, and on each
    property row under it: previous key / add-remove key / next key, the property name, and its value (drag to change, click to type). */
@@ -3096,7 +3097,7 @@ body.mode-motion .native-object-layer>.ltwirl.open::before{transform:rotate(90de
 body.mode-motion .native-object-layer>.ltwirl:hover{color:var(--text);}
 body.mode-motion #layer-list .native-object-layer>button.lnm:has(.tl-prop){overflow:visible;}
 body.mode-motion #layer-list .native-object-layer>button.lnm>span:has(>.tl-prop){position:relative;}
-body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{position:absolute;top:0;display:flex;align-items:center;height:22px;text-transform:none;}
+body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{position:absolute;top:0;display:flex;align-items:center;height:24px;text-transform:none;}
 .tl-prop .tl-nav{position:absolute;left:var(--tl-nav-x,6px);}
 .tl-prop .tl-name{position:absolute;left:var(--tl-name-x,60px);width:calc(var(--tl-value-x,200px) - var(--tl-name-x,60px) - 6px);}
 .tl-prop .tl-values{position:absolute;left:var(--tl-value-x,200px);}
@@ -3116,7 +3117,7 @@ body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{posit
 /* Mockup colours (Cyrill 2026-12-16 18:28 "pas pareil que notre maquette"): layer rows raised (#222128), property rows sunken
    (#141317) on both sides with a separator on every row; a thin blue line between keys instead of the teal bar and block. */
 body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{background:#141317;box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
-body.mode-motion #frame-grid .native-layer-range-row{background-image:repeating-linear-gradient(to bottom,transparent 0 21px,rgba(255,255,255,.045) 21px 22px),linear-gradient(to bottom,#222128 0 22px,#141317 22px);}
+body.mode-motion #frame-grid .native-layer-range-row{background-image:repeating-linear-gradient(to bottom,transparent 0 23px,rgba(255,255,255,.045) 23px 24px),linear-gradient(to bottom,#222128 0 24px,#141317 24px);}
 .tl-prop .tl-clock{position:absolute;left:var(--tl-clock-x,40px);width:11px;height:11px;box-sizing:border-box;border:1.4px solid var(--text-dark);border-radius:50%;cursor:pointer;}
 .tl-prop .tl-clock.on{border-color:#7EA0FA;}
 .tl-prop .tl-clock.on::after{content:'';position:absolute;left:3.6px;top:1px;width:1.4px;height:4px;background:#7EA0FA;}
@@ -3126,3 +3127,10 @@ body.mode-motion #frame-grid .native-key-connect,body.mode-motion #frame-grid .n
 body.mode-motion #frame-grid .native-key-connect:hover{opacity:.9;}
 body.mode-motion #frame-grid .native-key-connect.sel{background:linear-gradient(transparent calc(50% - 2px),#7EA0FA calc(50% - 2px),#7EA0FA calc(50% + 2px),transparent calc(50% + 2px));opacity:1;filter:none;}
 body.mode-motion #frame-grid .frow.folder-drop-target{background-image:none;} /* the drop tint stays visible over the row gradient */
+/* The open layer's links line (Parent, Matte, Path chips) and its Transform group line, above the property rows (Cyrill's mockup:
+   .row.lk2 .chip and .row.gr.ae). Dashed and dim when unset, filled with the linked layer's name when set. */
+.tl-prop.tl-head .tl-chips{position:absolute;left:var(--tl-clock-x,40px);right:6px;display:flex;align-items:center;gap:4px;overflow:hidden;}
+.tl-prop .tl-chip{display:inline-flex;align-items:center;height:16px;max-width:120px;padding:0 7px;border-radius:8px;border:1px dashed var(--border2);color:var(--text-dark);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;}
+.tl-prop .tl-chip:hover{border-color:var(--accent-hover);color:var(--text);}
+.tl-prop .tl-chip.on{border-style:solid;border-color:transparent;background:var(--accent-dim);color:var(--accent-hover);}
+.tl-prop.tl-group .tl-name{left:var(--tl-clock-x,40px);color:var(--text-dim);font-size:10.5px;}
