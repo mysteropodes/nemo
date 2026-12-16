@@ -71,7 +71,11 @@
     // Capture on document: the row's own name button and the layer drag never see a press on the twirl.
     root.document.addEventListener('click', function (event) { onTwirl(root, event); }, true);
     // A panel or window resize moves the columns: the next decorate places every box again.
-    if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { s.generation++; }); 
+    var moved = function () { s.generation++; if (s.relayout) return; s.relayout = true; frameWait(root).then(function () { s.relayout = false; refresh(root); }); };
+    if (typeof root.addEventListener === 'function') root.addEventListener('resize', moved);
+    // The layer panel's own resize handle and its Motion columns move the columns without a window resize.
+    var list = root.document.getElementById && root.document.getElementById('layer-list');
+    if (list && typeof root.ResizeObserver === 'function') new root.ResizeObserver(moved).observe(list);
     root.document.addEventListener('mousedown', function (event) { if (event.target && event.target.closest && event.target.closest('.native-object-layer>.ltwirl')) event.stopPropagation(); }, true);
   }
 
@@ -165,6 +169,7 @@
     var st = state(root); st.lastValue = value; st.reset = !value;
     // The grid resets before every redraw, and draws nothing when no track is open at all: only a reset that no redraw
     // follows in the same task means every track closed.
+    // (A failed or not-yet-ready redraw also lands here; reopening is then a no-op: the panel reuses an open drawer.)
     if (!value) setTimeout(function () { if (!st.reset || st.lastValue) return; var l = doc0(root); if (l) Array.prototype.forEach.call(l.querySelectorAll('.native-object-layer'), function (row) { reopen(root, st, row, row.dataset.layerUid, 0); }); }, 0);
     if (!again && !root.state.playing) { clearTimeout(st.later); st.later = setTimeout(function () { decorate(root, value, true); }, 250); }
     var doc = root.document, list = doc && doc.getElementById && doc.getElementById('layer-list'); if (!list) return;
