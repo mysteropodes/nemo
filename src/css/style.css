@@ -1095,6 +1095,10 @@ body:not(.mode-motion) #motion-props-sec{display:none;}
 .motion-keys-drawer [role="toolbar"]{display:flex;flex-wrap:wrap;gap:3px;}
 .motion-keys-drawer .pi.motion-key-influence{width:44px;}
 .native-motion-property-value.motion-fields{gap:2px;}
+/* Right-panel rows are 232px wide: the timeline's 24px indent and 6px gaps left the label ~40px ("Positio"). Tighter indent/gaps and a wider value box give the label its width back. */
+#motion-props-body .motion-prop-row{padding-left:6px;gap:3px;}
+#motion-props-body .motion-prop-row .motion-prop-name{padding:0 2px;}
+#motion-props-body .motion-prop-row .pi.motion-val{width:42px;}
 .native-motion-property-status{font-size:9px;color:var(--danger,#ff6b6b);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .native-motion-property-status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
 .native-motion-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
