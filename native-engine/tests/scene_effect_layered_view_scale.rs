@@ -65,43 +65,53 @@ fn reds(
         .collect()
 }
 
+/// The 1x and 2x frames of `owner` (both through the layer stack) and their red channels along the row through `edge`:
+/// eight 1x pixels from `edge - 4`, and sixteen 2x pixels from `2 * (edge - 4)`.
+fn ramps(gpu: &mut Compositor, owner: &NativeObjectHistory, edge: usize) -> (Vec<i32>, Vec<i32>) {
+    let snapshot = owner.acquire_snapshot(0).unwrap();
+    let (layered, one) = draw(gpu, &viewport(&snapshot, 1., [0., 0.]));
+    let (layered_two, two) = draw_scaled(gpu, &viewport(&snapshot, 1., [0., 0.]), 2);
+    assert!(layered && layered_two, "the layer stack paints both");
+    let ramp_one = reds(&one, at, 16, edge - 4, 8);
+    assert!(
+        ramp_one.iter().any(|red| (1..255).contains(red)),
+        "the 1x edge is soft: {ramp_one:?}"
+    );
+    (ramp_one, reds(&two, at2, 32, 2 * (edge - 4), 16))
+}
+
+fn worst(a: &[i32], b: &[i32]) -> i32 {
+    a.iter().zip(b).map(|(a, b)| (a - b).abs()).max().unwrap()
+}
+
+/// A blur radius follows the output scale (the baseline's scaled export sets `effect_zoom` to its scale): the 2x
+/// ramp is the 1x ramp twice as wide, so each 2x pixel pair (2k, 2k + 1) averages the 1x pixel k.
 #[test]
-fn a_mask_feather_and_a_blur_radius_scale_with_the_output() {
+fn a_blur_radius_scales_with_the_output() {
     let mut gpu = gpu();
-    let feathered = document(json!({}), Some(mask([0, 0, 16, 32], 4.)), None);
     let blurred = document(
         json!({"effects": [{"type": "blur", "enabled": true, "p1": 3}]}),
         None,
         None,
     );
-    for (label, owner, edge) in [("feather", feathered, 16usize), ("blur", blurred, 8)] {
-        let snapshot = owner.acquire_snapshot(0).unwrap();
-        let (layered, one) = draw(&mut gpu, &viewport(&snapshot, 1., [0., 0.]));
-        let (layered_two, two) = draw_scaled(&mut gpu, &viewport(&snapshot, 1., [0., 0.]), 2);
-        assert!(
-            layered && layered_two,
-            "{label}: the layer stack paints both"
-        );
-        // The same ramp, twice as wide: the 2x pixel pair (2k, 2k + 1) averages the 1x pixel k.
-        let ramp_one = reds(&one, at, 16, edge - 4, 8);
-        let ramp_two = reds(&two, at2, 32, 2 * (edge - 4), 16);
-        let averaged: Vec<i32> = ramp_two
-            .chunks(2)
-            .map(|pair| (pair[0] + pair[1]) / 2)
-            .collect();
-        assert!(
-            ramp_one.iter().any(|red| (1..255).contains(red)),
-            "{label}: the 1x edge is soft: {ramp_one:?}"
-        );
-        let worst = ramp_one
-            .iter()
-            .zip(&averaged)
-            .map(|(a, b)| (a - b).abs())
-            .max()
-            .unwrap();
-        assert!(
-            worst <= 16,
-            "{label}: 1x {ramp_one:?} vs 2x averaged {averaged:?}"
-        );
-    }
+    let (one, two) = ramps(&mut gpu, &blurred, 8);
+    let averaged: Vec<i32> = two.chunks(2).map(|pair| (pair[0] + pair[1]) / 2).collect();
+    assert!(
+        worst(&one, &averaged) <= 16,
+        "1x {one:?} vs 2x averaged {averaged:?}"
+    );
+}
+
+/// The mask feather stays in target pixels at any output scale, as in the baseline (it never reads `effect_zoom`):
+/// the 2x ramp about the edge at x 32 is the 1x ramp about x 16, not twice as wide.
+#[test]
+fn a_mask_feather_stays_in_target_pixels_at_any_output_scale() {
+    let mut gpu = gpu();
+    let feathered = document(json!({}), Some(mask([0, 0, 16, 32], 4.)), None);
+    let (one, two) = ramps(&mut gpu, &feathered, 16);
+    let centred = &two[4..12];
+    assert!(
+        worst(&one, centred) <= 16,
+        "1x {one:?} vs 2x about the edge {centred:?}"
+    );
 }

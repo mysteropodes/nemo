@@ -180,7 +180,7 @@ impl Compositor {
                 "layer stack does not cover the composition plan",
             ));
         }
-        // Every pass is painted under the output scale, and effect radii and mask feathers follow it (target pixels).
+        // Every pass is painted under the output scale; effect radii follow it (baseline `effect_zoom`), the mask feather does not.
         let context = layered::LayerContext::new(prepared, output.scale())?;
         // All layered/style admission above must precede retiring
         // a prior native image that could fill Vello's private atlas.

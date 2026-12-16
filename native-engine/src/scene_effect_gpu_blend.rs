@@ -51,7 +51,8 @@ use vello::peniko::{
     Blob, Color, Extend, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
 };
 
-/// The output scale as the effect passes take it: radii and feathers are target pixels, so they follow it (1 without a witness).
+/// The output scale as the effect passes take it: blur, glow and bloom radii follow it, as the baseline's scaled export sets
+/// `effect_zoom` to its scale (1 without a witness). The mask feather stays in target pixels, as in the baseline.
 fn fx_scale(ctx: Option<&LayerContext<'_>>) -> f32 {
     ctx.map_or(1., |ctx| ctx.scale() as f32)
 }
@@ -464,11 +465,11 @@ impl Compositor {
         }
         if input.mask_feather > FEATHER_PASS_THRESHOLD {
             // Baseline feather: the shared separable Gaussian softens the FINAL combined silhouette's edge, not the
-            // masked content (one feather for all masks of the layer).
+            // masked content (one feather for all masks of the layer). Target pixels at any output scale, as the baseline.
             let blur = self.effect_pipelines();
             blur.blur(
                 pool.view(current),
-                input.mask_feather * fx_scale(ctx),
+                input.mask_feather,
                 size,
                 pool.view(Role::Aux),
                 pool.view(spare),
