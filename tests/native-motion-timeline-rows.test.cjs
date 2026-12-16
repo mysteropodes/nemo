@@ -173,3 +173,68 @@ test('a layer opened with its twirl is opened again when a stopwatch toggle clos
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(alts, [true], 'another layer selected: forgotten');
 });
+
+// Review of #2980: the grid's refreshKeys runs resetKeys (decorate(null)) before drawing the same tracks again.
+test('a key refresh (reset, then the same tracks) never reopens anything, in or out of Motion', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  const alts = [];
+  [t.pos, t.rot].forEach((r) => r.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey)));
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  Rows.decorate(t.root, null, true); Rows.decorate(t.root, { tracks: t.tracks }, true);
+  t.root.state.appMode = 'animation'; Rows.decorate(t.root, null, true); Rows.decorate(t.root, { tracks: [] }, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, []);
+});
+
+test('an unchanged refresh leaves the built rows alone; a new value rebuilds', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const box = t.l1.querySelector('.tl-prop');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(t.l1.querySelector('.tl-prop'), box, 'same node, nothing measured again');
+  t.pos.querySelectorAll('input.motion-val')[0].value = '310';
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.notEqual(t.l1.querySelector('.tl-prop'), box);
+  assert.equal(t.l1.querySelector('.tl-value').textContent, '310');
+});
+
+test('a drag is not rebuilt under the pointer, and a busy panel field refuses the commit', () => {
+  const t = setup(); const toasts = []; t.root.showToast = (m) => toasts.push(m);
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const v = t.l1.querySelectorAll('.tl-value')[0], box = t.l1.querySelector('.tl-prop'), input = t.pos.querySelectorAll('input.motion-val')[0];
+  v.dispatchEvent(ev('mousedown', { clientX: 0 })); t.doc.fire('mousemove', ev('mousemove', { clientX: 10 }));
+  input.value = '301'; Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(t.l1.querySelector('.tl-prop'), box, 'the dragged row stays');
+  input.disabled = true; t.doc.fire('mouseup', ev('mouseup'));
+  assert.equal(input.value, '301'); assert.equal(input.events, undefined); assert.equal(toasts.length, 1);
+  assert.equal(v.textContent, '300', 'the readout goes back to the value the drag started from');
+});
+
+test('a drawer opened from the panel for a layer closed with its twirl shows it again', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  assert.ok(Rows.collapsed(t.root, 'L4'));
+  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(!Rows.collapsed(t.root, 'L4'));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(t.root.refreshed, 2, 'the grid draws the rows again');
+});
+
+test('a reset that no redraw follows (no track left open at all) counts as every track closed', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  const alts = [];
+  t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  Rows.decorate(t.root, null, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, [true]);
+});
