@@ -306,3 +306,13 @@ test('inside a component a locked row, several selected rows and another mode ta
   const scene = harness(); await scene.ready();
   assert.ok(scene.reads.every((v) => v.target.contextId === 'scene-root' && v.target.layerUid === LAYER), 'the scene root keeps its own context');
 });
+
+// The page layers the gizmo must stay under, read from the stylesheet (Mac run 2dcb02a3: it was drawn over the start screen and Settings).
+const pageLayers = () => { const css = fs.readFileSync(path.join(__dirname, '../src/css/style.css'), 'utf8'), z = (sel) => Number(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css)[1]); return Math.min(z('#start-screen'), z('.modal-overlay')); };
+
+test('the Motion gizmo overlay sits under the start screen and the modals, like the baseline engine overlay', async () => {
+  const h = harness();
+  await h.ready();
+  const z = Number(h.overlay().style.zIndex);
+  assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});
