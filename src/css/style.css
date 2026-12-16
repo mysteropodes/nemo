@@ -3072,3 +3072,9 @@ body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .la
 body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel .layer-inout-handle{background:var(--layer-color);border-color:var(--layer-color);}
 body.mode-motion #frame-grid .layer-inout-bar[data-name]::after{content:attr(data-name);position:absolute;left:11px;right:8px;top:0;bottom:0;display:flex;align-items:center;font-size:10.5px;color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none;}
 body.mode-motion #frame-grid .native-layer-range-row:has(>.motion-key) .layer-inout-bar::after{content:none;} /* the layer whose keys are open */
+/* Native ease boxes (adapters/native-motion-key-ease-box.js): siblings of the key button in its row, placed from the key's own
+   left/top, revealed while the key or the box is hovered (mockup: "en roll over quand keyframe select"). */
+#frame-grid .motion-key-ease-box{top:auto;right:auto;}
+#frame-grid .motion-key-ease-box.in{transform:translate(calc(-100% - 2.5px),-3.5px);}
+#frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
+#frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}

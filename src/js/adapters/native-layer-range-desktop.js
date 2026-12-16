@@ -101,7 +101,7 @@
     value.tracks.map(function(track){return [trackIdentity(track),track.items.map(function(k){return k.frame;})];})]);}
   function keyAddress(track,frame){return {target:{kind:'property',target:track.target,property:track.property},frame:frame};}
   function selectedAddresses(value){var keys=[];value.tracks.forEach(function(track){track.items.forEach(function(key){if(key.selected)keys.push(keyAddress(track,key.frame));});});return keys;}
-  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.keySig=null;if(w.box)w.box.remove();}
+  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[],w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.easeNodes=[];w.keySig=null;if(w.box)w.box.remove();}
   function keyRows(root,w,layout){
     if(layout.length&&(!w.ports||typeof w.ports.setKeyTimelineRows!=='function'||w.ports.setKeyTimelineRows(layout,w.info)!==true))throw Error('Native property label rows unavailable');
     if(!layout.length&&w.ports&&typeof w.ports.setKeyTimelineRows==='function')w.ports.setKeyTimelineRows([],w.info);
@@ -109,13 +109,15 @@
       row.style.height=((1+extra)*22)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'18px':'';}
     });
   }
+  var MARKER_HEX=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/; // a layer marker's colour (#2354): null when it stored none
   // #2377: the frames a drag may snap to beyond the playhead, work area and composition markers (the baseline snapMotionFrame): every key track in the
   // key read (open drawers and Time Remap lanes), the markers of each layer ('Repère calque'), the keys of each layer's effect stack, the keys of every
   // layer's own property holders (the dragged keys left out) and the BPM beats while the grid is shown.
   function snapLists(range){
     var own=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);},frames=function(k){return !own(range,k)||Array.isArray(range[k])&&range[k].length<=512&&range[k].every(function(f){return Number.isSafeInteger(f)&&f>=0;});};
     return (!own(range,'markers')||Array.isArray(range.markers)&&range.markers.length<=64&&range.markers.every(function(m){return !!m&&typeof m==='object'&&Number.isSafeInteger(m.frame)&&m.frame>=0&&
-      Object.keys(m).every(function(k){return k==='frame'||k==='name';})&&(!own(m,'name')||typeof m.name==='string'&&m.name.length>=1&&m.name.length<=32);}))&&frames('effectKeys')&&frames('keyFrames');
+      Object.keys(m).every(function(k){return k==='frame'||k==='name'||k==='color';})&&(!own(m,'name')||typeof m.name==='string'&&Array.from(m.name).length>=1&&Array.from(m.name).length<=32)&&
+      (!own(m,'color')||m.color===null||typeof m.color==='string'&&MARKER_HEX.test(m.color));}))&&frames('effectKeys')&&frames('keyFrames');
   }
   // The selected property keys of the key read per layer and frame: the keys a drag is moving, which must not be a snap target of themselves.
   function draggedKeys(v){
@@ -171,7 +173,7 @@
         });});
       });
       var signature=keySignature(root,w,fc,layout,positions);
-      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;return;}
+      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;easeBoxes(root,w,value,fc);return;}
       resetKeys(root,w);keyRows(root,w,layout);w.keyValue=value;
       // #2377: the duration blocks and connector bars behind the keys, tinted like the keys (baseline motion.js trackRowHtml).
       if(root.NemoNativeMotionKeySpans){
@@ -204,7 +206,7 @@
         row.appendChild(node);w.keyNodes.push(node);
       });
       w.keySig=signature;
-      boxUpdate(root,w);
+      boxUpdate(root,w);easeBoxes(root,w,value,fc);
     }catch(_){clearKeys(w);try{keyRows(root,w,[]);}catch(_){}notice(root,'Native key timeline coordinates are unavailable.');}
   }
   // A press on a connector selects its two end keys (baseline: "le trait est une cible") and moves the playhead to the first of them.
@@ -247,6 +249,9 @@
       tracks:function(){try{var v=keyViews(root,w);return v&&v.tracks;}catch(_){return null;}},onEnd:function(){w.keyDrag=null;}});
   }
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
+  // Ease-influence boxes beside the selected key (baseline buildKeyEaseBox): checked on every key refresh, since a curve change keeps the signature.
+  function easeBoxes(root,w,value,fc){var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
+    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
     if(!w.box)w.box=root.NemoNativeMotionKeyBox.attach({doc:root.document,host:root,
