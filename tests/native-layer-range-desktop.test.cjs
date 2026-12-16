@@ -267,6 +267,15 @@ test('real multi-property inspectors render paired native label/grid lanes and s
  assert.equal(h.commands().length,1);assert.deepEqual(h.commands()[0].q.payload.selectedKeys.map(k=>[k.target.property,k.frame]),[['opacity',2.25],['position',4.5]]);assert.equal(h.legacy(),0);
 });
 
+// Cyrill 2026-12-16: a property key never sits on the layer row; ONE open track is already its own labelled row under the layer.
+test('a single open property track draws on its own labelled row under the layer, both panels 44px',async()=>{
+ const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
+ assert.equal(h.rows()[0].style.height,'44px');assert.equal(h.leftRows[0].style.height,'44px');
+ assert.equal(h.rows()[1].style.height,'22px');assert.equal(h.leftRows[1].style.height,'22px');
+ assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','position']);
+ assert.equal(h.bar(0).style.height,'18px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['28px','28px']);
+});
+
 test('multi-property clicks preserve typed targets and Ctrl selections across native layer rows',async()=>{
  const a={contextId:'scene-root',layerUid:'alpha'},b={contextId:'scene-root',layerUid:'beta'},h=await harness({propertyTracks:[
   {target:a,property:'opacity',dimension:1,items:[{frame:2.25,v:[50]}]},
