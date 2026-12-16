@@ -245,7 +245,7 @@ test('a reset that no redraw follows (no track left open at all) counts as every
   assert.deepEqual(alts, [true]);
 });
 
-// Review of #2982: one heal per drop, and only for layers the list still presents.
+// Review of #2982: one heal per drop, and only for layers the table still holds.
 test('a track the panel keeps hidden is asked for once, not again and again; a layer gone from the list is forgotten', async () => {
   const t = setup();
   Rows.decorate(t.root, { tracks: [] }, true);
@@ -257,5 +257,6 @@ test('a track the panel keeps hidden is asked for once, not again and again; a l
   assert.equal(ups, 1, 'one attempt, then the lower count is the new mark');
   t.row.dataset.layerUid = 'other';
   Rows.decorate(t.root, { tracks: [] }, true);
-  assert.deepEqual(Rows.openLayers(t.root), []);
+  assert.deepEqual(Rows.openLayers(t.root), ['L4'], 'a layer only hidden from the list (closed folder) stays open');
+  assert.deepEqual(Rows.openLayers(t.root, ['L1', 'L2']), [], 'a layer gone from the table is forgotten');
 });

@@ -42,7 +42,7 @@
 
   // Opening: let the panel list the layer, wait for its rows, then open the key track of each. One layer at a time: a layer
   // asked for meanwhile (several reopened after one write) waits its turn.
-  async function expand(root, row, uid, quiet) {
+  async function expand(root, uid, quiet) {
     var s = state(root), doc = root.document; if (!motion(root)) return false;
     if (s.busy) { s.waiting.add(uid); return false; } s.busy = true;
     try {
@@ -60,7 +60,7 @@
     } finally {
       s.busy = false; refresh(root);
       var next = Array.from(s.waiting).find(function (u) { return s.opened.has(u); }); s.waiting.forEach(function (u) { if (!s.opened.has(u)) s.waiting.delete(u); });
-      if (next) { s.waiting.delete(next); expand(root, null, next, true); }
+      if (next) { s.waiting.delete(next); expand(root, next, true); }
     }
   }
   function tracksOf(value, uid) { return ((value && value.tracks) || []).filter(function (t) { return t.target.layerUid === uid; }).length; }
@@ -71,7 +71,7 @@
     if (!motion(root)) return;
     var uid = row.dataset.layerUid, s = state(root);
     if (tw.classList.contains('open')) { s.collapsed.set(uid, tracksOf(s.lastValue, uid)); s.opened.delete(uid); if (typeof root.updateUI === 'function') root.updateUI(); refresh(root); return; }
-    s.collapsed.delete(uid); s.opened.set(uid, 0); expand(root, row, uid);
+    s.collapsed.delete(uid); s.opened.set(uid, 0); expand(root, uid);
   }
   function install(root) {
     var s = state(root); if (s.installed || !root.document || typeof root.document.addEventListener !== 'function') return;
@@ -181,7 +181,7 @@
     // One attempt per drop: the mark comes down to what is shown when the attempt starts, so a track the panel keeps hidden
     // (filter, search, collapsed panel, a drawer closed there) is not asked for again and again.
     if (count < most && !st.heal) st.heal = setTimeout(function () {
-      st.heal = null; st.opened.forEach(function (m, u) { var now = tracksOf(st.lastValue, u); if (now < m) { st.opened.set(u, now); expand(root, null, u, true); } });
+      st.heal = null; st.opened.forEach(function (m, u) { var now = tracksOf(st.lastValue, u); if (now < m) { st.opened.set(u, now); expand(root, u, true); } });
     }, 300);
   }
   // Called by the frame grid after every key refresh: marks the twirls and dresses the property rows the grid just laid out.
@@ -199,8 +199,6 @@
     var reopened = false;
     st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
     if (reopened) { Promise.resolve().then(function () { refresh(root); }); return; }
-    if (value) { var present = new Set(Array.prototype.map.call(list.querySelectorAll('.native-object-layer'), function (r) { return r.dataset.layerUid; }));
-      st.opened.forEach(function (m, u) { if (!present.has(u)) st.opened.delete(u); }); } // a deleted layer, another project or component
     var byLayer = new Map();
     ((value && value.tracks) || []).forEach(function (t) { if (collapsed(root, t.target.layerUid)) return; var g = byLayer.get(t.target.layerUid) || []; g.push(t); byLayer.set(t.target.layerUid, g); });
     Array.prototype.forEach.call(list.querySelectorAll('.native-object-layer'), function (row) {
@@ -212,6 +210,12 @@
     });
   }
   // The layers opened with their twirl, for the Motion panel's scope (several open at once, independent of the selection).
-  function openLayers(root) { return Array.from(state(root).opened.keys()); }
+  // The binding passes the layer table it reads: a layer no longer in it (deleted, another project or component) is forgotten.
+  // A layer only hidden from the list (closed folder, shy) stays open.
+  function openLayers(root, table) {
+    var opened = state(root).opened;
+    if (Array.isArray(table)) opened.forEach(function (m, u) { if (table.indexOf(u) < 0) opened.delete(u); });
+    return Array.from(opened.keys());
+  }
   return Object.freeze({ collapsed: collapsed, openLayers: openLayers, decorate: decorate, install: install, targetKey: targetKey });
 }));

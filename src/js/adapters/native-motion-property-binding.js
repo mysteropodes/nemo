@@ -16,8 +16,8 @@
   // The entered component the workspace controller holds (its id, frame count and rows), or null at the scene root.
   function heldContext(root){try{var c=root.NemoNativeComponentContext,p=c&&typeof c.presented==='function'?c.presented(root):null,rows=p&&c.layers(root);return rows?{contextId:p.contextId,totalFrames:p.totalFrames,rows:rows}:null;}catch(_){return null;}}
   // The layers opened with their twirl in the timeline (native-motion-timeline-rows.js) that this layer table holds, in table order.
-  function openedLayers(root,info){var R=root.NemoNativeMotionTimelineRows,uids=R&&typeof R.openLayers==='function'?R.openLayers(root):[];
-    return Array.isArray(uids)&&uids.length?info.layers.map(function(l){return l.layerUid;}).filter(function(uid){return uids.indexOf(uid)>=0;}):[];}
+  function openedLayers(root,info){var R=root.NemoNativeMotionTimelineRows,table=info.layers.map(function(l){return l.layerUid;}),uids=R&&typeof R.openLayers==='function'?R.openLayers(root,table):[];
+    return Array.isArray(uids)&&uids.length?table.filter(function(uid){return uids.indexOf(uid)>=0;}):[];}
   function create(root,ui,reader,options){
     options=options||{};
     if(!root||!root.state||!root.document||!ui||typeof ui.currentSession!=='function'||typeof ui.projectionReady!=='function'||typeof reader!=='function'||!options.container)throw new TypeError('Native Motion binding ports are unavailable');
@@ -40,7 +40,7 @@
         override={primary:raw.primary==null?null:View.normalizeTarget(raw.primary),selected:raw.selected.map(function(t){var v=View.normalizeTarget(t);if(!v)throw new Error('Invalid native UI target');return v;})};if(raw.primary!=null&&!override.primary)return invalidate();}
       var explicit=options.readContextId?options.readContextId(info,presented):held?held.contextId:null;if(options.readContextId&&(typeof explicit!=='string'||!explicit))return invalidate();
       var transport=options.readTransportGeneration?options.readTransportGeneration():null,opened=openedLayers(root,info);
-      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,opened]);
+      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,override?null:opened]);
       if(lastSession!==session||lastSignature!==signature){generation++;lastSession=session;lastSignature=signature;}
       var context={pin:identity,presented:presented,frame:root.state.currentFrame,viewGeneration:generation},token=View.captureContext(context);if(!token)return invalidate();
       return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,opened:opened,uiSignature:signature});
