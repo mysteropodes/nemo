@@ -12,7 +12,13 @@
 //! The context is never invented: a target names a context, and only `scene-root` or a component the document declares
 //! resolves. Anything else (an id the document does not declare, a component deleted since the caller read it) is
 //! an invalid target and nothing is prepared. Nothing in the scene root is touched by a component edit.
-use crate::object_document::{ObjectDocument, ObjectTarget, Presence};
+//!
+//! An order plan may leave a component implicit (no context of its own: storage admission reads it in natural order,
+//! object_order_codec.rs). A layer of strokes alone converts to such a component, and the kernels' order maintenance
+//! refused every draw in it as an absent context. The view therefore carries the natural order the component is read
+//! with, and the write-back keeps it only when the edit made an order that natural order cannot express.
+use crate::commands::object_fill_owner::object_context_projection::natural_order;
+use crate::object_document::{ObjectDocument, ObjectTarget, OrderContext, Presence};
 use crate::request_receipts::DispatchErrorCode;
 
 pub(super) const SCENE: &str = "scene-root";
@@ -43,7 +49,57 @@ pub(crate) fn view(
     view.layers = component.layers.clone();
     view.objects = component.objects.clone();
     view.total_frames = component.total_frames;
+    if implicit(origin, context) {
+        let natural = natural(&view, context);
+        if let Presence::Present(plan) = &mut view.composition_order {
+            plan.contexts.push(natural);
+        }
+    }
     Ok(Some(view))
+}
+
+/// Whether `origin` carries an order plan that leaves the component `context` implicit.
+fn implicit(origin: &ObjectDocument, context: &str) -> bool {
+    origin
+        .composition_order
+        .value()
+        .is_some_and(|plan| !plan.contexts.iter().any(|c| c.context_id == context))
+}
+
+/// The natural order of a component view: its layers, its records, then its items.
+fn natural(view: &ObjectDocument, context: &str) -> OrderContext {
+    let items = view
+        .items
+        .value()
+        .into_iter()
+        .flat_map(|items| items.targets());
+    let targets = view
+        .objects
+        .iter()
+        .map(|record| &record.target)
+        .chain(items);
+    natural_order(
+        context,
+        &view.layers,
+        targets.filter(|t| t.context_id == context),
+    )
+}
+
+/// An order context compared by meaning: non-empty scopes in frame order, each layer's elements by position.
+fn canonical(context: &OrderContext) -> OrderContext {
+    let mut out = context.clone();
+    out.scopes.retain(|scope| !scope.elements.is_empty());
+    out.scopes.sort_by_key(|scope| scope.frame_scope.frame);
+    for scope in &mut out.scopes {
+        scope.elements.sort_by(|a, b| {
+            (&a.layer_uid, a.natural_position, &a.stroke_id).cmp(&(
+                &b.layer_uid,
+                b.natural_position,
+                &b.stroke_id,
+            ))
+        });
+    }
+    out
 }
 
 /// Write an edited view back: the component record takes the view's layers and records, every other member of the
@@ -54,6 +110,14 @@ pub(crate) fn restore(
     origin: &ObjectDocument,
     context: &str,
 ) -> Result<ObjectDocument, DispatchErrorCode> {
+    // An implicit component stays implicit while the edited records are still in natural order.
+    if implicit(origin, context) {
+        let natural = canonical(&natural(&edited, context));
+        if let Presence::Present(plan) = &mut edited.composition_order {
+            plan.contexts
+                .retain(|c| c.context_id != context || canonical(c) != natural);
+        }
+    }
     let layers = std::mem::replace(&mut edited.layers, origin.layers.clone());
     let objects = std::mem::replace(&mut edited.objects, origin.objects.clone());
     edited.total_frames = origin.total_frames;
