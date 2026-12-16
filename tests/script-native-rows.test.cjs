@@ -31,12 +31,12 @@ function owner(options = {}) {
   const sent = [], groups = [], hidden = {
     expr: { 'a\nposition': { enabled: true, code: 'wiggle(2, 10)' }, 'a\nrotation': { enabled: false, code: 'time *' } },
     diag: { 'a\nrotation': SYNTAX },
-    markers: { a: [{ frame: 3, name: 'hit' }, { frame: 7 }] },
+    markers: { a: [{ frame: 3, name: 'hit', color: '#ff0000' }, { frame: 7 }] },
     camera: options.camera || [], remap: {},
   };
   let depth = 3, frame = 2, made = 0;
   let pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 4, documentSnapshotId: 's4', fps: 24, canvasW: 320, canvasH: 180, totalFrames: 12,
-    layers: [{ layerUid: 'a', name: 'A', visible: true }, { layerUid: 'b', name: 'B', visible: true }, { layerUid: 'c', name: 'Layer 1', visible: true, kind: 'component', componentId: 'cmp' }] };
+    layers: [{ layerUid: 'a', name: 'A', visible: true, color: '#3366ff' }, { layerUid: 'b', name: 'B', visible: true }, { layerUid: 'c', name: 'Layer 1', visible: true, kind: 'component', componentId: 'cmp' }] };
   function publish(mutate) {
     const layers = pin.layers.map((l) => Object.assign({}, l));
     mutate(layers);
@@ -67,7 +67,9 @@ function owner(options = {}) {
         if (p.command === 'object.layer.marker.add') {
           const list = hidden.markers[p.layerUid] || [], f = Math.min(p.frame, pin.totalFrames - 1);
           if (list.some((m) => m.frame === f)) return answer(request, true, unchanged);
-          hidden.markers[p.layerUid] = list.concat([p.name ? { frame: f, name: p.name } : { frame: f }]).sort((a, b) => a.frame - b.frame);
+          // The owner colours the marker with the layer's label, or DEFAULT_MARKER_COLOR without one.
+          const color = rowOf(pin.layers, p.layerUid).color || '#e8b64c';
+          hidden.markers[p.layerUid] = list.concat([p.name ? { frame: f, name: p.name, color } : { frame: f, color }]).sort((a, b) => a.frame - b.frame);
           publish(() => {});
           return answer(request, true, { result: { applied: true, historyEntriesAdded: 1 } });
         }
@@ -118,7 +120,13 @@ function owner(options = {}) {
     async readLayerRange(uid, f, info) {
       sent.push({ operation: 'query.document.object.layer.timing', uid, frame: f });
       const range = { rawInPoint: 0, rawOutPoint: 11, inPoint: 0, outPoint: 11, hasCustomRange: false, hasTimeLink: false };
-      if (hidden.markers[uid]) range.markers = hidden.markers[uid].map((m) => Object.assign({}, m));
+      // The engine's read (object_layer_range_snapshot.rs): the colour equal to the layer's label (or the default) is left out, none is null.
+      const label = rowOf(info.layers, uid).color || '#e8b64c';
+      if (hidden.markers[uid]) range.markers = hidden.markers[uid].map((m) => {
+        const out = Object.assign({}, m);
+        if (m.color === label) delete out.color; else if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(m.color || '')) out.color = null;
+        return out;
+      });
       return { kind: 'layerRange', atRevision: info.contentRevision, layerUid: uid, frame: f, range };
     },
     async readHistory() {
@@ -225,11 +233,17 @@ test('without the session writer or the request validator setExpression is unava
   assert.ok(Api.createRun(owner().ports).nemo.help().includes('Layer.setExpression'));
 });
 
-test('markers reads the layer\'s stored markers from the range read, which does not expose their colour', async () => {
+test('markers reads the layer\'s stored markers from the range read, each with its stored colour (null without one)', async () => {
   const o = owner();
   const { value } = await script(o, '[nemo.layer("A").markers(), nemo.layer("B").markers(), nemo.markers.list === undefined]');
-  assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: null }, { frame: 7, name: '', color: null }], [], false]);
+  assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: '#ff0000' }, { frame: 7, name: '', color: null }], [], false]);
   typed(() => Api.createRun(o.ports).nemo.layer('A').markers(), 'Layer.markers', 'not-prefetched');
+  // A marker in the layer's label rides the read without its colour, and reads back in that label; the default under a label does not.
+  const o2 = owner();
+  o2.hidden.markers.a = [{ frame: 1, color: '#3366ff' }, { frame: 2, name: 'old', color: '#e8b64c' }];
+  o2.hidden.markers.b = [{ frame: 4, color: '#e8b64c' }];
+  const read = await script(o2, '[nemo.layer("A").markers(), nemo.layer("B").markers()]');
+  assert.deepEqual(read.value, [[{ frame: 1, name: '', color: '#3366ff' }, { frame: 2, name: 'old', color: '#e8b64c' }], [{ frame: 4, name: '', color: '#e8b64c' }]]);
 });
 
 test('markers refuses a list the range read may have cut at its 1024-byte budget, rather than returning it shortened', async () => {
@@ -250,6 +264,21 @@ test('markers refuses a list the range read may have cut at its 1024-byte budget
   o3.hidden.markers.a = cut(many.slice(0, 24));
   assert.equal(o3.hidden.markers.a.length, 24, 'not cut, but too close to the budget to tell');
   assert.match((await Api.execute(o3.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/, 'a list the read cannot prove complete is refused');
+  // The entries carry their colour, so the largest entry that may have been cut includes an 8-digit one: a list of 781 to 801 bytes
+  // (room for a 222-byte entry without colour, not for a 242-byte one with it) cannot be proved complete either.
+  const used = (list) => list.reduce((n, m) => n + JSON.stringify(m).length + 1, 0);
+  const coloured = Array.from({ length: 17 }, (_, i) => ({ frame: i, name: 'm' + i, color: '#e8b64c' }));
+  const tail = Array.from({ length: 32 }, (_, n) => coloured.concat([{ frame: 30, name: 'x'.repeat(n + 1), color: '#e8b64c' }])).find((l) => used(l) > 781 && used(l) <= 801);
+  assert.ok(tail, 'the fixture lands between the two limits');
+  // The read prints at most 64 markers, so a list of 64 may have been cut as well; 63 cannot have been.
+  const short = (n) => Array.from({ length: n }, (_, i) => ({ frame: i % 12, color: '#3366ff' }));
+  const o5 = owner(); o5.hidden.markers.a = short(64);
+  assert.match((await Api.execute(o5.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/);
+  const o6 = owner(); o6.hidden.markers.a = short(63);
+  assert.equal((await script(o6, 'nemo.layer("A").markers().length')).value, 63);
+  const o4 = owner();
+  o4.hidden.markers.a = tail;
+  assert.match((await Api.execute(o4.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/);
 });
 
 test('addPivot is ONE layer.kind.create kind null that adopts the selection at the playhead and is then selected', async () => {
@@ -344,8 +373,9 @@ test('addMarker is the baseline addLayerMarker: one layer.marker.add each, read 
     'var a = nemo.layer("A"); a.addMarker(5, "kick"); a.addMarker(); a.addMarker(99, "end"); a.addMarker(-4); a.addMarker(3, "dup");',
     '[a.markers(), nemo.layer("B").addMarker(4.7, 12) === nemo.layer("B")]'].join(' '));
   // The playhead is frame 2; 99 clamps to the last frame (11) and -4 to 0; frame 3 already holds "hit"; 4.7 | 0 is 4 and 12 is named "12".
-  assert.deepEqual(value, [[{ frame: 0, name: '', color: null }, { frame: 2, name: '', color: null }, { frame: 3, name: 'hit', color: null },
-    { frame: 5, name: 'kick', color: null }, { frame: 7, name: '', color: null }, { frame: 11, name: 'end', color: null }], false]);
+  // This run's own markers read back in the layer's label, as the owner stores them; the stored ones keep their own colour.
+  assert.deepEqual(value, [[{ frame: 0, name: '', color: '#3366ff' }, { frame: 2, name: '', color: '#3366ff' }, { frame: 3, name: 'hit', color: '#ff0000' },
+    { frame: 5, name: 'kick', color: '#3366ff' }, { frame: 7, name: '', color: null }, { frame: 11, name: 'end', color: '#3366ff' }], false]);
   const sent = o.writes().map((r) => r.payload);
   assert.deepEqual(sent, [
     { command: 'object.layer.marker.add', layerUid: 'a', frame: 5, name: 'kick' }, { command: 'object.layer.marker.add', layerUid: 'a', frame: 2 },
@@ -355,7 +385,7 @@ test('addMarker is the baseline addLayerMarker: one layer.marker.add each, read 
   assert.deepEqual(committed, { ok: true, applied: 5, pending: 0 }, 'the owner left the taken frame 3 unchanged: skipped, not counted');
   assert.deepEqual(o.groups, [5], 'five history entries, one undo group');
   assert.deepEqual(o.hidden.markers.a.map((m) => m.frame), [0, 2, 3, 5, 7, 11]);
-  assert.deepEqual(o.hidden.markers.b, [{ frame: 4, name: '12' }]);
+  assert.deepEqual(o.hidden.markers.b, [{ frame: 4, name: '12', color: '#e8b64c' }]);
 });
 
 test('addMarker refuses a name the native document cannot hold and is unavailable without its native entry', () => {

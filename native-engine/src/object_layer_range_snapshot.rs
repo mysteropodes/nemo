@@ -35,6 +35,10 @@ fn range_error(error: RangeError) -> DispatchErrorCode {
 /// Bytes each of the three optional snap lists may take of the 4 KiB read; a longer list is cut at the last entry that fits.
 const SNAP_LIST_BYTES: usize = 1024;
 const MAX_MARKER_NAME: usize = 32;
+/// The most markers one read prints (the `maxItems` of its schema).
+const MAX_MARKERS: usize = 64;
+/// The colour layer.marker.add stores on a layer without a label (object_layer_marker_add.rs, the baseline DEFAULT_COLOR).
+const DEFAULT_MARKER_COLOR: &str = "#e8b64c";
 /// The entries of `list` that still fit `SNAP_LIST_BYTES`, in order; the first entry that does not fit ends the list.
 fn within_budget<T>(list: Vec<T>, size: impl Fn(&T) -> usize) -> Vec<T> {
     let mut bytes = 0;
@@ -44,6 +48,11 @@ fn within_budget<T>(list: Vec<T>, size: impl Fn(&T) -> usize) -> Vec<T> {
             bytes <= SNAP_LIST_BYTES
         })
         .collect()
+}
+/// `#rgb`, `#rrggbb` or `#rrggbbaa`: the marker colours the baseline stored (`ld.color` or its default), and nothing else is printed.
+fn marker_color(color: &str) -> bool {
+    let hex = color.strip_prefix('#').unwrap_or_default();
+    matches!(hex.len(), 3 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit())
 }
 impl ObjectSnapshot {
     pub(crate) fn query_layer_range_json(&self, bytes: &[u8]) -> Result<Value, DispatchErrorCode> {
@@ -112,17 +121,32 @@ impl ObjectSnapshot {
         // The snap targets of the baseline `snapMotionFrame`, only when the layer has any (a plain layer keeps the six-field range):
         // the layer's own markers ("Repère calque", frame order) and every frame carrying a key of its effect stack.
         let total = i64::from(context.total_frames());
-        let mut markers: Vec<(i64, Option<String>)> = range
+        // Each marker's stored colour (the baseline `m.color`, the marker's tint) only where a reader could not infer it: the
+        // layer.marker.add colour (the layer's label, or DEFAULT_MARKER_COLOR) is left out, since the reader holds the label at this
+        // snapshot; another hex colour (a relabel since, an imported colour) is printed; none, or a value that is not a hex colour,
+        // prints `null` (the baseline `m.color || DEFAULT_COLOR` draws the default and a script reads null).
+        let label = layer
+            .color
+            .value()
+            .filter(|label| !label.is_empty())
+            .map_or(DEFAULT_MARKER_COLOR, String::as_str);
+        let mut markers: Vec<(i64, Value)> = range
             .and_then(|r| r.markers.value())
             .map(|list| {
                 list.iter()
                     .filter(|m| m.frame >= 0 && m.frame < total)
                     .map(|m| {
-                        let name = m.name.value().filter(|n| !n.is_empty());
-                        (
-                            m.frame,
-                            name.map(|n| n.chars().take(MAX_MARKER_NAME).collect()),
-                        )
+                        let mut entry = json!({"frame":m.frame});
+                        if let Some(name) = m.name.value().filter(|n| !n.is_empty()) {
+                            entry["name"] =
+                                json!(name.chars().take(MAX_MARKER_NAME).collect::<String>());
+                        }
+                        match m.color.value().filter(|c| marker_color(c)) {
+                            Some(color) if color == label => {}
+                            Some(color) => entry["color"] = json!(color),
+                            None => entry["color"] = Value::Null,
+                        }
+                        (m.frame, entry)
                     })
                     .collect()
             })
@@ -131,10 +155,8 @@ impl ObjectSnapshot {
         let markers = within_budget(
             markers
                 .into_iter()
-                .map(|(frame, name)| match name {
-                    Some(name) => json!({"frame":frame,"name":name}),
-                    None => json!({"frame":frame}),
-                })
+                .take(MAX_MARKERS)
+                .map(|(_, entry)| entry)
                 .collect(),
             |entry| entry.to_string().len(),
         );
