@@ -13,5 +13,7 @@ test('drawer rows label frames 1-based like the ruler',()=>{
 test('influence input is styled as a Motion field and scrubbable',()=>{
  assert.match(keys,/percent\.className='pi scrub motion-val motion-key-influence'/);
  assert.match(css,/\.motion-keys-drawer \.pi\.motion-key-influence\{/);
- assert.match(css,/\.native-motion-property-status:empty\{display:none;\}/);
+ assert.match(css,/\.native-motion-property-value\.motion-fields\{gap:2px;\}/);
+ assert.match(css,/\.native-motion-property-status:empty\{position:absolute;/);
+ assert.match(keys,/percent\.min='0';percent\.max='100'/);
 });

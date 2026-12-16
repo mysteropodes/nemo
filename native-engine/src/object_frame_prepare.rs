@@ -47,12 +47,17 @@ where
     let context_objects = context.objects(document);
     let v2 = document.format_version() == 2;
     // Admit evaluated keys only with the actual owner-bound Motion producer.
+    // Both answers depend on the revision alone, so each is computed once per revision, not once per frame.
+    let index = crate::object_frame_packet::SnapshotIndex::of(snapshot);
     let consumed = if motion.is_some() {
-        crate::evaluation::object_vector_kernels::render_vector_eval::params::holders_fully_consumed_with_motion(document)
+        index.flag("holders-consumed-with-motion", || {
+            crate::evaluation::object_vector_kernels::render_vector_eval::params::holders_fully_consumed_with_motion(document)
+        })
     } else {
-        holders_fully_consumed(document)
+        index.flag("holders-consumed", || holders_fully_consumed(document))
     };
-    if require_consumed && (snapshot.frame_has_unjoined_3d() || !consumed) {
+    let unjoined_3d = || index.flag("unjoined-3d", || snapshot.frame_has_unjoined_3d());
+    if require_consumed && (unjoined_3d() || !consumed) {
         return Err(ObjectFrameError::Unavailable.into());
     }
     let source_frames = sources::select(

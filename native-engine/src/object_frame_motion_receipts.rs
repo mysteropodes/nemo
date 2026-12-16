@@ -23,6 +23,7 @@ pub(super) fn capture_matte_on(
     motion: &dyn MotionPort,
 ) -> Vec<(String, f64)> {
     let document = packet.snapshot().document();
+    let index = crate::object_frame_packet::SnapshotIndex::of(packet.snapshot());
     let mut out = Vec::new();
     for layer in packet.source_layers() {
         let target = PropertyHolderTarget {
@@ -30,12 +31,11 @@ pub(super) fn capture_matte_on(
             layer_uid: layer.layer_uid().to_owned(),
             stroke_id: Presence::Missing,
         };
-        let expressed = document.property_holders().unwrap_or(&[]).iter().any(|holder| {
-            holder.target() == &target
-                && holder.properties().iter().any(|property| {
-                    property.property() == "matteOn"
-                        && property.expression.value().is_some_and(|code| code.enabled)
-                })
+        let expressed = index.holders(document, &target).any(|holder| {
+            holder.properties().iter().any(|property| {
+                property.property() == "matteOn"
+                    && property.expression.value().is_some_and(|code| code.enabled)
+            })
         });
         if !expressed {
             continue;
@@ -59,11 +59,18 @@ pub(super) fn capture(
     packet: &ObjectFramePacket,
     motion: &dyn MotionPort,
 ) -> Result<Vec<MotionReceipt>, ObjectFrameError> {
+    // First position of each source layer uid, and whether any layer of that uid has its 3D switch on.
+    let mut positions = std::collections::HashMap::new();
+    let mut three_d = std::collections::HashMap::new();
+    for (index, layer) in packet.source_layers().iter().enumerate() {
+        positions.entry(layer.layer_uid()).or_insert(index);
+        *three_d.entry(layer.layer_uid()).or_insert(false) |= layer.three_d.value() == Some(&true);
+    }
     let mut needed = std::collections::BTreeSet::new();
     for layer in packet.records().filter(|r| {
         let target = PropertyHolderTarget {context_id: packet.context_id().to_owned(),
             layer_uid: packet.source_layers()[r.source_layer_index()].layer_uid().to_owned(), stroke_id: Presence::Missing};
-        crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target(packet.snapshot().document(), &target)
+        crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target_at(packet.snapshot(), &target)
     }).map(|r| r.source_layer_index()).chain(packet
         .raster_records()
         .map(|r| r.layer_index()))
@@ -86,13 +93,7 @@ pub(super) fn capture(
                 .parent_layer_uid
                 .value()
                 .and_then(Option::as_deref)
-                .map(|uid| {
-                    packet
-                        .source_layers()
-                        .iter()
-                        .position(|l| l.layer_uid() == uid)
-                        .ok_or(ObjectFrameError::InvalidSource)
-                })
+                .map(|uid| positions.get(uid).copied().ok_or(ObjectFrameError::InvalidSource))
                 .transpose()?;
         }
     }
@@ -128,7 +129,7 @@ pub(super) fn capture(
             }
         }
     }
-    targets
+    let mut receipts = targets
         .into_iter()
         .map(|target| {
             let read = |key: &'static str| -> Result<Vec<f64>, ObjectFrameError> {
@@ -165,9 +166,8 @@ pub(super) fn capture(
             // when3D then suppresses its final affine/opacity paint. Reuse those
             // actual values; never run those guests a second time forPose3D.
             let pose = if target.stroke_id().is_none()
-                && packet.source_layers().iter().any(|l| {
-                    l.layer_uid() == target.layer_uid() && l.three_d.value() == Some(&true)
-                }) {
+                && three_d.get(target.layer_uid()).copied().unwrap_or(false)
+            {
                 Some(Pose3D {
                     position: values.position,
                     anchor: values.anchor,
@@ -186,10 +186,23 @@ pub(super) fn capture(
                 pose,
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>, ObjectFrameError>>()?;
+    // A stable sort keeps the first receipt of a target first, so the binary search finds what `iter().find` found.
+    receipts.sort_by(|a, b| receipt_key(&a.target).cmp(&receipt_key(&b.target)));
+    Ok(receipts)
+}
+
+fn receipt_key(target: &PropertyHolderTarget) -> (&str, &str, Option<&str>) {
+    (target.context_id(), target.layer_uid(), target.stroke_id())
 }
 
 impl ObjectFramePacket {
+    /// The receipt of `target`, from receipts `capture` left sorted by target.
+    fn motion_receipt(&self, target: &PropertyHolderTarget) -> Option<&MotionReceipt> {
+        let key = receipt_key(target);
+        let at = self.motion_receipts.partition_point(|r| receipt_key(&r.target) < key);
+        self.motion_receipts.get(at).filter(|r| &r.target == target)
+    }
     /// The evaluated `matteOn` of a layer whose switch is expressed, when the owner's expression port produced it.
     pub(crate) fn evaluated_matte_on(&self, layer_uid: &str) -> Option<f64> {
         self.matte_on_receipts
@@ -215,7 +228,7 @@ impl ObjectFramePacket {
         if layer.three_d.value() != Some(&true) {
             return Ok(None);
         }
-        match self.motion_receipts.iter().find(|r| &r.target == target) {
+        match self.motion_receipt(target) {
             Some(receipt) => receipt.pose.map(Some).ok_or(ObjectFrameError::Unavailable),
             None => self
                 .snapshot()
@@ -232,9 +245,7 @@ impl ObjectFramePacket {
         if target.context_id() != self.context_id() {
             return Err(ObjectFrameError::InvalidContext);
         }
-        self.motion_receipts
-            .iter()
-            .find(|r| &r.target == target)
+        self.motion_receipt(target)
             .map(|r| Ok(r.values))
             .unwrap_or_else(|| {
                 self.snapshot()

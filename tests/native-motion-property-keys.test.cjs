@@ -139,7 +139,7 @@ function ordinary(options={}){
   async editPropertyTrack(payload,pin,current){return {ok:true,result:await queued(()=>h.ports.editPropertyTrack(payload,pin,current))};}};
  if(options.valueWrites)ui.editProperty=async(payload,pin,current)=>{assert.equal(current(),true);options.valueWrites.push(copy(payload));return {ok:true,result:await queued(()=>({applied:true,historyEntriesAdded:1}))};};
  if(options.readonly)delete ui.editPropertyTrack;
- async function query(q){queries.push(copy(q));const v=q.view,items=v.kind==='targets'?[{kind:'context',contextId:target.contextId},{kind:'layer',target:layerTarget}]:[{property:'opacity',dimension:1,unit:'%',defaultValue:[100],animatable:true,controlType:null,controlName:null,authored:{availability:'available',keyCount:3,hasStaticOverride:false,expressionEnabled:false},availability:{metadata:'available',applicability:'available',propertyWrite:'unavailable',reason:'Generic property writes remain unavailable.'}}];
+ async function query(q){queries.push(copy(q));if(options.onQuery)await options.onQuery(q);const v=q.view,items=v.kind==='targets'?[{kind:'context',contextId:target.contextId},{kind:'layer',target:layerTarget}]:[{property:'opacity',dimension:1,unit:'%',defaultValue:[100],animatable:true,controlType:null,controlName:null,authored:{availability:'available',keyCount:3,hasStaticOverride:false,expressionEnabled:false},availability:{metadata:'available',applicability:'available',propertyWrite:'unavailable',reason:'Generic property writes remain unavailable.'}}];
   return {instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:v.kind,target:v.kind==='targets'?null:copy(v.target),items,nextOffset:null,unavailableCategories:[{category:'propertyWrites',state:'unavailable',reason:'Generic property writes remain unavailable.'}]};}
  const binding=Binding.create(root,ui,query,{container:h.container,readContextId:()=>target.contextId});
  return {h,root,ui,binding,queries,rawReads,expressionReads,tree:()=>tree(h.container),button:label=>label==='Keys'?keysOpener(tree(h.container)):tree(h.container).find(n=>n.tagName==='BUTTON'&&n.textContent===label),checks:()=>tree(h.container).filter(n=>n.type==='checkbox'),keySection:()=>tree(h.container).find(n=>n.className==='native-motion-property-keys'),layerTarget};
@@ -230,6 +230,23 @@ test('drawers carried by a no-context refresh are not dropped by an earlier rest
  o.root.state.currentFrame=10;const held=gate;gate=null;held.resolve();await first;for(let i=0;i<8;i++)await tick();
  await o.binding.update(true);for(let i=0;i<8;i++)await tick();
  assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the carried drawer is reopened by the next painted refresh');o.binding.dispose();
+});
+// Mac run 1a9e7c2d: the track still folded. The refresh after the write FAILED: its metadata read raced the new revision (the binding
+// refuses a read whose context moved under it), and that failure forgot the drawers, so the revision's repaint had nothing to reopen.
+test('an open key track survives a refresh whose read is refused because the revision landed under it',async()=>{
+ let race=false;const o=ordinary({onQuery:()=>{if(race){race=false;o.h.revision();}}});
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ race=true;assert.equal(await o.binding.update(true),false,'the post-write refresh fails: its read became stale');assert.equal(o.checks().length,0);
+ assert.equal(await o.binding.update(false),true,'the repaint of the new revision');for(let i=0;i<8;i++)await tick();
+ assert.equal(o.h.reads.at(-1).atRevision,8,'the drawer is read again at the new revision');
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'baseline Motion rows stay expanded, the key selection kept');assert.equal(o.keySection().hidden,false);o.binding.dispose();
+});
+test('a drawer whose reopen read goes stale keeps its key selection for the next repaint',async()=>{
+ let race=false;const o=ordinary({reader:(q,response)=>{if(race&&q.view.kind==='authoredKeys'){race=false;o.h.revision();}return Promise.resolve(response(q));}});
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[2];check.checked=true;await check.fire('change');
+ race=true;await o.binding.update(true);for(let i=0;i<8;i++)await tick();assert.equal(o.checks().length,0,'the reopen read was refused as stale');
+ assert.equal(await o.binding.update(false),true);for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,false,true],'the drawer is reopened with its selection');o.binding.dispose();
 });
 async function repaintingOwner(options={}){
  const f=actualOwnerFixture();await f.open();const doc=new Node(null,'#document');doc.createElement=t=>new Node(doc,t);doc.getElementById=()=>({getBoundingClientRect:()=>({left:0,top:0,width:320,height:180})});const container=doc.createElement('div');doc.appendChild(container);f.root.document=doc;Object.assign(f.root.state,{appMode:'motion',activeLayerIdx:0,activeSymbolId:null,currentFrame:0});f.root._layerSel=[0];

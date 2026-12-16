@@ -2,8 +2,8 @@
 //! Retained owner numeric values feed the actual whole-layer geometry and parent stages.
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::{PosedStroke, RigPoseEvaluation};
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    common_layer_motion_target, evaluate_record_rest_with_pose, has_unjoined_parent_blend,
-    is_vector_record, EvaluatedVector,
+    common_layer_motion_target_at, evaluate_record_rest_with_pose, is_vector_record,
+    parent_blend_holder, EvaluatedVector,
 };
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::PaintPose;
@@ -11,6 +11,7 @@ use crate::object_frame_packet::projection::{
     apply_layer_entry, layer_chain_entry, project_layer_3d_bounded,
 };
 use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
+use crate::object_frame_packet::SnapshotIndex;
 use crate::object_frame_packet::{MotionValues, ObjectFramePacket, ObjectFrameRecord};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use std::collections::BTreeMap;
@@ -103,7 +104,9 @@ fn prepare_layer(
         layer_uid: layer.layer_uid().to_owned(),
         stroke_id: Presence::Missing,
     };
-    if has_unjoined_parent_blend(packet.snapshot().document(), &target) {
+    let lookup = SnapshotIndex::of(packet.snapshot());
+    let document = packet.snapshot().document();
+    if lookup.holders(document, &target).any(parent_blend_holder) {
         return Err("multiple-parent blend awaits its actual layer contribution consumer");
     }
     let three_d = layer.three_d.value() == Some(&true);
@@ -157,35 +160,21 @@ fn prepare_layer(
     };
     // Keep the original no-geometry-Motion route and its per-record refusal/order behavior.
     // New expanded/defaulted holder shapes still need their actual receipt-backed consumer.
-    let expanded = packet
-        .snapshot()
-        .document()
-        .property_holders()
-        .is_some_and(|holders| {
-            holders.iter().any(|h| {
-                h.target() == &target
-                    && h.properties().iter().any(|p| {
-                        matches!(p.property(), "anchor" | "rotation" | "scale")
-                            || (matches!(p.property(), "position" | "opacity")
-                                && p.expression.value().is_some_and(|e| e.enabled))
-                    })
-            })
-        });
+    let expanded = lookup.holders(document, &target).any(|h| {
+        h.properties().iter().any(|p| {
+            matches!(p.property(), "anchor" | "rotation" | "scale")
+                || (matches!(p.property(), "position" | "opacity")
+                    && p.expression.value().is_some_and(|e| e.enabled))
+        })
+    });
     // Identity Position still belongs to the admitted common consumer. Falling
     // back would ask the older vector-only path to validate unrelated authored
     // keys (including a legacy fill on a later frame of the same split piece).
     let common_position = (item_chain.is_some()
-        || common_layer_motion_target(packet.snapshot().document(), &target))
-        && packet
-            .snapshot()
-            .document()
-            .property_holders()
-            .is_some_and(|holders| {
-                holders.iter().any(|h| {
-                    h.target() == &target
-                        && h.properties().iter().any(|p| p.property() == "position")
-                })
-            });
+        || common_layer_motion_target_at(packet.snapshot(), &target))
+        && lookup
+            .holders(document, &target)
+            .any(|h| h.properties().iter().any(|p| p.property() == "position"));
     if !active && !expanded && parents.is_empty() && !common_position {
         return Ok(None);
     }
