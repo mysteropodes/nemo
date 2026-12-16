@@ -10,6 +10,7 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
 };
 use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord};
+use crate::object_render_scene::object_scene_producer_contour::batch::{geometry_active, PreparedVector};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use std::collections::{BTreeMap, BTreeSet};
@@ -205,7 +206,7 @@ pub(super) fn entered(
     index: usize,
     sources: &[ObjectFrameRecord<'_>],
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
-) -> Result<Option<Vec<super::PreparedVector>>, &'static str> {
+) -> Result<Option<Vec<PreparedVector>>, &'static str> {
     let layers = packet.source_layers();
     let layer = layers.get(index).ok_or("selected vector layer is unavailable")?;
     let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
@@ -232,7 +233,7 @@ pub(super) fn entered(
         let values = packet
             .sampled_motion_values(&target)
             .map_err(|_| "pinned component parent Motion values are unavailable")?;
-        if super::geometry_active(&values) {
+        if geometry_active(&values) {
             return Err("component parent geometry Motion awaits its entered-component consumer");
         }
         opacity *= (values.opacity / 100.).max(0.);
@@ -254,7 +255,7 @@ pub(super) fn entered(
         } else {
             legacy_record_rest(packet, source.source_object_index(), record, pose)?
         };
-        vectors.push(super::PreparedVector {
+        vectors.push(PreparedVector {
             geometry,
             layer_opacity: opacity,
             paint: Default::default(),
