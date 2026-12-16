@@ -340,7 +340,7 @@
       if(['errors','effects','mattes'].includes(mode)){clearBody();notify(tr('This Motion filter is unavailable.','This Motion filter is unavailable.'));return false;}
       var fragment=make('div',''),unknown=false,nextBindings=[],nextValues=[],nextExpressions=[],nextRows=new Map(),lastLayer=null,nextLinks=[];
       // The Path and Time rows (baseline Parent/Follow Path/Time block) belong to ONE active layer, never to a multi-layer selection.
-      var onlyLayer=new Set(accepted.groups.map(function(g){return key({contextId:g.target.contextId,layerUid:g.target.layerUid});})).size===1;
+      var shown=ports.readOpenedLayers?ports.readOpenedLayers():[],onlyLayer=new Set(accepted.groups.filter(function(g){return shown.indexOf(g.target.layerUid)<0;}).map(function(g){return key({contextId:g.target.contextId,layerUid:g.target.layerUid});})).size===1; // layers only opened in the timeline do not count
       if(!accepted.groups.length){var none=make('div',tr('noLayerSelected','No layer selected'));none.className='motion-props-layername';fragment.appendChild(none);}
       accepted.groups.forEach(function(group){
         var filtered=filteredRows(group);unknown=unknown||filtered.unknown;
