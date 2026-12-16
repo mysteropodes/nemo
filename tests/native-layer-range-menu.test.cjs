@@ -29,7 +29,7 @@ test('right-click on a bar lists the baseline items: reset and Parent in Time, p
   assert.deepEqual(labels(await open(h)), ['Reset (full duration)', 'Parent in Time — link time to…', 'Invert the selection']);
   h.setBars(both(0, 1));
   assert.deepEqual(labels(await open(h)), ['Reset (full duration)', 'Parent in Time — link time to…', '-', 'Align left (in)', 'Align center', 'Align right (out)',
-    'Distribute evenly', 'Stagger the selected layers…', 'Flip order', 'Select every other one', 'Invert the selection']);
+    'Distribute evenly', 'Stagger…', 'Flip order', 'Select every other one', 'Invert the selection']);
   assert.equal(h.legacy(), 0);
   assert.equal(sent(h).length, 0, 'opening a menu writes nothing');
 });
@@ -67,7 +67,7 @@ test('each batch item sends the selected layers in selection order as one comman
 test('Stagger asks for the offset in an inline field, since window.prompt is ignored by the desktop webview, and a zero or blank offset sends nothing', async () => {
   const h = await harness();
   h.setBars(both(0, 1));
-  item(await open(h), 'Stagger the selected layers…').action();
+  item(await open(h), 'Stagger…').action();
   const box = h.doc.body.children.find((node) => node.className.includes('native-range-step'));
   assert.ok(box, 'an inline field opens at the menu position');
   assert.deepEqual([box.style.left, box.style.top], ['40px', '60px']);
@@ -81,7 +81,7 @@ test('Stagger asks for the offset in an inline field, since window.prompt is ign
   assert.deepEqual(plain(sent(h).map((q) => q.payload)), [{ command: 'object.layer.range.arrange', contextId: 'scene-root', layerUids: ['alpha', 'beta'], action: 'stagger', step: -3, frame: 2 }]);
   const zero = await harness();
   zero.setBars(both(0, 1));
-  item(await open(zero), 'Stagger the selected layers…').action();
+  item(await open(zero), 'Stagger…').action();
   const field = zero.doc.body.children.find((node) => node.className.includes('native-range-step'));
   field.children[1].value = '0';
   field.children[2].fire('click');

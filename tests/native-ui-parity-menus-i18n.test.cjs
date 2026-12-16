@@ -70,15 +70,15 @@ const barLabels = (lang) => {
 
 test('the layer bar menu reads the app language: English in English, the baseline French in French', () => {
   assert.deepEqual(barLabels('en'), ['Reset (full duration)', '-', 'Align left (in)', 'Align center', 'Align right (out)', 'Distribute evenly',
-    'Stagger the selected layers…', 'Flip order', 'Select every other one', 'Invert the selection']);
+    'Stagger…', 'Flip order', 'Select every other one', 'Invert the selection']);
   assert.deepEqual(barLabels('fr'), ['Réinitialiser (pleine durée)', '-', 'Aligner à gauche (in)', 'Aligner au centre', 'Aligner à droite (out)',
-    'Distribuer uniformément', 'Échelonner les calques sélectionnés…', 'Inverser l’ordre (flip)', 'Sélectionner 1 sur 2', 'Inverser la sélection']);
+    'Distribuer uniformément', 'Échelonner (stagger)…', 'Inverser l’ordre (flip)', 'Sélectionner 1 sur 2', 'Inverser la sélection']);
   for (const lang of ['ja', 'es']) assert.notDeepEqual(barLabels(lang), barLabels('en'), lang);
 });
 
 test('every sentence the pass routes has its fr, ja and es row, and English is the sentence itself', () => {
   const routed = [
-    'Reset (full duration)', 'Align left (in)', 'Align center', 'Align right (out)', 'Delete the tween', 'Propagate this fill → all frames',
+    'Reset (full duration)', 'Align left (in)', 'Align center', 'Align right (out)', 'Stagger…', 'Delete the tween', 'Propagate this fill → all frames',
     'Expand the folder', 'Collapse the folder', 'Path (Follow Path)…', 'Path: None', '(no path)', 'Time linked to « {name} »', 'Follow Path: choose a path layer first.',
     'Tempo in BPM (0 hides the grid)', 'First beat offset, in frames', '{bpm} BPM — {n} frames per beat', 'Beat {n} (bar {bar}) — frame {f}', 'Beat {n} — frame {f}',
     'Restore this version? The current unsaved document will be replaced.', 'Restore a version', 'No snapshot yet — check back in 30s.',

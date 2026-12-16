@@ -124,7 +124,7 @@
       menu.push({ label: say(host, 'Align center'), action: () => { batch('alignCenter'); } });
       menu.push({ label: say(host, 'Align right (out)'), action: () => { batch('alignRight'); } });
       menu.push({ label: tr(host, 'ctxDistributeEvenly', 'Distribute evenly'), action: () => { batch('distribute'); } });
-      menu.push({ label: tr(host, 'ctxStaggerSelectedLayersEllipsis', 'Stagger the selected layers…'), action: () => { askStep(host, x, y).then((step) => { if (step !== null) batch('stagger', step); }); } });
+      menu.push({ label: say(host, 'Stagger…'), action: () => { askStep(host, x, y).then((step) => { if (step !== null) batch('stagger', step); }); } });
       menu.push({ label: tr(host, 'ctxFlipOrder', 'Flip order'), action: () => { batch('flip'); } });
       menu.push({ label: tr(host, 'ctxSelectEvery2nd', 'Select every other one'), action: () => { selectEveryNth(host, view, 2); } });
     }

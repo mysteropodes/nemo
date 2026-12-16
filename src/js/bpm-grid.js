@@ -115,8 +115,7 @@
     input.inputMode = 'decimal'; input.style.width = '100%';
     body.appendChild(label); body.appendChild(input);
     var actions = element('div', 'pr'); actions.style.justifyContent = 'flex-end';
-    var cancelWord = typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t('btnCancel') : null;
-    var cancel = element('button', 'pbtn', cancelWord && cancelWord !== 'btnCancel' ? cancelWord : 'Cancel'); cancel.type = 'button'; cancel.id = 'bpm-settings-cancel';
+    var cancel = element('button', 'pbtn', 'Cancel'); cancel.type = 'button'; cancel.id = 'bpm-settings-cancel';
     var confirm = element('button', 'pbtn ac', 'OK'); confirm.type = 'submit'; confirm.id = 'bpm-settings-confirm';
     actions.appendChild(cancel); actions.appendChild(confirm); body.appendChild(actions);
     form.appendChild(body); overlay.appendChild(form);
