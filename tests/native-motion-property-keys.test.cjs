@@ -178,10 +178,24 @@ test('influence field applies on change and on scrub release to the side last ch
  await o.button('Outgoing influence').fire('click');for(let i=0;i<8;i++)await tick();assert.equal(o.h.writes.length,1);
  percent().value='150';await percent().fire('change');for(let i=0;i<8;i++)await tick();
  assert.deepEqual(o.h.writes[1].payload.action,{kind:'influence',side:'out',percent:150},'Enter/blur change applies');assert.equal(percent().value,'100');
- o.h.doc.defaultView={_scrubLiveActive:true};for(const v of ['60','70','80']){percent().value=v;await percent().fire('change');}
- assert.equal(o.h.writes.length,2,'no write while the scrub is live');
- o.h.doc.defaultView._scrubLiveActive=false;await o.h.doc.fire('pointerup');await new Promise(r=>setTimeout(r,5));for(let i=0;i<8;i++)await tick();
- assert.equal(o.h.writes.length,3,'one write at release');assert.deepEqual(o.h.writes[2].payload.action,{kind:'influence',side:'out',percent:80});assert.equal(percent().value,'80');
+ // The real ui.js scrub (as tests/native-opacity-motion-scrub.test.cjs), with the legacy checkpoint throwing as under native authority.
+ const ui=fs.readFileSync(path.join(__dirname,'../src/js/ui.js'),'utf8'),start=ui.indexOf('var scrubState=null;'),end=ui.indexOf('})();',start),listeners=new Map(),frames=[];
+ const field=percent();Object.assign(field,{closest:sel=>sel==='input.scrub'?field:null,setPointerCapture(){},focus(){},select(){},classList:{add(){},remove(){}},min:'0',max:'100',
+  dispatchEvent(event){for(const fn of field.listeners.get(event.type)||[])fn({target:field,type:event.type});}});
+ let text=field.value;Object.defineProperty(field,'value',{get:()=>text,set:v=>{text=String(v);}}); // a DOM input keeps a string
+ const win={pushUndo(){throw Error('native authority denied legacy history checkpoint');},addEventListener(){}};
+ vm.runInNewContext(ui.slice(start,end),{document:{activeElement:null,addEventListener(t,fn){listeners.set(t,fn);}},window:win,Math,Event:class{constructor(t){this.type=t;}},requestAnimationFrame(fn){frames.push(fn);return frames.length;},cancelAnimationFrame(){}});
+ async function drag(xs){
+  for(const fn of field.listeners.get('pointerdown')||[])fn({target:field});
+  listeners.get('pointerdown')({type:'pointerdown',target:field,pointerId:3,clientX:100,preventDefault(){}});
+  for(const x of xs){listeners.get('pointermove')({type:'pointermove',target:field,pointerId:3,clientX:x});while(frames.length)frames.shift()();}
+  listeners.get('pointerup')({type:'pointerup',target:field,pointerId:3,clientX:xs[xs.length-1]});
+  await new Promise(r=>setTimeout(r,5));for(let i=0;i<8;i++)await tick();
+ }
+ await drag([90,80,70,60,50,40,30,20]);
+ assert.equal(o.h.writes.length,3,'a whole drag is one write, at release');assert.deepEqual(o.h.writes[2].payload.action,{kind:'influence',side:'out',percent:80});
+ assert.equal(percent().value,'80','the field shows the released value, not the start text ui.js put back');
+ await drag([140,180,100]);assert.equal(o.h.writes.length,3,'a drag released on its start value writes nothing');assert.equal(percent().value,'80');
  o.binding.dispose();
 });
 test('ordinary Binding and Panel row click reach exact D11 keys and D12 edit then refresh metadata',async()=>{

@@ -86,23 +86,25 @@
     }
     function button(label,action){var n=make('button',label);n.type='button';listen(n,'click',function(){return apply(action);});toolbar.appendChild(n);actionNodes.push(n);return n;}
     [['Linear','linear'],['Ease','ease'],['Ease In','easeIn'],['Ease Out','easeOut'],['Hold','hold']].forEach(function(pair){button(pair[0],{kind:'preset',preset:pair[1]});});
-    var percent=make('input','');percent.type='number';percent.step='any';percent.className='pi scrub motion-val motion-key-influence';percent.dataset.step='1';percent.placeholder='%';percent.min='0';percent.max='100';percent.title='Key influence percent';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
+    var percent=make('input','');percent.type='number';percent.step='any';percent.className='pi scrub motion-val motion-key-influence';percent.dataset.step='1';percent.dataset.nativeScrub='commit';percent.placeholder='%';percent.min='0';percent.max='100';percent.title='Key influence percent';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
     // #2983, baseline buildKeyEaseBox: the field takes the clamped value at once; the native owner clamps the raw value it receives.
     function commitInfluence(side){var raw=String(percent.value),number=Number(raw);if(!raw.trim()||!Number.isFinite(number)){status.textContent='Enter a finite influence percentage.';return false;}
       influenceSide=side;percent.value=String(Math.min(100,Math.max(0,number)));
       return apply({kind:'influence',side:side,percent:number});}
     function influence(side,label){var n=make('button',label);n.type='button';listen(n,'click',function(){return commitInfluence(side);});toolbar.appendChild(n);actionNodes.push(n);}
     // Baseline applies the box on its change (Enter, blur, scrub release). One shared field: it applies to the side last chosen with a
-    // button. ui.js fires change on every scrub frame while _scrubLiveActive is up; only the release applies (one history entry).
-    var scrubArmed=false;
-    function scrubbing(){var w=doc.defaultView;return !!(w&&w._scrubLiveActive);}
-    function onInfluenceRelease(){doc.removeEventListener('pointerup',onInfluenceRelease);doc.removeEventListener('pointercancel',onInfluenceRelease);scrubArmed=false;
-      setTimeout(function(){if(!retired&&influenceSide)commitInfluence(influenceSide);},0);}
+    // button. data-native-scrub="commit" (as the key ease box): ui.js takes no legacy checkpoint and fires ONE change at release, then
+    // puts the start text back, so the clamped value is shown again after it. A release on the start value writes nothing.
+    var influenceStart=null;
+    function markInfluenceStart(){influenceStart=String(percent.value);}
+    listen(percent,'pointerdown',markInfluenceStart);listen(percent,'focus',markInfluenceStart);
     function onInfluenceChange(){
       if(!influenceSide){status.textContent='Choose Incoming or Outgoing influence first.';return false;}
-      if(!scrubbing())return commitInfluence(influenceSide);
-      if(!scrubArmed){scrubArmed=true;doc.addEventListener('pointerup',onInfluenceRelease);doc.addEventListener('pointercancel',onInfluenceRelease);}
-      return false;
+      var start=influenceStart,number=Number(percent.value);
+      if(start!==null&&start.trim()&&Number.isFinite(number)&&Math.min(100,Math.max(0,number))===Number(start)){percent.value=start;return false;}
+      var result=commitInfluence(influenceSide),shown=String(percent.value);influenceStart=shown;
+      setTimeout(function(){if(!retired&&start!==null&&percent.value===start&&start!==shown)percent.value=shown;},0);
+      return result;
     }
     listen(percent,'change',onInfluenceChange);
     // After a read, the field shows the stored influence of the selected keys on the side last applied (baseline easeInPercent/
