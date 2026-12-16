@@ -260,14 +260,14 @@ test('real multi-property inspectors render paired native label/grid lanes and s
  const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[
   {target,property:'opacity',dimension:1,items:[{frame:2.25,v:[50]},{frame:7,v:[75]}]},
   {target,property:'position',dimension:2,items:[{frame:4.5,v:[3,7]}]}]});
- assert.equal(h.keyNodes().length,3);assert.equal(h.rows()[0].style.height,'66px');assert.equal(h.leftRows[0].style.height,'66px');
- assert.equal(h.rows()[1].style.height,'22px');assert.equal(h.leftRows[1].style.height,'22px');
+ assert.equal(h.keyNodes().length,3);assert.equal(h.rows()[0].style.height,'72px');assert.equal(h.leftRows[0].style.height,'72px');
+ assert.equal(h.rows()[1].style.height,'24px');assert.equal(h.leftRows[1].style.height,'24px');
  assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','opacity','position']);assert.equal(h.leftRows[0].children.length,4,'original four controls retain identity');
- assert.equal(h.bar(0).style.height,'18px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['28px','28px','50px']);
+ assert.equal(h.bar(0).style.height,'20px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['31px','31px','55px']);
  function geometry(){h.keyNodes().forEach(n=>{const x=(Number(n.dataset.frame)+0.5)*h.root.FC,y=Number.parseFloat(n.style.top);n.getBoundingClientRect=()=>({left:x-4.5,top:y,width:9,height:9});});}
  geometry();h.bar(0).getBoundingClientRect=()=>({left:20,right:150,top:0,bottom:20});
  h.bar(0).querySelector('.layer-inout-handle.left').getBoundingClientRect=()=>({left:20,right:24});h.bar(0).querySelector('.layer-inout-handle.right').getBoundingClientRect=()=>({left:146,right:150});
- h.bar(1).getBoundingClientRect=()=>({left:200,right:300,top:66,bottom:86});
+ h.bar(1).getBoundingClientRect=()=>({left:200,right:300,top:72,bottom:92});
  Range.startMarquee(h.root,{clientX:20,clientY:0});h.doc.fire('mousemove',{clientX:60,clientY:64});h.doc.fire('mouseup',{clientX:60,clientY:64});
  assert.deepEqual(h.propertyPanel.captureSelectedKeys().keys.map(k=>[k.target.property,k.frame]),[['opacity',2.25],['position',4.5]]);
  assert.deepEqual(h.root.SMLayerInOut.getBarSelection(),[{li:0,part:'in'}]);assert.equal(h.commands().length,0);
@@ -276,12 +276,12 @@ test('real multi-property inspectors render paired native label/grid lanes and s
 });
 
 // Cyrill 2026-12-16: a property key never sits on the layer row; ONE open track is already its own labelled row under the layer.
-test('a single open property track draws on its own labelled row under the layer, both panels 44px',async()=>{
+test('a single open property track draws on its own labelled row under the layer, both panels 48px',async()=>{
  const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
- assert.equal(h.rows()[0].style.height,'44px');assert.equal(h.leftRows[0].style.height,'44px');
- assert.equal(h.rows()[1].style.height,'22px');assert.equal(h.leftRows[1].style.height,'22px');
+ assert.equal(h.rows()[0].style.height,'48px');assert.equal(h.leftRows[0].style.height,'48px');
+ assert.equal(h.rows()[1].style.height,'24px');assert.equal(h.leftRows[1].style.height,'24px');
  assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','position']);
- assert.equal(h.bar(0).style.height,'18px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['28px','28px']);
+ assert.equal(h.bar(0).style.height,'20px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['31px','31px']);
 });
 
 test('multi-property clicks preserve typed targets and Ctrl selections across native layer rows',async()=>{
@@ -298,7 +298,7 @@ test('multi-property whole-projection coordinate overflow refuses all lanes with
  const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[
   {target,property:'opacity',dimension:1,items:[{frame:2.25,v:[50]}]},
   {target,property:'position',dimension:2,items:[{frame:1e308,v:[3,7]}]}]});
- assert.equal(h.keyNodes().length,0);assert.equal(h.rows()[0].style.height,'22px');assert.equal(h.leftRows[0].style.height,'22px');
+ assert.equal(h.keyNodes().length,0);assert.equal(h.rows()[0].style.height,'24px');assert.equal(h.leftRows[0].style.height,'24px');
  assert.equal(h.propertyPanel.readKeyTimelines().tracks[1].items[0].frame,1e308);assert.ok(h.root.notices.some(v=>/coordinates/.test(v)));assert.equal(h.commands().length,0);assert.equal(h.legacy(),0);
 });
 
