@@ -52,7 +52,7 @@ fn layer_markers_and_effect_keys_ride_the_range_read_as_the_baseline_snap_target
     v["layers"][0].as_object_mut().unwrap().remove("timing");
     let long = "m".repeat(40);
     v["layers"][0]["range"] = json!({"inPoint":-2,"outPoint":9,"markers":[{"frame":4,"name":long,"color":"#fff"},{"frame":1},
-        {"frame":2,"name":"Cut"}]});
+        {"frame":2,"name":"Cut","color":"red"},{"frame":3,"color":"#4a9eff80"}]});
     v["layers"][0]["effects"] = json!([
         {"type":"blur","enabled":true,"keys":{"p1":{"keys":[{"frame":1,"v":[2]},{"frame":3,"v":[1]}]},"p2":null}},
         {"type":"glow","enabled":false,"keys":{"p1":{"keys":[{"frame":3,"v":[1]},{"frame":5,"v":[1]}]}}}]);
@@ -60,7 +60,8 @@ fn layer_markers_and_effect_keys_ride_the_range_read_as_the_baseline_snap_target
     let range = read(&s, &selector(&s)).unwrap()["range"].clone();
     assert_eq!(
         range["markers"],
-        json!([{"frame":1},{"frame":2,"name":"Cut"},{"frame":4,"name":"m".repeat(32)}])
+        json!([{"frame":1},{"frame":2,"name":"Cut"},{"frame":3,"color":"#4a9eff80"},
+            {"frame":4,"name":"m".repeat(32),"color":"#fff"}])
     );
     assert_eq!(range["effectKeys"], json!([1, 3, 5]));
     assert_eq!(range["rawInPoint"], -2.0);
@@ -180,4 +181,22 @@ fn range_query_preserves_inverted_edges_and_its_complete_reply_guard() {
     let response = s.dispatch_layer_timing(&typed).unwrap();
     assert!(!response.ok);
     assert!(response.result.is_none());
+}
+#[test]
+fn marker_colours_count_against_the_marker_list_budget() {
+    let mut v = fixture::value(&fixture::document());
+    v["layers"][0].as_object_mut().unwrap().remove("timing");
+    let list: Vec<Value> = (0..60)
+        .map(|f| json!({"frame":f % 6,"name":"n".repeat(32),"color":"#e8b64c"}))
+        .collect();
+    // Sixty stored markers inside the six-frame composition (the record does not dedupe frames).
+    v["layers"][0]["range"] = json!({"inPoint":0,"outPoint":5,"markers":list});
+    let s = snapshot(decode_storage_project(v.to_string().as_bytes()).unwrap());
+    let markers = read(&s, &selector(&s)).unwrap()["range"]["markers"].clone();
+    let markers = markers.as_array().unwrap();
+    // Every printed entry keeps its colour, and the colours are paid for out of the same 1 KiB as the frames and names.
+    assert!(markers.iter().all(|m| m["color"] == "#e8b64c"));
+    let bytes: usize = markers.iter().map(|m| m.to_string().len() + 1).sum();
+    assert!(bytes <= 1024 && bytes + markers[0].to_string().len() + 1 > 1024);
+    assert_eq!(markers.len(), 1024 / (markers[0].to_string().len() + 1));
 }

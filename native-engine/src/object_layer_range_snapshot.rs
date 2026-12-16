@@ -45,6 +45,11 @@ fn within_budget<T>(list: Vec<T>, size: impl Fn(&T) -> usize) -> Vec<T> {
         })
         .collect()
 }
+/// `#rgb`, `#rrggbb` or `#rrggbbaa`: the marker colours the baseline stored (`ld.color` or its default), and nothing else is printed.
+fn marker_color(color: &str) -> bool {
+    let hex = color.strip_prefix('#').unwrap_or_default();
+    matches!(hex.len(), 3 | 6 | 8) && hex.bytes().all(|b| b.is_ascii_hexdigit())
+}
 impl ObjectSnapshot {
     pub(crate) fn query_layer_range_json(&self, bytes: &[u8]) -> Result<Value, DispatchErrorCode> {
         use DispatchErrorCode::{InvalidRequest, StaleRevision, Unavailable};
@@ -112,30 +117,29 @@ impl ObjectSnapshot {
         // The snap targets of the baseline `snapMotionFrame`, only when the layer has any (a plain layer keeps the six-field range):
         // the layer's own markers ("Repère calque", frame order) and every frame carrying a key of its effect stack.
         let total = i64::from(context.total_frames());
-        let mut markers: Vec<(i64, Option<String>)> = range
+        // Each marker also carries its stored colour (the baseline `m.color`, drawn as the marker's tint) when it is a hex colour.
+        let mut markers: Vec<(i64, Value)> = range
             .and_then(|r| r.markers.value())
             .map(|list| {
                 list.iter()
                     .filter(|m| m.frame >= 0 && m.frame < total)
                     .map(|m| {
-                        let name = m.name.value().filter(|n| !n.is_empty());
-                        (
-                            m.frame,
-                            name.map(|n| n.chars().take(MAX_MARKER_NAME).collect()),
-                        )
+                        let mut entry = json!({"frame":m.frame});
+                        if let Some(name) = m.name.value().filter(|n| !n.is_empty()) {
+                            entry["name"] =
+                                json!(name.chars().take(MAX_MARKER_NAME).collect::<String>());
+                        }
+                        if let Some(color) = m.color.value().filter(|c| marker_color(c)) {
+                            entry["color"] = json!(color);
+                        }
+                        (m.frame, entry)
                     })
                     .collect()
             })
             .unwrap_or_default();
         markers.sort_by_key(|(frame, _)| *frame);
         let markers = within_budget(
-            markers
-                .into_iter()
-                .map(|(frame, name)| match name {
-                    Some(name) => json!({"frame":frame,"name":name}),
-                    None => json!({"frame":frame}),
-                })
-                .collect(),
+            markers.into_iter().map(|(_, entry)| entry).collect(),
             |entry| entry.to_string().len(),
         );
         if !markers.is_empty() {

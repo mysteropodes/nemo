@@ -13,6 +13,7 @@
 // bug (CLAUDE.md §1) simply doesn't apply here — nothing else consumes them.
 (function () {
   var DEFAULT_COLOR = '#e8b64c';
+  var MARKER_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
   function native() { return !!(window.__TAURI__ && window.__TAURI__.core); }
   // Inside an entered component the markers are the component's own (sym.markers); the scene keeps the composition controller.
   function owner() { var s = window.NemoNativeComponentState; return s && s.active() ? s : window.NemoNativeCompositionController; }
@@ -158,8 +159,8 @@
   }
 
   // Native layer markers: the pinned range read of each native bar row (native-layer-range-desktop.js `row.nativeRange`,
-  // `range.markers` = {frame, name?}) on that same row, as the baseline draws ld.markers. The read carries no colour; the
-  // engine stored the layer's colour label (or DEFAULT_COLOR) when the marker was added, so the row's current label stands in.
+  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers: each in its own stored colour
+  // (the layer's label, or DEFAULT_COLOR, when it was added; a later relabel does not repaint it), DEFAULT_COLOR when it has none.
   function nativeLayerMarkers(inRange) {
     var grid = document.getElementById('frame-grid');
     if (!grid || typeof grid.querySelectorAll !== 'function') return;
@@ -168,8 +169,8 @@
       if (!range || !Array.isArray(range.markers) || !range.markers.length || !Number.isInteger(li)) return;
       var layer = v.pin && Array.isArray(v.pin.layers) ? v.pin.layers[li] : null;
       if (!layer || layer.layerUid !== row.dataset.layerUid) return;
-      var color = typeof layer.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(layer.color) ? layer.color : DEFAULT_COLOR;
       range.markers.filter(inRange).forEach(function (m) {
+        var color = typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
         row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color }, null, li));
       });
     });

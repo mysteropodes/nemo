@@ -109,13 +109,15 @@
       row.style.height=((1+extra)*22)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'18px':'';}
     });
   }
+  var MARKER_HEX=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/; // a layer marker's stored colour (#2354)
   // #2377: the frames a drag may snap to beyond the playhead, work area and composition markers (the baseline snapMotionFrame): every key track in the
   // key read (open drawers and Time Remap lanes), the markers of each layer ('Repère calque'), the keys of each layer's effect stack, the keys of every
   // layer's own property holders (the dragged keys left out) and the BPM beats while the grid is shown.
   function snapLists(range){
     var own=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);},frames=function(k){return !own(range,k)||Array.isArray(range[k])&&range[k].length<=512&&range[k].every(function(f){return Number.isSafeInteger(f)&&f>=0;});};
     return (!own(range,'markers')||Array.isArray(range.markers)&&range.markers.length<=64&&range.markers.every(function(m){return !!m&&typeof m==='object'&&Number.isSafeInteger(m.frame)&&m.frame>=0&&
-      Object.keys(m).every(function(k){return k==='frame'||k==='name';})&&(!own(m,'name')||typeof m.name==='string'&&m.name.length>=1&&m.name.length<=32);}))&&frames('effectKeys')&&frames('keyFrames');
+      Object.keys(m).every(function(k){return k==='frame'||k==='name'||k==='color';})&&(!own(m,'name')||typeof m.name==='string'&&m.name.length>=1&&m.name.length<=32)&&
+      (!own(m,'color')||typeof m.color==='string'&&MARKER_HEX.test(m.color));}))&&frames('effectKeys')&&frames('keyFrames');
   }
   // The selected property keys of the key read per layer and frame: the keys a drag is moving, which must not be a snap target of themselves.
   function draggedKeys(v){

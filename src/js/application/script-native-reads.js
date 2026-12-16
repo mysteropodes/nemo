@@ -13,9 +13,9 @@
  *   rows    query.document.object.property.metadata  the layer's listed Motion rows, every page -> [property names]
  *   expression   query.document.object.property.read  expressionSource at (layerUid, property)  -> {enabled, code} | null
  *   exprState    query.document.object.property.read  expressionState at (layerUid, property, frame) -> its diagnostic | null
- *   layerMarkers query.document.object.layer.timing   view 'range' at (layerUid, frame): the stored layer markers -> [{frame, name}]
+ *   layerMarkers query.document.object.layer.timing   view 'range' at (layerUid, frame): the stored layer markers -> [{frame, name, color}]
  *                (the engine keeps markers inside the composition, sorts them by frame and cuts the list at SNAP_LIST_BYTES = 1024
- *                bytes, object_layer_range_snapshot.rs; a list past about 800 bytes may have been cut and is refused as markers-truncated)
+ *                bytes, object_layer_range_snapshot.rs; a list past about 780 bytes may have been cut and is refused as markers-truncated)
  *   cameraKeys   query.document.object.project.camera.read  keyPage, every page: the stored scene camera keys -> [{frame, x, y, rot}]
  * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
  * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>, camera(cursor) -> Promise<keyPage>.
@@ -29,7 +29,7 @@
   var CONTEXT = 'scene-root', PAGE = 8, MAX_ROUNDS = 16, MAX_READS = 1024, MAX_PAGES = 512, WIDTH = 8;
   var PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   // The engine's byte budget for each snap list of the range read (object_layer_range_snapshot.rs SNAP_LIST_BYTES).
-  var SNAP_LIST_BYTES = 1024, MAX_MARKER_ENTRY = '{"frame":,"name":""}'.length + 10 + 32 * 6;
+  var SNAP_LIST_BYTES = 1024, MAX_MARKER_ENTRY = '{"frame":,"name":"","color":"#rrggbbaa"}'.length + 10 + 32 * 6;
   function utf8(text) { return typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : unescape(encodeURIComponent(text)).length; }
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
   function key(info) { return PIN.map(function (k) { return String(info && info[k]); }).join('|'); }
@@ -107,9 +107,9 @@
       var list = Array.isArray(span.markers) ? span.markers : [], used = 0;
       list.forEach(function (m) { used += utf8(JSON.stringify(m)) + 1; });
       // The list is complete for sure only if the largest entry the engine could have sent next would still have fit: a frame of up to 10
-      // digits and a 32-character name whose characters escape to at most 6 bytes each. Otherwise it may have been cut: refused.
+      // digits, a 32-character name whose characters escape to at most 6 bytes each and an 8-digit colour. Otherwise it may have been cut: refused.
       if (list.length && used + MAX_MARKER_ENTRY + 1 > SNAP_LIST_BYTES) throw Object.assign(new Error('layer markers may be cut'), { code: 'markers-truncated' });
-      return list.map(function (m) { return { frame: m.frame, name: typeof m.name === 'string' ? m.name : '' }; });
+      return list.map(function (m) { return { frame: m.frame, name: typeof m.name === 'string' ? m.name : '', color: typeof m.color === 'string' ? m.color : null }; });
     }
     if (desc.kind === 'cameraKeys') {
       var cam = [], cursor = 0;
