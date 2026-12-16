@@ -495,6 +495,9 @@ fn converted_position_keyed_layer_draws_moved_saves_reopens_and_element_keys_ref
         &[layer("a", "A", &[(0, "ink-a")])],
         json!({"propertyHolders":[holder("scene-root", "a", Some("ink-a"), keys)]}),
     );
+    let mut input = input; // an editable vector: its element Position is drawn at the root before the conversion
+    input["objects"][0]["family"] = json!("editable-vector-path");
+    input["objects"][0]["vector"] = json!({"stroke":null,"hasRealStroke":false,"strokeWidth":1,"strokeCap":"round","strokeJoin":"round","opacity":1});
     let history = owner(&input);
     let before = bytes(&history);
     let request = json!({"command":"object.component.convert","contextId":"scene-root","layerUids":["a"]});

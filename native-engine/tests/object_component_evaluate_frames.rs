@@ -236,18 +236,23 @@ fn a_document_without_the_table_is_not_an_empty_table() {
 
 #[test]
 fn motion_property_holders_keep_the_scene_unavailable_not_flat() {
-    let mut set = set("base");
-    set.document["propertyHolders"] = json!([{
-        "target": {"contextId": "scene-root", "layerUid": "ly_comp_loop"},
-        "properties": [{"property": "position", "static": [3, 4]}]
-    }]);
-    let prepared = Prepared::from_set(set);
-    assert_eq!(
-        prepared.query(SCENE, 3).err(),
-        frame_error(ObjectFrameError::Unavailable)
-    );
-    // Inside a component nothing of the scene's Motion applies.
-    assert!(prepared.query("sym_comp", 3).is_ok());
+    // The instance's own Position is drawn by the placed-component paint (Convert to Component keeps it); Rotation is not yet.
+    for (property, value, drawn) in [("position", json!([3, 4]), true), ("rotation", json!([30]), false)] {
+        let mut set = set("base");
+        set.document["propertyHolders"] = json!([{
+            "target": {"contextId": "scene-root", "layerUid": "ly_comp_loop"},
+            "properties": [{"property": property, "static": value}]
+        }]);
+        let prepared = Prepared::from_set(set);
+        let scene = prepared.query(SCENE, 3);
+        if drawn {
+            assert!(scene.is_ok(), "{property}");
+        } else {
+            assert_eq!(scene.err(), frame_error(ObjectFrameError::Unavailable));
+        }
+        // Inside a component nothing of the scene's Motion applies.
+        assert!(prepared.query("sym_comp", 3).is_ok());
+    }
 }
 
 /// The "variants" set with `range` set on one inner layer of one component.
