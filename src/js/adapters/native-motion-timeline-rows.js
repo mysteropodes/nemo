@@ -174,6 +174,7 @@
     var P = root.NemoNativeLayerParent, A = null, C = null;
     try { A = P && typeof P.desktop === 'function' ? P.desktop(root) : null; } catch (_) { A = null; }
     var li = A ? A.indexOf(uid) : -1; if (li < 0) return null;
+    if (root.state.activeSymbolId || root.state.activeCompositionId) return null; // inside a component the links are not the scene's: no chips
     try { C = root.NemoNativeObjectLayerCompositing ? root.NemoNativeObjectLayerCompositing.desktop(root) : null; } catch (_) { C = null; }
     var nameOf = function (u) { var at = u ? A.indexOf(u) : -1; return at < 0 ? null : A.nameOf(at); };
     var bare = BARE.indexOf(A.rowKind(li)) >= 0, mode = C && !bare ? C.matteOf(li) : 'none', src = C && mode !== 'none' ? C.sourceOf(li) : null;
@@ -188,6 +189,8 @@
     return el;
   }
   function buildHead(root, line, uid, kind) {
+    // During playback a built line keeps its chips: links do not change while playing, and decorate runs on every tick.
+    if (root.state.playing && line._tlSig && line._tlBox && line._tlBox.parentNode === line) return;
     var doc = root.document, L = kind === 0 ? links(root, uid) : null;
     var sig = JSON.stringify([uid, kind, L ? [L.parent, L.matte, L.path, L.bare] : null, state(root).generation]);
     if (line._tlSig === sig && line._tlBox && line._tlBox.parentNode === line) return;
@@ -201,7 +204,7 @@
       var chips = control(doc, 'tl-chips', '');
       // Parent A: the layer row's own Parent cell menu and right-click clear (native-layer-parent.js cell).
       chips.appendChild(chip(root, 'parent', word(root, 'Parent'), L.parent, function (el) { if (at() >= 0) menu(el, L.P.parentMenuItems(root, L.A, at(), changed)); },
-        function () { if (at() >= 0) L.P.parentCleared(root, L.A, at(), changed); }));
+        function () { if (at() >= 0 && L.A.parentUidOf(at())) L.P.parentCleared(root, L.A, at(), changed); }));
       if (!L.bare) {
         // Matte: the Motion panel's Matte pill (native-motion-layer-link-rows.js matteMenu), built for this layer and clicked where the chip was.
         chips.appendChild(chip(root, 'matte', word(root, 'Matte'), L.matte, function (el, event) {
@@ -211,11 +214,13 @@
           if (built) built.dispose();
         }, function () {
           var C = root.NemoNativeObjectLayerCompositing && root.NemoNativeObjectLayerCompositing.desktop(root), i = at();
-          if (C && i >= 0) C.setMatteMode(i, 'none').then(function () { if (typeof root.nativeCompositingRefresh === 'function') root.nativeCompositingRefresh(); changed(); }, function () {});
+          if (C && i >= 0 && C.matteOf(i) !== 'none') C.setMatteMode(i, 'none').then(function () { if (typeof root.nativeCompositingRefresh === 'function') root.nativeCompositingRefresh(); },
+            function (error) { if (typeof root.nativeCompositingRefused === 'function') root.nativeCompositingRefused(error); else if (typeof root.showToast === 'function') root.showToast('Native layer compositing command was refused.'); });
         }));
         // Path: the Follow Path picker and right-click clear of the same panel row.
-        chips.appendChild(chip(root, 'path', word(root, 'Path'), L.path, function (el) { if (at() >= 0) menu(el, L.P.followPathMenuItems(root, L.A, at(), changed)); },
-          function () { if (at() >= 0) L.P.followPathSet(root, L.A, at(), null, changed); }));
+        var none = function () {}; // the path edit already repaints the list and the grid (native-layer-parent.js)
+        chips.appendChild(chip(root, 'path', word(root, 'Path'), L.path, function (el) { if (at() >= 0) menu(el, L.P.followPathMenuItems(root, L.A, at(), none)); },
+          function () { if (at() >= 0 && L.A.followPathUidOf(at())) L.P.followPathSet(root, L.A, at(), null, none); }));
       }
       box.appendChild(chips);
     }

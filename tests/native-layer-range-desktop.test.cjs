@@ -548,3 +548,13 @@ test('the key menu lists the colour palette and the per-key lock rows, and reach
   palette.items.find((i) => i.label === 'Remove the color').action();
   assert.deepEqual(edits.pop(), { kind: 'color', color: null });
 });
+
+// Cyrill's mockup: an open layer's links and Transform lines come before its property rows, on both panels.
+test('the timeline rows adapter head lines are reserved on both panels and shift the key lanes',async()=>{
+ const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
+ h.root.NemoNativeMotionTimelineRows={collapsed:()=>false,headLines:()=>['Links','Transform'],decorate:()=>{}};
+ Range.refreshKeys(h.root);
+ assert.equal(h.rows()[0].style.height,'96px');assert.equal(h.leftRows[0].style.height,'96px');
+ assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','Links','Transform','position']);
+ assert.deepEqual(h.keyNodes().map(n=>n.style.top),['79px','79px']);
+});
