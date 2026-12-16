@@ -34,6 +34,7 @@ function ev(type, extra) { return Object.assign({ type, button: 0, clientX: 0, p
 const TARGET = { contextId: 'scene', layerUid: 'L4', strokeId: null };
 function setup() {
   const body = el('div'), list = el('div'), docListeners = {};
+  body.id = 'motion-props-body';
   const doc = { createElement: (t) => el(t), getElementById: (id) => (id === 'motion-props-body' ? body : id === 'layer-list' ? list : null),
     addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, removeEventListener(t, f) { const l = docListeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
     fire(t, e) { (docListeners[t] || []).slice().forEach((f) => f(e)); } };
@@ -59,7 +60,7 @@ function setup() {
     MouseEvent: function (type, init) { return Object.assign({ type }, init); }, requestAnimationFrame: (f) => setTimeout(f, 0),
     NemoNativeLayerRangeDesktop: { refreshKeys() { root.refreshed = (root.refreshed || 0) + 1; } } };
   const tracks = [{ target: TARGET, property: 'position', items: [{ frame: 0 }, { frame: 20 }] }, { target: TARGET, property: 'rotation', items: [{ frame: 20 }] }];
-  return { root, doc, row, tw, pick, l1, l2, pos, rot, tracks, gone };
+  return { root, doc, row, tw, pick, l1, l2, pos, rot, tracks, gone, panelRow };
 }
 
 test('each open track line gets the panel name, value and key controls; the twirl is open', () => {
@@ -76,7 +77,7 @@ test('each open track line gets the panel name, value and key controls; the twir
   assert.equal(t.l2.querySelector('.tl-name').textContent, 'Rotation');
   assert.ok(!t.l2.querySelector('.tl-key').classList.contains('on'));
   // Placed from the row: values start at the 3D column.
-  assert.equal(box.style['--tl-value-x'], '244px');
+  assert.equal(box.style['--tl-value-x'], '250px');
 });
 
 test('previous/next move the playhead to the neighbouring key and are disabled past the ends', () => {
@@ -145,6 +146,16 @@ test('opening the twirl opens the key track of every panel row with the panel\'s
   assert.ok(!Rows.collapsed(t.root, 'L4'));
 });
 
+test('the twirl leaves the Order drawer closed: its read-only key editor would refuse every key selection', async () => {
+  const t = setup(), order = t.panelRow('order', 'Order', [1], false);
+  Rows.decorate(t.root, { tracks: [] }, true);
+  const alts = [];
+  [t.pos, t.rot, order].forEach((r) => r.querySelector('.motion-stopwatch').addEventListener('click', () => alts.push(r.dataset.property)));
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, ['position', 'rotation']);
+});
+
 test('outside Motion the twirl does nothing', () => {
   const t = setup(); t.root.state.appMode = 'animation';
   Rows.decorate(t.root, { tracks: t.tracks }, true);
@@ -152,29 +163,25 @@ test('outside Motion the twirl does nothing', () => {
   assert.ok(!Rows.collapsed(t.root, 'L4'));
 });
 
-test('a layer opened with its twirl is opened again when a stopwatch toggle closes every track at once, not after one close', async () => {
+test('a layer opened with its twirl keeps every property open: tracks a write closed are opened again, whatever the selection', async () => {
   const t = setup();
   Rows.decorate(t.root, { tracks: [] }, true);
   t.doc.fire('click', ev('click', { target: t.tw }));
   await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(Rows.openLayers(t.root), ['L4']);
   const alts = [];
   t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
+  t.row.classList.remove('sel');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
-  Rows.decorate(t.root, { tracks: [] }, true);
   await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [], 'closed one by one: left closed');
-  Rows.decorate(t.root, { tracks: t.tracks }, true);
-  Rows.decorate(t.root, { tracks: [] }, true);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [true], 'all closed at once: opened again');
-  t.row.classList.remove('sel');
-  Rows.decorate(t.root, { tracks: t.tracks }, true); Rows.decorate(t.root, { tracks: [] }, true);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(alts, [true], 'another layer selected: forgotten');
+  assert.deepEqual(alts, [], 'not while the refreshes may still be settling');
+  await new Promise((r) => setTimeout(r, 330));
+  assert.deepEqual(alts, [true], 'opened again, though the layer is not selected');
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  assert.deepEqual(Rows.openLayers(t.root), [], 'the twirl closes it');
 });
 
-// Review of #2980: the grid's refreshKeys runs resetKeys (decorate(null)) before drawing the same tracks again.
 test('a key refresh (reset, then the same tracks) never reopens anything, in or out of Motion', async () => {
   const t = setup();
   Rows.decorate(t.root, { tracks: [] }, true);
@@ -221,7 +228,21 @@ test('a drawer opened from the panel for a layer closed with its twirl shows it 
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
   assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
-  assert.ok(!Rows.collapsed(t.root, 'L4'));
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a drawer back after a panel refresh, with no gesture, does not reopen it (Mac run 6)');
+  const sw = t.rot.querySelector('.motion-stopwatch'), drop = () => Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true), grow = () => Rows.decorate(t.root, { tracks: t.tracks }, true);
+  drop(); t.doc.fire('click', ev('click', { target: sw, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a plain stopwatch click opens no drawer');
+  drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: false })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a synthetic Alt-click (the twirl) does not count');
+  const other = t.panelRow('position', 'Position', [0, 0], false); other.dataset.targetKey = Rows.targetKey({ contextId: 'scene', layerUid: 'L9', strokeId: null });
+  drop(); t.doc.fire('click', ev('click', { target: other.querySelector('.motion-stopwatch'), altKey: true, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a gesture on another layer does not count');
+  const now = Date.now; try {
+    drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: true })); Date.now = () => now() + 4000; grow();
+    assert.ok(Rows.collapsed(t.root, 'L4'), 'an old gesture does not count');
+  } finally { Date.now = now; }
+  drop(); t.doc.fire('keydown', ev('keydown', { target: sw, key: 'Enter', altKey: true, isTrusted: true })); grow();
+  assert.ok(!Rows.collapsed(t.root, 'L4'), 'Alt+Enter on the stopwatch opens the drawer and shows the layer');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(t.root.refreshed, 2, 'the grid draws the rows again');
 });
@@ -235,6 +256,22 @@ test('a reset that no redraw follows (no track left open at all) counts as every
   t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   Rows.decorate(t.root, null, true);
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 360));
   assert.deepEqual(alts, [true]);
+});
+
+// Review of #2982: one heal per drop, and only for layers the table still holds.
+test('a track the panel keeps hidden is asked for once, not again and again; a layer gone from the list is forgotten', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  let ups = 0; t.root.updateUI = () => { ups++; };
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  for (let i = 0; i < 4; i++) { Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true); await new Promise((r) => setTimeout(r, 340)); }
+  assert.equal(ups, 1, 'one attempt, then the lower count is the new mark');
+  t.row.dataset.layerUid = 'other';
+  Rows.decorate(t.root, { tracks: [] }, true);
+  assert.deepEqual(Rows.openLayers(t.root), ['L4'], 'a layer only hidden from the list (closed folder) stays open');
+  assert.deepEqual(Rows.openLayers(t.root, ['L1', 'L2']), [], 'a layer gone from the table is forgotten');
 });

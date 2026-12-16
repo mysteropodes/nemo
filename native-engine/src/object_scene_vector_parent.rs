@@ -5,7 +5,7 @@ use crate::evaluation::motion_parent_chain::{
 };
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::RigPoseEvaluation;
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    common_layer_motion_target, evaluate_record_rest_with_pose, evaluate_vector_rest,
+    common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
     is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
@@ -47,7 +47,7 @@ pub(super) fn chain(
         // A 3D ancestor contributes its 2D Motion like any other (baseline `computeMotionMat`).
         // An empty drawing ancestor contributes only its Motion, as a Null does (render_vector_eval_params.rs).
         let document = packet.snapshot().document();
-        if !common_layer_motion_target(document, &target)
+        if !common_layer_motion_target_at(packet.snapshot(), &target)
             && !crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &target)
         {
             return Err("ordinary vector parent has no complete native content consumer");
