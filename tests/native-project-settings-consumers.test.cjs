@@ -102,6 +102,25 @@ test('F05 the view-only Rulers toggle is reachable in the native Document box, u
  assert.equal(inBox,true);assert.deepEqual(rulers.parentNode.children.map(c=>c.textContent),['',''],'an icon button with no caption, as in the baseline panel');rulers.dispatch('click');assert.equal(clicks,1,'its own toggle still runs');
  for(const type of ['pointerdown','focus','input','change'])rulers.dispatch(type);assert.equal(p.root.NemoNativeProjectSettingsController.edits,undefined,'no settings edit is attempted');
  h.UI.restoreInspector(p.root);assert.strictEqual(rulers.parentNode,hidden);});
+// 2026-12-16 parity: the baseline Document row also carries Clip to canvas, Safety zones and Show transparency (index.html #canvas-sec
+// .doc-bg-row). #canvas-sec is hidden on a native project, so they move into the native box like Rulers; "Show transparency" then reaches
+// the native checker through the shipped timeline.js listener and NemoNativeViewAids (a view flag of the next preview, no command).
+test('the view-only Clip, Safety and Show transparency toggles are reachable in the native Document box, unguarded, and released back',()=>{
+ const p=h.panel(),hidden=h.element(),ids=['btn-clip','btn-safety','btn-alphabg'],nodes={};hidden.hidden=true;p.canvas.appendChild(hidden);
+ for(const id of ids){const el=h.element();el.id=id;hidden.appendChild(el);p.root.document.nodes.set(id,el);nodes[id]=el;}
+ h.nativeRender(p);
+ for(const id of ids){let node=nodes[id],inBox=false;while(node){assert.notEqual(node.hidden,true,id);inBox=inBox||node.id==='native-project-settings';node=node.parentNode;}
+  assert.equal(inBox,true,id);for(const type of ['pointerdown','focus','input','change'])nodes[id].dispatch(type);}
+ assert.equal(p.root.NemoNativeProjectSettingsController.edits,undefined,'no settings edit is attempted');
+ const previews=[];p.root.state.previewAlphaBg=false;p.root.state.currentFrame=3;
+ p.root.NemoNativeViewAids=require('../src/js/adapters/native-view-aids-ui.js');p.root.NemoSelectCanvasIntent={objectProject:()=>true};
+ const project=p.root.NemoNativeObjectProject;p.root.NemoNativeObjectProject={desktop:()=>({isActive:()=>true,renderPreview:f=>{previews.push(f);}})};
+ const start=timeline.indexOf("var _btnAlphaBg=document.getElementById('btn-alphabg');"),end=timeline.indexOf('\n}\n',start)+3;assert.ok(start>0&&end>start);
+ vm.runInNewContext(timeline.slice(start,end),{window:p.root,state:p.root.state,document:p.root.document,SMEngineBridge:undefined});
+ nodes['btn-alphabg'].dispatch('click');
+ assert.equal(p.root.state.previewAlphaBg,true);assert.equal(nodes['btn-alphabg'].classList.contains('active'),true);assert.deepEqual(previews,[3],'one more native preview');
+ p.root.NemoNativeObjectProject=project;h.UI.restoreInspector(p.root);for(const id of ids)assert.strictEqual(nodes[id].parentNode,hidden,id);
+});
 // 2026-12-10 UI conformance batch C: the native section is the baseline "Document" section, labelled through SM.t and tagged data-i18n.
 test('the native Document section and its Reference row carry the baseline SM.t labels; the canvas counters say nothing they do not know',()=>{
  const run=(sm)=>{const p=h.panel();if(sm)p.root.SM=Object.assign(p.root.SM||{},sm);h.nativeRender(p);

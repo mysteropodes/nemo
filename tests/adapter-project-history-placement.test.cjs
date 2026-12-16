@@ -11,11 +11,15 @@ test('actual History callback retains original seconds, minutes and rounded hour
   assert.ok(match, 'one named formatter is wired into the History adapter');
   assert.match(source, /relTime:\s*relTime\b/);
   const now = 10_000_000;
-  const format = vm.runInNewContext('(' + match[0] + ')', { Date: { now: () => now }, Math });
-  for (const [seconds, expected] of [[-1, 'il y a 0s'], [0, 'il y a 0s'], [59, 'il y a 59s'],
-    [60, 'il y a 1 min'], [3540, 'il y a 59 min'], [3600, 'il y a 1h'],
-    [3660, 'il y a 1h1min'], [5400, 'il y a 2h30min'], [7200, 'il y a 2h']]) {
+  // The baseline French wording comes back through the fr table (i18n-native-labels.js); English is the sentence itself.
+  const fr = require('../src/js/adapters/i18n-native-labels.js').fr;
+  const formatIn = (t) => vm.runInNewContext('(' + match[0] + ')', { Date: { now: () => now }, Math, SM: { t } });
+  const format = formatIn((k) => fr[k] || k), english = formatIn((k) => k);
+  for (const [seconds, expected, en] of [[-1, 'il y a 0s', '0s ago'], [0, 'il y a 0s', '0s ago'], [59, 'il y a 59s', '59s ago'],
+    [60, 'il y a 1 min', '1 min ago'], [3540, 'il y a 59 min', '59 min ago'], [3600, 'il y a 1h', '1h ago'],
+    [3660, 'il y a 1h1min', '1h1min ago'], [5400, 'il y a 2h30min', '2h30min ago'], [7200, 'il y a 2h', '2h ago']]) {
     assert.equal(format(now - seconds * 1000), expected);
+    assert.equal(english(now - seconds * 1000), en);
   }
 });
 function harness() {

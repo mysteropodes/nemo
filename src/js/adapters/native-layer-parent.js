@@ -174,7 +174,7 @@
     return adapter.setTimeLink(li, source, frameOf(host), { mode, srcAnchor }).then(() => {
       if (typeof onChanged === 'function') onChanged();
       refreshAll(host);
-      toast(host, source === null ? tr(host, 'toastTimeLinkRemoved', 'Lien temporel retiré') : 'Temps lié à « ' + nameFor(adapter, sourceIndex) + ' »');
+      toast(host, source === null ? tr(host, 'toastTimeLinkRemoved', 'Lien temporel retiré') : tr(host, 'Time linked to « {name} »', 'Time linked to « {name} »').replace('{name}', nameFor(adapter, sourceIndex)));
       return true;
     }, (error) => { toast(host, linkRefusalText('time', error)); return false; });
   }
@@ -205,7 +205,7 @@
   // The Align button of the Path row (baseline mp-align-btn): author the orient toggle of the stored path. Only a layer that follows a path has one.
   function followPathAlignSet(host, adapter, li, align, onChanged) {
     const target = adapter.followPathUidOf(li);
-    if (!target || typeof align !== 'boolean') { toast(host, 'Follow Path : choisissez d\'abord un calque de tracé.'); return Promise.resolve(false); }
+    if (!target || typeof align !== 'boolean') { toast(host, tr(host, 'Follow Path: choose a path layer first.', 'Follow Path: choose a path layer first.')); return Promise.resolve(false); }
     return adapter.setFollowPath(li, target, { align }).then(() => {
       if (typeof onChanged === 'function') onChanged();
       refreshAll(host);
@@ -215,12 +215,12 @@
   // The Follow Path picker: only a layer that can carry a path is a target (a folder, Null or effect layer never does).
   function followPathMenuItems(host, adapter, li, onChanged) {
     const current = adapter.followPathUidOf(li);
-    const items = [{ label: 'Chemin : Aucun', disabled: !current, action: () => { followPathSet(host, adapter, li, null, onChanged); } }];
+    const items = [{ label: tr(host, 'Path: None', 'Path: None'), disabled: !current, action: () => { followPathSet(host, adapter, li, null, onChanged); } }];
     for (let oi = 0, n = adapter.count(); oi < n; oi += 1) {
       if (oi === li) continue; // a layer can't follow itself
       const uid = adapter.layerUid(oi), kind = adapter.rowKind(oi), bare = kind === 'folder' || kind === 'null' || kind === 'effect';
       items.push({
-        label: 'Chemin : ' + nameFor(adapter, oi) + (bare ? '  (sans tracé)' : ''),
+        label: tr(host, 'titleFollowPathCurrentPrefix', 'Path: ') + nameFor(adapter, oi) + (bare ? '  ' + tr(host, '(no path)', '(no path)') : ''),
         disabled: !uid || bare || current === uid,
         action: () => { followPathSet(host, adapter, li, uid, onChanged); },
       });
@@ -236,7 +236,7 @@
       const x = e.clientX + 8, y = e.clientY + 8;
       host.showContextMenu(x, y, (host.NemoNativeLayerRowUi ? host.NemoNativeLayerRowUi.menuItems(host, li) : []).concat([
         { label: tr(host, 'ctxParentInTimeLinkTimeEllipsis', 'Parent in Time — lier le temps à…'), action: () => { host.showContextMenu(x, y, timeLinkMenuItems(host, adapter, li, onChanged)); } },
-        { label: 'Chemin (Follow Path)…', action: () => { host.showContextMenu(x, y, followPathMenuItems(host, adapter, li, onChanged)); } },
+        { label: tr(host, 'Path (Follow Path)…', 'Path (Follow Path)…'), action: () => { host.showContextMenu(x, y, followPathMenuItems(host, adapter, li, onChanged)); } },
       ]).concat(host.NemoNativeObjectDuplicatorUi ? host.NemoNativeObjectDuplicatorUi.contextItems(host, li) : [])); // #2256: Object-mode Duplicator…
     });
   }

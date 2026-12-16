@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "68d68359311a332a155f02deff96606224850cd7",
-  "describe": "68d683593"
+  "head": "73f2a15a02891b65d82e9bb3bdfb6c1246caedf1",
+  "describe": "73f2a15a0"
  },
- "inputsDigest": "1000296b30313cc4441b10e8ff32c4166f78a605d84c0a9e1bd407094729004f",
+ "inputsDigest": "09885c2fa19a2ec130326dab92e5fc1e93056532cffe112b3c5f07b2704c3c08",
  "states": [
   "inventoried",
   "characterized",
@@ -26,16 +26,16 @@
   "native"
  ],
  "counts": {
-  "total": 944,
+  "total": 929,
   "byKind": {
    "dom": 485,
    "labs": 36,
-   "menu": 297,
+   "menu": 282,
    "sdk": 76,
    "shortcut": 50
   },
   "byStatus": {
-   "inventoried": 908,
+   "inventoried": 893,
    "unmapped": 35,
    "unavailable-with-reason": 1
   },
@@ -47,16 +47,16 @@
    "animation-rigs-expressions": 157,
    "effects-masks": 10,
    "preferences-workspace": 42,
-   "unclassified": 33,
+   "unclassified": 18,
    "labs": 61,
    "storyboard": 17
   },
   "byConsumer": {
    "native": 245,
    "export": 6,
-   "animation": 402,
+   "animation": 401,
    "history": 358,
-   "selection": 394,
+   "selection": 392,
    "render": 464,
    "persist": 403
   }
@@ -126,7 +126,7 @@
   },
   "SMBpm": {
    "file": "src/js/bpm-grid.js",
-   "line": 210,
+   "line": 214,
    "members": 0
   },
   "SMCamera": {
@@ -454,7 +454,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 113,
+    "functionsVisited": 112,
     "via": "variable btn",
     "references": []
    },
@@ -957,8 +957,8 @@
    "capability": "Grille BPM — clic : afficher/masquer · clic droit : régler le tempo",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/bpm-grid.js:203 init()",
-    "src/js/bpm-grid.js:204 init()"
+    "src/js/bpm-grid.js:207 init()",
+    "src/js/bpm-grid.js:208 init()"
    ],
    "events": [
     "click",
@@ -985,10 +985,10 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 94,
+    "functionsVisited": 96,
     "via": "variable b",
     "references": [
-     "src/js/bpm-grid.js:196 refresh()"
+     "src/js/bpm-grid.js:200 refresh()"
     ]
    },
    "fixtures": [
@@ -2492,7 +2492,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 95,
+    "functionsVisited": 94,
     "via": "variable histBtn",
     "references": [
      "src/js/timeline.js:9038 action()"
@@ -2579,7 +2579,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 206,
+    "functionsVisited": 205,
     "via": "chain",
     "references": [
      "src/js/timeline.js:9040 action()"
@@ -2662,7 +2662,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 258,
+    "functionsVisited": 257,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3435,7 +3435,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 167,
+    "functionsVisited": 166,
     "via": "chain",
     "references": []
    },
@@ -5269,7 +5269,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 49,
+    "functionsVisited": 48,
     "via": "chain",
     "references": []
    },
@@ -7449,7 +7449,7 @@
     "container": "export-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 80,
+    "functionsVisited": 79,
     "via": "variable runBtn",
     "references": []
    },
@@ -8321,7 +8321,7 @@
    "capability": "&times;",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/project-history-placement.js:204 bind()"
+    "src/js/adapters/project-history-placement.js:206 bind()"
    ],
    "events": [
     "click"
@@ -9834,7 +9834,7 @@
     "container": "layer-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 33,
+    "functionsVisited": 32,
     "via": "variable dd",
     "references": [
      "src/js/timeline.js:3247 updatePropsContext()"
@@ -9922,7 +9922,7 @@
     "container": "p-brushpreset-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 27,
+    "functionsVisited": 26,
     "via": "variable btn",
     "references": [
      "src/js/timeline.js:504 setTool()"
@@ -11434,7 +11434,7 @@
     "container": "layer-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 33,
+    "functionsVisited": 32,
     "via": "variable dd",
     "references": [
      "src/js/timeline.js:3253 updatePropsContext()",
@@ -14435,7 +14435,7 @@
     "container": "stroke-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 31,
+    "functionsVisited": 30,
     "via": "exported ColorPicker.wireColorSwatches()",
     "references": [
      "src/js/timeline.js:3793 updateFsSelPanel()",
@@ -22417,432 +22417,6 @@
    "fixtures": []
   },
   {
-   "id": "menu:adapters/native-layer-parent.js:followPathMenuItems:chemin",
-   "kind": "menu",
-   "surface": "dynamic menu (followPathMenuItems)",
-   "capability": "Chemin : ",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-parent.js:222 followPathMenuItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:222",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 28
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-parent.js:followPathMenuItems:chemin-aucun",
-   "kind": "menu",
-   "surface": "dynamic menu (followPathMenuItems)",
-   "capability": "Chemin : Aucun",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-parent.js:218 followPathMenuItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:218",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 28
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-parent.js:rowMenu:chemin-follow-path",
-   "kind": "menu",
-   "surface": "dynamic menu (rowMenu)",
-   "capability": "Chemin (Follow Path)…",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-parent.js:239 rowMenu()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:239",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 29
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:cellItems:propager-ce-remplissage-toutes-les-frames",
-   "kind": "menu",
-   "surface": "dynamic menu (cellItems)",
-   "capability": "Propager ce remplissage → toutes les frames",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:172 cellItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:172",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 28
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:cellItems:supprimer-le-tween",
-   "kind": "menu",
-   "surface": "dynamic menu (cellItems)",
-   "capability": "Supprimer le tween",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:154 cellItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:154",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 0
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:aligner-a-droite-out",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Aligner à droite (out)",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:124 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:124",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 17
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:aligner-a-gauche-in",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Aligner à gauche (in)",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:122 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:122",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 17
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:aligner-au-centre",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Aligner au centre",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:123 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:123",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 17
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:distribuer-uniformement",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Distribuer uniformément",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:125 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:125",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 17
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:echelonner-stagger",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Échelonner (stagger)…",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:126 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:126",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 43
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:inverser-l-ordre-flip",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Inverser l’ordre (flip)",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:127 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:127",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 17
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:inverser-la-selection",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Inverser la sélection",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:130 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "selection": 2
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:130",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 12
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:parent-in-time-lier-le-temps-a",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Parent in Time — lier le temps à…",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:108 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "animation": 3
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:108",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 41
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:reinitialiser-pleine-duree",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Réinitialiser (pleine durée)",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:106 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:106",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 23
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-range-menu.js:items:selectionner-1-sur-2",
-   "kind": "menu",
-   "surface": "dynamic menu (items)",
-   "capability": "Sélectionner 1 sur 2",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-range-menu.js:128 items()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {
-    "selection": 2
-   },
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-range-menu.js:128",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 23
-   },
-   "fixtures": []
-  },
-  {
    "id": "menu:adapters/native-palette-ui.js:colors:remplacer-dans-le-calque-u2026",
    "kind": "menu",
    "surface": "dynamic menu (colors)",
@@ -24861,7 +24435,7 @@
    "source": "src/js/markers.js:279",
    "meta": {
     "i18n": null,
-    "functionsVisited": 57
+    "functionsVisited": 59
    },
    "fixtures": [
     "static-props",
@@ -30522,7 +30096,7 @@
    "source": "src/js/timeline.js:6059",
    "meta": {
     "i18n": "ctxLinkTimeToPrefix",
-    "functionsVisited": 169
+    "functionsVisited": 170
    },
    "fixtures": [
     "keyed-props",

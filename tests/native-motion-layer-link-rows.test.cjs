@@ -166,9 +166,9 @@ test('the Path pill opens the native picker, a pick and the right-click clear ar
   assert.equal(h.menus[0].x, 10);
   assert.equal(h.menus[0].y, 31);
   const items = h.menus[0].items;
-  assert.equal(items[0].label, 'Chemin : Aucun');
+  assert.equal(items[0].label, 'Path: None');
   assert.equal(items[0].disabled, false);
-  items.find((item) => item.label === 'Chemin : B').action();
+  items.find((item) => item.label === 'Path: B').action();
   await settle();
   assert.deepEqual(plain(h.sent[0].payload), { command: 'object.layer.followPath.set', contextId: 'scene-root', layerUid: 'L-c', targetLayerUid: 'L-b' });
   assert.equal(named(rows.node.children[0], 'mp-label').textContent, 'B', 'the row re-reads the confirmed rows');

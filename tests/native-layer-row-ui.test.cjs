@@ -242,7 +242,7 @@ test('the row menu duplicates, deletes, renames, splits and colours; a right-cli
   t.host._layerSel = [2, 4]; t.host.state.activeLayerIdx = 2; t.host.broke = null;
   Ui.menuItems(t.host, 4).find((i) => i.label === 'Break apart the component').action();
   assert.equal(t.host.broke, 4, 'the clicked row, not the selection\'s active layer');
-  assert.ok(Ui.menuItems(t.host, 3).some((i) => /dossier/.test(i.label || '')));
+  assert.ok(Ui.menuItems(t.host, 3).some((i) => /^(Expand|Collapse) the folder$/.test(i.label || '')));
 });
 
 test('toolbar delete and duplicate act on the selection and report refusals; the last layer is protected', async () => {
