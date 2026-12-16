@@ -159,3 +159,19 @@ test('the native Save Project As dialog title follows the language and falls bac
   assert.equal(title({}), 'Save Project As');
   assert.equal(title({ SM: { t() { throw new Error('x'); } } }), 'Save Project As');
 });
+
+test('the export folder picker titles follow the language: the real exportPickDir and its PNG/TIFF/SVG callers', async () => {
+  const src = read(SRC, 'export.js'), svg = read(AD, 'native-main-svg-export.js');
+  assert.ok(!/Dossier de s|Choisir un dossier/.test(src + svg), 'no raw French picker title');
+  const fn = src.match(/async function exportPickDir\(title\)\{[\s\S]*?\n\}/)[0];
+  const titles = (src.match(/exportPickDir\('([^']+)'\)/g) || []).concat(svg.match(/ports\.pick\('([^']+)'\)/g) || []).map((s) => s.match(/'([^']+)'/)[1]);
+  assert.deepEqual([...new Set(titles)].sort(), ['PNG sequence folder', 'SVG sequence folder', 'TIFF sequence folder']);
+  const pick = async (lang, title) => { let seen = null; const ctx = { SM: page(lang), window: { __TAURI__: { dialog: { open: async (o) => { seen = o.title; return null; } } } } };
+    ctx.exportTauri = () => ctx.window.__TAURI__; await vm.runInNewContext(`${fn};exportPickDir(title)`, Object.assign(ctx, { title })); return seen; };
+  assert.equal(await pick('en', 'PNG sequence folder'), 'PNG sequence folder');
+  assert.equal(await pick('fr', 'PNG sequence folder'), 'Dossier de séquence PNG');
+  assert.equal(await pick('fr', 'SVG sequence folder'), 'Dossier de séquence SVG');
+  assert.equal(await pick('es', 'TIFF sequence folder'), 'Carpeta de la secuencia TIFF');
+  assert.equal(await pick('ja', undefined), 'フォルダを選択');
+  assert.equal(await pick('en', undefined), 'Choose a folder');
+});

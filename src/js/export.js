@@ -419,7 +419,7 @@ function exportFrameRange(opts){
 function exportTauri(){return window.__TAURI__;}
 async function exportPickDir(title){
   var t=exportTauri();
-  return await t.dialog.open({directory:true,title:title||'Choisir un dossier'});
+  return await t.dialog.open({directory:true,title:SM.t(title||'Choose a folder')});
 }
 async function exportPickSaveFile(title,defaultName,filters){
   var t=exportTauri();
@@ -1317,7 +1317,7 @@ window.SMExport={
     var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;
     var blockedPng=exportNativeRasterRefusal('PNG sequence',scale,opts&&opts.alpha);if(blockedPng)return blockedPng;
     if(opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};
-    var dir=await exportPickDir('Dossier de séquence PNG');
+    var dir=await exportPickDir('PNG sequence folder');
     if(!dir||opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};
     var renderedDir=await exportRenderPNGsToDir(dir,r.start,r.end,scale,opts&&opts.onProgress,opts&&opts.alpha,opts&&opts.signal);return renderedDir?{ok:true,dir:renderedDir}:{cancelled:true};
   },
@@ -1325,7 +1325,7 @@ window.SMExport={
   exportTIFFSequence:async function(opts){
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
     var blockedTiff=exportNativeRasterRefusal('TIFF sequence',(opts&&opts.scale)||1,false);if(blockedTiff)return blockedTiff;
-    var outDir=await exportPickDir('Dossier de séquence TIFF');
+    var outDir=await exportPickDir('TIFF sequence folder');
     if(!outDir)return{cancelled:true};
     return exportTIFFSequenceToDir(outDir,opts);
   },
