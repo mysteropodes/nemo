@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "7304034226ccff76ff068cc1b6c124862c9fe1d2",
-  "describe": "730403422"
+  "head": "866aa024cf0c4a2422744d9ba901538f01be2b62",
+  "describe": "866aa024c-dirty"
  },
- "inputsDigest": "a3cada3e95dff2f6f33468be5d941762873e3c57ad183e8dcf90f8ae37dcc485",
+ "inputsDigest": "9fef977353a7793e122273c969871df4604754d1ef27961a2aa6db3739e46bf7",
  "states": [
   "inventoried",
   "characterized",
@@ -26,16 +26,16 @@
   "native"
  ],
  "counts": {
-  "total": 946,
+  "total": 945,
   "byKind": {
    "dom": 485,
    "labs": 36,
-   "menu": 299,
+   "menu": 298,
    "sdk": 76,
    "shortcut": 50
   },
   "byStatus": {
-   "inventoried": 910,
+   "inventoried": 909,
    "unmapped": 35,
    "unavailable-with-reason": 1
   },
@@ -47,7 +47,7 @@
    "animation-rigs-expressions": 157,
    "effects-masks": 10,
    "preferences-workspace": 42,
-   "unclassified": 35,
+   "unclassified": 34,
    "labs": 61,
    "storyboard": 17
   },
@@ -22494,34 +22494,6 @@
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/adapters/native-layer-parent.js:157",
-   "meta": {
-    "i18n": null,
-    "functionsVisited": 3
-   },
-   "fixtures": []
-  },
-  {
-   "id": "menu:adapters/native-layer-parent.js:parentMenuItems:parent-a-aucun-parentage-libre",
-   "kind": "menu",
-   "surface": "dynamic menu (parentMenuItems)",
-   "capability": "Parent A : Aucun (parentage libre)",
-   "area": "unclassified",
-   "handler": [
-    "src/js/adapters/native-layer-parent.js:153 parentMenuItems()"
-   ],
-   "events": [
-    "click"
-   ],
-   "exposure": [
-    "contextual menu"
-   ],
-   "mcp": "none (R14)",
-   "sdk": "none",
-   "consumers": {},
-   "platforms": "browser and desktop",
-   "status": "inventoried",
-   "nextGate": "R12/R13: characterize against a fixture and diagnostics",
-   "source": "src/js/adapters/native-layer-parent.js:153",
    "meta": {
     "i18n": null,
     "functionsVisited": 3

@@ -443,7 +443,8 @@
     // reset every bar and re-read every range, which is the timeline flicker. Only a row whose range never arrived asks again.
     if(w.node&&w.node.parentNode===grid&&same(w.info,info)&&w.rows.length===info.layers.length){
       w.ports=ports;w.barUiReady=barUiReady;
-      if(w.frame!==frame){w.frame=frame;if(s&&typeof s.readLayerRange==='function')w.rows.forEach(function(row,li){if(!row.nativeRange&&row.rangeAsked!==frame)askRange(root,s,w,row,li,info,frame,w.node);});}
+      // A row with no range is asked again at a new frame, or at the same frame once its last read was dropped (rangeAsked cleared below).
+      w.frame=frame;if(s&&typeof s.readLayerRange==='function')w.rows.forEach(function(row,li){if(!row.nativeRange&&row.rangeAsked!==frame)askRange(root,s,w,row,li,info,frame,w.node);});
       refreshKeys(root);sceneCells(root,w,s);return;}
     var ownPending=w.capture&&owner(w.capture.info,info)&&info.contentRevision===w.capture.info.contentRevision+1&&!w.down;
     if(!ownPending)cancel(root);
@@ -459,9 +460,17 @@
   }
   // The rows' frame cells (key dot, held span, tween mark), as the baseline grid shows them: native-component-grid.js paintScene, display only.
   function sceneCells(root,w,s){try{if(root.NemoNativeComponentGrid&&typeof root.NemoNativeComponentGrid.paintScene==='function')root.NemoNativeComponentGrid.paintScene(root,w,s);}catch(error){if(root.console)root.console.warn('Nemo native scene cells failed',error);}}
-  function askRange(root,s,w,row,li,info,frame,node){
+  function askRange(root,s,w,row,li,info,frame,node,tries){
     var ticket=w.serial;row.rangeAsked=frame;
+    function live(){return ticket===w.serial&&w.rows[li]===row&&row.parentNode===node;}
+    // A read that lands while the presentation is not ready (the repaint after a Motion layer selection) or that fails left the row
+    // blank, its bar and markers gone until a full rebuild (a mode switch). It is asked again: by the next repaint, and after a short wait.
+    function dropped(){
+      if(!live()||row.nativeRange)return;row.rangeAsked=null;var next=(tries||0)+1;
+      if(next<=8&&typeof root.setTimeout==='function')root.setTimeout(function(){if(live()&&!row.nativeRange&&row.rangeAsked===null)askRange(root,s,w,row,li,info,root.state.currentFrame,node,next);},250);
+    }
     Promise.resolve(s.readLayerRange(info.layers[li].layerUid,frame,info)).then(function(result){
+      if(live()&&!ready(root,s,info)){dropped();return;}
       if(ticket!==w.serial||w.rows[li]!==row||row.parentNode!==node||!ready(root,s,info)||!result||result.kind!=='layerRange'||
         result.instanceId!==info.instanceId||result.documentId!==info.documentId||result.atRevision!==info.contentRevision||result.documentSnapshotId!==info.documentSnapshotId||
         result.contextId!=='scene-root'||result.layerUid!==info.layers[li].layerUid||result.frame!==frame)return;
@@ -470,7 +479,7 @@
         !fields.slice(0,4).every(function(k){return Number.isFinite(range[k]);})||typeof range.hasCustomRange!=='boolean'||typeof range.hasTimeLink!=='boolean')return;
       row.nativeRange=freeze({pin:Object.assign({},info),range:JSON.parse(JSON.stringify(range))});paint(root,row,li);
       if(range.markers)layerMarkers(root);
-    }).catch(function(){});
+    }).catch(dropped);
   }
   // The layer markers of a row ride the range read (range.markers): the ordinary marker strip (src/js/markers.js) draws them once it arrives.
   function layerMarkers(root){try{if(root.SMMarkers&&typeof root.SMMarkers.render==='function')root.SMMarkers.render();}catch(_){/* presentation only */}}

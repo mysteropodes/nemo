@@ -39,6 +39,7 @@
     toolbar.className='native-motion-toolbar';toolbar.hidden=true;toolbar.setAttribute('role','toolbar');
     status.className='native-motion-status';status.hidden=true;status.setAttribute('role','status');body.className='native-motion-property-rows';
     section.appendChild(toolbar);section.appendChild(status);section.appendChild(body);container.appendChild(section);
+    var pendingDrawers=null;
     var keyEditor=null,keyEditors=[],selectionBatch=null,suppressKeyNotice=false,notifyingKeys=false;
     function keyNotice(reason){
       if(suppressKeyNotice||notifyingKeys||typeof ports.keyTimelineChanged!=='function')return;
@@ -114,6 +115,14 @@
     // Each one whose row is painted again, in order; a later refresh (ticket) stops the rest.
     async function restoreDrawers(list,ticket){
       for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;try{await reopenKeys(d.target,d.property,d.frames);}catch(_){}}
+      if(ticket===serial)pendingDrawers=null;
+    }
+    // A write's refresh and its revision's repaint overlap: the later refresh finds the drawers already closed by the
+    // earlier one, so the drawers still waiting to be reopened carry over to it (key drag, value edit, ease).
+    function drawersToReopen(){
+      var list=openDrawers(),seen=new Set(list.map(function(d){return rowId(d.target,d.property);}));
+      (pendingDrawers||[]).forEach(function(d){if(!seen.has(rowId(d.target,d.property)))list.push(d);});
+      pendingDrawers=list;return list;
     }
     // #2524: a drawer closed by the refresh after a write is reopened with its selection; the keys editor reads it back from the native owner.
     async function reopenKeys(target,property,frames){
@@ -440,7 +449,7 @@
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }
       // Open key drawers survive the repaint of an edit or a frame change, as the baseline Motion rows stay expanded (reopened below).
-      var reopen=openDrawers();
+      var reopen=drawersToReopen();
       ticket=++serial;setLoading(true);accepted=null;clearBody();notify(tr('Loading properties…','Loading properties…'));
       try{
         var discovery=await collect({kind:'targets',offset:0,limit:8},token,ticket,selection.signature),targets=discovery.items,wanted=wantedTargets(targets,selection),groups=[],categories=new Map(discovery.categories.map(function(c){return [c.category,c];}));
@@ -459,7 +468,8 @@
         if(retired||ticket!==serial)return false;var selected=selectionInfo();if(!selected.primary||key(selected.primary)!==key(target)){notify(tr('Native selection did not confirm.','Native selection did not confirm.'));return false;}
         scope='inspector';propertySet=null;contentOnly=false;collapsed=false;return refresh(true);
       }catch(_){if(!retired)notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}}
-    function cancel(){valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify(tr('Property read cancelled.','Property read cancelled.'));return true;}
+    function cancel(){pendingDrawers=null;
+      valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify(tr('Property read cancelled.','Property read cancelled.'));return true;}
     function dispose(){if(retired)return;retired=true;serial++;setLoading(false);client.dispose();accepted=null;clearBody();keyEditors.forEach(function(entry){entry.editor.dispose();});keyEditors=[];keyEditor=null;if(exprDrawer){exprDrawer.editor.dispose();exprDrawer.holder.remove&&exprDrawer.holder.remove();}container.removeEventListener('keydown',onKey);controls.forEach(function(pair){pair[0].removeEventListener('click',pair[1]);});if(section.parentNode===container)container.removeChild(section);}
     button('Cancel',cancel);
     function setSearch(value){if(retired)return false;search=String(value||'').toLowerCase();return paint();}

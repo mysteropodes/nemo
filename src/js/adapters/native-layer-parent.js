@@ -150,7 +150,7 @@
   // The Parent A picker menu (layer-list parent cell and the Layer Properties panel share it). Parent B has no native model.
   function parentMenuItems(host, adapter, li, onChanged) {
     const bad = adapter.descendants(li), current = adapter.parentUidOf(li);
-    const items = [{ label: 'Parent A : Aucun (parentage libre)', disabled: !current, action: () => { pick(host, adapter, li, null, onChanged); } }];
+    const items = [{ label: tr(host, 'Parent A: None (free parenting)', 'Parent A: None (free parenting)'), disabled: !current, action: () => { pick(host, adapter, li, null, onChanged); } }];
     for (let oi = 0, n = adapter.count(); oi < n; oi += 1) {
       if (oi === li) continue; // a layer can't parent itself
       const uid = adapter.layerUid(oi), folder = adapter.rowKind(oi) === 'folder';
