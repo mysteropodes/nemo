@@ -293,6 +293,7 @@
       if (refreshRaf) { cancelAnimationFrame(refreshRaf); refreshRaf = 0; }
       if (dragMode !== 'pan') refresh();
       dragMode = null;
+      redrawScrollbar(); // a resize skipped during the drag (ResizeObserver below) is caught up here
       thumb.style.cursor = 'grab';
       localStorage.setItem(KEY, String(window.FC));
       window.removeEventListener('pointermove', onMove);
@@ -305,6 +306,10 @@
     });
     wrap.addEventListener('scroll', function () { if (!dragMode) redrawScrollbar(); });
     window.addEventListener('resize', redrawScrollbar);
+    // The bar is position:fixed on #fg-wrap's rect: a layer-panel width change (Motion's wider panel, its resize
+    // handle) or a timeline height change moves #fg-wrap without a window resize, and the bar stayed behind
+    // under the layer panel (Mac run 6: bar at x 232, grid at 402). #fg-wrap's own size changes in both cases.
+    if (typeof ResizeObserver === 'function') new ResizeObserver(function () { if (!dragMode) redrawScrollbar(); }).observe(wrap);
     redrawScrollbar();
   }
 
