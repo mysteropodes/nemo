@@ -165,9 +165,11 @@
         var group=groups.get(index)||[];group.push(track);groups.set(index,group);
       });
       groups.forEach(function(tracks,index){
-        // Cyrill 2026-12-16: a property key never sits on the layer row itself; every open track is its own labelled row under it, even alone.
-        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;})});
-        tracks.forEach(function(track,lane){track.items.forEach(function(key){
+        // Cyrill 2026-12-16: a property key never sits on the layer row itself; every open track is its own labelled row under it, even alone,
+        // after the open layer's links and Transform lines (native-motion-timeline-rows.js headLines).
+        var head=Rows&&typeof Rows.headLines==='function'?Rows.headLines(root):[];
+        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:head.concat(tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;}))});
+        tracks.forEach(function(track,lane){lane+=head.length;track.items.forEach(function(key){
           // Preflight ALL coordinates in ALL tracks before publishing labels or nodes.
           var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*24+7;
           if(!Number.isFinite(left)||!Number.isFinite(top))throw Error('Native key coordinate overflow');
