@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "50bbc178506856972d141cc708450b342e3ffd8a",
-  "describe": "50bbc1785"
+  "head": "e0c5ee81e861d28cf0d89c34852acc79f722088a",
+  "describe": "e0c5ee81e-dirty"
  },
- "inputsDigest": "16cbd02bd78e8f28eadb9cf10477ee984d6faf890b182b71fac7b97871422e7a",
+ "inputsDigest": "745b9de1387dac7461f124b818178bc4ac9ba209f9c638ab8e85bfa0d16b06e8",
  "states": [
   "inventoried",
   "characterized",
@@ -54,7 +54,7 @@
   "byConsumer": {
    "native": 245,
    "export": 6,
-   "animation": 401,
+   "animation": 400,
    "history": 358,
    "selection": 392,
    "render": 464,
@@ -454,7 +454,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 112,
+    "functionsVisited": 114,
     "via": "variable btn",
     "references": []
    },
@@ -706,7 +706,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 10,
+    "functionsVisited": 17,
     "via": "variable btn",
     "references": [
      "src/js/motion.js:7289 action()"
@@ -2311,7 +2311,7 @@
     "container": "footage-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 160,
+    "functionsVisited": 162,
     "via": "chain",
     "references": [
      "src/js/images.js:758",
@@ -2579,7 +2579,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 205,
+    "functionsVisited": 211,
     "via": "chain",
     "references": [
      "src/js/timeline.js:9040 action()"
@@ -2662,7 +2662,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 257,
+    "functionsVisited": 263,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3049,7 +3049,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 59,
+    "functionsVisited": 62,
     "via": "variable bImg",
     "references": []
    },
@@ -3092,7 +3092,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 94,
+    "functionsVisited": 97,
     "via": "variable bVid",
     "references": []
    },
@@ -3435,7 +3435,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 166,
+    "functionsVisited": 172,
     "via": "chain",
     "references": []
    },
@@ -4067,7 +4067,7 @@
     "container": "ref-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 45,
+    "functionsVisited": 51,
     "via": "variable btn",
     "references": []
    },
@@ -4326,7 +4326,7 @@
     "container": "rig-assign-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 292,
+    "functionsVisited": 294,
     "via": "chain",
     "references": []
    },
@@ -4374,7 +4374,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 173,
+    "functionsVisited": 175,
     "via": "chain",
     "references": []
    },
@@ -4569,7 +4569,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 295,
+    "functionsVisited": 297,
     "via": "chain",
     "references": []
    },
@@ -9649,7 +9649,7 @@
     "container": "effects-stack-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 72,
+    "functionsVisited": 74,
     "via": "variable addBtn",
     "references": [
      "src/js/tutorial.js:1310 check()"
@@ -14811,7 +14811,7 @@
     "container": "project-tabs-bar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 244,
+    "functionsVisited": 246,
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
@@ -14852,7 +14852,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 1,
+    "functionsVisited": 8,
     "via": "variable topBtn",
     "references": []
    },
@@ -15467,7 +15467,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 17,
+    "functionsVisited": 20,
     "via": "variable sel",
     "references": [
      "src/js/adapters/i18n-runtime.js:28 applyI18n()",
@@ -25207,16 +25207,14 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {
-    "animation": 3
-   },
+   "consumers": {},
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/motion.js:9121",
    "meta": {
     "i18n": "exprExControl",
-    "functionsVisited": 32
+    "functionsVisited": 24
    },
    "fixtures": [
     "static-props",
@@ -26839,7 +26837,7 @@
    "source": "src/js/motion.js:7289",
    "meta": {
     "i18n": "ctxInsertAudioTrack",
-    "functionsVisited": 2
+    "functionsVisited": 9
    },
    "fixtures": [
     "static-props",
@@ -26874,7 +26872,7 @@
    "source": "src/js/motion.js:7288",
    "meta": {
     "i18n": "ctxInsertCameraLayer",
-    "functionsVisited": 2
+    "functionsVisited": 9
    },
    "fixtures": [
     "static-props",
@@ -29688,7 +29686,7 @@
    "source": "src/js/storyboard.js:1030",
    "meta": {
     "i18n": null,
-    "functionsVisited": 25
+    "functionsVisited": 28
    },
    "fixtures": [
     "components"
@@ -33142,7 +33140,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 454
+    "functionsVisited": 455
    },
    "fixtures": [
     "media",

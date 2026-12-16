@@ -1,0 +1,175 @@
+'use strict';
+// Motion property rows in the timeline (Cyrill's mockup, step 2): twirl, previous/add/next key, name and value per open track.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Rows = require('../src/js/adapters/native-motion-timeline-rows.js');
+
+// A small DOM: class, tag.class, #id and the child combinator are all the adapter queries.
+function matches(n, sel) {
+  const parts = sel.split('>').map((s) => s.trim());
+  if (parts.length === 2) return matches(n, parts[1]) && !!n.parentNode && matches(n.parentNode, parts[0]);
+  const m = /^([a-z]*)((?:\.[\w-]+)*)$/.exec(sel); if (!m) throw new Error('selector ' + sel);
+  if (m[1] && n.tagName !== m[1]) return false;
+  return m[2].split('.').filter(Boolean).every((c) => n.classList.contains(c));
+}
+function all(n, sel, out = []) { n.children.forEach((c) => { if (matches(c, sel)) out.push(c); all(c, sel, out); }); return out; }
+function el(tag, cls) {
+  const classes = new Set((cls || '').split(' ').filter(Boolean));
+  const n = { tagName: tag, children: [], dataset: {}, style: { setProperty(k, v) { n.style[k] = v; } }, attrs: {}, listeners: {}, title: '', value: '', parentNode: null, isConnected: true, _text: '',
+    get className() { return [...classes].join(' '); }, set className(v) { classes.clear(); v.split(' ').filter(Boolean).forEach((c) => classes.add(c)); },
+    get textContent() { return n._text + n.children.map((c) => c.textContent).join(''); }, set textContent(v) { n._text = v; n.children = []; },
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+    appendChild(c) { c.parentNode = n; n.children.push(c); return c; },
+    querySelector(s) { return all(n, s)[0] || null; }, querySelectorAll(s) { return all(n, s); },
+    closest(s) { for (let x = n; x; x = x.parentNode) if (x.classList && matches(x, s)) return x; return null; },
+    getAttribute(k) { return k in n.attrs ? n.attrs[k] : null; }, setAttribute(k, v) { n.attrs[k] = v; },
+    getBoundingClientRect() { return n.rect || { left: 0, top: 0, width: 0, height: 0, right: 0 }; },
+    addEventListener(t, f) { (n.listeners[t] = n.listeners[t] || []).push(f); }, removeEventListener(t, f) { const l = n.listeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
+    dispatchEvent(e) { n.events = (n.events || []).concat([e]); (n.listeners[e.type] || []).slice().forEach((f) => f(e)); return true; },
+    focus() { n.focused = true; }, select() {}, click() { n.clicked = (n.clicked || 0) + 1; } };
+  return n;
+}
+function ev(type, extra) { return Object.assign({ type, button: 0, clientX: 0, preventDefault() {}, stopPropagation() { this.stopped = true; } }, extra); }
+
+const TARGET = { contextId: 'scene', layerUid: 'L4', strokeId: null };
+function setup() {
+  const body = el('div'), list = el('div'), docListeners = {};
+  const doc = { createElement: (t) => el(t), getElementById: (id) => (id === 'motion-props-body' ? body : id === 'layer-list' ? list : null),
+    addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, removeEventListener(t, f) { const l = docListeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
+    fire(t, e) { (docListeners[t] || []).slice().forEach((f) => f(e)); } };
+  // The Motion panel row the adapter mirrors (native-motion-property-panel.js).
+  function panelRow(property, name, values, on) {
+    const r = el('div', 'lrow motion-prop-row'); r.dataset.property = property; r.dataset.targetKey = Rows.targetKey(TARGET);
+    const sw = el('span', 'lico motion-stopwatch' + (on ? ' on' : '')); sw.title = 'Stopwatch';
+    const path = el('path'); path.setAttribute('fill', on ? 'currentColor' : 'none'); sw.appendChild(path); r.appendChild(sw);
+    const label = el('span', 'motion-prop-name'); label.textContent = name; r.appendChild(label);
+    values.forEach((v) => { const i = el('input', 'motion-val'); i.value = String(v); r.appendChild(i); });
+    body.appendChild(r); return r;
+  }
+  const pos = panelRow('position', 'Position', [300, 0], true), rot = panelRow('rotation', 'Rotation', [0], false);
+  // The layer row with its name button holding the name and one line per open track (setKeyTimelineRows).
+  const row = el('div', 'native-object-layer sel'); row.dataset.layerUid = 'L4'; row.rect = { left: 0, width: 380, right: 380 };
+  const tw = el('div', 'lico ltwirl'); row.appendChild(tw);
+  const pick = el('button', 'lnm'); pick.rect = { left: 120 }; row.appendChild(pick);
+  pick.appendChild(el('span')); const l1 = el('span'), l2 = el('span'); l1.rect = { left: 120 }; l2.rect = { left: 120 }; pick.appendChild(l1); pick.appendChild(l2);
+  const col = el('div', 'motion-col-3d'); col.rect = { left: 250, width: 20 }; row.appendChild(col);
+  list.appendChild(row);
+  const gone = [];
+  const root = { document: doc, state: { appMode: 'motion', currentFrame: 10 }, goToFrame: (f) => gone.push(f), Event: function (type, init) { return Object.assign({ type }, init); },
+    MouseEvent: function (type, init) { return Object.assign({ type }, init); }, requestAnimationFrame: (f) => setTimeout(f, 0),
+    NemoNativeLayerRangeDesktop: { refreshKeys() { root.refreshed = (root.refreshed || 0) + 1; } } };
+  const tracks = [{ target: TARGET, property: 'position', items: [{ frame: 0 }, { frame: 20 }] }, { target: TARGET, property: 'rotation', items: [{ frame: 20 }] }];
+  return { root, doc, row, tw, pick, l1, l2, pos, rot, tracks, gone };
+}
+
+test('each open track line gets the panel name, value and key controls; the twirl is open', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(t.tw.classList.contains('open'));
+  assert.equal(t.tw.title, 'Hide properties');
+  const box = t.l1.querySelector('.tl-prop');
+  assert.ok(box, 'the first line is dressed');
+  assert.equal(box.querySelector('.tl-name').textContent, 'Position');
+  assert.deepEqual(box.querySelectorAll('.tl-value').map((v) => v.textContent), ['300', '0']);
+  const key = box.querySelector('.tl-key');
+  assert.ok(key.classList.contains('here') && key.classList.contains('on'), 'a key at the playhead of an animated property');
+  assert.equal(t.l2.querySelector('.tl-name').textContent, 'Rotation');
+  assert.ok(!t.l2.querySelector('.tl-key').classList.contains('on'));
+  // Placed from the row: values start at the 3D column.
+  assert.equal(box.style['--tl-value-x'], '244px');
+});
+
+test('previous/next move the playhead to the neighbouring key and are disabled past the ends', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const box = t.l1.querySelector('.tl-prop'), prev = box.querySelector('.tl-prev'), next = box.querySelector('.tl-next');
+  prev.dispatchEvent(ev('click')); next.dispatchEvent(ev('click'));
+  assert.deepEqual(t.gone, [0, 20]);
+  const rot = t.l2.querySelector('.tl-prop');
+  assert.ok(rot.querySelector('.tl-prev').classList.contains('disabled'), 'no key before frame 10');
+  assert.ok(!rot.querySelector('.tl-next').classList.contains('disabled'), 'a key at 20 lies after frame 10');
+  t.root.state.currentFrame = 20; Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(t.l2.querySelector('.tl-next').classList.contains('disabled'));
+  assert.ok(t.l2.querySelector('.tl-prev').classList.contains('disabled'));
+});
+
+test('the key button goes through the panel stopwatch at once (keyboard path), never writing itself', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const sw = t.rot.querySelector('.motion-stopwatch'), seen = [];
+  sw.addEventListener('click', (e) => seen.push(e));
+  const e = ev('click'); t.l2.querySelector('.tl-key').dispatchEvent(e);
+  assert.equal(seen.length, 1); assert.equal(seen[0].detail, 0); assert.ok(!seen[0].altKey);
+  assert.ok(e.stopped, 'the layer row never sees the press');
+});
+
+test('a value drag commits once on release through the panel field; a click without moving focuses it', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const input = t.pos.querySelectorAll('input.motion-val')[0], v = t.l1.querySelectorAll('.tl-value')[0];
+  v.dispatchEvent(ev('mousedown', { clientX: 100 }));
+  t.doc.fire('mousemove', ev('mousemove', { clientX: 105 }));
+  t.doc.fire('mousemove', ev('mousemove', { clientX: 112, altKey: true }));
+  assert.equal(v.textContent, '420', 'Alt steps by 10');
+  assert.equal(input.value, '300', 'nothing is written while dragging');
+  t.doc.fire('mouseup', ev('mouseup'));
+  assert.equal(input.value, '420');
+  assert.deepEqual((input.events || []).map((e) => e.type), ['change']);
+  t.doc.fire('mousemove', ev('mousemove', { clientX: 200 }));
+  assert.equal(input.events.length, 1, 'the drag listeners are gone after release');
+  const v2 = t.l1.querySelectorAll('.tl-value')[1], y = t.pos.querySelectorAll('input.motion-val')[1];
+  v2.dispatchEvent(ev('mousedown', { clientX: 50 })); t.doc.fire('mouseup', ev('mouseup'));
+  assert.ok(y.focused); assert.equal(y.events, undefined);
+});
+
+test('closing the twirl hides that layer\'s tracks from the timeline only', () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const e = ev('click', { target: t.tw }); t.doc.fire('click', e);
+  assert.ok(e.stopped);
+  assert.ok(Rows.collapsed(t.root, 'L4'));
+  assert.equal(t.root.refreshed, 1);
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(!t.tw.classList.contains('open'));
+  assert.equal(t.tw.title, 'Show properties');
+});
+
+test('opening the twirl opens the key track of every panel row with the panel\'s own Alt-click', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  const alts = [];
+  [t.pos, t.rot].forEach((r) => r.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push([r.dataset.property, e.altKey])));
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, [['position', true], ['rotation', true]]);
+  assert.ok(!Rows.collapsed(t.root, 'L4'));
+});
+
+test('outside Motion the twirl does nothing', () => {
+  const t = setup(); t.root.state.appMode = 'animation';
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  assert.ok(!Rows.collapsed(t.root, 'L4'));
+});
+
+test('a layer opened with its twirl is opened again when a stopwatch toggle closes every track at once, not after one close', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  const alts = [];
+  t.pos.querySelector('.motion-stopwatch').addEventListener('click', (e) => alts.push(e.altKey));
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
+  Rows.decorate(t.root, { tracks: [] }, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, [], 'closed one by one: left closed');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  Rows.decorate(t.root, { tracks: [] }, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, [true], 'all closed at once: opened again');
+  t.row.classList.remove('sel');
+  Rows.decorate(t.root, { tracks: t.tracks }, true); Rows.decorate(t.root, { tracks: [] }, true);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, [true], 'another layer selected: forgotten');
+});
