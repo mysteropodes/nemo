@@ -193,7 +193,6 @@ pub fn prepare_object_navigated_viewport_composition(
         viewport_outline: None,
         viewport_filter: Default::default(),
         camera,
-        viewport_frame: None,
         resources: None,
         scene_effects: None,
         media: None,
@@ -246,7 +245,7 @@ impl ObjectCompositionWitness {
         if target == page {
             return Ok(self);
         }
-        if !self.viewport || self.viewport_frame.is_some() || target.0 < page.0 || target.1 < page.1 {
+        if !self.viewport || self.viewport_filter.frame.is_some() || target.0 < page.0 || target.1 < page.1 {
             return Err(refused);
         }
         let offset = Affine::translate((f64::from(target.0 - page.0) * 0.5, f64::from(target.1 - page.1) * 0.5));
@@ -256,20 +255,8 @@ impl ObjectCompositionWitness {
             reference.transform = offset * reference.transform;
         }
         self.camera = Some(camera.as_coeffs());
-        self.viewport_frame = Some(target);
+        self.viewport_filter.frame = Some(target);
         Ok(self)
-    }
-
-    /// The document -> composition affine a host reports: `viewport_document_transform` less the framing offset, so the
-    /// presented composition keeps the project canvas' own extent whatever target the host framed it in.
-    pub fn viewport_presented_transform(&self) -> Option<[f64; 6]> {
-        let [a, b, c, d, e, f] = self.viewport_document_transform()?;
-        match (self.viewport_frame, self.camera_canvas_dimensions()) {
-            (Some((fw, fh)), Some((w, h))) => {
-                Some([a, b, c, d, e - f64::from(fw - w) * 0.5, f - f64::from(fh - h) * 0.5])
-            }
-            _ => Some([a, b, c, d, e, f]),
-        }
     }
 
     /// Compose `ghosts` under the live frame. Only a viewport witness takes them, and only the ones prepared from the

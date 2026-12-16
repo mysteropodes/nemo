@@ -110,6 +110,8 @@ impl ObjectCompositionWitness {
         display_scale: f64,
     ) -> Result<Self, ObjectSceneError> {
         let zoom = display_scale * self.camera.map_or(1., |m| m[0].hypot(m[1]));
+        // A framed target's checker stays on the artboard (the project canvas), never on its pasteboard.
+        let canvas = self.viewport_filter.frame.and(self.camera_canvas_dimensions()).unwrap_or(canvas);
         let checker =
             ViewportChecker::new(canvas, zoom).ok_or(ObjectSceneError::UnsupportedGeometry {
                 source_object_index: 0,
@@ -159,6 +161,12 @@ impl ObjectCompositionWitness {
             .canvas_dimensions();
         let rect = Rect::new(0., 0., f64::from(w), f64::from(h));
         Some((self.camera.map_or(Affine::IDENTITY, Affine::new), rect))
+    }
+
+    /// The target the camera's artwork is clipped to: a framed viewport's whole target, otherwise the project canvas.
+    pub(crate) fn camera_clip_dimensions(&self) -> Option<(u32, u32)> {
+        self.camera?;
+        self.viewport_filter.frame.or_else(|| self.camera_canvas_dimensions())
     }
 
     /// A project preview's target IS the canvas, so only a moved artboard (navigation or stored camera) uncovers any of it.

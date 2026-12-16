@@ -206,9 +206,9 @@ fn the_viewport_artboard_follows_the_view_on_the_pasteboard_and_an_export_keeps_
 
 /// The baseline canvas fills the whole canvas area (style.css `#drawing-canvas` 100%): a host target larger than the
 /// canvas frames it centred, so the pasteboard and off-page artwork reach the target's edges at any zoom and pan, while
-/// the presented coordinates keep the canvas' own extent.
+/// navigation and the checker keep the canvas' own meaning.
 #[test]
-fn a_framed_viewport_centres_the_canvas_in_the_larger_target_and_reports_canvas_coordinates() {
+fn a_framed_viewport_centres_the_canvas_in_the_larger_target_with_the_pasteboard_around() {
     let owner = owner();
     let s = owner.acquire_snapshot(0).unwrap();
     let (p, selector) = (plan(&s), pins(&s));
@@ -221,7 +221,6 @@ fn a_framed_viewport_centres_the_canvas_in_the_larger_target_and_reports_canvas_
     let framed = plain.clone().with_viewport_frame((300, 140)).unwrap();
     assert!(!framed.same_identity_as(&plain));
     assert_eq!(framed.viewport_document_transform(), Some([1., 0., 0., 1., 50., 20.]));
-    assert_eq!(framed.viewport_presented_transform(), Some([1., 0., 0., 1., 0., 0.]));
     assert_eq!(framed.viewport_page().unwrap().0, vello::kurbo::Affine::translate((50., 20.)));
     assert!(framed.shows_viewport_pasteboard());
     assert_eq!(framed.camera_clip_dimensions(), Some((300, 140)));
@@ -234,13 +233,15 @@ fn a_framed_viewport_centres_the_canvas_in_the_larger_target_and_reports_canvas_
     let m = navigated.viewport_document_transform().unwrap();
     let framed_nav = navigated.clone().with_viewport_frame((300, 141)).unwrap();
     let f = framed_nav.viewport_document_transform().unwrap();
-    let shown = framed_nav.viewport_presented_transform().unwrap();
     for corner in [[0., 0.], [200., 0.], [37.5, 91.25], [0., 100.]] {
         let [x, y] = apply(m, corner);
         assert!(close(apply(f, corner), [x + 50., y + 20.5]));
-        assert!(close(apply(shown, corner), [x, y]));
     }
     assert_eq!(framed_nav.camera_clip_dimensions(), Some((300, 141)));
+    // The transparency checker stays on the artboard: the canvas' tiles, not the target's.
+    let checked = framed.clone().with_viewport_checker((300, 140), 1.).unwrap();
+    let page = plain.clone().with_viewport_checker((200, 100), 1.).unwrap();
+    assert_eq!(checked.viewport_checker.unwrap().tile_counts(), page.viewport_checker.unwrap().tile_counts());
     // Refusals: a target smaller than the canvas on either axis, a second framing, an export witness.
     assert!(plain.clone().with_viewport_frame((199, 140)).is_err());
     assert!(plain.clone().with_viewport_frame((300, 99)).is_err());
