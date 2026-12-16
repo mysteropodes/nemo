@@ -275,3 +275,11 @@ test('a track the panel keeps hidden is asked for once, not again and again; a l
   assert.deepEqual(Rows.openLayers(t.root), ['L4'], 'a layer only hidden from the list (closed folder) stays open');
   assert.deepEqual(Rows.openLayers(t.root, ['L1', 'L2']), [], 'a layer gone from the table is forgotten');
 });
+
+// Cyrill's mockup: native Motion rows are 24 px. The CSS literals must agree with the adapters' inline heights (CLAUDE.md section 11).
+test('the stylesheet draws native Motion rows, property lines and grid separators at 24 px', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/css/style.css'), 'utf8');
+  assert.match(css, /body\.mode-motion #layer-list \.native-object-layer\.lrow\{height:24px;\}/);
+  assert.match(css, /button\.lnm>span>\.tl-prop\{position:absolute;top:0;display:flex;align-items:center;height:24px;/);
+  assert.match(css, /\.native-layer-range-row\{background-image:repeating-linear-gradient\(to bottom,transparent 0 23px,rgba\(255,255,255,\.045\) 23px 24px\),linear-gradient\(to bottom,#222128 0 24px,#141317 24px\)/);
+});
