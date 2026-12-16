@@ -422,7 +422,7 @@
     menu.openCells(root,event,{li:li,frame:frame,keys:keys,controller:controller});
   }
   function buildBar(root,row,li){var w=works.get(root);if(!w||w.rows[li]!==row)return true;
-    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');
+    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');var named=w.info&&w.info.layers[li];if(named)bar.dataset.name=named.name===undefined?named.layerUid:String(named.name);
     ['in','out'].forEach(function(part){var handle=root.document.createElement('div');handle.className='layer-inout-handle '+(part==='in'?'left':'right');
       handle.addEventListener('mousedown',function(event){w.ports.barUi.onDown(li,row,part,event,handle);});bar.appendChild(handle);});
     bar.addEventListener('mousedown',function(event){if(event.target===bar)w.ports.barUi.onDown(li,row,'both',event);});
@@ -452,7 +452,7 @@
     clearKeys(w);if(w.node&&w.node.parentNode)w.node.parentNode.removeChild(w.node);
     var node=root.document.createElement('div');node.className='native-layer-range-rows';w.node=node;
     w.rows=info.layers.map(function(layer,li){var row=root.document.createElement('div');row.className='frow native-layer-range-row';row.dataset.layer=String(li);row.dataset.layerUid=layer.layerUid;
-      row.style.position='relative';row.style.height='22px';row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
+      row.style.position='relative';row.style.height='22px';if(typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)&&typeof row.style.setProperty==='function')row.style.setProperty('--layer-color',layer.color);row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
       return row;});
     w.rows.forEach(function(row,li){node.appendChild(row);if(w.barUiReady)w.ports.barUi.buildBar(row,li);});grid.appendChild(node);refreshKeys(root);sceneCells(root,w,s);
     if(!s||typeof s.readLayerRange!=='function')return;
