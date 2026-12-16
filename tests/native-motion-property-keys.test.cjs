@@ -144,6 +144,31 @@ function ordinary(options={}){
  const binding=Binding.create(root,ui,query,{container:h.container,readContextId:()=>target.contextId});
  return {h,root,ui,binding,queries,rawReads,expressionReads,tree:()=>tree(h.container),button:label=>label==='Keys'?keysOpener(tree(h.container)):tree(h.container).find(n=>n.tagName==='BUTTON'&&n.textContent===label),checks:()=>tree(h.container).filter(n=>n.type==='checkbox'),keySection:()=>tree(h.container).find(n=>n.className==='native-motion-property-keys'),layerTarget};
 }
+// #2983 (Mac run 8): typing 150 applied (the key went to 100) but the field kept 150. The key edit's own refresh (Binding
+// update in its finally) retires the receipt's ticket, so a clamp waiting for the receipt never ran. A fake host stores the
+// influence in the key curve like the native owner (and baseline setSegmentInfluence); the field must show the stored 100.
+function influenceHost(){
+ const keys=[{frame:0,v:[25],curvePoints:null},{frame:4,v:[50],curvePoints:null},{frame:10,v:[75],curvePoints:null}],M=0.02;
+ function store(k,side,percent){const a=Math.max(0,Math.min(100,percent))/100,reach=M+a*(0.5-2*M);const pts=k.curvePoints&&k.curvePoints.length>=4?k.curvePoints.map(p=>({...p})):[{x:0,y:0},{x:0.25,y:0.25},{x:0.5,y:0.5},{x:0.75,y:0.75},{x:1,y:1}];
+  if(side==='out'){pts[1]={x:reach,y:reach*(1-a)};}else{const x=1-reach;pts[pts.length-2]={x,y:1-(1-x)*(1-a)};}const before=JSON.stringify(k.curvePoints);k.curvePoints=pts;return JSON.stringify(pts)!==before;}
+ function writer(payload){const {side,percent}=payload.action;let changed=false;for(const sel of payload.selections){const i=keys.findIndex(k=>k.frame===sel.frame),seg=side==='out'?(i<keys.length-1?keys[i]:null):(i>0?keys[i-1]:null);if(seg&&store(seg,side,percent))changed=true;}return {applied:changed,historyEntriesAdded:changed?1:0};}
+ return {keys,writer};
+}
+test('influence field shows the clamped stored value after apply, after a no-change apply and after a refresh',async()=>{
+ for(const side of ['in','out']){
+  const host=influenceHost(),o=ordinary({keys:host.keys,writer:host.writer,publish:b=>b.update(false)}),label=side==='in'?'Incoming influence':'Outgoing influence';
+  const percent=()=>tree(o.keySection()).find(n=>n.attrs['aria-label']==='Key influence percent');
+  await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+  percent().value='150';await o.button(label).fire('click');for(let i=0;i<8;i++)await tick();
+  assert.deepEqual(o.h.writes.map(w=>w.payload.action),[{kind:'influence',side,percent:150}],'the raw value reaches the native owner');
+  assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the refresh reopened the track with its selection');
+  assert.equal(percent().value,'100',side+': the field shows the clamped stored value, not the 150 draft');
+  percent().value='150';await o.button(label).fire('click');for(let i=0;i<8;i++)await tick();
+  assert.equal(o.h.writes.length,2);assert.equal(percent().value,'100',side+': a no-change apply still shows 100');
+  percent().value='';await o.binding.update(true);for(let i=0;i<8;i++)await tick();
+  assert.equal(percent().value,'100',side+': a refresh shows the stored value again');o.binding.dispose();
+ }
+});
 test('ordinary Binding and Panel row click reach exact D11 keys and D12 edit then refresh metadata',async()=>{
  const o=ordinary();assert.equal(await o.binding.update(true),true);const pick=o.button('Keys');assert.ok(pick);assert.equal(o.keySection().hidden,true);await pick.fire('click');assert.equal(o.h.reads.length,2,'stopwatch key-here read plus the Keys editor read');assert.equal(o.rawReads.length,1);assert.equal(o.rawReads[0].view.kind,'rawSample');assert.deepEqual(o.h.reads[1].view.target,o.layerTarget);assert.equal(o.h.reads[1].view.property,'opacity');assert.equal(o.checks().length,3,o.keySection().textContent);const check=o.checks()[1];check.checked=true;await check.fire('change');await o.button('Ease Out').fire('click');assert.equal(o.h.writes.length,1);assert.deepEqual(o.h.writes[0].payload.action,{kind:'preset',preset:'easeOut'});assert.equal(o.h.writes[0].payload.selections[0].frame,4.25);assert.equal(o.queries.length,4);for(let i=0;i<8;i++)await tick();/* baseline Motion rows stay expanded: the refresh reopens the track with a fresh read, its key still selected */assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false]);assert.equal(o.keySection().hidden,false);o.binding.dispose();assert.equal(o.h.container.children.length,0);
 });
