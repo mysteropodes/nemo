@@ -218,7 +218,10 @@
   // One ordinary inspector binding per installed Motion renderer. Ports and
   // final presentation remain owned by Project; this object owns UI disposal.
   function createOrdinary(root,options){
-    options=options||{};var active=null,retired=false,keyTimelineListener=null,notifyingTimeline=false;
+    options=options||{};
+    // The context the ordinary inspector edits: the entered component, else the scene. A project that declares a component lists both
+    // contexts in its targets read, so no unique one can be inferred there; the baseline inspector always showed the active layer's.
+    function sceneOrHeld(){var c=root.NemoNativeComponentContext,held=c&&typeof c.presented==='function'?c.presented(root):null;return held&&typeof held.contextId==='string'&&held.contextId||'scene-root';}var active=null,retired=false,keyTimelineListener=null,notifyingTimeline=false;
     function keyTimelineChanged(reason){
       if(notifyingTimeline)return;notifyingTimeline=true;
       try{[keyTimelineListener,options.keyTimelineChanged].forEach(function(fn){try{if(typeof fn==='function')fn(reason);}catch(_){}});}finally{notifyingTimeline=false;}
@@ -230,7 +233,7 @@
       if(!ports||typeof ports.readPropertyMetadata!=='function'||!container||!header){retire();return false;}
       if(active&&(active.ports!==ports||active.container!==container||active.header!==header||!active.binding.isMounted()))retire();
       if(!active){
-        var binding=create(root,ports,function(selector){return ports.readPropertyMetadata(selector);},Object.assign({},options,{container:container,readTransportGeneration:ports.readTransportGeneration,keyTimelineChanged:keyTimelineChanged,isCurrent:isCurrent}));
+        var binding=create(root,ports,function(selector){return ports.readPropertyMetadata(selector);},Object.assign({},options,{container:container,readContextId:options.readContextId||sceneOrHeld,readTransportGeneration:ports.readTransportGeneration,keyTimelineChanged:keyTimelineChanged,isCurrent:isCurrent}));
         var menu=function(event){event.preventDefault();event.stopPropagation();var scope=binding.captureShortcutScope();if(active&&active.binding===binding&&scope&&options.openFilterMenu)options.openFilterMenu(event,function(mode){if(active&&active.binding===binding&&binding.isShortcutScopeCurrent(scope))return binding.setFilter(mode);return false;});};
         header.addEventListener('contextmenu',menu);
         var keyboard=installForBinding(root.document,root,ports,binding,{acceptsTarget:options.acceptsTarget,modalOpen:options.modalOpen,unavailable:unavailable});
