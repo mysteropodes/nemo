@@ -95,8 +95,10 @@ pub(crate) fn layer_gizmo_bounds(
 
 /// The affine `[a, b, c, d, e, f]` (`x' = a x + c y + e`, `y' = b x + d y + f`) that every ancestor of `uid` applies, nearest
 /// first, to a point already moved by the layer's own Motion: the outer parent map of the baseline `outerWorldPoint`
-/// (`legacyParentChainMats`, each ancestor turning about its own bounds centre plus anchor, a Null about its `nullPos`). An
-/// ancestor without bounds contributes nothing, as in the baseline; no parent answers the identity.
+/// (`legacyParentChainMats`, each ancestor turning about its own bounds centre plus anchor, a Null about its `nullPos`, a
+/// drawing layer with nothing held at the frame about the origin of its empty bounds). The chain is read in the table of
+/// `context_id` (the scene's, or an entered component's own). Any other ancestor without bounds contributes nothing; no
+/// parent answers the identity.
 #[cfg_attr(not(feature = "evaluation"), allow(unused_variables))]
 pub(crate) fn layer_ancestor_affine(
     snapshot: &ObjectSnapshot,
@@ -131,10 +133,9 @@ fn any_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) 
 
 #[cfg(feature = "evaluation")]
 pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> Result<[f64; 6], &'static str> {
-    let document = snapshot.document();
-    let canvas = snapshot.project().map(|p| p.project().canvas_dimensions());
+    let layers = context_layers(snapshot, context_id).ok_or("the context is not a declared component")?;
     let parent_of = |at: &str| {
-        document.layers().iter().find(|l| l.layer_uid() == at).and_then(|l| {
+        layers.iter().find(|l| l.layer_uid() == at).and_then(|l| {
             l.parent_layer_uid.value().and_then(Option::as_deref).filter(|p| !p.is_empty()).map(str::to_owned)
         })
     };
@@ -146,13 +147,8 @@ pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: 
             break;
         }
         seen.push(at.clone());
-        let layer = document.layers().iter().find(|l| l.layer_uid() == at).ok_or("an ancestor layer is missing")?;
-        let base = match layer.null_pivot_base(canvas) {
-            Ok(Some(point)) => Some(point),
-            _ if layer.is_effect_layer.value() == Some(&true) => None,
-            _ => any_rect(snapshot, context_id, &at, frame).ok().map(|r| [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]),
-        };
-        if let Some(base) = base {
+        let layer = layers.iter().find(|l| l.layer_uid() == at).ok_or("an ancestor layer is missing")?;
+        if let Some(base) = ancestor_base(snapshot, context_id, layer, frame) {
             for point in &mut points {
                 *point = pose_point(snapshot, context_id, &at, frame, base, *point).ok_or("an ancestor pose is not finite")?;
             }
@@ -161,6 +157,67 @@ pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: 
     }
     let [o, x, y] = points;
     Ok([x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]])
+}
+
+/// The layer table of `context_id`: the scene's, or the declared component's own (#2256).
+#[cfg(feature = "evaluation")]
+fn context_layers<'a>(snapshot: &'a ObjectSnapshot, context_id: &str) -> Option<&'a [crate::object_frame_packet::ObjectLayer]> {
+    if context_id == "scene-root" {
+        return Some(snapshot.document().layers());
+    }
+    snapshot.document().component_set().and_then(|set| set.component(context_id)).map(|c| c.layers())
+}
+
+/// The point an ancestor's Motion turns about before its anchor (`legacyParentChainMats`): a Null's rest point, the centre of
+/// its bounds, or the origin for an ordinary drawing layer with nothing held at `frame` (the baseline empty Paper bounds, the
+/// pivot the renderer's parent chain uses since #2927). An effect layer and any other layer without bounds answer `None`.
+#[cfg(feature = "evaluation")]
+fn ancestor_base(snapshot: &ObjectSnapshot, context_id: &str, layer: &crate::object_frame_packet::ObjectLayer, frame: u32) -> Option<[f64; 2]> {
+    let canvas = snapshot.project().map(|p| p.project().canvas_dimensions());
+    match layer.null_pivot_base(canvas) {
+        Ok(Some(point)) => return Some(point),
+        _ if layer.is_effect_layer.value() == Some(&true) => return None,
+        _ => {}
+    }
+    let uid = layer.layer_uid();
+    if let Ok(r) = any_rect(snapshot, context_id, uid, frame) {
+        return Some([(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]);
+    }
+    empty_at_frame(snapshot, context_id, uid, frame).then_some([0.0, 0.0])
+}
+
+/// An ordinary drawing layer (`empty_drawing_kind`) of which no record and no item is held at `frame`: the condition under
+/// which the scene parent chain (`object_scene_parent_chain.rs`, `object_scene_vector_parent.rs`) pivots it about the origin.
+#[cfg(feature = "evaluation")]
+fn empty_at_frame(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> bool {
+    use crate::object_frame_packet::{FrameScopeKind, ObjectFrameSelector, Presence, PropertyHolderTarget};
+    let document = snapshot.document();
+    let target = PropertyHolderTarget { context_id: context_id.to_owned(), layer_uid: uid.to_owned(), stroke_id: Presence::Missing };
+    if !crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_kind(document, &target) {
+        return false;
+    }
+    let selector = ObjectFrameSelector {
+        instance_id: snapshot.instance_id(),
+        document_id: snapshot.document_id(),
+        content_revision: snapshot.content_revision(),
+        document_snapshot_id: snapshot.snapshot_id(),
+        context_id,
+        scope_kind: FrameScopeKind::Authored,
+        frame,
+    };
+    let Ok(packet) = crate::object_frame_packet::prepare_object_rest_geometry_frame(snapshot, &selector) else {
+        return false;
+    };
+    let Some(index) = packet.source_layers().iter().position(|l| l.layer_uid() == uid) else {
+        return false;
+    };
+    let held = packet.source_frame_for_layer(index);
+    let at_held = |c: &str, kind: &FrameScopeKind, f: u32| c == context_id && kind == packet.scope_kind() && Some(f) == held;
+    !document.objects().iter().any(|r| {
+        r.target.layer_uid == uid && at_held(&r.target.context_id, &r.target.frame_scope.kind, r.target.frame_scope.frame)
+    }) && document.item_records().is_none_or(|items| {
+        !items.targets().any(|t| t.layer_uid() == uid && at_held(t.context_id(), t.scope_kind(), t.frame()))
+    })
 }
 
 #[cfg(feature = "evaluation")]
@@ -247,8 +304,7 @@ fn world_union(
     layer_uids: &[&str],
     frame: u32,
 ) -> Option<[f64; 4]> {
-    let document = snapshot.document();
-    let canvas = snapshot.project().map(|p| p.project().canvas_dimensions());
+    let layers = context_layers(snapshot, context_id)?;
     let mut union: Option<[f64; 4]> = None;
     for uid in layer_uids {
         let Some(rect) = rest_rect(snapshot, context_id, uid, frame) else {
@@ -272,20 +328,16 @@ fn world_union(
                 break;
             }
             if at != *uid {
-                let layer = document.layers().iter().find(|l| l.layer_uid() == at)?;
-                base = match layer.null_pivot_base(canvas) {
-                    Ok(Some(point)) => point,
-                    _ => match rest_rect(snapshot, context_id, &at, frame) {
-                        Some(r) => [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0],
-                        None => break,
-                    },
+                let layer = layers.iter().find(|l| l.layer_uid() == at)?;
+                base = match ancestor_base(snapshot, context_id, layer, frame) {
+                    Some(point) => point,
+                    None => break,
                 };
             }
             for corner in &mut corners {
                 *corner = pose_point(snapshot, context_id, &at, frame, base, *corner)?;
             }
-            current = document
-                .layers()
+            current = layers
                 .iter()
                 .find(|l| l.layer_uid() == at)?
                 .parent_layer_uid
