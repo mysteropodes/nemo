@@ -71,17 +71,26 @@ type Piece = [Point; 4];
 ///
 /// A slit is two pieces traversed in opposite directions: one piece's start, controls and end are EXACTLY the other's
 /// end, controls and start (bitwise `f64` equality, tolerance zero: both traversals are built from the very same stored
-/// anchors, which every deterministic transform maps to identical values, while hand-placed anchors never coincide to the
-/// last bit). Such a pair cancels in every winding number, so the NonZero fill of the result is the fill of the input.
-/// The pairs are removed only when what is left is at least two loops that each end where they start: a slit is a
-/// bridge between loops. Open paths are never passed here; a closed back-and-forth spike (one loop left), a closed
-/// two-anchor line and any other shape keep the input path unchanged.
+/// anchors, which every deterministic transform maps to identical values). Such a pair cancels in every winding number,
+/// so the NonZero fill of the result is the fill of the input. The pairs are removed only when what is left is at least
+/// two loops that each end where they start: a slit is a bridge between loops. Open paths are never passed here; a
+/// closed back-and-forth spike (one loop left), a closed two-anchor line and any other shape keep the input path.
+///
+/// Every exact slit is affected, whatever made it: an SVG-imported or legacy-imported hole is no longer stroked along
+/// its slit either. Hand-placed anchors can also coincide exactly (guide or anchor snapping), so two rare drawn shapes
+/// lose a stroked piece the same way: a closed "dumbbell" whose two lobes are joined by a straight bridge drawn out and
+/// back over snapped anchors, and an exact out-and-back whisker drawn on a shape that already has a slit hole. Their
+/// fill is unchanged.
 pub(crate) fn without_slits(path: BezPath) -> BezPath {
+    // Ordinary paths leave here without allocating: a slit visits its anchors twice.
+    if !repeats_an_end(path.elements()) {
+        return path;
+    }
     let Some(pieces) = closed_pieces(&path) else {
         return path;
     };
     let n = pieces.len();
-    if n < 4 || !repeats_an_anchor(&pieces) {
+    if n < 4 {
         return path;
     }
     let key = |a: Point, b: Point| [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()];
@@ -155,11 +164,35 @@ fn closed_pieces(path: &BezPath) -> Option<Vec<Piece>> {
     Some(pieces)
 }
 
-/// A slit visits each of its two anchors twice: without a repeated piece end there is nothing to remove.
-fn repeats_an_anchor(pieces: &[Piece]) -> bool {
-    let mut ends: Vec<[u64; 2]> = pieces.iter().map(|p| [p[3].x.to_bits(), p[3].y.to_bits()]).collect();
-    ends.sort_unstable();
-    ends.windows(2).any(|pair| pair[0] == pair[1])
+/// Does a piece end repeat, bit for bit? One pass over the elements with a 4096-slot bit set on the stack rules out
+/// ordinary paths without allocating; only an end whose slot is already taken is compared with the earlier ends.
+fn repeats_an_end(elements: &[PathEl]) -> bool {
+    let mut seen = [0u64; 64];
+    // The move-to's point repeats as the closing piece's end in every closed path: start from the first piece.
+    for k in 1..elements.len() {
+        let Some(p) = piece_end(&elements[k]) else {
+            continue;
+        };
+        let (x, y) = (p.x.to_bits(), p.y.to_bits());
+        let slot = ((x ^ y.rotate_left(29)).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 52) as usize;
+        let bit = 1u64 << (slot & 63);
+        if seen[slot >> 6] & bit != 0 {
+            for earlier in &elements[1..k] {
+                if piece_end(earlier).is_some_and(|q| q.x.to_bits() == x && q.y.to_bits() == y) {
+                    return true;
+                }
+            }
+        }
+        seen[slot >> 6] |= bit;
+    }
+    false
+}
+
+fn piece_end(element: &PathEl) -> Option<Point> {
+    match *element {
+        PathEl::MoveTo(p) | PathEl::LineTo(p) | PathEl::QuadTo(_, p) | PathEl::CurveTo(_, _, p) => Some(p),
+        PathEl::ClosePath => None,
+    }
 }
 
 /// Min/max over every anchor and absolute control point.

@@ -304,9 +304,11 @@ pub(crate) fn holed(lanes: Vec<Stroke>) -> Vec<Stroke> {
     let loops: Vec<Geometry> = lanes.into_iter().map(|l| (l.v, l.i, l.o, l.closed)).collect();
     let mut out = Vec::with_capacity(loops.len() + 1);
     let outlined = first.real && first.stroke.is_some();
-    if first.fill.is_some() {
+    // A record with neither fill nor outline keeps the baseline's single (invisible) lane rather than none.
+    if first.fill.is_some() || !outlined {
         let (v, i, o, closed) = rejoin(loops.clone()).swap_remove(0);
-        out.push(Stroke { v, i, o, closed, stroke: None, real: false, ..first.clone() });
+        let lane = Stroke { v, i, o, closed, ..first.clone() };
+        out.push(if first.fill.is_some() { Stroke { stroke: None, real: false, ..lane } } else { lane });
     }
     if outlined {
         let offset = out.len();

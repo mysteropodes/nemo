@@ -228,11 +228,8 @@ pub(crate) fn outline_of(record: &ObjectRecord) -> Option<OutlineSpec> {
 /// Better than base, Cyrill 2026-12-15: a Unite / Subtract / Intersect / Exclude result keeps the whole outline of its
 /// style source (colour, width, cap, join, miter limit, dash, paint order); the baseline cleared the colour
 /// (`booleanOp` passes `strokeInfo = null` to `insertBooleanResult`, tools.js:6010 and 6962-6964). A brush ribbon's ink
-/// is its fill, never a border, so it still gives none.
+/// is its fill, never a border: the codec admits no stroke colour on a pressure record, so it has no outline to give.
 fn op_outline(record: &ObjectRecord) -> Option<OutlineSpec> {
-    if is_brush(record) {
-        return None;
-    }
     let body = record.vector()?;
     let mut outline = outline_of(record)?;
     outline.rest = Some(OutlineRest {

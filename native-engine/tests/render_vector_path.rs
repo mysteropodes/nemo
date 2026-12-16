@@ -425,3 +425,19 @@ fn a_back_and_forth_that_is_not_a_slit_is_drawn_as_stored() {
         assert_eq!(build_path(segments, closed), plain(segments, closed));
     }
 }
+
+/// Two pieces between the same anchors are a slit only when their controls mirror too: a curved bridge whose way back
+/// bends differently is an ordinary stroked edge and is drawn as stored; the mirrored curve is a slit.
+#[test]
+fn a_curved_bridge_is_a_slit_only_when_its_controls_mirror() {
+    let mut ring = vec![seg(0., 0.), seg(20., 40.), seg(20., 60.), seg(40., 60.), seg(40., 40.), seg(20., 40.), seg(0., 0.)];
+    ring.extend([seg(100., 0.), seg(100., 100.), seg(0., 100.)]);
+    ring[0].handle_out = [5., 0.];
+    let moves = |back: [f64; 2]| {
+        let mut ring = ring.clone();
+        ring[6].handle_in = back;
+        build_path(&ring, true).elements().iter().filter(|e| matches!(e, PathEl::MoveTo(_))).count()
+    };
+    assert_eq!(moves([5., 1.]), 1, "controls differ: kept");
+    assert_eq!(moves([5., 0.]), 2, "controls mirror: the slit is removed");
+}

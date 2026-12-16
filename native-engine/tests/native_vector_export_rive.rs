@@ -412,6 +412,12 @@ fn a_holed_outlined_stroke_plans_a_fill_lane_and_one_outline_lane_per_loop() {
     assert_eq!(out[1].v, [[40., 40.], [40., 60.], [60., 60.], [60., 40.]]);
     assert_eq!(out[2].v, [[0., 0.], [100., 0.], [100., 100.], [0., 100.]]);
     assert!(out[1..].iter().all(|s| s.fill.is_none() && s.real && s.closed && s.width == 4.0));
+    // neither fill nor outline: the baseline's single (invisible) lane over the slit ring, not none
+    let bare = super::shapes::per_subpath("s", super::shapes::geometry(&path).unwrap(), |id, part| {
+        super::Stroke { fill: None, ..filled(&id, part, [1.0, 0.0, 0.0, 1.0], 1.0) }
+    });
+    let bare = holed(bare);
+    assert_eq!((bare.len(), bare[0].id.as_str(), &bare[0].v[..]), (1, "s", &slit_ring[..]));
     // a single loop, or open parts, are left as they are
     let one = super::shapes::geometry(&kurbo::BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap()).unwrap();
     assert_eq!(rejoin(one.clone()), one);
