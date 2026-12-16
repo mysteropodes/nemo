@@ -166,6 +166,63 @@
     line.textContent = ''; line.appendChild(box); line._tlBox = box; line.dataset.tlTrack = targetKey(track.target) + '|' + track.property;
     place(root, line, box);
   }
+  // Cyrill's mockup: an open layer shows two lines above its property rows, its links (Parent, Matte, Path chips) and the
+  // Transform group title. native-layer-range-desktop.js asks for them so both panels reserve the same lines (CLAUDE.md §11).
+  function headLines(root) { return motion(root) ? [word(root, 'Links'), word(root, 'Transform')] : []; }
+  var BARE = ['folder', 'null', 'effect']; // no matte and no path on these (native-motion-layer-link-rows.js)
+  function links(root, uid) {
+    var P = root.NemoNativeLayerParent, A = null, C = null;
+    try { A = P && typeof P.desktop === 'function' ? P.desktop(root) : null; } catch (_) { A = null; }
+    var li = A ? A.indexOf(uid) : -1; if (li < 0) return null;
+    try { C = root.NemoNativeObjectLayerCompositing ? root.NemoNativeObjectLayerCompositing.desktop(root) : null; } catch (_) { C = null; }
+    var nameOf = function (u) { var at = u ? A.indexOf(u) : -1; return at < 0 ? null : A.nameOf(at); };
+    var bare = BARE.indexOf(A.rowKind(li)) >= 0, mode = C && !bare ? C.matteOf(li) : 'none', src = C && mode !== 'none' ? C.sourceOf(li) : null;
+    return { P: P, A: A, li: li, bare: bare, parent: nameOf(A.parentUidOf(li)), path: bare ? null : nameOf(A.followPathUidOf(li)),
+      matte: mode === 'none' ? null : (nameOf(src) || (li + 1 < A.count() ? A.nameOf(li + 1) : '?')) };
+  }
+  // One chip: dashed and dim with its label when unset, filled with the linked layer's name when set (mockup .chip / .chip.on).
+  function chip(root, kind, label, value, open, clear) {
+    var doc = root.document, el = control(doc, 'tl-chip tl-chip-' + kind + (value ? ' on' : ''), value || label, label + (value ? ' : ' + value : ''));
+    el.addEventListener('click', function (event) { stop(event); event.preventDefault(); open(el, event); });
+    el.addEventListener('contextmenu', function (event) { stop(event); event.preventDefault(); if (value) clear(); });
+    return el;
+  }
+  function buildHead(root, line, uid, kind) {
+    var doc = root.document, L = kind === 0 ? links(root, uid) : null;
+    var sig = JSON.stringify([uid, kind, L ? [L.parent, L.matte, L.path, L.bare] : null, state(root).generation]);
+    if (line._tlSig === sig && line._tlBox && line._tlBox.parentNode === line) return;
+    line._tlSig = sig;
+    var box = control(doc, 'tl-prop tl-head' + (kind === 0 ? ' tl-links' : ' tl-group'), '');
+    if (kind === 1) box.appendChild(control(doc, 'tl-name', word(root, 'Transform')));
+    else if (L) {
+      var changed = function () { if (typeof root.renderLayerList === 'function') root.renderLayerList(); if (typeof root.renderTimeline === 'function') root.renderTimeline(); };
+      var menu = function (el, items) { if (typeof root.showContextMenu !== 'function') return; var r = el.getBoundingClientRect(); root.showContextMenu(r.left, r.bottom + 2, items); };
+      var at = function () { return L.A.indexOf(uid); }; // re-resolved on use: the layer table can change while the row is shown
+      var chips = control(doc, 'tl-chips', '');
+      // Parent A: the layer row's own Parent cell menu and right-click clear (native-layer-parent.js cell).
+      chips.appendChild(chip(root, 'parent', word(root, 'Parent'), L.parent, function (el) { if (at() >= 0) menu(el, L.P.parentMenuItems(root, L.A, at(), changed)); },
+        function () { if (at() >= 0) L.P.parentCleared(root, L.A, at(), changed); }));
+      if (!L.bare) {
+        // Matte: the Motion panel's Matte pill (native-motion-layer-link-rows.js matteMenu), built for this layer and clicked where the chip was.
+        chips.appendChild(chip(root, 'matte', word(root, 'Matte'), L.matte, function (el, event) {
+          var R = root.NemoNativeMotionLayerLinkRows, built = R && R.build(root, { contextId: 'scene-root', layerUid: uid });
+          var pill = built && Array.prototype.slice.call(built.node.children).map(function (r) { return r.querySelector('.motion-parent-pill'); })[2];
+          if (pill) click(root, pill, { clientX: event.clientX, clientY: event.clientY });
+          if (built) built.dispose();
+        }, function () {
+          var C = root.NemoNativeObjectLayerCompositing && root.NemoNativeObjectLayerCompositing.desktop(root), i = at();
+          if (C && i >= 0) C.setMatteMode(i, 'none').then(function () { if (typeof root.nativeCompositingRefresh === 'function') root.nativeCompositingRefresh(); changed(); }, function () {});
+        }));
+        // Path: the Follow Path picker and right-click clear of the same panel row.
+        chips.appendChild(chip(root, 'path', word(root, 'Path'), L.path, function (el) { if (at() >= 0) menu(el, L.P.followPathMenuItems(root, L.A, at(), changed)); },
+          function () { if (at() >= 0) L.P.followPathSet(root, L.A, at(), null, changed); }));
+      }
+      box.appendChild(chips);
+    }
+    ['mousedown', 'click', 'dblclick', 'contextmenu'].forEach(function (type) { box.addEventListener(type, stop); });
+    line.textContent = ''; line.appendChild(box); line._tlBox = box; delete line.dataset.tlTrack;
+    place(root, line, box);
+  }
   // The row spans the whole layer row like the mockup: arrows under the switches, the name under the layer name, the value
   // from the 3D column on. The line sits inside the layer's name button, so the box is placed from the row's own geometry.
   function place(root, line, box) {
@@ -223,7 +280,8 @@
       if (value) reopen(root, st, row, uid, tracks.length); // a reset (null) is not a close
       if (tw) { tw.classList.toggle('open', tracks.length > 0); tw.title = word(root, tracks.length ? 'Hide properties' : 'Show properties'); }
       var pick = row.querySelector('.lnm'), lines = pick ? Array.prototype.slice.call(pick.children).slice(1) : [];
-      lines.forEach(function (line, i) { if (tracks[i] && line !== st.scrubbing) build(root, line, tracks[i]); });
+      var head = tracks.length ? Math.max(0, Math.min(headLines(root).length, lines.length - tracks.length)) : 0; // the links and Transform lines come first
+      lines.forEach(function (line, i) { if (line === st.scrubbing) return; if (i < head) buildHead(root, line, uid, i); else if (tracks[i - head]) build(root, line, tracks[i - head]); });
     });
   }
   // The layers opened with their twirl, for the Motion panel's scope (several open at once, independent of the selection).
@@ -234,5 +292,5 @@
     if (Array.isArray(table)) opened.forEach(function (m, u) { if (table.indexOf(u) < 0) opened.delete(u); });
     return Array.from(opened.keys());
   }
-  return Object.freeze({ collapsed: collapsed, openLayers: openLayers, decorate: decorate, install: install, targetKey: targetKey });
+  return Object.freeze({ collapsed: collapsed, openLayers: openLayers, headLines: headLines, decorate: decorate, install: install, targetKey: targetKey });
 }));
