@@ -57,8 +57,23 @@
     refresh();
     return m;
   }
+  // Native: ONE object.layer.marker.add through the layer-row writes of the pinned project (the owner clamps the frame, keeps one
+  // marker per frame and colours it); the row repaints from the range read once the edit reconciles. No bound row = unavailable.
+  function nativeAddLayerMarker(li, frame, name) {
+    // With a component entered, li indexes the component's own rows, not the root layers the write addresses: refuse.
+    var cc = window.NemoNativeComponentContext, inside = false;
+    try { inside = !!(cc && cc.presented(window)); } catch (_) { inside = true; }
+    if (inside) { unavailable(); return; }
+    var ui = window.NemoNativeLayerRowUi, held = ui && typeof ui.native === 'function' ? ui.native(window) : null;
+    var info = held && held.session.isActive() ? held.session.info() : null, layer = info && info.layers && info.layers[li];
+    if (!layer) { unavailable(); return; }
+    var at = frame == null ? state.currentFrame : frame;
+    held.writes.addMarker(layer.layerUid, at, name || '').then(function (r) {
+      if (r && r.ok === false) unavailable();
+    }).catch(unavailable);
+  }
   function addLayerMarker(li, frame, name) {
-    if (native()) { unavailable(); return null; }
+    if (native()) { nativeAddLayerMarker(li, frame, name); return null; }
     var ld = state.layers[li]; if (!ld) return null;
     var list = layerMarkers(ld);
     frame = Math.max(0, Math.min(state.totalFrames - 1, frame == null ? state.currentFrame : frame));
