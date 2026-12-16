@@ -102,14 +102,26 @@ test('the Parent A menu on native: None and each layer are native edits at the p
   const t = timelineHarness();
   let changed = 0;
   const items = t.context.buildParentMenuItems(0, t.state.layers[0], () => { changed += 1; });
-  assert.equal(items[0].label, 'Parent A : Aucun (parentage libre)');
+  // The English UI shows the English label; SM.t gives the French, Japanese and Spanish rows (adapters/i18n-native.js), as for Parent B.
+  assert.equal(items[0].label, 'Parent A: None (free parenting)');
+  const Tables = require('../src/js/adapters/i18n-native.js');
+  for (const [lang, text] of [['fr', 'Parent A : Aucun (parentage libre)'], ['ja', '親 A：なし（自由な親子付け）'], ['es', 'Parent A: ninguno (emparentado libre)']]) {
+    t.context.SM.t = (k) => Tables[lang][k] || k;
+    assert.equal(t.context.buildParentMenuItems(0, t.state.layers[0], () => {})[0].label, text, lang);
+  }
+  t.context.SM.t = (k) => k;
   assert.equal(items[0].disabled, true, 'layer 0 has no parent to clear');
-  const pick = (name) => items.find((item) => item.label && item.label.startsWith('Parent A : ' + name));
+  const pick = (name) => items.find((item) => item.label && item.label.startsWith('Parent A: ' + name));
   assert.equal(pick('B').disabled, true, 'B descends from A');
   assert.match(pick('B').label, /descendant/);
   assert.equal(pick('Folder').disabled, true, 'a folder is never a parent');
+  assert.match(pick('Folder').label, /  \(folder\)$/, 'the folder suffix is English in the English UI');
+  t.context.SM.t = (k) => Tables.fr[k] || k;
+  const fr = t.context.buildParentMenuItems(0, t.state.layers[0], () => {}).map((item) => item.label || '');
+  assert.ok(fr.some((l) => /^Parent A : Folder  \(dossier\)$/.test(l)) && fr.some((l) => /^Parent A : B  \(descendant\)/.test(l)), fr.join(' | '));
+  t.context.SM.t = (k) => k;
   assert.equal(pick('Null').disabled, false);
-  assert.ok(!items.some((item) => item.label === 'Parent A : A'), 'a layer is not listed as its own parent');
+  assert.ok(!items.some((item) => item.label === 'Parent A: A'), 'a layer is not listed as its own parent');
   assert.ok(items.some((item) => /Parent B/.test(item.label || '') && item.disabled === true), 'Parent B reports unavailable');
   pick('Null').action();
   await settle();

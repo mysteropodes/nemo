@@ -146,6 +146,20 @@ test('ordinary Binding and Panel row click reach exact D11 keys and D12 edit the
 test('ordinary metadata write-unavailable facts grant no permission without the actual edit facet',async()=>{
  const o=ordinary({readonly:true});await o.binding.update(true);await o.button('Keys').fire('click');assert.equal(o.checks()[0].disabled,true);assert.equal(o.button('Linear').disabled,true);assert.equal(o.h.writes.length,0);assert.equal(o.h.reads.length,2);o.binding.dispose();
 });
+test('an open track survives the publication repaint that overlaps the post-write refresh (key drag, value edit, ease)',async()=>{
+ const o=ordinary();await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ // The write's own refresh starts; the new revision's repaint arrives while it is still reading, and starts a second one.
+ const first=o.binding.update(true);for(let i=0;i<500&&o.checks().length;i++)await Promise.resolve();assert.equal(o.checks().length,0,'the first refresh has cleared the body and is reading');
+ const second=o.binding.update(false);await first;await second;for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'baseline Motion rows stay expanded, the selection kept');assert.equal(o.keySection().hidden,false);o.binding.dispose();
+});
+test('a refresh that paints nothing drops the drawers it carried: a later refresh does not reopen a track the user no longer sees',async()=>{
+ const o=ordinary();await o.binding.update(true);await o.button('Keys').fire('click');assert.equal(o.checks().length,3);
+ const pending=o.binding.update(true);for(let i=0;i<500&&o.checks().length;i++)await Promise.resolve();assert.equal(o.checks().length,0,'the refresh is reading');
+ o.binding.setFilter('errors');assert.equal(await pending,false,'the unavailable filter paints nothing');for(let i=0;i<8;i++)await tick();assert.equal(o.checks().length,0);
+ o.binding.setFilter('all');await o.binding.update(true);for(let i=0;i<8;i++)await tick();
+ assert.equal(o.checks().length,0,'the drawer closed by the failed refresh stays closed');o.binding.dispose();
+});
 test('ordinary metadata refresh, Cancel and disposal invalidate pending key reads',async()=>{
  for(const operation of ['refresh','cancel','dispose']){const wait=deferred(),o=ordinary({reader:()=>wait.promise});await o.binding.update(true);const opening=o.button('Keys').fire('click');assert.equal(o.h.reads.length,2);if(operation==='refresh')await o.binding.update(true);else if(operation==='cancel')o.binding.cancel();else o.binding.dispose();wait.resolve(o.h.response(o.h.reads[1]));await opening;for(let i=0;i<8;i++)await tick();
   // The pending read never lands; a refresh reopens the open track through a NEW read (baseline Motion rows stay expanded), Cancel and disposal do not.
