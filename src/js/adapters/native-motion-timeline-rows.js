@@ -85,7 +85,23 @@
     var list = root.document.getElementById && root.document.getElementById('layer-list');
     if (list && typeof root.ResizeObserver === 'function') new root.ResizeObserver(moved).observe(list);
     root.document.addEventListener('mousedown', function (event) { if (event.target && event.target.closest && event.target.closest('.native-object-layer>.ltwirl')) event.stopPropagation(); }, true);
+    // Only the user's own gesture that opens a key drawer from the panel may show a folded layer again (see decorate):
+    // Alt-click or double-click on a stopwatch, or Alt+Enter / Alt+Space on it (native-motion-property-value.js onSwKey).
+    var touched = function (event) {
+      if (!event.isTrusted) return;
+      var opens = event.type === 'dblclick' || (event.altKey && (event.type === 'click' || event.key === 'Enter' || event.key === ' '));
+      var t = event.target; if (!opens || !t || !t.closest || !t.closest('.motion-stopwatch')) return;
+      var uid = null, inside = false;
+      for (var n = t; n; n = n.parentNode) {
+        if (uid === null && n.dataset && n.dataset.targetKey) { try { uid = JSON.parse(n.dataset.targetKey)[1]; } catch (_) { uid = null; } }
+        if (n.id === 'motion-props-body') { inside = true; break; }
+      }
+      if (inside && uid !== null) s.touch = { uid: uid, at: Date.now() };
+    };
+    ['click', 'dblclick', 'keydown'].forEach(function (type) { root.document.addEventListener(type, touched, true); });
   }
+  // A recent drawer-opening gesture of the user's own on this layer; it unfolds the layer once.
+  function touchedFor(s, uid) { var ok = !!s.touch && Date.now() - s.touch.at < 3000 && s.touch.uid === uid; if (ok) s.touch = null; return ok; }
 
   // One property row's controls, mirrored from its panel row.
   function stop(event) { event.stopPropagation(); }
@@ -195,9 +211,10 @@
     if (!value) setTimeout(function () { if (!st.reset || st.lastValue) return; var l = doc0(root); if (l) Array.prototype.forEach.call(l.querySelectorAll('.native-object-layer'), function (row) { reopen(root, st, row, row.dataset.layerUid, 0); }); }, 0);
     if (!again && !root.state.playing) { clearTimeout(st.later); st.later = setTimeout(function () { decorate(root, value, true); }, 250); }
     var doc = root.document, list = doc && doc.getElementById && doc.getElementById('layer-list'); if (!list) return;
-    // A drawer opened from the panel for a layer whose twirl was closed shows it again.
+    // A drawer the user opens from the panel for a layer whose twirl was closed shows it again.
+    // A drawer that only comes back after a panel refresh does not: that reopened folded layers by themselves (Mac run 6).
     var reopened = false;
-    st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
+    st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count && touchedFor(st, uid)) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
     if (reopened) { Promise.resolve().then(function () { refresh(root); }); return; }
     var byLayer = new Map();
     ((value && value.tracks) || []).forEach(function (t) { if (collapsed(root, t.target.layerUid)) return; var g = byLayer.get(t.target.layerUid) || []; g.push(t); byLayer.set(t.target.layerUid, g); });
