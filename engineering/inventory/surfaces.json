@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "9a217159fcc6913a0be01aea014f43e41aaaa32f",
-  "describe": "9a217159f"
+  "head": "b8a60b689f0f6f232fac5f534d7b4fc14507d349",
+  "describe": "b8a60b689"
  },
- "inputsDigest": "d6ee9b8e5cf8150389885c7df37e823d8e95939174c3c07fe8a6bb5db23ea5f9",
+ "inputsDigest": "4158445dea0f3fdcf6b35ab9e60f8ec749e2d9aaf6b14be9ecadba29ffa22d0e",
  "states": [
   "inventoried",
   "characterized",
@@ -15467,7 +15467,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 19,
+    "functionsVisited": 20,
     "via": "variable sel",
     "references": [
      "src/js/adapters/i18n-runtime.js:28 applyI18n()",
