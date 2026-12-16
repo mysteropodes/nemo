@@ -19,12 +19,12 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "3a79a2974a15072a0fc0a93a80afd1d79d89c4b2",
-    "sourceRootTree": "7f7da2e0b4bdc4eb610ee66c83679cbcfeb1f32e",
+    "candidateCommit": "15f5e9ef8ebbdf68aa370dd2093d5d6fca4447d9",
+    "sourceRootTree": "0f0d5c43a8b04a6381dfa60e4efbaa30caae7280",
     "applicationTree": {
       "path": "src/js",
-      "gitTree": "c7e7b1014c4b83a36f04c63cf9c5dcfc17012a86",
-      "lastChangedCommit": "3a79a2974a15072a0fc0a93a80afd1d79d89c4b2"
+      "gitTree": "5958be1464c5e2e74cdf1c9fa0200a46066ab514",
+      "lastChangedCommit": "15f5e9ef8ebbdf68aa370dd2093d5d6fca4447d9"
     },
     "bootstrap": {
       "path": "src/index.html",
@@ -35,7 +35,7 @@
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
-      "value": "c9f9bbadb0c5ff0a25e0eebe96b757ba402dbe3ef7815352621ecb60a5ab3867"
+      "value": "d69cd50d7f9c995fcdb15e9931f23db531f798e55dde2f52852ca002f2276ab6"
     },
     "profiles": [
       {
@@ -43,7 +43,7 @@
         "gitBlob": "25da00cc2c9f367876ff17cf9401fb2febf6298b",
         "sha256": "2c86ff58b12a82ff12440ec64d7f672965bf71baa7f8194d62b56a986e45657c",
         "moduleCount": 307,
-        "basedOnCommit": "3a79a2974a15072a0fc0a93a80afd1d79d89c4b2"
+        "basedOnCommit": "15f5e9ef8ebbdf68aa370dd2093d5d6fca4447d9"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
