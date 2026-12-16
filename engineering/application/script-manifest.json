@@ -477,6 +477,7 @@
     {"src":"js/adapters/native-layer-range-menu.js"},
     {"src":"js/adapters/native-motion-key-spans.js"},
     {"src":"js/adapters/native-motion-key-ease-box.js"},
+    {"src":"js/adapters/native-motion-timeline-rows.js"},
     {"src":"js/adapters/native-motion-connector-drag.js"},
     {"src":"js/adapters/native-component-layer-edit.js"},
     {"src":"js/adapters/native-component-range-edit.js"},

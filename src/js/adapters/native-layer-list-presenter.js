@@ -57,6 +57,8 @@
       var arrow=decor(doc,'div','lico larrow',layer.folderCollapsed?'Déplier le dossier':'Replier le dossier');
       arrow.textContent=layer.folderCollapsed?'▸':'▾';arrow.style.cursor='pointer';before.push(arrow);
     }else if(slots.spacer)before.push(decor(doc,'div','lico larrow-spacer'));
+    // Motion's property twirl (native-motion-timeline-rows.js owns its press); drawn in Motion only (style.css).
+    var twirl=decor(doc,'div','lico ltwirl',word('Show properties','Show properties'));twirl.style.cursor='pointer';after.push(twirl);
     var colour=typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)?layer.color:slots.dots?'#8b8b9e':null;
     if(colour){
       var dot=decor(doc,'div','lico layer-color-dot',word('hsLayerColour','Layer colour'));dot.style.cursor='pointer';
