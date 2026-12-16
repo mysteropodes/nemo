@@ -212,14 +212,14 @@ fn strokes_by_layer(
             // The `symbolId` branch's dicts: inner strokes under camera then symMatrix, inner order.
             PaintEntry::Component(component) => {
                 let host = component.host_layer_index;
-                for stroke in stroke_of!(&component.record, &component.path, host)? {
+                for stroke in shapes::holed(stroke_of!(&component.record, &component.path, host)?) {
                     push(&mut out, host, stroke)?;
                 }
                 continue;
             }
             // `applyLayerDuplicator`'s dicts: clone-outer/source-inner, each keeping its source's stroke id.
             PaintEntry::Duplicator(copy) => {
-                for stroke in stroke_of!(&copy.record, &copy.path, copy.source_index)? {
+                for stroke in shapes::holed(stroke_of!(&copy.record, &copy.path, copy.source_index)?) {
                     push(&mut out, copy.layer_index, stroke)?;
                 }
                 continue;
@@ -232,7 +232,8 @@ fn strokes_by_layer(
                     continue;
                 }
                 let id = format!("{}#combine{}", tag.stroke_id, tag.island);
-                let parts = geometry(&dab.path)?;
+                // A holed island stays one filled ring (`shapes::rejoin`), as its stored contour is.
+                let parts = shapes::rejoin(geometry(&dab.path)?);
                 // Styled with a stroke or a gradient: the dict `applyCombinesToStrokes` writes from its style source's.
                 let Some(fill) = dab.svg_rgba else {
                     let Some(record) = plan.packet().source_objects().get(dab.source_index) else { continue };
@@ -261,7 +262,7 @@ fn strokes_by_layer(
         };
         let source = command.source();
         let layer = source.source_layer_index();
-        for stroke in stroke_of!(source.record(), command.path(), source.source_object_index())? {
+        for stroke in shapes::holed(stroke_of!(source.record(), command.path(), source.source_object_index())?) {
             push(&mut out, layer, stroke)?;
         }
     }

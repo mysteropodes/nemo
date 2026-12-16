@@ -17,7 +17,8 @@
 use serde_json::Number;
 
 use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
-    apply_stack, find_record, fresh_ids, island_record, stack_of, OutlineSpec, ResultStyle, Scope,
+    apply_stack, find_record, fresh_ids, island_record, stack_of, OutlineRest, OutlineSpec, ResultStyle,
+    Scope,
     StackError, MAX_SEGMENTS,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
@@ -220,7 +221,24 @@ pub(crate) fn outline_of(record: &ObjectRecord) -> Option<OutlineSpec> {
         width: body.stroke_width.clone(),
         cap: body.stroke_cap.clone(),
         join: body.stroke_join.clone(),
+        rest: None,
     })
+}
+
+/// Better than base, Cyrill 2026-12-15: a Unite / Subtract / Intersect / Exclude result keeps the whole outline of its
+/// style source (colour, width, cap, join, miter limit, dash, paint order); the baseline cleared the colour
+/// (`booleanOp` passes `strokeInfo = null` to `insertBooleanResult`, tools.js:6010 and 6962-6964). A brush ribbon's ink
+/// is its fill, never a border: the codec admits no stroke colour on a pressure record, so it has no outline to give.
+fn op_outline(record: &ObjectRecord) -> Option<OutlineSpec> {
+    let body = record.vector()?;
+    let mut outline = outline_of(record)?;
+    outline.rest = Some(OutlineRest {
+        miter_limit: body.miter_limit.clone(),
+        dash_array: body.dash_array.clone(),
+        dash_offset: body.dash_offset.clone(),
+        paint_order: body.paint_order.clone(),
+    });
+    Some(outline)
 }
 
 /// `origData` as far as the native record keeps it: the identity and the box angle.
@@ -392,6 +410,7 @@ fn plan_op(
     let mut style = result_style(style_record)?;
     // booleanOp (not Flatten) sets the style source's stroke width / cap / join on the result path itself
     style.keep_source_stroke_style = true;
+    style.outline = op_outline(style_record);
     let detached = detach(document.clone(), scope, strokes)?;
     finish(
         detached,

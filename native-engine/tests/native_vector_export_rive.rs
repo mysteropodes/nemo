@@ -389,3 +389,36 @@ fn text_on_a_fully_transparent_layer_plans_at_its_glyph_opacity() {
     assert!(shown[0].len() > 2, "the stroke and the glyphs");
     assert_eq!(planned(&hidden), shown);
 }
+
+/// Better than base, Cyrill 2026-12-15: a holed outlined stroke (its drawn path is the outer loop and the hole loop,
+/// `without_slits`) is one fill lane over the stored slit ring, rebuilt exactly, then one stroke-only lane per loop: no
+/// lane strokes the slit, and no hole is filled by a lane of its own.
+#[test]
+fn a_holed_outlined_stroke_plans_a_fill_lane_and_one_outline_lane_per_loop() {
+    use super::shapes::{filled, holed, rejoin};
+    let path = kurbo::BezPath::from_svg("M40 40 L40 60 L60 60 L60 40 Z M0 0 L100 0 L100 100 L0 100 Z").unwrap();
+    let mut lanes = super::shapes::per_subpath("s", super::shapes::geometry(&path).unwrap(), |id, part| {
+        filled(&id, part, [1.0, 0.0, 0.0, 1.0], 1.0)
+    });
+    for lane in &mut lanes {
+        (lane.stroke, lane.real, lane.width) = (Some([0.0, 0.0, 1.0, 1.0]), true, 4.0);
+    }
+    let out = holed(lanes);
+    let ids = out.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids, ["s", "s#path1", "s#path2"]);
+    let slit_ring = [[0., 0.], [40., 40.], [40., 60.], [60., 60.], [60., 40.], [40., 40.], [0., 0.], [100., 0.], [100., 100.], [0., 100.]];
+    assert_eq!(out[0].v, slit_ring);
+    assert!(out[0].fill.is_some() && !out[0].real, "the fill lane has no outline");
+    assert_eq!(out[1].v, [[40., 40.], [40., 60.], [60., 60.], [60., 40.]]);
+    assert_eq!(out[2].v, [[0., 0.], [100., 0.], [100., 100.], [0., 100.]]);
+    assert!(out[1..].iter().all(|s| s.fill.is_none() && s.real && s.closed && s.width == 4.0));
+    // neither fill nor outline: the baseline's single (invisible) lane over the slit ring, not none
+    let bare = super::shapes::per_subpath("s", super::shapes::geometry(&path).unwrap(), |id, part| {
+        super::Stroke { fill: None, ..filled(&id, part, [1.0, 0.0, 0.0, 1.0], 1.0) }
+    });
+    let bare = holed(bare);
+    assert_eq!((bare.len(), bare[0].id.as_str(), &bare[0].v[..]), (1, "s", &slit_ring[..]));
+    // a single loop, or open parts, are left as they are
+    let one = super::shapes::geometry(&kurbo::BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap()).unwrap();
+    assert_eq!(rejoin(one.clone()), one);
+}
