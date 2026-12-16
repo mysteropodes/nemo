@@ -290,8 +290,12 @@ pub(crate) mod index {
             let revision = snapshot.revision_identity();
             if let Ok(mut memo) = MEMO.lock() {
                 memo.retain(|m| m.revision.strong_count() > 0);
-                if let Some(m) = memo.iter().find(|m| Weak::ptr_eq(&m.revision, &revision)) {
-                    return Arc::clone(&m.index);
+                if let Some(at) = memo.iter().position(|m| Weak::ptr_eq(&m.revision, &revision)) {
+                    // Least recently used order: a hit moves to the front, so the eviction drops the coldest revision.
+                    let hit = memo.remove(at);
+                    let index = Arc::clone(&hit.index);
+                    memo.insert(0, hit);
+                    return index;
                 }
             }
             let index = Arc::new(Self::build(snapshot.document()));

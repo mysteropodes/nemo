@@ -156,11 +156,16 @@ pub(super) fn numeric_at(order: &AuthoredOrder, frame: f64) -> Result<f64, Objec
 }
 type SourceIndices<'a> = HashMap<(&'a str, &'a FrameScope, &'a str, &'a str), usize>;
 /// The elements of each (scope index, layer) of one context, in plan order: grouped once per frame, not scanned per layer.
+/// Only the scopes of the layers' selected source frames are grouped; `elements` never reads any other scope.
 type ScopeElements<'a> = HashMap<(usize, &'a str), Vec<&'a OrderElement>>;
 
-fn scope_elements(context: &OrderContext) -> ScopeElements<'_> {
+fn scope_elements<'a>(context: &'a OrderContext, source_frames: &[Option<u32>]) -> ScopeElements<'a> {
+    let selected: HashSet<u32> = source_frames.iter().flatten().copied().collect();
     let mut grouped = ScopeElements::new();
     for (index, scope) in context.scopes.iter().enumerate() {
+        if !selected.contains(&scope.frame_scope.frame) {
+            continue;
+        }
         for element in &scope.elements {
             grouped.entry((index, element.layer_uid.as_str())).or_default().push(element);
         }
@@ -350,7 +355,7 @@ where
 
     let mut entries: Vec<_> = context.layers.iter().collect();
     entries.sort_by_key(|l| l.natural_position);
-    let grouped = scope_elements(context);
+    let grouped = scope_elements(context, source_frames);
     let mut layers = Vec::new();
     for layer in entries {
         let source_layer_index = *source
