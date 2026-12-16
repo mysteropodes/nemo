@@ -34,6 +34,7 @@ function ev(type, extra) { return Object.assign({ type, button: 0, clientX: 0, p
 const TARGET = { contextId: 'scene', layerUid: 'L4', strokeId: null };
 function setup() {
   const body = el('div'), list = el('div'), docListeners = {};
+  body.id = 'motion-props-body';
   const doc = { createElement: (t) => el(t), getElementById: (id) => (id === 'motion-props-body' ? body : id === 'layer-list' ? list : null),
     addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, removeEventListener(t, f) { const l = docListeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
     fire(t, e) { (docListeners[t] || []).slice().forEach((f) => f(e)); } };
@@ -227,7 +228,21 @@ test('a drawer opened from the panel for a layer closed with its twirl shows it 
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
   assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
-  assert.ok(!Rows.collapsed(t.root, 'L4'));
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a drawer back after a panel refresh, with no gesture, does not reopen it (Mac run 6)');
+  const sw = t.rot.querySelector('.motion-stopwatch'), drop = () => Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true), grow = () => Rows.decorate(t.root, { tracks: t.tracks }, true);
+  drop(); t.doc.fire('click', ev('click', { target: sw, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a plain stopwatch click opens no drawer');
+  drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: false })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a synthetic Alt-click (the twirl) does not count');
+  const other = t.panelRow('position', 'Position', [0, 0], false); other.dataset.targetKey = Rows.targetKey({ contextId: 'scene', layerUid: 'L9', strokeId: null });
+  drop(); t.doc.fire('click', ev('click', { target: other.querySelector('.motion-stopwatch'), altKey: true, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a gesture on another layer does not count');
+  const now = Date.now; try {
+    drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: true })); Date.now = () => now() + 4000; grow();
+    assert.ok(Rows.collapsed(t.root, 'L4'), 'an old gesture does not count');
+  } finally { Date.now = now; }
+  drop(); t.doc.fire('keydown', ev('keydown', { target: sw, key: 'Enter', altKey: true, isTrusted: true })); grow();
+  assert.ok(!Rows.collapsed(t.root, 'L4'), 'Alt+Enter on the stopwatch opens the drawer and shows the layer');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(t.root.refreshed, 2, 'the grid draws the rows again');
 });
