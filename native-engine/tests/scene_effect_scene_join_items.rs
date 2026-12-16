@@ -335,7 +335,7 @@ fn the_item_box_handed_to_an_effect_is_that_items_own_device_box() {
     ])]));
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let witness = prepare_object_composition(&plan_at(&snapshot, 0), &pins_at(&snapshot, 0)).unwrap();
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let entries = context.layer_entries(0);
     assert_eq!(entries.len(), 2);
     assert_eq!(context.entry_bbox(&entries[0], DIMS), (10., 10., 30., 30.));
@@ -363,7 +363,7 @@ fn consecutive_plain_items_form_one_run_and_an_effected_item_is_its_own() {
     ])]));
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let witness = prepare_object_composition(&plan_at(&snapshot, 0), &pins_at(&snapshot, 0)).unwrap();
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let effects = witness.scene_effects().unwrap().clone();
     let PathSelection::Layered(stack) = select_composition_path(&effects, witness.plan()).unwrap() else {
         panic!("an item stack selects the layer stack");

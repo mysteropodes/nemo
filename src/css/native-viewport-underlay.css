@@ -21,6 +21,27 @@ html.nemo-native-underlay body::before {
       calc(var(--nemo-native-right) - var(--nemo-native-left)) calc(100% - var(--nemo-native-bottom)) no-repeat;
 }
 
+/* Inside the canvas area the opening's surround is the baseline pasteboard (#canvas-area's --panel, the colour the engine
+   clears around the artboard), not the window gutter: the surface edge is invisible and only the artboard, drawn by the
+   engine under the view, shows a border. Fixed attachment keeps the viewport-relative edges of the opening above. */
+html.nemo-native-underlay #canvas-area::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--panel), var(--panel)) left top /
+      var(--nemo-native-left) 100% no-repeat,
+    linear-gradient(var(--panel), var(--panel)) right top /
+      calc(100% - var(--nemo-native-right)) 100% no-repeat,
+    linear-gradient(var(--panel), var(--panel)) var(--nemo-native-left) top /
+      calc(var(--nemo-native-right) - var(--nemo-native-left)) var(--nemo-native-top) no-repeat,
+    linear-gradient(var(--panel), var(--panel)) var(--nemo-native-left) bottom /
+      calc(var(--nemo-native-right) - var(--nemo-native-left)) calc(100% - var(--nemo-native-bottom)) no-repeat;
+  background-attachment: fixed;
+}
+
 /* The retired WASM mirror remains an opaque sibling above Paper's overlay canvas. */
 html.nemo-native-underlay #rust-canvas { visibility: hidden; }
 

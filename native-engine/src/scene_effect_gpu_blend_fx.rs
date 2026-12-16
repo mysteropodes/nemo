@@ -37,11 +37,11 @@ impl Compositor {
     pub(super) fn apply_layer_effects(
         &mut self,
         plan: &EffectStackPlan,
-        (bbox, time): (Bbox, f32),
+        (bbox, time, scale): (Bbox, f32, f32),
         source: &wgpu::TextureView,
         size: (u32, u32),
     ) -> Result<EffectedPixels, CompositorError> {
-        let stack = admitted(plan, bbox, time)?;
+        let stack = admitted(plan, bbox, time)?.with_radius_scale(scale);
         self.apply_effect_stack(&stack, source, size, &|| Ok(()))
     }
 
@@ -49,12 +49,12 @@ impl Compositor {
     pub(super) fn grade_backdrop(
         &mut self,
         plan: &EffectStackPlan,
-        (bbox, time): (Bbox, f32),
+        (bbox, time, scale): (Bbox, f32, f32),
         backdrop: &wgpu::TextureView,
         target: &wgpu::TextureView,
         size: (u32, u32),
     ) -> Result<(), CompositorError> {
-        let stack = admitted(plan, bbox, time)?;
+        let stack = admitted(plan, bbox, time)?.with_radius_scale(scale);
         self.apply_effect_stack_into(&stack, backdrop, target, size, &|| Ok(()))
             .map(|_| ())
     }
