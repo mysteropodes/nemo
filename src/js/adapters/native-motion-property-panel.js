@@ -70,7 +70,9 @@
     var initial=makeKeyEditor(),keysAvailable=!!initial,rowIndex=new Map();if(initial)keyEditor=initial.editor;
     // D18-C: the expression editor drawer, one at a time, seated under its row's slot exactly like a keys drawer (same slot, so the
     // grid side re-reserves the same height through keyNotice). Absent when the editor ports are not offered: f(x) then only bakes.
-    var exprDrawer=(function(){
+    // Built again on the first f(x) press when the edit port was not offered yet at construction (a transiently unpresented project).
+    var exprDrawer=makeExprDrawer();
+    function makeExprDrawer(){
       if(!Expr||typeof Expr.create!=='function'||typeof ports.readProperty!=='function'||typeof ports.editProperty!=='function')return null;
       var holder=make('div',''),entry={id:null,holder:holder,editor:null};holder.className='lrow motion-expr-editor motion-expr-drawer';holder.hidden=true;section.appendChild(holder);
       entry.editor=Expr.create({document:doc,readContext:ports.readContext,readProperty:ports.readProperty,get editProperty(){return ports.editProperty;},
@@ -78,7 +80,8 @@
         otherLayerNames:function(uid){return (typeof ports.layerNames==='function'?ports.layerNames():[]).filter(function(l){return l.layerUid!==uid&&typeof l.name==='string';}).map(function(l){return l.name;});},
         loadControls:function(target){return (typeof module==='object'&&module.exports?require('./native-motion-control-rows.js'):globalThis.NemoNativeMotionControlRows).loadControls({readContext:ports.readContext,query:ports.query},target);},layoutChanged:keyNotice});
       if(!entry.editor)return null;entry.editor.mount(holder);return entry;
-    })();
+    }
+    function exprRefused(){var m=tr('Expression editing is unavailable.','Expression editing is unavailable.');if(typeof ports.showToast==='function')ports.showToast(m);else notify(m);}
     function exprPlace(){if(!exprDrawer||exprDrawer.id===null)return;var slot=rowIndex.get(exprDrawer.id);if(!slot||!body.contains(slot)){exprClose();return;}if(exprDrawer.holder.parentNode!==slot)slot.appendChild(exprDrawer.holder);exprDrawer.holder.hidden=false;}
     function exprClose(){if(!exprDrawer||exprDrawer.id===null)return;exprDrawer.id=null;exprDrawer.editor.close();exprDrawer.holder.hidden=true;if(exprDrawer.holder.parentNode!==section)section.appendChild(exprDrawer.holder);}
     function exprStow(){if(!exprDrawer)return;exprDrawer.holder.hidden=true;if(exprDrawer.holder.parentNode!==section)section.appendChild(exprDrawer.holder);}
@@ -353,11 +356,14 @@
             };
             var onFxKey=function(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return offer(event);}};
             // D18-C baseline: a click on f(x) opens/closes the expression editor; Bake moves to the context menu (and stays the click without an editor).
+            // Never a silent press (Mac trial abad5e0b): without an editor or a current row it says so.
             var toggle=function(event){
-              if(!exprDrawer)return offer(event);
+              if(!exprDrawer)exprDrawer=makeExprDrawer();
+              if(!exprDrawer&&fxItem.on)return offer(event);
               if(event&&event.stopPropagation)event.stopPropagation();
-              if(!current(token,ticket,signature)||!body.contains(line))return false;
-              return exprToggle(group.target,row.property,row.dimension);
+              var shown=!!exprDrawer&&current(token,ticket,signature)&&body.contains(line)&&exprToggle(group.target,row.property,row.dimension);
+              if(!shown)exprRefused();
+              return shown;
             };
             var onFxToggleKey=function(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return toggle(event);}};
             fx.addEventListener('click',toggle);fx.addEventListener('contextmenu',offer);fx.addEventListener('keydown',onFxToggleKey);
