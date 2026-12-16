@@ -34,6 +34,7 @@ function ev(type, extra) { return Object.assign({ type, button: 0, clientX: 0, p
 const TARGET = { contextId: 'scene', layerUid: 'L4', strokeId: null };
 function setup() {
   const body = el('div'), list = el('div'), docListeners = {};
+  body.id = 'motion-props-body';
   const doc = { createElement: (t) => el(t), getElementById: (id) => (id === 'motion-props-body' ? body : id === 'layer-list' ? list : null),
     addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, removeEventListener(t, f) { const l = docListeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
     fire(t, e) { (docListeners[t] || []).slice().forEach((f) => f(e)); } };
@@ -227,7 +228,21 @@ test('a drawer opened from the panel for a layer closed with its twirl shows it 
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
   assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
-  assert.ok(!Rows.collapsed(t.root, 'L4'));
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a drawer back after a panel refresh, with no gesture, does not reopen it (Mac run 6)');
+  const sw = t.rot.querySelector('.motion-stopwatch'), drop = () => Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true), grow = () => Rows.decorate(t.root, { tracks: t.tracks }, true);
+  drop(); t.doc.fire('click', ev('click', { target: sw, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a plain stopwatch click opens no drawer');
+  drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: false })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a synthetic Alt-click (the twirl) does not count');
+  const other = t.panelRow('position', 'Position', [0, 0], false); other.dataset.targetKey = Rows.targetKey({ contextId: 'scene', layerUid: 'L9', strokeId: null });
+  drop(); t.doc.fire('click', ev('click', { target: other.querySelector('.motion-stopwatch'), altKey: true, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a gesture on another layer does not count');
+  const now = Date.now; try {
+    drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: true })); Date.now = () => now() + 4000; grow();
+    assert.ok(Rows.collapsed(t.root, 'L4'), 'an old gesture does not count');
+  } finally { Date.now = now; }
+  drop(); t.doc.fire('keydown', ev('keydown', { target: sw, key: 'Enter', altKey: true, isTrusted: true })); grow();
+  assert.ok(!Rows.collapsed(t.root, 'L4'), 'Alt+Enter on the stopwatch opens the drawer and shows the layer');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(t.root.refreshed, 2, 'the grid draws the rows again');
 });
@@ -259,4 +274,12 @@ test('a track the panel keeps hidden is asked for once, not again and again; a l
   Rows.decorate(t.root, { tracks: [] }, true);
   assert.deepEqual(Rows.openLayers(t.root), ['L4'], 'a layer only hidden from the list (closed folder) stays open');
   assert.deepEqual(Rows.openLayers(t.root, ['L1', 'L2']), [], 'a layer gone from the table is forgotten');
+});
+
+// Cyrill's mockup: native Motion rows are 24 px. The CSS literals must agree with the adapters' inline heights (CLAUDE.md section 11).
+test('the stylesheet draws native Motion rows, property lines and grid separators at 24 px', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/css/style.css'), 'utf8');
+  assert.match(css, /body\.mode-motion #layer-list \.native-object-layer\.lrow\{height:24px;\}/);
+  assert.match(css, /button\.lnm>span>\.tl-prop\{position:absolute;top:0;display:flex;align-items:center;height:24px;/);
+  assert.match(css, /\.native-layer-range-row\{background-image:repeating-linear-gradient\(to bottom,transparent 0 23px,rgba\(255,255,255,\.045\) 23px 24px\),linear-gradient\(to bottom,#222128 0 24px,#141317 24px\)/);
 });
