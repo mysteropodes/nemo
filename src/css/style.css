@@ -3022,8 +3022,8 @@ body.mode-motion .native-object-layer>button:first-of-type~button:not([data-poli
    every row, and on the selected layer the name and every icon turn white
    (type icon drawn thicker). In/out handles become the bar's own edges, full
    height, outlined until the bar is selected; keys are filled diamonds. */
-body.mode-motion #layer-list .lrow,body.mode-motion #frame-grid .frow{border-bottom:0;box-shadow:inset 0 -1px 0 rgba(255,255,255,.045);}
-body.mode-motion #layer-list .lrow.native-object-layer,body.mode-motion #frame-grid .frow.native-layer-range-row{background-color:#222128;}
+body.mode-motion #layer-list .lrow.native-object-layer:not(.sel):not(.act),body.mode-motion #frame-grid .frow.native-layer-range-row:not(.act){box-shadow:inset 0 -1px 0 rgba(255,255,255,.045);}
+body.mode-motion #layer-list .lrow.native-object-layer,body.mode-motion #frame-grid .frow.native-layer-range-row{border-bottom:0;background-color:#222128;}
 body.mode-motion #layer-list .lrow.native-object-layer.sel,body.mode-motion #layer-list .lrow.native-object-layer.act{background-color:#2b3150;box-shadow:inset 3px 0 0 #4E6FF2,inset 0 -1px 0 rgba(255,255,255,.045);}
 body.mode-motion #layer-list .lrow.native-object-layer.sel .lnm,
 body.mode-motion #layer-list .lrow.native-object-layer.sel .lico:not(.on):not(.layer-color-dot),
@@ -3034,9 +3034,9 @@ body.mode-motion #layer-list .lrow.native-object-layer.sel .lkind svg{stroke-wid
 body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle{top:-1px;bottom:-1px;width:6px;background:transparent;border:1.5px solid rgba(255,255,255,.78);box-sizing:border-box;box-shadow:none;}
 body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.left{left:-1px;border-radius:6px 1px 1px 6px;border-right-width:1px;}
 body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.right{right:-1px;border-radius:1px 6px 6px 1px;border-left-width:1px;}
-body.mode-motion #frame-grid .layer-inout-bar.sel .layer-inout-handle,
-body.mode-motion #frame-grid .layer-inout-handle.sel{background:#fff;border-color:#fff;box-shadow:none;}
 body.mode-motion #frame-grid .layer-inout-handle:hover,body.mode-motion #frame-grid .layer-inout-handle.hot{background:rgba(255,255,255,.35);box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar.sel .layer-inout-handle{background:rgba(255,255,255,.85);border-color:#fff;box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.sel,body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.sel.hot{background:#fff;border-color:#fff;box-shadow:0 0 0 2px rgba(74,158,255,.62);}
 body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){background:#c8c8d4;border-color:#c8c8d4;}
 /* Wider Motion layer panel by default (mockup: 390px) so names are not cut to
    "L…" once the switch, 3D and parent columns are shown; still resizable,
