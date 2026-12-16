@@ -293,3 +293,25 @@ pub(crate) fn s1_with_item(layer_uid: &str, position: u32) -> Value {
             "naturalPosition":position,"order":{}}));
     doc
 }
+
+/// The one placed component paint's bounds at `frame`; the scene must draw.
+#[cfg(feature = "compositor")]
+pub(crate) fn placed(s: &crate::revision::ObjectSnapshot, frame: u32) -> vello::kurbo::Rect {
+    use crate::object_document::FrameScopeKind;
+    use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
+    use crate::object_render_scene::{ordered_entries, prepare_object_paint_plan, prepare_object_render_scene, PaintEntry};
+    use vello::kurbo::Shape;
+    let pins = ObjectFrameSelector {
+        instance_id: s.instance_id(), document_id: s.document_id(),
+        content_revision: s.content_revision(), document_snapshot_id: s.snapshot_id(),
+        context_id: "scene-root", scope_kind: FrameScopeKind::Authored, frame,
+    };
+    let packet = prepare_object_exposure_frame(s, &pins).expect("the frame is admitted");
+    let scene = prepare_object_render_scene(&packet, &pins).expect("the scene is drawn");
+    let plan = prepare_object_paint_plan(&scene, &pins).expect("the paint plan is drawn");
+    let mut placed = ordered_entries(&plan).filter_map(|entry| match entry {
+        PaintEntry::Component(paint) => Some(paint.path.bounding_box()),
+        _ => None,
+    });
+    placed.next().expect("the component paints")
+}

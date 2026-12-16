@@ -369,25 +369,34 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
 }
 
 /// A root component instance keeps its own layer Motion (`convertLayerToComponent` leaves `ld.motion` on the instance and
-/// `buildSceneJson` moves the placed shapes by `motionMat`). The placed-component paint applies its sampled Position
-/// (object_component_render_scene.rs); Anchor only sets the pivot, which nothing rotates or scales here. Rotation, Scale,
-/// 3D keys, expressions, a parent or a dependent layer on the instance stay unavailable until their provider exists.
+/// `buildSceneJson` moves the placed shapes by the full `motionMat`). The placed-component paint applies its sampled
+/// Position, Anchor, Rotation and Scale about the placed bounds (object_component_render_scene.rs). Rotation and Scale
+/// over a component holding Text, 3D keys, expressions, a parent or a dependent layer on the instance stay unavailable
+/// until their provider exists.
 fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
     use crate::evaluation::object_vector_kernels::render_vector_eval::motion::{layer_is_referenced, ordinary_root_layer};
     let target = holder.target();
+    let Some(instance) = document
+        .component_set()
+        .and_then(|set| set.instance(target.context_id(), target.layer_uid()))
+    else {
+        return false;
+    };
+    // The glyph path only takes a translation after camera and symMatrix.
+    let holds_text = document.item_records().is_some_and(|items| {
+        items.text_entries().iter().any(|text| text.target.context_id() == instance.symbol_id)
+    });
     ordinary_root_layer(document, target)
-        && document
-            .component_set()
-            .is_some_and(|set| set.instance(target.context_id(), target.layer_uid()).is_some())
         && !layer_is_referenced(document, target.layer_uid())
         && holder.controls.value().is_none_or(|controls| controls.is_empty())
         && !holder.properties().is_empty()
         && holder.properties().iter().all(|property| {
-            !property.expression.value().is_some_and(|code| code.enabled)
-                && matches!(
-                    property.property(),
-                    "position" | "anchor" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset"
-                )
+            let drawn = match property.property() {
+                "position" | "anchor" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset" => true,
+                "rotation" | "scale" => !holds_text,
+                _ => false,
+            };
+            drawn && !property.expression.value().is_some_and(|code| code.enabled)
         })
 }
 

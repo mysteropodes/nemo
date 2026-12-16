@@ -1,10 +1,12 @@
 //! One placed component contour: the evaluated camera -> symMatrix path with its post-override style,
 //! after the inner layer, held source and raw opacity checks, and the layer gates the component's other
 //! paints share.
+use crate::evaluation::motion_parent_chain::{transform_segments, ChainEntry, Segment};
+use crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::PaintPose;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::ComponentShape;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_shape::ShapeData;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_item::{
-    style_of_record_with_opacity, LEGACY_FAMILY,
+    style_of_record_posed, style_of_record_with_opacity, LEGACY_FAMILY,
 };
 use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::FillResolution;
 use crate::evaluation::object_vector_kernels::render_vector_stroke::stroke_reach;
@@ -100,7 +102,7 @@ pub(crate) fn compile(
     host_factor: f64,
     inner_frame: f64,
     symbol: &str,
-    offset: [f64; 2],
+    host_motion: Option<ChainEntry>,
 ) -> Result<ComponentPaint, ObjectSceneError> {
     let source = shape.source.as_ref();
     let target = source.target();
@@ -162,8 +164,12 @@ pub(crate) fn compile(
             .and_then(|opacity| serde_json::Number::from_f64(opacity * inner))
             .ok_or_else(|| unavailable(host, "component opacity is not finite"))?;
     }
-    let style = style_of_record_with_opacity(source, factor)
-        .map_err(|error| unavailable(host, error.message()))?;
+    // The host's `motionMat` scales the stroke width and moves gradient endpoints with the path.
+    let style = match host_motion {
+        Some(entry) => style_of_record_posed(source, factor, packet, &PaintPose::from_chain(Some(entry), &[])),
+        None => style_of_record_with_opacity(source, factor),
+    }
+    .map_err(|error| unavailable(host, error.message()))?;
     let prepared = prepare_item(&style).map_err(|error| unavailable(host, error.message()))?;
     let ShapeData::Path { segments, rest } = shape.shape.data() else {
         return Err(unavailable(host, "component has no admitted cubic path"));
@@ -179,13 +185,21 @@ pub(crate) fn compile(
             "component source geometry is unsupported",
         ));
     }
-    let segments: Vec<_> = segments
+    let posed: Vec<Segment> = segments
+        .iter()
+        .map(|s| Segment { point: s.point, handle_in: Some(s.handle_in), handle_out: Some(s.handle_out) })
+        .collect();
+    // `transformSegments(sd.segments, motionPivot, motionMat)`: scale in the pivot's frame, rotate, translate last.
+    let posed = match host_motion {
+        Some(entry) => transform_segments(&posed, entry.pivot, &entry.mat),
+        None => posed,
+    };
+    let segments: Vec<_> = posed
         .iter()
         .map(|segment| CubicSegment {
-            // The host's Position (`motionMat` translation); handles are relative and do not move.
-            point: [segment.point[0] + offset[0], segment.point[1] + offset[1]],
-            handle_in: segment.handle_in,
-            handle_out: segment.handle_out,
+            point: segment.point,
+            handle_in: segment.handle_in.unwrap_or([0.0, 0.0]),
+            handle_out: segment.handle_out.unwrap_or([0.0, 0.0]),
         })
         .collect();
     // Reuse the existing vector admission for open/closed paths and GPU bounds.

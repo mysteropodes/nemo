@@ -236,8 +236,10 @@ fn a_document_without_the_table_is_not_an_empty_table() {
 
 #[test]
 fn motion_property_holders_keep_the_scene_unavailable_not_flat() {
-    // The instance's own Position is drawn by the placed-component paint (Convert to Component keeps it); Rotation is not yet.
-    for (property, value, drawn) in [("position", json!([3, 4]), true), ("rotation", json!([30]), false)] {
+    // The instance's own Position, Rotation and Scale are drawn by the placed-component paint (Convert to Component
+    // keeps them); a 3D key is not yet.
+    let cases = [("position", json!([3, 4]), true), ("rotation", json!([30]), true), ("scale", json!([200, 50]), true)];
+    for (property, value, drawn) in cases.into_iter().chain([("rotationX", json!([30]), false)]) {
         let mut set = set("base");
         set.document["propertyHolders"] = json!([{
             "target": {"contextId": "scene-root", "layerUid": "ly_comp_loop"},

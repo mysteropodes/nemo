@@ -1,6 +1,8 @@
 //! Real convert owner/history tests. Nested-holder admission is the declared
 //! prerequisite; expressions here are retained DATA, never raw-sampled as code.
 use super::fixture::{decode, document, layer, record, uids, wire};
+#[cfg(feature = "compositor")]
+use super::fixture::placed;
 use super::plan_convert;
 use crate::commands::{PreparedComponentSetup, SetupKind};
 use crate::history::NativeObjectHistory;
@@ -450,46 +452,42 @@ fn custom_only_first_holder_keeps_empty_inner_container_and_one_complete_outer_c
     assert!(decode_storage_project(&bytes(&history)).is_ok());
 }
 
-/// Mac recheck at 1a9e7c2d: converting a layer with Position keys blanked the page and the saved file did not reopen.
-/// The instance keeps its layer Motion and the placed component moves by it, as `buildSceneJson`'s `motionMat`.
+/// Mac recheck at 1a9e7c2d: converting a layer with Position keys blanked the page and the saved file did not reopen;
+/// Rotation or Scale keys on the instance still did. The instance keeps its layer Motion and the placed component
+/// moves, turns and scales by it about its bounds centre plus Anchor, as `buildSceneJson`'s full `motionMat`.
 #[cfg(feature = "compositor")]
 #[test]
-fn converted_position_keyed_layer_draws_moved_saves_reopens_and_element_keys_refuse() {
-    use crate::object_document::FrameScopeKind;
-    use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
-    use crate::object_render_scene::{ordered_entries, prepare_object_paint_plan, prepare_object_render_scene, PaintEntry};
-    use crate::revision::ObjectSnapshot;
-    use vello::kurbo::Shape;
-    fn x0(s: &ObjectSnapshot, frame: u32) -> f64 {
-        let pins = ObjectFrameSelector {
-            instance_id: s.instance_id(), document_id: s.document_id(),
-            content_revision: s.content_revision(), document_snapshot_id: s.snapshot_id(),
-            context_id: "scene-root", scope_kind: FrameScopeKind::Authored, frame,
-        };
-        let packet = prepare_object_exposure_frame(s, &pins).expect("the frame is admitted");
-        let scene = prepare_object_render_scene(&packet, &pins).expect("the scene is drawn");
-        let plan = prepare_object_paint_plan(&scene, &pins).expect("the paint plan is drawn");
-        let mut placed = ordered_entries(&plan).filter_map(|entry| match entry {
-            PaintEntry::Component(paint) => Some(paint.path.bounding_box().x0),
-            _ => None,
-        });
-        placed.next().expect("the component paints")
+fn converted_motion_keyed_layer_draws_posed_saves_reopens_and_element_keys_refuse() {
+    use vello::kurbo::{Rect, Vec2};
+    let near = |a: Rect, e: Rect| {
+        let off = [a.x0 - e.x0, a.y0 - e.y0, a.x1 - e.x1, a.y1 - e.y1];
+        assert!(off.iter().all(|d| d.abs() < 1e-9), "{a:?} != {e:?}");
+    };
+    let track = |property: &str, from: Value, to: Value| {
+        json!([{"property":property,"track":{"keys":[{"frame":0,"v":from},{"frame":4,"v":to}]}}])
+    };
+    let cases: [(Value, &[u32], fn(Rect, u32) -> Rect); 3] = [
+        (track("position", json!([0, 0]), json!([8, 0])), &[2, 4, 9], |r, f| r + Vec2::new(2. * f64::from(f.min(4)), 0.)),
+        // A quarter turn about the centre swaps the box's sides; Scale [200, 100] doubles its width only.
+        (track("rotation", json!([0]), json!([90])), &[4, 9], |r, _| Rect::from_center_size(r.center(), (r.height(), r.width()))),
+        (track("scale", json!([100, 100]), json!([200, 100])), &[4, 9], |r, _| Rect::from_center_size(r.center(), (r.width() * 2., r.height()))),
+    ];
+    for (keys, frames, posed) in cases {
+        let input = document(
+            &[layer("a", "A", &[(0, "ink-a")]), layer("b", "B", &[(0, "ink-b")])],
+            json!({"propertyHolders":[holder("scene-root", "a", None, keys)]}),
+        );
+        let mut history = owner(&input);
+        assert_eq!(history.commit_component_setup(prepare(&history, &["a"])).unwrap(), 1);
+        let s = history.acquire_snapshot(1).unwrap();
+        let rest = placed(&s, 0);
+        for &frame in frames {
+            near(placed(&s, frame), posed(rest, frame));
+        }
+        let reopened = NativeObjectHistory::new("reopened", decode_storage_project(&bytes(&history)).unwrap()).unwrap();
+        near(placed(&reopened.acquire_snapshot(0).unwrap(), 4), posed(rest, 4));
     }
-    let keys = json!([{"property":"position","track":{"keys":[{"frame":0,"v":[0,0]},{"frame":4,"v":[8,0]}]}}]);
-    let input = document(
-        &[layer("a", "A", &[(0, "ink-a")]), layer("b", "B", &[(0, "ink-b")])],
-        json!({"propertyHolders":[holder("scene-root", "a", None, keys.clone())]}),
-    );
-    let mut history = owner(&input);
-    assert_eq!(history.commit_component_setup(prepare(&history, &["a"])).unwrap(), 1);
-    let s = history.acquire_snapshot(1).unwrap();
-    let rest = x0(&s, 0);
-    let near = |actual: f64, expected: f64| assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
-    for (frame, moved) in [(2, 4.), (4, 8.), (9, 8.)] {
-        near(x0(&s, frame), rest + moved);
-    }
-    let reopened = NativeObjectHistory::new("reopened", decode_storage_project(&bytes(&history)).unwrap()).unwrap();
-    near(x0(&reopened.acquire_snapshot(0).unwrap(), 2), rest + 4.);
+    let keys = track("position", json!([0, 0]), json!([8, 0]));
     // Element keys would land inside the component, which cannot draw them yet: refused, nothing written.
     let input = document(
         &[layer("a", "A", &[(0, "ink-a")])],
