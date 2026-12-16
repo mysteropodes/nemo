@@ -11,6 +11,9 @@
   var TABLES = {
     fr: {
       "Show properties": "Afficher les propriétés",
+      "Links": "Liens",
+      "Matte": "Cache",
+      "Path": "Tracé",
       "Hide properties": "Masquer les propriétés",
       "Previous key": "Clé précédente",
       "Next key": "Clé suivante",
@@ -57,6 +60,9 @@
     },
     ja: {
       "Show properties": "プロパティを表示",
+      "Links": "リンク",
+      "Matte": "マット",
+      "Path": "パス",
       "Hide properties": "プロパティを隠す",
       "Previous key": "前のキー",
       "Next key": "次のキー",
@@ -103,6 +109,9 @@
     },
     es: {
       "Show properties": "Mostrar propiedades",
+      "Links": "Vínculos",
+      "Matte": "Mate",
+      "Path": "Trazado",
       "Hide properties": "Ocultar propiedades",
       "Previous key": "Clave anterior",
       "Next key": "Clave siguiente",

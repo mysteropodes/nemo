@@ -275,3 +275,28 @@ test('a track the panel keeps hidden is asked for once, not again and again; a l
   assert.deepEqual(Rows.openLayers(t.root), ['L4'], 'a layer only hidden from the list (closed folder) stays open');
   assert.deepEqual(Rows.openLayers(t.root, ['L1', 'L2']), [], 'a layer gone from the table is forgotten');
 });
+
+// Cyrill's mockup: native Motion rows are 24 px. The CSS literals must agree with the adapters' inline heights (CLAUDE.md section 11).
+test('the stylesheet draws native Motion rows, property lines and grid separators at 24 px', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/css/style.css'), 'utf8');
+  assert.match(css, /body\.mode-motion #layer-list \.native-object-layer\.lrow\{height:24px;\}/);
+  assert.match(css, /button\.lnm>span>\.tl-prop\{position:absolute;top:0;display:flex;align-items:center;height:24px;/);
+  assert.match(css, /\.native-layer-range-row\{background-image:repeating-linear-gradient\(to bottom,transparent 0 23px,rgba\(255,255,255,\.045\) 23px 24px\),linear-gradient\(to bottom,#222128 0 24px,#141317 24px\)/);
+});
+
+// Cyrill's mockup: an open layer shows its links line (Parent, Matte, Path chips) and the Transform line above its property rows.
+test('an open layer gets the links and Transform lines first, then its property rows; the chips read the layer links', () => {
+  const t = setup();
+  assert.deepEqual(Rows.headLines(t.root), ['Links', 'Transform']);
+  const l3 = t.doc.createElement('span'); l3.rect = { left: 120 }; t.pick.appendChild(l3);
+  t.root.NemoNativeLayerParent = { desktop: () => ({ indexOf: (u) => (u === 'L4' ? 0 : u === 'P1' ? 1 : -1), nameOf: (i) => (i === 1 ? 'Boss' : 'Me'), parentUidOf: () => 'P1',
+    followPathUidOf: () => null, rowKind: () => 'vector', count: () => 2 }) };
+  t.root.NemoNativeObjectLayerCompositing = { desktop: () => ({ matteOf: () => 'none', sourceOf: () => null }) };
+  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
+  const chips = t.l1.querySelectorAll('.tl-chip');
+  assert.deepEqual(chips.map((c) => [c.textContent, c.classList.contains('on')]), [['Boss', true], ['Matte', false], ['Path', false]]);
+  assert.equal(t.l2.querySelector('.tl-name').textContent, 'Transform');
+  assert.equal(l3.dataset.tlTrack, Rows.targetKey(TARGET) + '|position', 'the property rows come after the two head lines');
+  t.root.state.appMode = 'animation';
+  assert.deepEqual(Rows.headLines(t.root), [], 'outside Motion there are no extra lines');
+});
