@@ -174,7 +174,7 @@
   function hasExpr(root, track) { var r = motion(root) ? panelRow(root.document, track.target, track.property) : null; return !!r && !!r._nemoExprSource && !!r.querySelector('.motion-expr-btn.on'); }
   function entries(root, tracks) {
     var out = headLines(root).map(function (label, i) { return { head: i, label: label }; });
-    tracks.forEach(function (t) { out.push({ track: t }); if (hasExpr(root, t)) out.push({ track: t, expr: true, label: word(root, 'Expression') + ': ' + t.property }); });
+    tracks.forEach(function (t) { out.push({ track: t }); if (hasExpr(root, t)) out.push({ track: t, expr: true, label: word(root, 'Expression: {name}').replace('{name}', t.property) }); });
     return out;
   }
   function lanes(root, tracks, label) {
@@ -241,25 +241,35 @@
     line.textContent = ''; line.appendChild(box); line._tlBox = box; delete line.dataset.tlTrack;
     place(root, line, box);
   }
-  // The expression line: "= Expression : <name>" on the left, the expression's text on the grid row (mockup .exprline). A click on
-  // either opens the panel's expression editor (its f(x) button), the only place the expression is edited.
   // A grid text whose line is gone or now shows something else is removed (after a reset, a relayout or a close).
   function sweep(root) {
     var grid = root.document && root.document.getElementById && root.document.getElementById('frame-grid'); if (!grid) return;
     Array.prototype.forEach.call(grid.querySelectorAll('.tl-expr-code'), function (n) { var l = n._tlLine; if (!l || !l.isConnected || l._tlCode !== n || !l._tlBox || !l._tlBox.classList.contains('tl-expr')) n.parentNode.removeChild(n); });
   }
-  var sources = new WeakMap(); // panel row -> {text}; a panel repaint after an edit makes a new row, so the text is read again
+  var sources = new WeakMap(); // root -> Map(track key -> {revision, text, reading}): read again only after an edit (a new revision)
+  function sourceText(root, track, panel) {
+    var all = sources.get(root); if (!all) { all = new Map(); sources.set(root, all); }
+    var k = targetKey(track.target) + '|' + track.property, got = all.get(k), reader = panel && panel._nemoExprSource, rev = null;
+    try { rev = reader ? reader.revision() : null; } catch (_) { rev = null; }
+    if (reader && rev !== null && (!got || got.revision !== rev) && !(got && got.reading === rev)) {
+      got = got || { revision: null, text: '' }; got.reading = rev; all.set(k, got);
+      Promise.resolve().then(function () { return reader.read(); }).then(function (src) {
+        var text = src && typeof src.code === 'string' ? src.code : '', changed = text !== got.text;
+        got.revision = rev; got.reading = null; got.text = text; if (changed) refresh(root); // one repaint only when the text changed
+      }, function () { got.reading = null; }); // a refused read is tried again at the next decorate
+    }
+    return got ? got.text : '';
+  }
+  // The expression line: "= Expression : <name>" on the left, the expression's text on the grid row (mockup .exprline). A click on
+  // either opens the panel's expression editor (its f(x) button), the only place the expression is edited.
   function buildExpr(root, line, track, uid, lane) {
     var doc = root.document, panel = panelRow(doc, track.target, track.property), name = panel && panel.querySelector('.motion-prop-name');
     var open = function (event) { stop(event); event.preventDefault(); var live = panelRow(doc, track.target, track.property), fx = live && live.querySelector('.motion-expr-btn'); if (fx) click(root, fx, { detail: 1 }); };
-    var got = panel && sources.get(panel);
-    if (panel && !got && panel._nemoExprSource) { got = { text: null }; sources.set(panel, got);
-      Promise.resolve().then(function () { return panel._nemoExprSource(); }).then(function (src) { got.text = src && typeof src.code === 'string' ? src.code : ''; line._tlSig = null; refresh(root); }, function () { got.text = ''; }); }
-    var text = got && typeof got.text === 'string' ? got.text.replace(/\s+/g, ' ').trim() : '';
+    var text = sourceText(root, track, panel).replace(/\s+/g, ' ').trim();
     var sig = JSON.stringify([targetKey(track.target), track.property, 'expr', name ? name.textContent : '', text, lane, state(root).generation]);
     if (line._tlSig === sig && line._tlBox && line._tlBox.parentNode === line && line._tlCode && line._tlCode.parentNode) return;
     line._tlSig = sig;
-    var box = control(doc, 'tl-prop tl-expr', ''), label = control(doc, 'tl-name', '= ' + word(root, 'Expression') + ' : ' + (name ? name.textContent : track.property));
+    var box = control(doc, 'tl-prop tl-expr', ''), label = control(doc, 'tl-name', '= ' + word(root, 'Expression: {name}').replace('{name}', name ? name.textContent : track.property));
     box.appendChild(label); box.addEventListener('click', open);
     ['mousedown', 'dblclick', 'contextmenu'].forEach(function (type) { box.addEventListener(type, stop); });
     line.textContent = ''; line.appendChild(box); line._tlBox = box; delete line.dataset.tlTrack;
@@ -269,7 +279,7 @@
     var grid = doc.getElementById('frame-grid'), row = grid && Array.prototype.find.call(grid.querySelectorAll('.native-layer-range-row'), function (r) { return r.dataset.layerUid === uid; });
     if (!row) return;
     var code = control(doc, 'tl-expr-code', text, word(root, 'Edit expression')); code.style.top = ((lane + 1) * 24) + 'px';
-    code.addEventListener('click', open); ['mousedown', 'dblclick', 'contextmenu'].forEach(function (type) { code.addEventListener(type, stop); });
+    code.addEventListener('click', open); code.addEventListener('pointerdown', function (event) { event.preventDefault(); }); // no grid marquee (capture on #fg-wrap) from its mousedown ['mousedown', 'dblclick', 'contextmenu'].forEach(function (type) { code.addEventListener(type, stop); });
     code._tlLine = line; row.appendChild(code); line._tlCode = code;
   }
   // The row spans the whole layer row like the mockup: arrows under the switches, the name under the layer name, the value
@@ -334,10 +344,11 @@
       // An expression switched on or off since the grid laid these lines out: lay them out again (once per change).
       if (list.length !== lines.length) {
         if (list.some(function (e) { return e.expr; }) || lines.some(function (l) { return !!l._tlCode; })) { var ask = uid + ':' + list.length; if (st.asked !== ask) { st.asked = ask; Promise.resolve().then(function () { refresh(root); }); } }
-        // Until then (or for lines laid out without the head lines) the links and Transform lines come first, then one per track.
-        var head = Math.max(0, Math.min(headLines(root).length, lines.length - tracks.length));
-        list = list.filter(function (e) { return !e.expr && (e.track || e.head < head); });
-      }
+        // Until then (or for lines laid out without the head lines) the links and Transform lines come first, then one per track;
+        // a line laid out for an expression switched off since keeps its text rather than taking the next property's controls.
+        var head = Math.max(0, Math.min(headLines(root).length, lines.length - tracks.length)), rest = list.filter(function (e) { return !e.expr && (e.track || e.head < head); });
+        list = lines.map(function (l) { return l._tlCode ? null : rest.shift(); });
+      } else if (st.asked && st.asked.indexOf(uid + ':') === 0) st.asked = null; // laid out as asked: a later change may ask again
       lines.forEach(function (line, i) { var e = list[i]; if (!e || line === st.scrubbing) return; if (e.expr) buildExpr(root, line, e.track, uid, i); else if (e.track) build(root, line, e.track); else buildHead(root, line, uid, e.head); });
     });
     sweep(root);

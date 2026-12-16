@@ -26,6 +26,11 @@
     if (!result || result.kind !== 'expressionSource' || result.property !== property) throw new Error('foreign expression source');
     return result.expression;
   }
+  // The same read with the content revision it would be pinned at: the source only changes with the revision, so a reader that
+  // remembers the revision reads again only after an edit (the panel rebuilds its rows on every frame change).
+  function sourceReader(ports, target, property) {
+    return Object.freeze({ revision() { return ports.readContext().pin.contentRevision; }, read() { return readSource(ports, target, property); } });
+  }
 
   function create(ports) {
     if (!ports || !ports.document || typeof ports.readContext !== 'function' || typeof ports.readProperty !== 'function' ||
@@ -176,5 +181,5 @@
       dispose() { disposed = true; ++serial; listeners.forEach((l) => l[0].removeEventListener(l[1], l[2])); listeners.length = 0; if (host) host.replaceChildren(); },
     });
   }
-  return Object.freeze({ create, readSource });
+  return Object.freeze({ create, readSource, sourceReader });
 }));

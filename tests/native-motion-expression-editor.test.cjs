@@ -197,6 +197,8 @@ test('readSource is one pinned expressionSource read and refuses a foreign answe
     readProperty: async (s) => { sel = s; return { kind: 'expressionSource', property: 'rotation', expression: { enabled: true, code: 'time * 45' } }; } };
   assert.deepEqual(await E.readSource(ports, { layerUid: 'L' }, 'rotation'), { enabled: true, code: 'time * 45' });
   assert.deepEqual(sel, { instanceId: 'i', documentId: 'd', atRevision: 7, documentSnapshotId: 's', view: { kind: 'expressionSource', target: { layerUid: 'L' }, property: 'rotation' } });
+  const reader = E.sourceReader(ports, { layerUid: 'L' }, 'rotation');
+  assert.equal(reader.revision(), 7); assert.deepEqual(await reader.read(), { enabled: true, code: 'time * 45' });
   ports.readProperty = async () => ({ kind: 'expressionSource', property: 'scale', expression: null });
   await assert.rejects(E.readSource(ports, { layerUid: 'L' }, 'rotation'));
 });

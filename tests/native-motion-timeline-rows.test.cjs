@@ -305,7 +305,7 @@ test('an open layer gets the links and Transform lines first, then its property 
 test('an enabled expression adds its line after the property: label, grid text read once, a click opens the panel editor', async () => {
   const t = setup();
   const fx = el('span', 'lico motion-expr-btn on'); t.rot.appendChild(fx);
-  let reads = 0; t.rot._nemoExprSource = () => { reads++; return Promise.resolve({ enabled: true, code: 'time *\n 45' }); };
+  let reads = 0, rev = 7, src = 'time *\n 45'; t.rot._nemoExprSource = { revision: () => rev, read: () => { reads++; return Promise.resolve({ enabled: true, code: src }); } };
   const label = (tr) => tr.property;
   const lay = Rows.lanes(t.root, t.tracks, label);
   assert.deepEqual(lay.labels, ['Links', 'Transform', 'position', 'rotation', 'Expression: rotation']);
@@ -318,21 +318,50 @@ test('an enabled expression adds its line after the property: label, grid text r
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   const box = lines[4].querySelector('.tl-expr');
   assert.ok(box, 'the expression line is dressed');
-  assert.equal(box.querySelector('.tl-name').textContent, '= Expression : Rotation');
+  assert.equal(box.querySelector('.tl-name').textContent, '= Expression: Rotation');
   assert.ok(lines[3].querySelector('.tl-prop') && !lines[3].querySelector('.tl-expr'), 'the property line stays a property line');
   await new Promise((r) => setTimeout(r, 0));
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   const code = frow.querySelectorAll('.tl-expr-code');
   assert.equal(code.length, 1); assert.equal(code[0].textContent, 'time * 45'); assert.equal(code[0].style.top, '120px');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
-  assert.equal(reads, 1, 'the source is read once per panel row');
+  assert.equal(reads, 1, 'the source is read once per revision');
   code[0].listeners.click[0](ev('click'));
   assert.equal((fx.events || []).filter((e) => e.type === 'click').length, 1, 'the panel f(x) button is clicked');
+  const down = ev('pointerdown'); let prevented = false; down.preventDefault = () => { prevented = true; }; code[0].listeners.pointerdown[0](down);
+  assert.ok(prevented, 'its press starts no grid marquee');
+  // The panel rebuilds its rows on every frame change: the same revision is not read again and asks no repaint.
+  const refreshed = t.root.refreshed || 0;
+  t.rot._nemoExprSource = { revision: () => rev, read: t.rot._nemoExprSource.read };
+  Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 1); assert.equal(t.root.refreshed || 0, refreshed);
+  // An edit (new revision) reads again; the same text asks no repaint, a new one does.
+  rev = 8; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 2); assert.equal(t.root.refreshed || 0, refreshed);
+  rev = 9; src = 'wiggle(2, 5)'; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 3); assert.equal(t.root.refreshed, refreshed + 1);
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(frow.querySelectorAll('.tl-expr-code')[0].textContent, 'wiggle(2, 5)');
+  // A refused read is tried again at the next decorate.
+  rev = 10; let fail = true; const ok = t.rot._nemoExprSource.read;
+  t.rot._nemoExprSource = { revision: () => rev, read: () => { reads++; return fail ? Promise.reject(new Error('busy')) : ok(); } };
+  Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  fail = false; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 6, 'refused then read again');
+  // Switched off before the grid lays the lines out again: the old expression line is left alone, then swept on reset.
+  delete t.rot._nemoExprSource; fx.classList.remove('on');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(lines[4].querySelector('.tl-expr'), 'rotation is not dressed onto the old expression line');
+  assert.ok(lines[3].querySelector('.tl-prop'));
+  Rows.decorate(t.root, null, true);
+  lines.forEach((l) => { l.isConnected = false; });
+  Rows.decorate(t.root, null, true);
+  assert.equal(frow.querySelectorAll('.tl-expr-code').length, 0, 'swept once its line is gone');
 });
 
 test('an expression switched on or off since the layout asks the grid for a new one, and its grid text goes away', async () => {
   const t = setup();
-  const fx = el('span', 'lico motion-expr-btn on'); t.rot.appendChild(fx); t.rot._nemoExprSource = () => Promise.resolve({ enabled: true, code: 'wiggle(2, 5)' });
+  const fx = el('span', 'lico motion-expr-btn on'); t.rot.appendChild(fx); t.rot._nemoExprSource = { revision: () => 1, read: () => Promise.resolve({ enabled: true, code: 'wiggle(2, 5)' }) };
   Rows.decorate(t.root, { tracks: t.tracks }, true); // two lines laid out, three wanted
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(t.root.refreshed, 1, 'one new layout asked');
