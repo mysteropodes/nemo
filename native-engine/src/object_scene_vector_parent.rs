@@ -5,11 +5,11 @@ use crate::evaluation::motion_parent_chain::{
 };
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::RigPoseEvaluation;
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
-    is_vector_record, EvalSegment, EvaluatedVector,
+    common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_record_with_pose,
+    evaluate_vector_rest, is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
-use crate::object_frame_packet::ObjectFramePacket;
+use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use std::collections::{BTreeMap, BTreeSet};
@@ -192,4 +192,74 @@ pub(super) fn apply(
             Ok(result)
         })
         .collect()
+}
+
+/// #2256 a layer of an ENTERED component. The baseline's `enterSymbol` makes the component's layers ordinary layers, so
+/// `parentChainMats` composes a child's ancestors there, and a vector multiplies their opacity (engine-bridge `op *= mat.op`);
+/// the placed instance never reads them (`getEffectiveStrokes` applies each inner layer's own Motion only) and its producer
+/// does not reach this batch. A component admits layer opacity holders only, so an ancestor whose geometry Motion is not
+/// the identity is refused, never guessed: the records keep the unjoined route's geometry and take own × ancestors' opacity.
+/// An unparented layer keeps that unjoined route unchanged.
+pub(super) fn entered(
+    packet: &ObjectFramePacket,
+    index: usize,
+    sources: &[ObjectFrameRecord<'_>],
+    poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+) -> Result<Option<Vec<super::PreparedVector>>, &'static str> {
+    let layers = packet.source_layers();
+    let layer = layers.get(index).ok_or("selected vector layer is unavailable")?;
+    let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+    if next.is_none() {
+        return Ok(None);
+    }
+    let mut opacity = packet
+        .layer_opacity(index)
+        .map_err(|_| "raw layer opacity is unavailable")?;
+    let mut seen = BTreeSet::from([index]);
+    while let Some(uid) = next {
+        let at = layers
+            .iter()
+            .position(|l| l.layer_uid() == uid)
+            .ok_or("component parent target is unavailable")?;
+        if !seen.insert(at) || seen.len() > CHAIN_NODE_LIMIT + 1 {
+            return Err("component parent chain is cyclic or exceeds64 ancestors");
+        }
+        let target = PropertyHolderTarget {
+            context_id: packet.context_id().to_owned(),
+            layer_uid: uid.to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        let values = packet
+            .sampled_motion_values(&target)
+            .map_err(|_| "pinned component parent Motion values are unavailable")?;
+        if super::geometry_active(&values) {
+            return Err("component parent geometry Motion awaits its entered-component consumer");
+        }
+        opacity *= (values.opacity / 100.).max(0.);
+        next = layers[at].parent_layer_uid.value().and_then(Option::as_deref);
+    }
+    if !opacity.is_finite() {
+        return Err("parent opacity product is not finite");
+    }
+    let mut vectors = Vec::new();
+    for source in sources.iter().copied().filter(|s| !s.record().is_mask()) {
+        let record = source.record();
+        let pose = match poses.get(&index) {
+            Some(Ok(pose)) => pose.strokes.iter().find(|s| s.stroke_id == record.target.stroke_id),
+            Some(Err(reason)) => return Err(*reason),
+            None => None,
+        };
+        let geometry = if is_vector_record(record) {
+            evaluate_record_with_pose(packet, source, pose).map_err(|e| e.message())?
+        } else {
+            legacy_record_rest(packet, source.source_object_index(), record, pose)?
+        };
+        vectors.push(super::PreparedVector {
+            geometry,
+            layer_opacity: opacity,
+            paint: Default::default(),
+            refusal: None,
+        });
+    }
+    Ok(Some(vectors))
 }

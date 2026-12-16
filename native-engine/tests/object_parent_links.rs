@@ -75,8 +75,20 @@ fn malformed_parent_graphs_refuse_decode_and_encode_without_changing_input() {
         assert_eq!(serde_json::to_vec(&source).unwrap(), bytes);
     }
 }
+/// A component's layers with the stored links of `links` (child, parent).
+fn with_component(links: &[(&str, &str)]) -> Value {
+    let mut scene = fixture(2);
+    let mut layers = json!([{"layerUid":"inner-parent"},{"layerUid":"inner-child"},{"layerUid":"inner-other"}]);
+    for (child, parent) in links {
+        let at = ["inner-parent", "inner-child", "inner-other"].iter().position(|uid| uid == child).unwrap();
+        layers[at]["parentLayerUid"] = json!(parent);
+    }
+    scene["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+        "components":[{"symbolId":"symbol","totalFrames":2,"layers":layers,"objects":[]}],"instances":[]}});
+    scene
+}
 #[test]
-fn legacy_and_component_symbols_still_refuse_even_a_valid_parent_link() {
+fn legacy_still_refuses_a_parent_link_and_a_component_admits_a_valid_graph_of_its_own_layers() {
     let mut legacy = fixture(1);
     legacy["layers"][1]["parentLayerUid"] = json!("A");
     assert_eq!(
@@ -85,16 +97,20 @@ fn legacy_and_component_symbols_still_refuse_even_a_valid_parent_link() {
             .kind(),
         ObjectCodecErrorKind::Unsupported
     );
-    let mut scene = fixture(2);
-    scene["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
-        "components":[{"symbolId":"symbol","totalFrames":2,"layers":[
-            {"layerUid":"inner-parent"},{"layerUid":"inner-child","parentLayerUid":"inner-parent"}],"objects":[]}],"instances":[]}});
-    assert_eq!(
-        decode_ordered_project(&serde_json::to_vec(&scene).unwrap())
-            .unwrap_err()
-            .kind(),
-        ObjectCodecErrorKind::Unsupported
-    );
+    // the baseline `setLayerParent` works on the entered component's layers (enterSymbol swaps state.layers), and the project
+    // file carries `state.symbols` whole: the link is stored and comes back from a save and reopen.
+    let chain = with_component(&[("inner-child", "inner-parent"), ("inner-other", "inner-child")]);
+    roundtrip(&chain);
+    // a link that leaves the component, names itself or closes a loop is not a graph of its own layers
+    for links in [
+        &[("inner-child", "A")][..],
+        &[("inner-child", "inner-child")],
+        &[("inner-child", "inner-parent"), ("inner-parent", "inner-child")],
+        &[("inner-child", "")],
+    ] {
+        let bytes = serde_json::to_vec(&with_component(links)).unwrap();
+        assert_eq!(decode_ordered_project(&bytes).unwrap_err().kind(), ObjectCodecErrorKind::Invalid, "{links:?}");
+    }
 }
 #[cfg(all(feature = "history", feature = "compositor"))]
 #[test]
@@ -172,4 +188,64 @@ fn valid_chain_survives_real_owner_reopen_and_pinned_frame_scene_preparation() {
         ),
         (0, (0, 0))
     );
+}
+/// #2256 the baseline draws an entered component's layers as ordinary layers: a parented vector multiplies its ancestors'
+/// opacity (engine-bridge `op *= parentChain[pc].mat.op`), while the placed instance applies each inner layer's own Motion
+/// only (app.js `getEffectiveStrokes`, `computeMotionMatFor(symLayer)`), so there the parent changes nothing.
+#[cfg(all(feature = "history", feature = "compositor"))]
+#[test]
+fn an_entered_component_draws_the_parent_chain_opacity_and_the_placed_instance_ignores_it() {
+    use crate::history::NativeObjectHistory;
+    use crate::object_document::FrameScopeKind;
+    use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
+    use crate::object_render_scene::prepare_object_render_scene;
+    let examples: Value = serde_json::from_str(include_str!(
+        "../../engineering/application/examples/native-object-v1/cases.json"
+    ))
+    .unwrap();
+    let timing = json!({"format":"nemo.native-layer-timing","formatVersion":1,"family":"drawing",
+        "contextId":"scene-root","keys":[{"frame":0}],"samples":[]});
+    let mut record = examples["records"][0].clone();
+    record["target"] = json!({"contextId":"comp","layerUid":"C","strokeId":"ink","frameScope":{"kind":"authored","frame":0}});
+    let opacity = |layer: &str, v: u32| json!({"target":{"contextId":"comp","layerUid":layer},
+        "properties":[{"property":"opacity","static":[v]}]});
+    let document = |parented: bool| {
+        let mut source = fixture(2);
+        source["layers"] = json!([{"layerUid":"host","timing":timing}]);
+        source["compositionOrder"]["contexts"][0]["layers"] = json!([{"layerUid":"host","naturalPosition":0,"order":{}}]);
+        let mut inner = json!([{"layerUid":"G","timing":timing},{"layerUid":"P","timing":timing},{"layerUid":"C","timing":timing}]);
+        if parented {
+            inner[2]["parentLayerUid"] = json!("P");
+            inner[1]["parentLayerUid"] = json!("G");
+        }
+        source["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+            "components":[{"symbolId":"comp","totalFrames":2,"layers":inner,"objects":[record]}],
+            "instances":[{"contextId":"scene-root","layerUid":"host","symbolId":"comp","symPlayMode":"loop"}]}});
+        source["propertyHolders"] = json!([opacity("G", 50), opacity("P", 50), opacity("C", 80)]);
+        roundtrip(&source)
+    };
+    let opacities = |parented: bool, context: &str| -> Vec<f64> {
+        let owner = NativeObjectHistory::new("inner-parent", document(parented)).unwrap();
+        let snapshot = owner.acquire_snapshot(0).unwrap();
+        let pins = ObjectFrameSelector {
+            instance_id: snapshot.instance_id(),
+            document_id: snapshot.document_id(),
+            content_revision: 0,
+            document_snapshot_id: snapshot.snapshot_id(),
+            context_id: context,
+            scope_kind: FrameScopeKind::Authored,
+            frame: 0,
+        };
+        let packet = prepare_object_exposure_frame(&snapshot, &pins).unwrap();
+        let scene = prepare_object_render_scene(&packet, &pins).unwrap();
+        if context == "scene-root" {
+            return scene.components.paints.iter().map(|p| p.style.fill.solid().unwrap().channels()[3].as_f64().unwrap()).collect();
+        }
+        scene.entries().map(|entry| entry.layer_opacity()).collect()
+    };
+    assert_eq!(opacities(false, "comp"), vec![0.8], "unparented: the layer's own opacity");
+    assert_eq!(opacities(true, "comp"), vec![0.8 * 0.5 * 0.5], "entered: own x parent x grandparent");
+    let placed = opacities(false, "scene-root");
+    assert_eq!(placed.len(), 1);
+    assert_eq!(opacities(true, "scene-root"), placed, "the placed instance ignores the inner parents");
 }

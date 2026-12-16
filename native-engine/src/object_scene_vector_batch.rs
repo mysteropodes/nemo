@@ -93,7 +93,7 @@ fn prepare_layer(
     chains: Option<&SceneParentChains>,
 ) -> Result<Option<Vec<PreparedVector>>, &'static str> {
     if packet.context_id() != "scene-root" {
-        return Ok(None);
+        return parent::entered(packet, index, sources, poses);
     }
     let layer = packet
         .source_layers()
