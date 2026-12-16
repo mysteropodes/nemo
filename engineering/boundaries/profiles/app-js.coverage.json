@@ -4894,6 +4894,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-motion-key-ease-box.js",
+      "moduleId": "app.native.motion-key-ease-box.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2808,
+          "scriptOrdinal": 454
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-motion-connector-drag.js",
       "moduleId": "app.native.motion-connector-drag.adapter",
       "executionClass": "document-classic",
