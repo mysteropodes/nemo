@@ -127,12 +127,15 @@
   }
   // A row read refused while another queued command hides the presentation (a composition edit's own settings read, for one) answers null.
   // A still timeline has no next paint, so it is asked again a few times on its own, as the scene rows are; it stays blank if still refused.
+  // `read` answers null at once when the session offers no such read: that is not a refusal to wait out.
   var RETRIES = 8, RETRY_MS = 250;
   function ask(host, live, read, apply, tries) {
     var again = function () {
       if ((tries || 0) < RETRIES && live() && typeof host.setTimeout === 'function') host.setTimeout(function () { if (live()) ask(host, live, read, apply, (tries || 0) + 1); }, RETRY_MS);
     };
-    Promise.resolve(read()).then(function (value) {
+    var pending = read();
+    if (!pending) return; // no read port for this row at all: nothing to ask again
+    Promise.resolve(pending).then(function (value) {
       if (!live()) return;
       if (value) apply(value); else again();
     }).catch(function () { if (live()) again(); });
