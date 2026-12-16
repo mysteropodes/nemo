@@ -3063,7 +3063,8 @@ body.mode-motion .native-layer-colhdr{display:flex;align-items:center;gap:3px;he
 .native-layer-colhdr>.colhdr-coldup{padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
 .native-layer-colhdr>.colhdr-col3d svg,.native-layer-colhdr>.colhdr-coldup svg{width:12px;height:12px;}
 .native-layer-colhdr>.colhdr-parent{flex:0 1 84px;width:84px;justify-content:flex-start;padding-left:4px;}
-#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-coldup{display:none;}
+#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-coldup{display:none;} /* the rows hide those columns in these presets (above) */
+#layer-panel:not(:has(#layer-list>.native-object-layer)) .native-layer-colhdr{display:none!important;} /* no native rows (document closed, legacy list) */
 body.mode-motion #frame-grid .native-layer-range-row .layer-inout-bar{background:rgba(255,255,255,.07);border-color:transparent;border-radius:6px;}
 body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar{background:color-mix(in srgb,var(--layer-color) 30%,transparent);}
 body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel{background:color-mix(in srgb,var(--layer-color) 55%,transparent);}
