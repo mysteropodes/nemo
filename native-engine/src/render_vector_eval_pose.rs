@@ -100,14 +100,20 @@ pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &
         return motion_target(document, target, false, None, false);
     }
     let index = SnapshotIndex::of(snapshot);
-    index.motion_target(target.layer_uid(), false, || motion_target(document, target, false, Some(&*index), false))
+    index.motion_target(target.layer_uid(), false, false, || motion_target(document, target, false, Some(&*index), false))
 }
 
 /// Whether `target` can pose the layers parented to it, judged as an ancestor: what `common_layer_motion_target` admits on
 /// an ancestor, which also takes a layer holding plain still images (baseline `legacyParentChainMats` pivots it about its
 /// Paper bounds, which include them; the vector batch's parent chain does the same).
-pub(crate) fn ancestor_motion_target(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
-    motion_target(document, target, false, None, true)
+/// Answered once per layer of a retained revision, through its index, as `common_layer_motion_target_at` is.
+pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
+    let document = snapshot.document();
+    if target.context_id() != "scene-root" || target.stroke_id().is_some() {
+        return motion_target(document, target, false, None, true);
+    }
+    let index = SnapshotIndex::of(snapshot);
+    index.motion_target(target.layer_uid(), false, true, || motion_target(document, target, false, Some(&*index), true))
 }
 
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no

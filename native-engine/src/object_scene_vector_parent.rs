@@ -5,7 +5,7 @@ use crate::evaluation::motion_parent_chain::{
 };
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::RigPoseEvaluation;
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    ancestor_motion_target, common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
+    ancestor_motion_target_at, common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
     is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
@@ -51,7 +51,7 @@ pub(super) fn chain(
         let document = packet.snapshot().document();
         if !common_layer_motion_target_at(packet.snapshot(), &target)
             && !crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &target)
-            && !ancestor_motion_target(document, &target)
+            && !ancestor_motion_target_at(packet.snapshot(), &target)
         {
             return Err("ordinary vector parent has no complete native content consumer");
         }
@@ -118,7 +118,7 @@ pub(super) fn chain(
     Ok(chain)
 }
 
-/// The union of the still images the ancestor holds at its held frame (`ancestor_motion_target` admits plain ones only).
+/// The union of the still images the ancestor holds at its held frame (`ancestor_motion_target_at` admits plain ones only).
 fn images(packet: &ObjectFramePacket, layer_index: usize) -> Option<Rect> {
     let layer = &packet.source_layers()[layer_index];
     let frame = packet.source_frame_for_layer(layer_index)?;
