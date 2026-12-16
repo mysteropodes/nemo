@@ -169,6 +169,21 @@ test('influence field shows the clamped stored value after apply, after a no-cha
   assert.equal(percent().value,'100',side+': a refresh shows the stored value again');o.binding.dispose();
  }
 });
+// Baseline buildKeyEaseBox applies the box on change (Enter/blur) and once at the end of a scrub, then shows the clamped value.
+test('influence field applies on change and on scrub release to the side last chosen, showing the clamped value',async()=>{
+ const host=influenceHost(),o=ordinary({keys:host.keys,writer:host.writer});
+ const percent=()=>tree(o.keySection()).find(n=>n.attrs['aria-label']==='Key influence percent');
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ percent().value='40';await percent().fire('change');assert.equal(o.h.writes.length,0,'no side chosen yet: nothing applies');
+ await o.button('Outgoing influence').fire('click');for(let i=0;i<8;i++)await tick();assert.equal(o.h.writes.length,1);
+ percent().value='150';await percent().fire('change');for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.h.writes[1].payload.action,{kind:'influence',side:'out',percent:150},'Enter/blur change applies');assert.equal(percent().value,'100');
+ o.h.doc.defaultView={_scrubLiveActive:true};for(const v of ['60','70','80']){percent().value=v;await percent().fire('change');}
+ assert.equal(o.h.writes.length,2,'no write while the scrub is live');
+ o.h.doc.defaultView._scrubLiveActive=false;await o.h.doc.fire('pointerup');await new Promise(r=>setTimeout(r,5));for(let i=0;i<8;i++)await tick();
+ assert.equal(o.h.writes.length,3,'one write at release');assert.deepEqual(o.h.writes[2].payload.action,{kind:'influence',side:'out',percent:80});assert.equal(percent().value,'80');
+ o.binding.dispose();
+});
 test('ordinary Binding and Panel row click reach exact D11 keys and D12 edit then refresh metadata',async()=>{
  const o=ordinary();assert.equal(await o.binding.update(true),true);const pick=o.button('Keys');assert.ok(pick);assert.equal(o.keySection().hidden,true);await pick.fire('click');assert.equal(o.h.reads.length,2,'stopwatch key-here read plus the Keys editor read');assert.equal(o.rawReads.length,1);assert.equal(o.rawReads[0].view.kind,'rawSample');assert.deepEqual(o.h.reads[1].view.target,o.layerTarget);assert.equal(o.h.reads[1].view.property,'opacity');assert.equal(o.checks().length,3,o.keySection().textContent);const check=o.checks()[1];check.checked=true;await check.fire('change');await o.button('Ease Out').fire('click');assert.equal(o.h.writes.length,1);assert.deepEqual(o.h.writes[0].payload.action,{kind:'preset',preset:'easeOut'});assert.equal(o.h.writes[0].payload.selections[0].frame,4.25);assert.equal(o.queries.length,4);for(let i=0;i<8;i++)await tick();/* baseline Motion rows stay expanded: the refresh reopens the track with a fresh read, its key still selected */assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false]);assert.equal(o.keySection().hidden,false);o.binding.dispose();assert.equal(o.h.container.children.length,0);
 });

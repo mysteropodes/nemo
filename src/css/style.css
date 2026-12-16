@@ -1093,7 +1093,7 @@ body:not(.mode-motion) #motion-props-sec{display:none;}
 .motion-keys-drawer .native-motion-property-keys{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-dim);}
 .motion-keys-drawer .native-motion-property-keys label{display:flex;align-items:center;gap:5px;cursor:pointer;}
 .motion-keys-drawer [role="toolbar"]{display:flex;flex-wrap:wrap;gap:3px;}
-.motion-keys-drawer .pi.motion-key-influence{width:44px;}
+.motion-keys-drawer .pi.motion-key-influence{flex:none;width:44px;} /* flex:none: .pi{flex:1} would otherwise stretch it */
 .native-motion-property-value.motion-fields{gap:2px;}
 /* #2983, measured (tests/browser/native-motion-panel-fit.spec.cjs): right-panel rows are ~232px wide, too narrow for
    "Point d'ancrage" plus two 5-digit values. The label never shrinks (no ellipsis, whatever the engine's text width), each
