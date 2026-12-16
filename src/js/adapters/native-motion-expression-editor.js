@@ -18,6 +18,20 @@
     mustReturnNumberOrXY: ['exprErrorMustReturnNumberOrXY', 'Expression must return a number or coordinates.'],
     tooDeep: ['exprErrorTooDeep', 'Too many chained expression references.'], timeout: ['exprErrorTimeout', 'Expression took too long.'] };
 
+  const stamp = (context) => { const pin = {}; PIN.forEach((k) => { pin[k] = context.pin[k]; }); return Object.freeze(pin); };
+  const selectorFor = (pin, view) => ({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view });
+  // One pinned read of a property's expression source ({enabled, code} or null), for the Motion timeline's expression line.
+  async function readSource(ports, target, property) {
+    const result = await ports.readProperty(selectorFor(stamp(ports.readContext()), { kind: 'expressionSource', target, property }));
+    if (!result || result.kind !== 'expressionSource' || result.property !== property) throw new Error('foreign expression source');
+    return result.expression;
+  }
+  // The same read with the content revision it would be pinned at: the source only changes with the revision, so a reader that
+  // remembers the revision reads again only after an edit (the panel rebuilds its rows on every frame change).
+  function sourceReader(ports, target, property) {
+    return Object.freeze({ revision() { return ports.readContext().pin.contentRevision; }, read() { return readSource(ports, target, property); } });
+  }
+
   function create(ports) {
     if (!ports || !ports.document || typeof ports.readContext !== 'function' || typeof ports.readProperty !== 'function' ||
         typeof ports.editProperty !== 'function') return null;
@@ -49,8 +63,6 @@
       err.textContent = message || ''; err.hidden = !message; err.dataset.errorLine = String(errorLine);
       paintGutter();
     }
-    const stamp = (context) => { const pin = {}; PIN.forEach((k) => { pin[k] = context.pin[k]; }); return Object.freeze(pin); };
-    const selectorFor = (pin, view) => ({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view });
 
     async function load() {
       const ticket = ++serial;
@@ -169,5 +181,5 @@
       dispose() { disposed = true; ++serial; listeners.forEach((l) => l[0].removeEventListener(l[1], l[2])); listeners.length = 0; if (host) host.replaceChildren(); },
     });
   }
-  return Object.freeze({ create });
+  return Object.freeze({ create, readSource, sourceReader });
 }));

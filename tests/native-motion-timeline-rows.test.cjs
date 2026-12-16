@@ -19,7 +19,7 @@ function el(tag, cls) {
     get className() { return [...classes].join(' '); }, set className(v) { classes.clear(); v.split(' ').filter(Boolean).forEach((c) => classes.add(c)); },
     get textContent() { return n._text + n.children.map((c) => c.textContent).join(''); }, set textContent(v) { n._text = v; n.children = []; },
     classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
-    appendChild(c) { c.parentNode = n; n.children.push(c); return c; },
+    appendChild(c) { c.parentNode = n; n.children.push(c); return c; }, removeChild(c) { n.children.splice(n.children.indexOf(c), 1); c.parentNode = null; return c; },
     querySelector(s) { return all(n, s)[0] || null; }, querySelectorAll(s) { return all(n, s); },
     closest(s) { for (let x = n; x; x = x.parentNode) if (x.classList && matches(x, s)) return x; return null; },
     getAttribute(k) { return k in n.attrs ? n.attrs[k] : null; }, setAttribute(k, v) { n.attrs[k] = v; },
@@ -299,4 +299,78 @@ test('an open layer gets the links and Transform lines first, then its property 
   assert.equal(l3.dataset.tlTrack, Rows.targetKey(TARGET) + '|position', 'the property rows come after the two head lines');
   t.root.state.appMode = 'animation';
   assert.deepEqual(Rows.headLines(t.root), [], 'outside Motion there are no extra lines');
+});
+
+// Cyrill's mockup: a property with an enabled expression gets an expression line after it, on both panels.
+test('an enabled expression adds its line after the property: label, grid text read once, a click opens the panel editor', async () => {
+  const t = setup();
+  const fx = el('span', 'lico motion-expr-btn on'); t.rot.appendChild(fx);
+  let reads = 0, rev = 7, src = 'time *\n 45'; t.rot._nemoExprSource = { revision: () => rev, read: () => { reads++; return Promise.resolve({ enabled: true, code: src }); } };
+  const label = (tr) => tr.property;
+  const lay = Rows.lanes(t.root, t.tracks, label);
+  assert.deepEqual(lay.labels, ['Links', 'Transform', 'position', 'rotation', 'Expression: rotation']);
+  assert.equal(lay.lane(t.tracks[0]), 2); assert.equal(lay.lane(t.tracks[1]), 3);
+  // Lines as the grid lays them out: name, two head lines, the two tracks, the expression line.
+  const lines = [el('span'), el('span'), el('span'), el('span'), el('span')]; lines.forEach((l) => { l.rect = { left: 120 }; });
+  t.pick.children.splice(1); lines.forEach((l) => t.pick.appendChild(l));
+  const grid = el('div'), frow = el('div', 'native-layer-range-row'); frow.dataset.layerUid = 'L4'; grid.appendChild(frow);
+  const get = t.doc.getElementById; t.doc.getElementById = (id) => (id === 'frame-grid' ? grid : get(id));
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const box = lines[4].querySelector('.tl-expr');
+  assert.ok(box, 'the expression line is dressed');
+  assert.equal(box.querySelector('.tl-name').textContent, '= Expression: Rotation');
+  assert.ok(lines[3].querySelector('.tl-prop') && !lines[3].querySelector('.tl-expr'), 'the property line stays a property line');
+  await new Promise((r) => setTimeout(r, 0));
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  const code = frow.querySelectorAll('.tl-expr-code');
+  assert.equal(code.length, 1); assert.equal(code[0].textContent, 'time * 45'); assert.equal(code[0].style.top, '120px');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(reads, 1, 'the source is read once per revision');
+  code[0].listeners.click[0](ev('click'));
+  assert.equal((fx.events || []).filter((e) => e.type === 'click').length, 1, 'the panel f(x) button is clicked');
+  const down = ev('pointerdown'); let prevented = false; down.preventDefault = () => { prevented = true; }; code[0].listeners.pointerdown[0](down);
+  assert.ok(prevented, 'its press starts no grid marquee');
+  // The panel rebuilds its rows on every frame change: the same revision is not read again and asks no repaint.
+  const refreshed = t.root.refreshed || 0;
+  t.rot._nemoExprSource = { revision: () => rev, read: t.rot._nemoExprSource.read };
+  Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 1); assert.equal(t.root.refreshed || 0, refreshed);
+  // An edit (new revision) reads again; the same text asks no repaint, a new one does.
+  rev = 8; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 2); assert.equal(t.root.refreshed || 0, refreshed);
+  rev = 9; src = 'wiggle(2, 5)'; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 3); assert.equal(t.root.refreshed, refreshed + 1);
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(frow.querySelectorAll('.tl-expr-code')[0].textContent, 'wiggle(2, 5)');
+  // A refused read is tried again at the next decorate.
+  rev = 10; let fail = true; const ok = t.rot._nemoExprSource.read;
+  t.rot._nemoExprSource = { revision: () => rev, read: () => { reads++; return fail ? Promise.reject(new Error('busy')) : ok(); } };
+  Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  fail = false; Rows.decorate(t.root, { tracks: t.tracks }, true); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads, 6, 'refused then read again');
+  // Switched off before the grid lays the lines out again: the old expression line is left alone, then swept on reset.
+  delete t.rot._nemoExprSource; fx.classList.remove('on');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(lines[4].querySelector('.tl-expr'), 'rotation is not dressed onto the old expression line');
+  assert.ok(lines[3].querySelector('.tl-prop'));
+  Rows.decorate(t.root, null, true);
+  lines.forEach((l) => { l.isConnected = false; });
+  Rows.decorate(t.root, null, true);
+  assert.equal(frow.querySelectorAll('.tl-expr-code').length, 0, 'swept once its line is gone');
+});
+
+test('an expression switched on or off since the layout asks the grid for a new one, and its grid text goes away', async () => {
+  const t = setup();
+  const fx = el('span', 'lico motion-expr-btn on'); t.rot.appendChild(fx); t.rot._nemoExprSource = { revision: () => 1, read: () => Promise.resolve({ enabled: true, code: 'wiggle(2, 5)' }) };
+  Rows.decorate(t.root, { tracks: t.tracks }, true); // two lines laid out, three wanted
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(t.root.refreshed, 1, 'one new layout asked');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.equal(t.root.refreshed, 1, 'not asked again for the same change');
+  assert.ok(t.l1.querySelector('.tl-prop') && t.l2.querySelector('.tl-prop'), 'the property lines are still dressed meanwhile');
+  delete t.rot._nemoExprSource; fx.classList.remove('on');
+  const lay = Rows.lanes(t.root, t.tracks, (tr) => tr.property);
+  assert.deepEqual(lay.labels, ['Links', 'Transform', 'position', 'rotation']);
+  t.root.state.appMode = 'animation';
+  assert.deepEqual(Rows.lanes(t.root, t.tracks, (tr) => tr.property).labels, ['position', 'rotation'], 'nothing added outside Motion');
 });

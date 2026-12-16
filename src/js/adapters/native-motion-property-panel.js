@@ -401,6 +401,7 @@
             nextExpressions.push({node:diagnostic,line:line,target:group.target,property:row.property,fx:typeof fxItem==='object'?fxItem:null});
           }
           line._nemoPick=Object.freeze({target:group.target,property:row.property,controlType:row.controlType===undefined?null:row.controlType,controlName:row.controlName===undefined?null:row.controlName});
+          if(typeof fxItem==='object'&&fxItem.on&&Expr&&typeof Expr.sourceReader==='function'&&typeof ports.readContext==='function')line._nemoExprSource=Expr.sourceReader(ports,group.target,row.property); // the timeline's expression line
           fragment.appendChild(line);fragment.appendChild(drawerSlot);};
         var isVertex=function(entry){return /^vtx[0-9]+$/.test(entry.row.property);};
         filtered.rows.filter(function(entry){return !isVertex(entry);}).forEach(renderRow);
