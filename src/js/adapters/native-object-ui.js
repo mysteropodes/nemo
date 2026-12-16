@@ -72,11 +72,11 @@
     }
     view.rows.forEach(function(row,i){
       var lines=labels.get(info.layers[i].layerUid)||[],pick=row.children[0],name=info.layers[i].name===undefined?info.layers[i].layerUid:info.layers[i].name;
-      row.style.height=((1+lines.length)*22)+'px';row.style.alignItems=lines.length?'flex-start':'';
+      row.style.height=((1+lines.length)*24)+'px';row.style.alignItems=lines.length?'flex-start':'';
       pick.style.height=lines.length?'100%':'';pick.style.alignSelf=lines.length?'stretch':'';
       pick.style.paddingTop=lines.length?'0':'';pick.style.paddingBottom=lines.length?'0':'';
       if(!lines.length){pick.textContent=name;return;}
-      var spans=[name].concat(lines).map(function(text){var span=createNativeObjectUiText(root,'span',text);Object.assign(span.style,{display:'block',height:'22px',lineHeight:'22px',textAlign:'left'});return span;});
+      var spans=[name].concat(lines).map(function(text){var span=createNativeObjectUiText(root,'span',text);Object.assign(span.style,{display:'block',height:'24px',lineHeight:'24px',textAlign:'left'});return span;});
       pick.replaceChildren.apply(pick,spans);
     });
     return true;
