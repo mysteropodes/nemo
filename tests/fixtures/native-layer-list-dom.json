@@ -15,7 +15,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -72,7 +72,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -161,7 +161,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -218,7 +218,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -275,7 +275,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "C — Visible",
+       "text": "C",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -364,7 +364,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -422,7 +422,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -479,7 +479,7 @@
      "children": [
       {
        "tag": "button",
-       "text": "C — Visible",
+       "text": "C",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
