@@ -88,7 +88,7 @@ fn host_offset(
     host_uid: &str,
     index: usize,
 ) -> Result<[f64; 2], ObjectSceneError> {
-    use crate::object_document::{Presence, PropertyHolderTarget};
+    use crate::object_frame_packet::{Presence, PropertyHolderTarget};
     let target = PropertyHolderTarget {
         context_id: "scene-root".to_owned(),
         layer_uid: host_uid.to_owned(),

@@ -202,11 +202,9 @@ fn keeps_motion_drawable(
 ) -> Result<(), SetupError> {
     #[cfg(feature = "evaluation")]
     {
-        use crate::evaluation::object_vector_kernels::render_vector_eval::{
-            holders_fully_consumed, params::holders_fully_consumed_with_motion,
-        };
-        let lost = |consumed: fn(&ObjectDocument) -> bool| consumed(before) && !consumed(after);
-        if lost(holders_fully_consumed) || lost(holders_fully_consumed_with_motion) {
+        use crate::object_snapshot::motion_holders_drawable;
+        let (was, now) = (motion_holders_drawable(before), motion_holders_drawable(after));
+        if was.iter().zip(now).any(|(was, now)| *was && !now) {
             return Err(SetupError::HoldersUnavailable {
                 layer_uid: layer_uid.to_string(),
             });
