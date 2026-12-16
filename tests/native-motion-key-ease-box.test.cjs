@@ -17,7 +17,8 @@ function el(tag) {
   n.classList = { add(c) { n.classes.add(c); }, remove(c) { n.classes.delete(c); }, contains(c) { return n.classes.has(c); } };
   return n;
 }
-const doc = { createElement: el, activeElement: null, listeners: {}, addEventListener(t, f) { (doc.listeners[t] = doc.listeners[t] || []).push(f); } };
+const doc = { createElement: el, activeElement: null, listeners: {}, addEventListener(t, f) { (doc.listeners[t] = doc.listeners[t] || []).push(f); },
+  removeEventListener(t, f) { const l = doc.listeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); } };
 // Baseline curve for a 33 % ease on both sides: x = 0.02 + 0.33 * 0.46.
 const x = 0.02 + 0.33 * 0.46;
 const EASE = [{ x: 0, y: 0 }, { x, y: 0 }, { x: 1 - x, y: 1 }, { x: 1, y: 1 }];
@@ -98,7 +99,8 @@ test('a box being typed in or scrubbed is never replaced by a refresh', () => {
   try { assert.equal(E.draw(s.ctx, first), first); } finally { doc.activeElement = null; }
   input.fire('pointerdown');
   assert.equal(E.draw(s.ctx, first), first, 'kept while dragging');
-  doc.listeners.pointerup.pop()();
+  doc.listeners.pointercancel[0]();
+  assert.equal((doc.listeners.pointerup || []).length, 0, 'release listeners removed');
   assert.notEqual(E.draw(s.ctx, first), first, 'redrawn with the new value once released');
 });
 

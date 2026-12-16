@@ -14,7 +14,6 @@
   'use strict';
   const MARGIN = 0.02; // baseline EASE_INFLUENCE_MARGIN
   const ROOM_PX = 46; // baseline minGapPx: a box is hidden when the neighbouring key is closer than this on screen
-  const MAX_KEYS = 32; // boxes are drawn for at most this many selected keys
   function pct(amount) { return Math.round(Math.max(0, Math.min(1, amount)) * 100); }
   // Baseline easeOutPercent / easeInPercent: null when the key carries no curve (no box, as in the baseline).
   function outPercent(key) {
@@ -65,7 +64,8 @@
     input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { input.value = String(value); input.blur(); } });
     input.addEventListener('pointerdown', () => {
       label.classList.add('dragging');
-      doc.addEventListener('pointerup', () => label.classList.remove('dragging'), { once: true });
+      const done = () => { label.classList.remove('dragging'); doc.removeEventListener('pointerup', done); doc.removeEventListener('pointercancel', done); };
+      doc.addEventListener('pointerup', done); doc.addEventListener('pointercancel', done);
     });
     input.addEventListener('change', () => {
       label.classList.remove('dragging');
