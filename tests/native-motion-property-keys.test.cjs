@@ -209,6 +209,8 @@ test('an open key track stays open after a property value edit whose publication
  assert.equal(valueWrites.length,1);assert.deepEqual(valueWrites[0].action.values,[40]);assert.deepEqual(o.shownDuringPublication,[0],'the busy repaint cleared the drawer');
  assert.deepEqual(o.checks().map(n=>n.checked),[false,false,true],'baseline Motion rows stay expanded, the key selection kept');assert.equal(o.keySection().hidden,false);o.binding.dispose();
 });
+// Parity guard, not a regression test: it passes without the busy-repaint carry too, because the key-edit route (KeyEdit's reopen port)
+// reopens its own tracks after the write. It checks that the carried drawers and that reopen agree on the moved selection.
 test('an open key track stays open after a key drag whose publication repaints while the write is pending',async()=>{
  const keys=[{frame:0,v:[1]},{frame:4,v:[2]},{frame:10,v:[3]}];
  const o=busyPublication({keys,writer:async payload=>{for(const s of payload.selections)keys.find(k=>k.frame===s.frame).frame+=payload.action.delta;keys.sort((a,b)=>a.frame-b.frame);return {applied:true,historyEntriesAdded:1};}});
@@ -217,6 +219,17 @@ test('an open key track stays open after a key drag whose publication repaints w
  assert.equal(o.h.writes.length,1);assert.deepEqual(o.shownDuringPublication,[0],'the busy repaint cleared the drawer');
  assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the drawer is open, its selection on the moved key (0, 7, 10)');
  assert.deepEqual(copy(o.binding.readKeyTimelines().tracks[0].items).map(k=>[k.frame,k.selected]),[[0,false],[7,true],[10,false]]);o.binding.dispose();
+});
+test('drawers carried by a no-context refresh are not dropped by an earlier restore that is still reopening',async()=>{
+ let gate=null;const o=ordinary({reader:(q,response)=>gate?gate.promise.then(()=>response(q)):Promise.resolve(response(q))});
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ // A refresh reopens the drawer; its key read is held, so that restore is still waiting.
+ gate=deferred();const reads=o.h.reads.length,first=o.binding.update(true);for(let i=0;i<500&&o.h.reads.length===reads;i++)await Promise.resolve();assert.equal(o.h.reads.length,reads+1,'the restore is reading the keys');
+ // A refresh with no context (the frame is out of range) closes the drawer and carries it.
+ o.root.state.currentFrame=99;assert.equal(await o.binding.update(false),false);assert.equal(o.checks().length,0);
+ o.root.state.currentFrame=10;const held=gate;gate=null;held.resolve();await first;for(let i=0;i<8;i++)await tick();
+ await o.binding.update(true);for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the carried drawer is reopened by the next painted refresh');o.binding.dispose();
 });
 async function repaintingOwner(options={}){
  const f=actualOwnerFixture();await f.open();const doc=new Node(null,'#document');doc.createElement=t=>new Node(doc,t);doc.getElementById=()=>({getBoundingClientRect:()=>({left:0,top:0,width:320,height:180})});const container=doc.createElement('div');doc.appendChild(container);f.root.document=doc;Object.assign(f.root.state,{appMode:'motion',activeLayerIdx:0,activeSymbolId:null,currentFrame:0});f.root._layerSel=[0];
