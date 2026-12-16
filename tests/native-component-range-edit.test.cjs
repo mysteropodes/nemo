@@ -128,7 +128,7 @@ test('the bar menu is the scene menu: Reset sends one layer.range.arrange with t
   const h = harness(); const bar = bind(h, 'in_a');
   bar.fire('contextmenu', { clientX: 5, clientY: 6 });
   const items = h.menus[0];
-  assert.deepEqual(items.filter((m) => !m.sep).map((m) => m.label), ['Réinitialiser (pleine durée)', 'Inverser la sélection'], 'no Parent in Time inside a component');
+  assert.deepEqual(items.filter((m) => !m.sep).map((m) => m.label), ['Reset (full duration)', 'Invert the selection'], 'no Parent in Time inside a component');
   items[0].action();
   await flush(); await flush();
   assert.deepEqual([h.sent[0].operation, h.sent[0].payload], [P + 'layer.range.arrange', { command: 'object.layer.range.arrange', contextId: 'sym_a', layerUids: ['in_a'], action: 'reset', frame: 3 }]);
@@ -141,8 +141,8 @@ test('with two bars selected the menu offers the batch edits, each one request o
   RangeEdit.setSelection(h.host, [{ layerUid: 'in_a', part: 'both' }, { layerUid: 'in_c', part: 'both' }]);
   a.fire('contextmenu', { clientX: 1, clientY: 1 });
   const labels = h.menus[0].filter((m) => !m.sep).map((m) => m.label);
-  assert.ok(labels.includes('Aligner à gauche (in)') && labels.includes('Distribuer uniformément') && labels.includes('Inverser l’ordre (flip)'), labels.join('|'));
-  h.menus[0].find((m) => m.label === 'Aligner à gauche (in)').action();
+  assert.ok(labels.includes('Align left (in)') && labels.includes('Distribute evenly') && labels.includes('Flip order'), labels.join('|'));
+  h.menus[0].find((m) => m.label === 'Align left (in)').action();
   await flush(); await flush();
   assert.deepEqual(h.sent[0].payload, { command: 'object.layer.range.arrange', contextId: 'sym_a', layerUids: ['in_a', 'in_c'], action: 'alignLeft', frame: 3 });
 });

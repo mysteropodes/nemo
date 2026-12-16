@@ -92,6 +92,8 @@
     var props = document.getElementById('props-panel'), list = document.getElementById('history-list');
     var box = modal.querySelector('.modal-box'), closeButton = document.getElementById('history-close');
     var spacer = null, savedStyle = null, controls = [], observed = false, pending = false, geometry = '';
+    // An English sentence that is its own i18n-native key (i18n-native-labels.js); no table leaves it as it is.
+    function say(sentence) { var v = root.SM && typeof root.SM.t === 'function' ? root.SM.t(sentence) : null; return typeof v === 'string' && v ? v : sentence; }
     function dimensions() {
       var area = canvas.getBoundingClientRect(), right = (spacer || props).getBoundingClientRect();
       return { available: area.width + right.width, height: top.getBoundingClientRect().height };
@@ -165,11 +167,11 @@
       },
       present: present, list: ui.list, restore: ui.restore, notice: ui.notice,
       confirm: async function () {
-        var message = 'Restaurer cette version ? Le document actuel non sauvegardé sera remplacé.';
+        var message = say('Restore this version? The current unsaved document will be replaced.');
         if ('__TAURI__' in root) {
           var dialog = root.__TAURI__ && root.__TAURI__.dialog;
           if (!dialog || typeof dialog.confirm !== 'function') throw new Error('Version Restore confirmation is unavailable.');
-          return await dialog.confirm(message, { title: 'Restaurer une version' }) === true;
+          return await dialog.confirm(message, { title: say('Restore a version') }) === true;
         }
         if (typeof root.confirm !== 'function') return false;
         var answer = root.confirm(message);
@@ -181,13 +183,13 @@
       },
       render: function (rows) {
         list.textContent = ''; controls = [];
-        if (!rows.length) { list.textContent = root.__TAURI__ ? 'Aucun instantané pour l’instant — revenez dans 30s.' : 'Historique disque disponible uniquement dans l’app desktop.'; return; }
+        if (!rows.length) { list.textContent = say(root.__TAURI__ ? 'No snapshot yet — check back in 30s.' : 'Disk history is only available in the desktop app.'); return; }
         rows.forEach(function (version) {
           var row = document.createElement('div'), label = document.createElement('span'), button = document.createElement('button');
           row.className = 'history-version-row';
           label.textContent = ui.relTime(version.ts) + ' (' + new Date(version.ts).toLocaleTimeString(undefined,
             { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ')';
-          button.className = 'pbtn'; button.textContent = 'Restaurer'; button.disabled = true;
+          button.className = 'pbtn'; button.textContent = say('Restore'); button.disabled = true;
           button.addEventListener('click', function () { return controller.restore(version.path); });
           controls.push(button); row.appendChild(label); row.appendChild(button); list.appendChild(row);
         });

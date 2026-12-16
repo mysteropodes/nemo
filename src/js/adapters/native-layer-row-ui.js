@@ -22,6 +22,7 @@
     toastLayerColorApplied: 'Color applied to {n} layers', toastLayersSelectedByColor: '{n} layers selected by color', autoNameShape: 'Shape', autoNameStroke: 'Stroke',
     ctxGroupIntoFolder: 'Group into a folder', ctxConvertToComponent: 'Convert to component', ctxMarkAsShy: 'Mark as « shy »', ctxRemoveShyMark: 'Remove the « shy » mark',
     ctxBreakApartComponent: 'Break apart the component',
+    ctxAddMarkerOnLayer: 'Add a marker on this layer', 'Expand the folder': 'Expand the folder', 'Collapse the folder': 'Collapse the folder',
     toastSelectAtLeast2LayersCap: 'Select at least 2 layers', toastLayersMustBeConsecutive: 'Layers must be consecutive — reorder them first',
     toastSelectedLayerAlreadyInFolder: 'A selected layer is already in a folder', toastLayerMarkedShyHint: 'Layer marked « shy » — turn on the switch to hide it',
     layerColorDotTitle: 'Layer color label — click to change it (applies to the whole selection), Shift+click to select every layer with this color',
@@ -260,7 +261,12 @@
       } },
       { label: word(host, 'hsLayerColour'), action: () => { const row = rowFor(host, uid); if (row) openSwatches(host, b, uid, row); } },
     ], kinds.slice(1));
-    if (layer.kind === 'folder') items.push({ label: layer.folderCollapsed ? 'Déplier le dossier' : 'Replier le dossier', action: () => toggleFolder(host, b, uid) });
+    if (layer.kind === 'folder') items.push({ label: layer.folderCollapsed ? word(host, 'Expand the folder') : word(host, 'Collapse the folder'), action: () => toggleFolder(host, b, uid) });
+    // Motion's row menu also drops a layer marker at the playhead (origin/main motion.js:7489). SMMarkers routes it to the native
+    // layer.marker.add (markers.js nativeAddLayerMarker), which refuses inside an entered component.
+    if (host.state && host.state.appMode === 'motion') {
+      items.push({ label: word(host, 'ctxAddMarkerOnLayer'), action: () => { if (host.SMMarkers) host.SMMarkers.addLayerMarker(index, host.state.currentFrame, ''); } });
+    }
     return items.concat([{ sep: true }]);
   }
   // The toolbar trash and duplicate buttons: the selection (or the active layer) of the pinned project.

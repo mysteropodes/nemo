@@ -333,14 +333,14 @@ test('native BPM form exposes two focused text stages without window prompt or b
   assert.equal(h.document.getElementById('bpm-settings-confirm').type,'submit');
   assert.equal(h.document.getElementById('bpm-settings-cancel').type,'button');
   assert.equal(h.document.getElementById('bpm-settings-close').type,'button');
-  assert.equal(first.label.textContent,'Tempo en BPM (0 pour masquer la grille)');assert.equal(first.input.value,'120');
+  assert.equal(first.label.textContent,'Tempo in BPM (0 hides the grid)');assert.equal(first.input.value,'120');
   assert.equal(first.input.type,'text');assert.equal(first.input.inputMode,'decimal');
   assert.strictEqual(h.document.activeElement,first.input);assert.equal(first.input.selectCalls,1);
   first.input.value='137.5';first.input.fire('blur');assert.equal(h.edits().length,0);
   assert.strictEqual(bpmDialog(h).overlay,first.overlay);assert.equal(first.input.value,'137.5');
   submitBpm(h,'137.5');const second=bpmDialog(h);
   assert.strictEqual(second.overlay,first.overlay);assert.strictEqual(second.input,first.input);
-  assert.equal(second.label.textContent,'Décalage du premier temps, en frames');assert.equal(second.input.value,'0');
+  assert.equal(second.label.textContent,'First beat offset, in frames');assert.equal(second.input.value,'0');
   assert.strictEqual(h.document.activeElement,second.input);assert.equal(second.input.selectCalls,2);assert.equal(h.edits().length,0);
   submitBpm(h,'4');first.form.fire('submit');await h.settled();
   assert.equal(h.document.getElementById('bpm-settings-dialog'),null);assert.equal(h.promptCalls.length,0);
@@ -363,7 +363,7 @@ test('both native BPM stages cancel through Cancel, close, Escape or overlay wit
 test('native BPM retains invalid tempo hide and original fractional offset parsing',async()=>{
   for(const tempo of ['0','-2','not a number','']){
     const h=fixture();await h.ready();h.elements['btn-bpm'].fire('contextmenu');const view=submitBpm(h,tempo);
-    assert.equal(view.label.textContent,'Tempo en BPM (0 pour masquer la grille)');
+    assert.equal(view.label.textContent,'Tempo in BPM (0 hides the grid)');
     assert.equal(h.document.getElementById('bpm-settings-dialog'),null);await h.settled();
     assert.equal(h.edits().length,1);assert.deepEqual(h.edits()[0].payload.action,{kind:'setBpm',bpmShow:false});
     assert.equal(h.promptCalls.length,0);h.unchanged();
@@ -415,8 +415,8 @@ test('browser BPM retains synchronous prompt values and both cancellation points
     const h=fixture();await h.ready();delete h.root.__TAURI__;h.prompts.push(...values);
     h.elements['btn-bpm'].fire('contextmenu');await h.settled();
     assert.equal(h.promptCalls.length,values.length);assert.equal(h.dialogsCreated(),0);assert.equal(h.edits().length,0);
-    assert.equal(h.promptCalls[0][0],'Tempo en BPM (0 pour masquer la grille)');assert.equal(h.promptCalls[0][1],'120');
-    if(values.length===2){assert.equal(h.promptCalls[1][0],'Décalage du premier temps, en frames');assert.equal(h.promptCalls[1][1],'0');}
+    assert.equal(h.promptCalls[0][0],'Tempo in BPM (0 hides the grid)');assert.equal(h.promptCalls[0][1],'120');
+    if(values.length===2){assert.equal(h.promptCalls[1][0],'First beat offset, in frames');assert.equal(h.promptCalls[1][1],'0');}
     const accepted=values[1]==='4';assert.equal(h.state.bpm,accepted?137.5:120);assert.equal(h.state.bpmOffset,accepted?4:0);
     assert.equal(h.state.bpmShow,accepted?true:undefined);assert.equal(h.state.markers[0].name,'legacy');
   }

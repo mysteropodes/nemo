@@ -10,6 +10,8 @@
 // state.bpmShow are the whole model.
 (function () {
   function native() { return !!(window.__TAURI__ && window.__TAURI__.core); }
+  // An English sentence that is its own i18n-native key (adapters/i18n-native-labels.js); no table leaves it as it is.
+  function say(sentence) { var v = window.SM && typeof SM.t === 'function' ? SM.t(sentence) : null; return typeof v === 'string' && v ? v : sentence; }
   function projection(onRefusal) {
     var c = window.NemoNativeCompositionController;
     if (!c && typeof onRefusal === 'function') try { onRefusal('controller-missing'); } catch (_) {}
@@ -76,13 +78,15 @@
       // count from. Same idea as the ruler's own second markers.
       el.className = 'bpm-line' + (b.beat % 4 === 0 ? ' bpm-bar' : '');
       el.style.left = (b.frame * FC) + 'px';
-      el.title = 'Temps ' + (b.beat + 1) + (b.beat % 4 === 0 ? ' (mesure ' + (b.beat / 4 + 1) + ')' : '') + ' — frame ' + (b.frame + 1);
+      el.title = say(b.beat % 4 === 0 ? 'Beat {n} (bar {bar}) — frame {f}' : 'Beat {n} — frame {f}')
+        .replace('{n}', b.beat + 1).replace('{bar}', b.beat / 4 + 1).replace('{f}', b.frame + 1);
       frag.appendChild(el);
     });
     grid.appendChild(frag);
   }
 
   var dismissSettings = null, pendingSettings = null;
+  var TEMPO_PROMPT = 'Tempo in BPM (0 hides the grid)', OFFSET_PROMPT = 'First beat offset, in frames';
   function openNativeSettings(origin, c) {
     if (dismissSettings) return;
     var owner = window.NemoNativeCompositionController;
@@ -111,7 +115,8 @@
     input.inputMode = 'decimal'; input.style.width = '100%';
     body.appendChild(label); body.appendChild(input);
     var actions = element('div', 'pr'); actions.style.justifyContent = 'flex-end';
-    var cancel = element('button', 'pbtn', 'Cancel'); cancel.type = 'button'; cancel.id = 'bpm-settings-cancel';
+    var cancelWord = window.SM && typeof SM.t === 'function' ? SM.t('btnCancel') : null;
+    var cancel = element('button', 'pbtn', cancelWord && cancelWord !== 'btnCancel' ? cancelWord : 'Cancel'); cancel.type = 'button'; cancel.id = 'bpm-settings-cancel';
     var confirm = element('button', 'pbtn ac', 'OK'); confirm.type = 'submit'; confirm.id = 'bpm-settings-confirm';
     actions.appendChild(cancel); actions.appendChild(confirm); body.appendChild(actions);
     form.appendChild(body); overlay.appendChild(form);
@@ -127,7 +132,7 @@
       return owner.edit(action, origin);
     }
     function stage() {
-      label.textContent = offsetStage ? 'Décalage du premier temps, en frames' : 'Tempo en BPM (0 pour masquer la grille)';
+      label.textContent = say(offsetStage ? OFFSET_PROMPT : TEMPO_PROMPT);
       input.value = String(offsetStage ? c.offset : c.bpm); input.focus(); input.select();
     }
     form.addEventListener('submit', function (event) {
@@ -171,18 +176,18 @@
       return openNativeSettings(origin, { bpm: origin.composition.effectiveBpm, offset: origin.composition.effectiveBpmOffset });
     }
     var c = cfg();
-    var v = prompt('Tempo en BPM (0 pour masquer la grille)', String(c.bpm));
+    var v = prompt(say(TEMPO_PROMPT), String(c.bpm));
     if (v === null) return;
     var bpm = parseFloat(v);
     if (isNaN(bpm) || bpm <= 0) { if (native()) { submit({ kind: 'setBpm', bpmShow: false }, origin); return; } state.bpmShow = false; refresh(); return; }
-    var o = prompt('Décalage du premier temps, en frames', String(c.offset));
+    var o = prompt(say(OFFSET_PROMPT), String(c.offset));
     if (o === null) return;
     if (native()) return submit({ kind: 'setBpm', bpm: bpm, bpmOffset: Math.max(0, parseInt(o, 10) || 0), bpmShow: true }, origin);
     state.bpm = bpm;
     state.bpmOffset = Math.max(0, parseInt(o, 10) || 0);
     state.bpmShow = true;
     refresh();
-    if (window.showToast) showToast(bpm + ' BPM — ' + framesPerBeat().toFixed(2) + ' frames par temps');
+    if (window.showToast) showToast(say('{bpm} BPM — {n} frames per beat').replace('{bpm}', bpm).replace('{n}', framesPerBeat().toFixed(2)));
   }
   function toggle() {
     if (native()) { var p = projection(); return submit({ kind: 'setBpm', bpmShow: !cfg().on }, p); }
