@@ -19,12 +19,12 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "e3ef1300c8f21aba02c90b01f21e266275e162b7",
+    "candidateCommit": "0208492af767f975a7245e1ed76633ec6b4e4e3f",
     "sourceRootTree": "9b90390ad984e33a017a3d8ba07f8be951b0e971",
     "applicationTree": {
       "path": "src/js",
       "gitTree": "7c43f347adbc222688879f4fc4678d9bfbee0656",
-      "lastChangedCommit": "e3ef1300c8f21aba02c90b01f21e266275e162b7"
+      "lastChangedCommit": "0208492af767f975a7245e1ed76633ec6b4e4e3f"
     },
     "bootstrap": {
       "path": "src/index.html",
@@ -43,7 +43,7 @@
         "gitBlob": "b0b680f1821841acb19b2f34de9b28ea9b1115a1",
         "sha256": "6d040b865d394b512024023091549c13563599d61b2ead93a1040f9579c61cad",
         "moduleCount": 307,
-        "basedOnCommit": "e3ef1300c8f21aba02c90b01f21e266275e162b7"
+        "basedOnCommit": "0208492af767f975a7245e1ed76633ec6b4e4e3f"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
