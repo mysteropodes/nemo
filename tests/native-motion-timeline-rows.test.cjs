@@ -229,10 +229,20 @@ test('a drawer opened from the panel for a layer closed with its twirl shows it 
   assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   assert.ok(Rows.collapsed(t.root, 'L4'), 'a drawer back after a panel refresh, with no gesture, does not reopen it (Mac run 6)');
-  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
-  t.doc.fire('click', ev('click', { target: t.rot.querySelector('.motion-stopwatch'), isTrusted: true }));
-  Rows.decorate(t.root, { tracks: t.tracks }, true);
-  assert.ok(!Rows.collapsed(t.root, 'L4'));
+  const sw = t.rot.querySelector('.motion-stopwatch'), drop = () => Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true), grow = () => Rows.decorate(t.root, { tracks: t.tracks }, true);
+  drop(); t.doc.fire('click', ev('click', { target: sw, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a plain stopwatch click opens no drawer');
+  drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: false })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a synthetic Alt-click (the twirl) does not count');
+  const other = t.panelRow('position', 'Position', [0, 0], false); other.dataset.targetKey = Rows.targetKey({ contextId: 'scene', layerUid: 'L9', strokeId: null });
+  drop(); t.doc.fire('click', ev('click', { target: other.querySelector('.motion-stopwatch'), altKey: true, isTrusted: true })); grow();
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a gesture on another layer does not count');
+  const now = Date.now; try {
+    drop(); t.doc.fire('click', ev('click', { target: sw, altKey: true, isTrusted: true })); Date.now = () => now() + 4000; grow();
+    assert.ok(Rows.collapsed(t.root, 'L4'), 'an old gesture does not count');
+  } finally { Date.now = now; }
+  drop(); t.doc.fire('keydown', ev('keydown', { target: sw, key: 'Enter', altKey: true, isTrusted: true })); grow();
+  assert.ok(!Rows.collapsed(t.root, 'L4'), 'Alt+Enter on the stopwatch opens the drawer and shows the layer');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(t.root.refreshed, 2, 'the grid draws the rows again');
 });

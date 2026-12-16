@@ -85,21 +85,23 @@
     var list = root.document.getElementById && root.document.getElementById('layer-list');
     if (list && typeof root.ResizeObserver === 'function') new root.ResizeObserver(moved).observe(list);
     root.document.addEventListener('mousedown', function (event) { if (event.target && event.target.closest && event.target.closest('.native-object-layer>.ltwirl')) event.stopPropagation(); }, true);
-    // Only the user's own gesture on one of the layer's rows in the panel may show it again once folded (see decorate).
+    // Only the user's own gesture that opens a key drawer from the panel may show a folded layer again (see decorate):
+    // Alt-click or double-click on a stopwatch, or Alt+Enter / Alt+Space on it (native-motion-property-value.js onSwKey).
     var touched = function (event) {
       if (!event.isTrusted) return;
+      var opens = event.type === 'dblclick' || (event.altKey && (event.type === 'click' || event.key === 'Enter' || event.key === ' '));
+      var t = event.target; if (!opens || !t || !t.closest || !t.closest('.motion-stopwatch')) return;
       var uid = null, inside = false;
-      for (var n = event.target; n; n = n.parentNode) {
+      for (var n = t; n; n = n.parentNode) {
         if (uid === null && n.dataset && n.dataset.targetKey) { try { uid = JSON.parse(n.dataset.targetKey)[1]; } catch (_) { uid = null; } }
         if (n.id === 'motion-props-body') { inside = true; break; }
       }
-      if (!inside || uid === null) return;
-      s.touch = { uid: uid, at: Date.now() };
+      if (inside && uid !== null) s.touch = { uid: uid, at: Date.now() };
     };
-    root.document.addEventListener('click', touched, true); root.document.addEventListener('dblclick', touched, true);
+    ['click', 'dblclick', 'keydown'].forEach(function (type) { root.document.addEventListener(type, touched, true); });
   }
-  // A recent gesture of the user's own on this layer's panel rows.
-  function touchedFor(s, uid) { return !!s.touch && Date.now() - s.touch.at < 3000 && s.touch.uid === uid; }
+  // A recent drawer-opening gesture of the user's own on this layer; it unfolds the layer once.
+  function touchedFor(s, uid) { var ok = !!s.touch && Date.now() - s.touch.at < 3000 && s.touch.uid === uid; if (ok) s.touch = null; return ok; }
 
   // One property row's controls, mirrored from its panel row.
   function stop(event) { event.stopPropagation(); }
