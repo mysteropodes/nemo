@@ -238,6 +238,10 @@ test('the row menu duplicates, deletes, renames, splits and colours; a right-cli
   assert.equal(broken.disabled, false);
   t.host.SM.convertComponentToLayer = () => { t.host.broke = t.host.state.activeLayerIdx; };
   broken.action(); assert.equal(t.host.broke, 4, 'the clicked component row is the one broken apart');
+  // Right-clicking a component row inside a selection whose active layer is another row still breaks apart the clicked row.
+  t.host._layerSel = [2, 4]; t.host.state.activeLayerIdx = 2; t.host.broke = null;
+  Ui.menuItems(t.host, 4).find((i) => i.label === 'Break apart the component').action();
+  assert.equal(t.host.broke, 4, 'the clicked row, not the selection\'s active layer');
   assert.ok(Ui.menuItems(t.host, 3).some((i) => /dossier/.test(i.label || '')));
 });
 

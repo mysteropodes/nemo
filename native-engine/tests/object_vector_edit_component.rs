@@ -460,12 +460,13 @@ fn a_paint_bucket_fill_in_a_component_traces_its_walls_and_keys_a_held_cell() {
 mod subselect;
 
 /// Duplicating an instance layer (`dupOne`, origin/main timeline.js:1417) gives another instance of the SAME component with
-/// the same playback: the copy shows the component's strokes, one revision and one undo entry, and undo removes it exactly.
+/// the same playback but not the trims: the copy shows the component's strokes, one revision and one undo entry, and undo removes it.
 #[test]
 fn duplicating_an_instance_layer_places_the_same_component_again() {
     let mut d = doc();
     d["layers"][1]["name"] = json!("Host A");
-    d["componentTables"]["components"]["instances"][0]["symSpeed"] = json!(2);
+    let source = &mut d["componentTables"]["components"]["instances"][0];
+    (source["symSpeed"], source["symTrimIn"], source["symTrimOut"]) = (json!(2), json!(1), json!(5));
     let mut owner = owner_of(&d);
     let before = bytes(&owner);
     let req = json!({"apiVersion":2,"requestId":"dup","instanceId":owner.instance_id(),"documentId":owner.document_id(),
@@ -478,6 +479,7 @@ fn duplicating_an_instance_layer_places_the_same_component_again() {
     let rows = after["componentTables"]["components"]["instances"].as_array().unwrap();
     let mut expected = d["componentTables"]["components"]["instances"][0].clone();
     expected["layerUid"] = copy;
+    ["symTrimIn", "symTrimOut"].iter().for_each(|k| drop(expected.as_object_mut().unwrap().remove(*k)));
     assert_eq!((rows.len(), &rows[2]), (3, &expected), "the copy is an instance of comp-a with the source's playback");
     assert_eq!(painted(&owner, "c-a"), 3, "the copy shows the component like both originals");
     assert_eq!(owner.history_depths(), (1, 0));

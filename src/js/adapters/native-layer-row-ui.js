@@ -251,8 +251,13 @@
       { label: word(host, 'ctxCutAtPlayhead'), action: () => { if (host.SM && typeof host.SM.splitLayerAtPlayhead === 'function') host.SM.splitLayerAtPlayhead(index); } },
       { label: layer.shy === true ? word(host, 'ctxRemoveShyMark') : word(host, 'ctxMarkAsShy'), action: () => toggleShy(host, b, uid, index) },
       { label: word(host, 'ctxConvertToComponent'), disabled: plain, action: () => { if (host.SM && typeof host.SM.convertActiveLayerToComponent === 'function') host.SM.convertActiveLayerToComponent(); } },
-      // The baseline's inverse next to it (origin/main timeline.js:6786 and motion.js:7437): SM.convertComponentToLayer on the clicked row.
-      { label: word(host, 'ctxBreakApartComponent'), disabled: !plain, action: () => { if (host.SM && typeof host.SM.convertComponentToLayer === 'function') host.SM.convertComponentToLayer(); } },
+      // The baseline's inverse next to it (origin/main timeline.js:6786 and motion.js:7437): SM.convertComponentToLayer acts on the
+      // active layer, which the baseline's right-click had made the clicked row (setActiveLayer(idx), timeline.js:6738), also inside a selection.
+      { label: word(host, 'ctxBreakApartComponent'), disabled: !plain, action: () => {
+        if (!host.SM || typeof host.SM.convertComponentToLayer !== 'function') return;
+        selectUid(host, b, uid, null);
+        host.SM.convertComponentToLayer();
+      } },
       { label: word(host, 'hsLayerColour'), action: () => { const row = rowFor(host, uid); if (row) openSwatches(host, b, uid, row); } },
     ], kinds.slice(1));
     if (layer.kind === 'folder') items.push({ label: layer.folderCollapsed ? 'Déplier le dossier' : 'Replier le dossier', action: () => toggleFolder(host, b, uid) });

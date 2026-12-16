@@ -114,6 +114,7 @@ pub(crate) fn plan_duplicate(
 
 /// `dupOne` (origin/main timeline.js:1417): a component instance's copy places the SAME component with the same
 /// playback (symPlayMode, speed, placement, single frame, matrix, Time Remap), so the copy is another instance of it.
+/// The trims are not among the fields `dupOne` copies: the copy starts untrimmed.
 /// Only a scene-root instance row is reachable here: inside a component the view carries no component tables.
 fn copy_instance(candidate: &mut ObjectDocument, source: &str, fresh: &str) {
     let Some(set) = candidate.component_tables.value_mut().and_then(|tables| tables.components.value_mut()) else {
@@ -127,6 +128,8 @@ fn copy_instance(candidate: &mut ObjectDocument, source: &str, fresh: &str) {
         .map(|instance| {
             let mut instance = instance.clone();
             instance.layer_uid = fresh.to_string();
+            instance.sym_trim_in = Presence::Missing;
+            instance.sym_trim_out = Presence::Missing;
             instance
         })
         .collect();

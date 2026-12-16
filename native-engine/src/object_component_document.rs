@@ -58,6 +58,13 @@ impl ObjectDocument {
             .value()
             .and_then(|tables| tables.components.value())
     }
+    /// The symbol ids of the declared components. Their order contexts stack the components' own layers (the order codec checks
+    /// them against those), so an edit of this document's layer array skips them; every other context mirrors these layers.
+    pub(crate) fn declared_component_ids(&self) -> std::collections::HashSet<String> {
+        self.component_set()
+            .map(|set| set.components.iter().map(|component| component.symbol_id().to_string()).collect())
+            .unwrap_or_default()
+    }
     pub(crate) fn storyboard(&self) -> Option<&StoryboardRecord> {
         self.component_tables
             .value()

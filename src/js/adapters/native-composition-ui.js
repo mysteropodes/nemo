@@ -91,8 +91,9 @@
     async function edit(action,expected){
       cancelRead();
       var shown=model.read();
-      // Inside a component the marker strip's origin (NemoNativeComponentState.read) carries the scene projection's own info.
-      if(expected&&expected.context&&shown&&expected.info===shown.info)expected=shown;
+      // Inside a component the marker strip's origin (NemoNativeComponentState.read) carries the scene projection's own info. Only the
+      // project BPM is the scene's there; its markers are the component's (ordinals of another list), so a marker intent stays refused.
+      if(action&&action.kind==='setBpm'&&expected&&expected.context&&shown&&expected.info===shown.info)expected=shown;
       if(retired||pending||loading||!expected||!shown||shown!==expected){notice();return {status:'unavailable'};}
       pending=true;
       try {var result=await model.edit(action,expected.info);repaint();

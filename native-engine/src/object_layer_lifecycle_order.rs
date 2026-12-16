@@ -16,6 +16,7 @@ fn incomplete(context_id: &str, layer_uid: &str) -> LifecycleError {
 /// After a reorder: each context keeps the natural slot of every array
 /// position, and a layer takes the slot of the position it landed on. For a
 /// context whose slots equal the array positions this is the new array index.
+/// A declared component's context is skipped (`declared_component_ids`).
 pub(crate) fn reseat_slots(
     candidate: &mut ObjectDocument,
     old_layers: &[ObjectLayer],
@@ -25,8 +26,9 @@ pub(crate) fn reseat_slots(
         .iter()
         .map(|layer| layer.layer_uid.clone())
         .collect();
+    let components = candidate.declared_component_ids();
     if let Presence::Present(plan) = &mut candidate.composition_order {
-        for context in &mut plan.contexts {
+        for context in plan.contexts.iter_mut().filter(|context| !components.contains(&context.context_id)) {
             let context_id = context.context_id.clone();
             let mut old_slots: Vec<u32> = Vec::with_capacity(old_layers.len());
             for layer in old_layers {
@@ -82,17 +84,14 @@ pub(crate) fn remove_layers(candidate: &mut ObjectDocument, gone: &HashSet<&str>
 /// (`slot`, the pre-insertion layer count, as layer-create does) with the
 /// source's authored order, and each scope gains the copy of every source
 /// element (same stroke id, position and authored order).
-/// A declared component's context is skipped: its stack is the component's own layers (the order codec checks it
-/// against them), which never list a scene layer. Every other context mirrors this document's layers.
+/// A declared component's context is skipped (`declared_component_ids`).
 pub(crate) fn append_duplicate(
     candidate: &mut ObjectDocument,
     source: &str,
     fresh: &str,
     slot: u32,
 ) -> Result<(), LifecycleError> {
-    let components: HashSet<String> = candidate.component_set().map_or_else(HashSet::new, |set| {
-        set.components.iter().map(|component| component.symbol_id().to_string()).collect()
-    });
+    let components = candidate.declared_component_ids();
     if let Presence::Present(plan) = &mut candidate.composition_order {
         for context in plan.contexts.iter_mut().filter(|context| !components.contains(&context.context_id)) {
             let authored = context
