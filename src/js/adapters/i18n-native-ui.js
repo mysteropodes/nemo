@@ -14,6 +14,7 @@
       "Links": "Liens",
       "Matte": "Cache",
       "Path": "Tracé",
+      "Click: go to a frame or timecode. Cmd/Ctrl+click: show frames or timecode": "Clic : aller à une frame ou un timecode. Cmd/Ctrl+clic : afficher les frames ou le timecode",
       "Hide properties": "Masquer les propriétés",
       "Previous key": "Clé précédente",
       "Next key": "Clé suivante",
@@ -61,6 +62,7 @@
     ja: {
       "Show properties": "プロパティを表示",
       "Links": "リンク",
+      "Click: go to a frame or timecode. Cmd/Ctrl+click: show frames or timecode": "クリック：フレームまたはタイムコードへ移動。Cmd/Ctrl+クリック：フレーム／タイムコード表示を切り替え",
       "Matte": "マット",
       "Path": "パス",
       "Hide properties": "プロパティを隠す",
@@ -110,6 +112,7 @@
     es: {
       "Show properties": "Mostrar propiedades",
       "Links": "Vínculos",
+      "Click: go to a frame or timecode. Cmd/Ctrl+click: show frames or timecode": "Clic: ir a un fotograma o código de tiempo. Cmd/Ctrl+clic: mostrar fotogramas o código de tiempo",
       "Matte": "Mate",
       "Path": "Trazado",
       "Hide properties": "Ocultar propiedades",

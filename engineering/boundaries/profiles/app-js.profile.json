@@ -3872,6 +3872,18 @@
       ]
     },
     {
+      "id": "app.native.motion-timecode.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-timecode.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-timecode.js"
+      ]
+    },
+    {
       "id": "app.native.motion-timeline-rows.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
