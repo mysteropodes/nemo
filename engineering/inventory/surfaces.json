@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "ff3113feee3e8d7ec949421e864976eab4d48c2a",
-  "describe": "ff3113fee"
+  "head": "bdee3625caf4298cb38d88762511d031946fa4a3",
+  "describe": "bdee3625c"
  },
- "inputsDigest": "39f97e87801fbfff5a342c6f831c7fb59a1422e93dee0cea4ce53b26341aafd9",
+ "inputsDigest": "ba2bc7b9e31d67b25fb41e06b4f45b34749f4086c336dccce15be61fb06487ab",
  "states": [
   "inventoried",
   "characterized",
@@ -126,7 +126,7 @@
   },
   "SMBpm": {
    "file": "src/js/bpm-grid.js",
-   "line": 215,
+   "line": 214,
    "members": 0
   },
   "SMCamera": {
@@ -957,8 +957,8 @@
    "capability": "Grille BPM — clic : afficher/masquer · clic droit : régler le tempo",
    "area": "animation-rigs-expressions",
    "handler": [
-    "src/js/bpm-grid.js:208 init()",
-    "src/js/bpm-grid.js:209 init()"
+    "src/js/bpm-grid.js:207 init()",
+    "src/js/bpm-grid.js:208 init()"
    ],
    "events": [
     "click",
@@ -988,7 +988,7 @@
     "functionsVisited": 96,
     "via": "variable b",
     "references": [
-     "src/js/bpm-grid.js:201 refresh()"
+     "src/js/bpm-grid.js:200 refresh()"
     ]
    },
    "fixtures": [
@@ -24435,7 +24435,7 @@
    "source": "src/js/markers.js:279",
    "meta": {
     "i18n": null,
-    "functionsVisited": 60
+    "functionsVisited": 59
    },
    "fixtures": [
     "static-props",
