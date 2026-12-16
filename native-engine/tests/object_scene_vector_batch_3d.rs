@@ -171,6 +171,13 @@ fn mixed_owner(level: u8) -> NativeObjectHistory {
         source["propertyHolders"][0]["properties"][0] = json!({"property":"position","static":[0,0],
             "expression":{"enabled":true,"code":"[frame*2,frame-3]"}});
     }
+    if level >= 3 {
+        // Per-element keys cannot be drawn inside a component yet, so Convert refuses them; L6 keeps its layer Motion.
+        source["propertyHolders"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|h| h["target"]["layerUid"] != "L6" || h["target"]["strokeId"].is_null());
+    }
     let mut o = owner(&source);
     if level >= 3 {
         let convert = json!({"command":"object.component.convert","contextId":"scene-root","layerUids":["L6"]});
@@ -226,12 +233,14 @@ fn mixed_document_plans_are_unchanged_by_the_revision_index() {
             println!("mixed plans {level}: {:?}\n{}", recorded[level as usize], first.lines().take(3).collect::<Vec<_>>().join("\n"));
         }
     }
-    // Recorded on the base revision (1a9e7c2d): three rendered documents and the component one the frame refuses.
+    // Rows 0-2 recorded on the base revision (1a9e7c2d). Row 3 was (24, 24, 7636155589200576955) there: a converted
+    // instance's own layer Motion refused every frame (the blank page of "Convert to component" on a keyed layer). It is
+    // re-recorded now that the placed component draws by the instance's Position and Rotation.
     let base: [(usize, usize, u64); 4] = [
         (384, 0, 10516629132520414807),
         (336, 0, 16415319424624003945),
         (336, 0, 10447838352824589461),
-        (24, 24, 7636155589200576955),
+        (288, 0, 391061261508021717),
     ];
     assert_eq!(recorded, base);
 }
