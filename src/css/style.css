@@ -3139,5 +3139,5 @@ body.mode-motion #frame-grid .frow.folder-drop-target{background-image:none;} /*
 body.mode-motion #motion-timecode{display:flex;margin-left:auto;align-items:baseline;gap:6px;padding:0 6px 0 4px;cursor:pointer;white-space:nowrap;line-height:1;}
 #motion-timecode b{color:var(--accent-hover);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;}
 #motion-timecode small{color:var(--text-dim);font-size:10px;}
-#motion-timecode .motion-timecode-input{width:96px;font:600 13px/1 inherit;font-variant-numeric:tabular-nums;background:var(--panel3);color:var(--text);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;}
+#motion-timecode .motion-timecode-input{width:96px;font-weight:600;font-size:13px;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;background:var(--panel3);color:var(--text);border:1px solid var(--accent);border-radius:4px;padding:1px 4px;}
 @container (max-width:300px){body.mode-motion #motion-timecode small{display:none;}}

@@ -43,12 +43,15 @@
     box.id = 'motion-timecode'; box.setAttribute('role', 'button'); box.tabIndex = 0;
     box.appendChild(big); box.appendChild(small); row.appendChild(box);
     var editing = null;
+    var queued = false;
+    // Coalesced to one repaint per display frame, and none outside Motion where the readout is hidden (CLAUDE.md section 5bis).
+    function later() { if (queued) return; queued = true; var run = function () { queued = false; paint(); }; if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(run); else run(); }
     function paint() {
-      if (editing) return;
+      if (editing || !root.state || root.state.appMode !== 'motion') return;
       var frame = root.state && Number.isFinite(root.state.currentFrame) ? root.state.currentFrame : 0, tc = format(frame, fps());
       var frames = mode() === 'frames';
       big.textContent = frames ? String(frame + 1) : tc;
-      small.textContent = (frames ? tc + ' · ' : '') + rate(fps()) + ' fps';
+      var shownRate = Number(fps()); small.textContent = (frames ? tc + ' · ' : '') + (Number.isFinite(shownRate) && shownRate > 0 ? String(Math.round(shownRate * 1000) / 1000) : '24') + ' fps'; // the real rate (23.976), FF counts whole frames
       box.title = tr('Click: go to a frame or timecode. Cmd/Ctrl+click: show frames or timecode');
     }
     function go(frame) {
@@ -80,8 +83,8 @@
     box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
     // The playhead flag's number is rewritten whenever the shown frame changes (native-object-ui.js, timeline.js).
     var flag = doc.getElementById('playhead-flag'), rateField = doc.getElementById('tl-fps');
-    if (flag && typeof root.MutationObserver === 'function') new root.MutationObserver(paint).observe(flag, { childList: true, characterData: true, subtree: true });
-    if (rateField) rateField.addEventListener('change', paint);
+    if (flag && typeof root.MutationObserver === 'function') new root.MutationObserver(later).observe(flag, { childList: true, characterData: true, subtree: true });
+    if (rateField) rateField.addEventListener('change', later);
     paint();
     return Object.freeze({ paint: paint, element: box });
   }

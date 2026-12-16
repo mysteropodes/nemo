@@ -38,7 +38,7 @@ function setup(frame, mode) {
   ['layer-ctrls', 'tl-cf', 'tl-fps', 'playhead-flag'].forEach((id) => { ids[id] = el(id === 'layer-ctrls' ? 'div' : 'input'); });
   ids['tl-cf'].max = '120'; ids['tl-fps'].value = '24';
   const stored = { 'nemo-timecode-mode': mode };
-  const root = { document: doc, state: { currentFrame: frame }, localStorage: { getItem: (k) => stored[k] || null, setItem: (k, v) => { stored[k] = v; } },
+  const root = { document: doc, state: { currentFrame: frame, appMode: 'motion' }, localStorage: { getItem: (k) => stored[k] || null, setItem: (k, v) => { stored[k] = v; } },
     Event: function (type, init) { return Object.assign({ type }, init); } };
   const api = TC.mount(root);
   return { root, ids, api, stored, box: ids['layer-ctrls'].children[0] };
@@ -76,4 +76,13 @@ test('a click turns it into a field; Enter moves the playhead only through the f
   input.value = 'nonsense'; input.fire('blur');
   assert.equal(t.ids['tl-cf'].events.length, 2, 'unreadable text moves nothing');
   assert.equal(t.box.children[0].textContent, '0:00:00:00', 'back to the readout');
+});
+
+test('the label shows the real rate; nothing is painted outside Motion', () => {
+  const t = setup(30); t.ids['tl-fps'].value = '23.976'; t.api.paint();
+  assert.equal(t.box.children[0].textContent, '0:00:01:06'); assert.equal(t.box.children[1].textContent, '23.976 fps');
+  t.root.state.appMode = 'animation'; t.root.state.currentFrame = 0; t.api.paint();
+  assert.equal(t.box.children[0].textContent, '0:00:01:06', 'hidden outside Motion: left as it was');
+  t.root.state.appMode = 'motion'; t.api.paint();
+  assert.equal(t.box.children[0].textContent, '0:00:00:00');
 });
