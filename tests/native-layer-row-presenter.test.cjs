@@ -78,9 +78,10 @@ test('the caller binds the row writes through rowEdit, once per row, after the r
  assert.deepEqual(seen.map(x=>x.slice(0,2)),ROWS.map((r,i)=>[r.layerUid,i]));assert.ok(seen.every(x=>x[2]&&x[3]===x[0]));
 });
 
-test('a layer carrying none of the facts renders only its four controls; unknown, unavailable and malformed facts invent nothing',()=>{
+test('a layer carrying none of the facts renders only its four controls and the Motion twirl; unknown, unavailable and malformed facts invent nothing',()=>{
  const rows=rowsFor([{layerUid:'a'},{layerUid:'b',kind:'unknown'},{layerUid:'c',kind:'video'}]);
- assert.deepEqual(rows.slice(0,2).map(r=>r.children.length),[4,4]);
+ assert.deepEqual(rows.slice(0,2).map(r=>r.children.length),[5,5]);
+ assert.deepEqual(rows.slice(0,2).map(r=>r.children[4].className),['lico ltwirl','lico ltwirl'],'the twirl comes after the four controls, which keep their positions');
  assert.ok(rows[2].children.some(c=>/lkind-video/.test(c.className)),'a video row renders the baseline video icon');
  const coloured=rowsFor([{layerUid:'d',kind:'camera',color:'not a colour'}]);
  assert.equal(coloured[0].children.some(c=>/layer-color-dot/.test(c.className)),true,'a colour slot is shared down the list');
