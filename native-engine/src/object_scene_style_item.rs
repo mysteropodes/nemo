@@ -259,19 +259,10 @@ pub(crate) fn style_of_record_posed(
         stroke_id: crate::object_document::Presence::Missing,
     };
     let mut offset = [0.0, 0.0];
-    if packet
-        .snapshot()
-        .document()
-        .property_holders()
-        .is_some_and(|holders| {
-            holders.iter().any(|holder| {
-                holder.target() == &target
-                    && holder
-                        .properties()
-                        .iter()
-                        .any(|p| p.property() == "position")
-            })
-        })
+    let index = crate::object_frame_packet::SnapshotIndex::of(packet.snapshot());
+    if index
+        .holders(packet.snapshot().document(), &target)
+        .any(|holder| holder.properties().iter().any(|p| p.property() == "position"))
     {
         let values = crate::object_frame_packet::sample_property_raw(
             packet.snapshot(),
