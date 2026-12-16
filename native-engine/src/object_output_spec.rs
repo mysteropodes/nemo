@@ -63,6 +63,12 @@ impl ObjectOutputSpec {
         Ok(self)
     }
 
+    /// The output scale when it shrinks the canvas (a preview below the document size), else 1: image-mesh seam
+    /// dilation joins it so seams keep half a target pixel. Scales >= 1 keep their accepted dilation (export bytes).
+    pub(crate) fn downscale(&self) -> f64 {
+        self.scale.min(1.)
+    }
+
     pub(crate) fn is_scaled(&self) -> bool {
         self.scale != 1.
     }

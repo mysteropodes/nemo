@@ -363,8 +363,7 @@ fn replacement_reconciles_deferred_viewport_work_before_later_disposal() {
 }
 
 /// Jaggies on Retina and 1x screens: the preview composes near the surface's physical size so the stretch is ~1:1;
-/// down to 1/16,
-/// uniform on the smaller axis ratio, capped at the compositor's per-side bound.
+/// down to 1/16, uniform on the smaller axis ratio, capped at the compositor's per-side bound.
 #[test]
 fn supersample_scale_follows_the_surface_density_within_the_side_bound() {
     let at = |physical: (u32, u32), composition: (u32, u32)| {

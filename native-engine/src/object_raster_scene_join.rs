@@ -467,16 +467,27 @@ impl crate::object_render_scene::ObjectCompositionWitness {
     }
     /// Geometry is retained in document space. Only seam dilation is replanned
     /// for the current output view; the compositor applies that artwork matrix.
+    /// `downscale` (< 1 only for a preview composed below the document size) joins that view, so the seams keep half
+    /// a TARGET pixel; at 1x and above the view, and every export's bytes, are unchanged.
     pub(crate) fn replay_raster_mesh(
         &self,
         index: usize,
         scene: &mut vello::Scene,
+        downscale: f64,
     ) -> Result<bool, String> {
         let Some((image, mesh)) = self.rasters.as_ref().and_then(|r| r.mesh(index)) else {
             return Ok(false);
         };
         let replanned;
-        let mesh = if let Some(view) = self.camera_matrix() {
+        let view = match (self.camera_matrix(), downscale < 1.) {
+            (camera, true) => {
+                let [a, b, c, d, e, f] = camera.unwrap_or([1., 0., 0., 1., 0., 0.]);
+                let s = downscale;
+                Some([a * s, b * s, c * s, d * s, e * s, f * s])
+            }
+            (camera, false) => camera,
+        };
+        let mesh = if let Some(view) = view {
             replanned = mesh.for_view(view);
             &replanned
         } else {
