@@ -3042,3 +3042,9 @@ body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){backgr
    "L…" once the switch, 3D and parent columns are shown; still resizable,
    and a width the user dragged (workspace record) still wins. */
 body.mode-motion #layer-panel{width:390px;}
+/* Native ease boxes (adapters/native-motion-key-ease-box.js): siblings of the key button in its row, placed from the key's own
+   left/top, revealed while the key or the box is hovered (mockup: "en roll over quand keyframe select"). */
+#frame-grid .motion-key-ease-box{top:auto;right:auto;}
+#frame-grid .motion-key-ease-box.in{transform:translate(calc(-100% - 2.5px),-3.5px);}
+#frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
+#frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}
