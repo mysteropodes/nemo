@@ -9,6 +9,7 @@ pub(crate) use crate::object_document::{
 };
 use crate::revision::ObjectSnapshot;
 pub(crate) use property_sampling::frame_motion::MotionValues;
+pub(crate) use property_sampling::index::SnapshotIndex;
 #[path = "object_expression_holder_source.rs"]
 pub(crate) mod expression_sources;
 #[path = "object_frame_motion_receipts.rs"]

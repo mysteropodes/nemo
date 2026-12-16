@@ -4,7 +4,7 @@ use crate::evaluation::object_component_kernels::object_context_resolver::{
     ContextKind, ContextSource,
 };
 use crate::object_document::{
-    AuthoredOrder, FrameScope, FrameScopeKind, ItemRecords, OrderContext, OrderCurvePoint,
+    AuthoredOrder, FrameScope, FrameScopeKind, ItemRecords, OrderContext, OrderCurvePoint, OrderElement,
 };
 use crate::object_frame_packet::ObjectFrameError;
 use crate::revision::ObjectSnapshot;
@@ -155,9 +155,28 @@ pub(super) fn numeric_at(order: &AuthoredOrder, frame: f64) -> Result<f64, Objec
     Err(ObjectFrameError::InvalidSource)
 }
 type SourceIndices<'a> = HashMap<(&'a str, &'a FrameScope, &'a str, &'a str), usize>;
+/// The elements of each (scope index, layer) of one context, in plan order: grouped once per frame, not scanned per layer.
+/// Only the scopes of the layers' selected source frames are grouped; `elements` never reads any other scope.
+type ScopeElements<'a> = HashMap<(usize, &'a str), Vec<&'a OrderElement>>;
 
+fn scope_elements<'a>(context: &'a OrderContext, source_frames: &[Option<u32>]) -> ScopeElements<'a> {
+    let selected: HashSet<u32> = source_frames.iter().flatten().copied().collect();
+    let mut grouped = ScopeElements::new();
+    for (index, scope) in context.scopes.iter().enumerate() {
+        if !selected.contains(&scope.frame_scope.frame) {
+            continue;
+        }
+        for element in &scope.elements {
+            grouped.entry((index, element.layer_uid.as_str())).or_default().push(element);
+        }
+    }
+    grouped
+}
+
+#[allow(clippy::too_many_arguments)]
 fn elements<E, F>(
     sources: &SourceIndices<'_>,
+    grouped: &ScopeElements<'_>,
     context: &OrderContext,
     frame: u32,
     source_frame: Option<u32>,
@@ -175,8 +194,9 @@ where
     let scope = context
         .scopes
         .iter()
-        .find(|scope| scope.frame_scope.frame == source_frame);
-    let scope = match scope {
+        .enumerate()
+        .find(|(_, scope)| scope.frame_scope.frame == source_frame);
+    let (scope_index, scope) = match scope {
         Some(scope) => scope,
         None if exposure
             && !sources.keys().any(|(ctx, scope, uid, _)| {
@@ -190,11 +210,7 @@ where
         } // Explicit empty key, never an inferred missing scope.
         None => return Err(ObjectFrameError::Unavailable.into()),
     };
-    let mut entries: Vec<_> = scope
-        .elements
-        .iter()
-        .filter(|e| e.layer_uid == layer)
-        .collect();
+    let mut entries: Vec<_> = grouped.get(&(scope_index, layer)).cloned().unwrap_or_default();
     entries.sort_by_key(|e| e.natural_position);
     let routed = entries.iter().any(|e| routing_presence(&e.order));
     let mut result = Vec::new();
@@ -339,6 +355,7 @@ where
 
     let mut entries: Vec<_> = context.layers.iter().collect();
     entries.sort_by_key(|l| l.natural_position);
+    let grouped = scope_elements(context, source_frames);
     let mut layers = Vec::new();
     for layer in entries {
         let source_layer_index = *source
@@ -365,6 +382,7 @@ where
             explicit,
             elements: elements(
                 &sources,
+                &grouped,
                 context,
                 frame,
                 source_frame,
