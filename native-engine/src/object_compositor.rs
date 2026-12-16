@@ -256,6 +256,7 @@ impl Compositor {
             self.last_reference_image = None;
         }
         self.scene.reset();
+        prepared.paint_viewport_pasteboard(&mut self.scene); // around the artboard, which follows the view
         prepared.paint_viewport_checker(&mut self.scene); // #2373: only a viewport witness has one; BEHIND reference and artwork
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         if let Some((image, transform, opacity)) = prepared.reference_image() {

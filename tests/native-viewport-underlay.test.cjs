@@ -402,3 +402,13 @@ test('desktop mapping fits the canvas to the document aspect before measuring; e
  ports.surfaceChanged(null);
  assert.equal(f.classes.has('nemo-native-fit'),false);assert.equal(f.styles.has('--nemo-native-aspect'),false);
 });
+
+test('inside the canvas area the opening is surrounded by the baseline pasteboard, not the window gutter',()=>{
+ const css=require('node:fs').readFileSync(require.resolve('../src/css/native-viewport-underlay.css'),'utf8');
+ const rule=css.match(/html\.nemo-native-underlay #canvas-area::before \{([^}]*)\}/);
+ assert.ok(rule,'the canvas area paints its own surround while a native document is presented');
+ const body=rule[1];
+ assert.match(body,/z-index: -1;/);assert.match(body,/pointer-events: none;/);assert.match(body,/background-attachment: fixed;/);
+ assert.equal((body.match(/linear-gradient\(var\(--panel\), var\(--panel\)\)/g)||[]).length,4,'the four bands around the opening are --panel');
+ for(const edge of ['left','top','right','bottom'])assert.ok(body.includes('var(--nemo-native-'+edge+')'),edge);
+});
