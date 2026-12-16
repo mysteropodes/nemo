@@ -9,6 +9,7 @@ function load(options) {
     __TAURI__: { core: {} }, state: { currentFrame: 7, totalFrames: 30, layers: [] }, showToast: (m) => notices.push(m),
     SM: { t: (k) => k },
   };
+  if (options.presented) window.NemoNativeComponentContext = { presented: () => ({ id: 'sym' }) };
   if (options.ui) {
     window.NemoNativeLayerRowUi = { native: () => ({
       session: { isActive: () => true, info: () => ({ layers: [{ layerUid: 'u0' }, { layerUid: 'u1' }] }) },
@@ -31,5 +32,19 @@ test('native Add marker on layer without a bound native row stays unavailable an
   const h = load({ ui: false });
   assert.equal(h.window.SMMarkers.addLayerMarker(0, 3, ''), null);
   assert.deepEqual(h.added, []);
+  assert.deepEqual(h.notices, ['Native markers are unavailable.']);
+});
+test('inside an entered component the marker is refused: no write on a wrong root layer', async () => {
+  const h = load({ ui: true, presented: true });
+  assert.equal(h.window.SMMarkers.addLayerMarker(1, 7, ''), null);
+  await new Promise(setImmediate);
+  assert.deepEqual(h.added, []);
+  assert.deepEqual(h.notices, ['Native markers are unavailable.']);
+});
+test('a rejected write shows the unavailable notice', async () => {
+  const h = load({ ui: true });
+  h.window.NemoNativeLayerRowUi.native = () => ({ session: { isActive: () => true, info: () => ({ layers: [{ layerUid: 'u0' }] }) }, writes: { addMarker: () => Promise.reject(new Error('x')) } });
+  h.window.SMMarkers.addLayerMarker(0, 1, '');
+  await new Promise(setImmediate);
   assert.deepEqual(h.notices, ['Native markers are unavailable.']);
 });
