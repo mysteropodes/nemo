@@ -189,7 +189,8 @@ fn mixed_owner(level: u8) -> NativeObjectHistory {
     o
 }
 
-/// Every command of the plan at every frame, in plan order (source, contour points, paint), or the frame's refusal.
+/// Every command of the plan at every frame, in plan order (source, contour points, paint), then each placed component
+/// paint (path and style), or the frame's refusal.
 fn mixed_plans(o: &NativeObjectHistory) -> String {
     let s = o.acquire_snapshot(o.content_revision()).unwrap();
     let mut out = String::new();
@@ -206,6 +207,13 @@ fn mixed_plans(o: &NativeObjectHistory) -> String {
                     let points: Vec<_> = c.contour().segments().iter().map(|s| s.point).collect();
                     let stroke = &c.source().record().target.stroke_id;
                     out += &format!("{frame} {stroke} {points:?} {:?}\n", c.paint());
+                }
+                // Placed component paints are not plan commands: their path and style are part of the row too.
+                for entry in crate::object_render_scene::ordered_entries(&plan) {
+                    if let crate::object_render_scene::PaintEntry::Component(paint) = entry {
+                        let stroke = &paint.record.target.stroke_id;
+                        out += &format!("{frame} component {stroke} {:?} {:?}\n", paint.path.elements(), paint.style);
+                    }
                 }
             }
             Err(error) => out += &format!("{frame} refused {error}\n"),

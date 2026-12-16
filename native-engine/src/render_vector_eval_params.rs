@@ -371,8 +371,8 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
 /// A root component instance keeps its own layer Motion (`convertLayerToComponent` leaves `ld.motion` on the instance and
 /// `buildSceneJson` moves the placed shapes by the full `motionMat`). The placed-component paint applies its sampled
 /// Position, Anchor, Rotation and Scale about the placed bounds (object_component_render_scene.rs). Rotation and Scale
-/// over a component holding Text, 3D keys, expressions, a parent or a dependent layer on the instance stay unavailable
-/// until their provider exists.
+/// over a component holding Text, a 3D instance, 3D keys, expressions, a parent or a dependent layer on the instance stay
+/// unavailable until their provider exists.
 fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
     use crate::evaluation::object_vector_kernels::render_vector_eval::motion::{layer_is_referenced, ordinary_root_layer};
     let target = holder.target();
@@ -386,7 +386,13 @@ fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHo
     let holds_text = document.item_records().is_some_and(|items| {
         items.text_entries().iter().any(|text| text.target.context_id() == instance.symbol_id)
     });
-    ordinary_root_layer(document, target)
+    // Base nulls `motionMat` for a 3D layer; a 3D instance has no projected placement here yet.
+    let three_d = document
+        .layers()
+        .iter()
+        .any(|layer| layer.layer_uid() == target.layer_uid() && layer.three_d.value() == Some(&true));
+    !three_d
+        && ordinary_root_layer(document, target)
         && !layer_is_referenced(document, target.layer_uid())
         && holder.controls.value().is_none_or(|controls| controls.is_empty())
         && !holder.properties().is_empty()

@@ -2,7 +2,7 @@
 //! prerequisite; expressions here are retained DATA, never raw-sampled as code.
 use super::fixture::{decode, document, layer, record, uids, wire};
 #[cfg(feature = "compositor")]
-use super::fixture::placed;
+use super::fixture::{near, placed, stroked};
 use super::plan_convert;
 use crate::commands::{PreparedComponentSetup, SetupKind};
 use crate::history::NativeObjectHistory;
@@ -459,43 +459,47 @@ fn custom_only_first_holder_keeps_empty_inner_container_and_one_complete_outer_c
 #[test]
 fn converted_motion_keyed_layer_draws_posed_saves_reopens_and_element_keys_refuse() {
     use vello::kurbo::{Rect, Vec2};
-    let near = |a: Rect, e: Rect| {
-        let off = [a.x0 - e.x0, a.y0 - e.y0, a.x1 - e.x1, a.y1 - e.y1];
-        assert!(off.iter().all(|d| d.abs() < 1e-9), "{a:?} != {e:?}");
-    };
     let track = |property: &str, from: Value, to: Value| {
         json!([{"property":property,"track":{"keys":[{"frame":0,"v":from},{"frame":4,"v":to}]}}])
     };
-    let cases: [(Value, &[u32], fn(Rect, u32) -> Rect); 3] = [
-        (track("position", json!([0, 0]), json!([8, 0])), &[2, 4, 9], |r, f| r + Vec2::new(2. * f64::from(f.min(4)), 0.)),
-        // A quarter turn about the centre swaps the box's sides; Scale [200, 100] doubles its width only.
-        (track("rotation", json!([0]), json!([90])), &[4, 9], |r, _| Rect::from_center_size(r.center(), (r.height(), r.width()))),
-        (track("scale", json!([100, 100]), json!([200, 100])), &[4, 9], |r, _| Rect::from_center_size(r.center(), (r.width() * 2., r.height()))),
+    let turned = json!([track("rotation", json!([0]), json!([90]))[0], track("scale", json!([100, 100]), json!([200, 100]))[0],
+        {"property":"anchor","static":[10, 6]}]);
+    // Scale [200, 100] in the pivot's frame, then a quarter turn (x, y) -> (-y, x) about pivot = centre + Anchor [10, 6];
+    // the stroke width takes the mean scale, 2 * 1.5.
+    let quarter = |r: Rect, _: u32| {
+        let (p, w, h) = (r.center() + Vec2::new(10., 6.), r.width() / 2., r.height() / 2.);
+        Rect::new(p.x - h + 6., p.y - 2. * w - 20., p.x + h + 6., p.y + 2. * w - 20.)
+    };
+    let cases: [(Value, &[u32], fn(Rect, u32) -> Rect, f64); 2] = [
+        (track("position", json!([0, 0]), json!([8, 0])), &[2, 4, 9], |r, f| r + Vec2::new(2. * f64::from(f.min(4)), 0.), 2.),
+        (turned, &[4, 9], quarter, 3.),
     ];
-    for (keys, frames, posed) in cases {
-        let input = document(
+    for (keys, frames, posed, width) in cases {
+        let mut input = document(
             &[layer("a", "A", &[(0, "ink-a")]), layer("b", "B", &[(0, "ink-b")])],
             json!({"propertyHolders":[holder("scene-root", "a", None, keys)]}),
         );
+        stroked(&mut input["objects"][0]);
         let mut history = owner(&input);
         assert_eq!(history.commit_component_setup(prepare(&history, &["a"])).unwrap(), 1);
         let s = history.acquire_snapshot(1).unwrap();
-        let rest = placed(&s, 0);
+        let (rest, rest_width) = placed(&s, 0);
+        assert_eq!(rest_width, Some(2.));
         for &frame in frames {
-            near(placed(&s, frame), posed(rest, frame));
+            let (bounds, stroke) = placed(&s, frame);
+            near(bounds, posed(rest, frame));
+            assert_eq!(stroke, Some(width), "frame {frame}");
         }
         let reopened = NativeObjectHistory::new("reopened", decode_storage_project(&bytes(&history)).unwrap()).unwrap();
-        near(placed(&reopened.acquire_snapshot(0).unwrap(), 4), posed(rest, 4));
+        near(placed(&reopened.acquire_snapshot(0).unwrap(), 4).0, posed(rest, 4));
     }
     let keys = track("position", json!([0, 0]), json!([8, 0]));
     // Element keys would land inside the component, which cannot draw them yet: refused, nothing written.
-    let input = document(
+    let mut input = document(
         &[layer("a", "A", &[(0, "ink-a")])],
         json!({"propertyHolders":[holder("scene-root", "a", Some("ink-a"), keys)]}),
     );
-    let mut input = input; // an editable vector: its element Position is drawn at the root before the conversion
-    input["objects"][0]["family"] = json!("editable-vector-path");
-    input["objects"][0]["vector"] = json!({"stroke":null,"hasRealStroke":false,"strokeWidth":1,"strokeCap":"round","strokeJoin":"round","opacity":1});
+    stroked(&mut input["objects"][0]); // an editable vector: its element Position is drawn at the root before the conversion
     let history = owner(&input);
     let before = bytes(&history);
     let request = json!({"command":"object.component.convert","contextId":"scene-root","layerUids":["a"]});
