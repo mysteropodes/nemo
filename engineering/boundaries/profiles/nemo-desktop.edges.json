@@ -505,6 +505,7 @@
           "scheduler::FrameScheduler",
           "scheduler::ObjectSchedulePins",
           "scheduler::ObjectScheduleScope",
+          "scheduler::OutputScale",
           "scheduler::OutputSpec",
           "scheduler::ScheduledFrame",
           "application::prepare_object_motion_exposure_frame_for_control",

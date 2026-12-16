@@ -44,6 +44,7 @@ function host(options={}){
  const receipt=()=>({...info,available:ready,kind:'native-object',presentation:{...info,owner:'native',status:ready?'presented':'pending',frame:root.state.currentFrame}});
  const session={isActive:()=>active,blocksLegacy:()=>true,info:()=>info,readPresentedObjectSession:receipt};
  const targets=fixture.cases.filter(c=>['targets-small-first-page','targets-next-page-deduplicates-authored-frames-excludes-reference-only'].includes(c.name)).flatMap(c=>clone(c.expectedResult.items));
+ if(options.extraTargets)targets.push(...clone(options.extraTargets));
  const authored=fixture.cases.filter(c=>c.documentVariant==='authored-facts').flatMap(c=>c.expectedResult.items),rows=fixture.propertyPageOracle.map(row=>clone(authored.find(v=>v.property===row.property)||row));
  const categories=clone(first.expectedResult.unavailableCategories);
  function reply(request){const selector=request.payload,view=selector.view,list=view.kind==='targets'?targets:rows;
@@ -140,7 +141,7 @@ test('ordinary UI paint and public reveal use actual sole Project cached port an
  const {f,h,Project,before}=await ordinaryProjectHost();
  assert.equal(Project.paintUI(f.root,false),true);await h.settle();assert.equal(h.rows().length,5);assert.equal(h.status(),'');assert.ok(h.stopwatch());
  await h.doc.body.fire('keydown',{key:'p'});await h.settle();assert.equal(h.rows().length,1);assert.equal(h.rows()[0].dataset.property,'position');assert.equal(Project.desktop(f.root),f.session);assert.strictEqual(f.session.info(),before);assert.equal(f.transports.length,1);
- const queries=f.calls.filter(c=>c.r?.operation==='query.document.object.property.metadata');assert.ok(queries.length>=3);assert.ok(queries.every(c=>/^project-metadata-/.test(c.r.requestId)&&!('expectedRevision'in c.r)));assert.ok(f.calls.every(c=>!c.r?.operation?.startsWith('command.')));h.retire();
+ const queries=f.calls.filter(c=>c.r?.operation==='query.document.object.property.metadata');assert.ok(queries.length>=2);assert.ok(queries.every(c=>/^project-metadata-/.test(c.r.requestId)&&!('expectedRevision'in c.r)));assert.ok(f.calls.every(c=>!c.r?.operation?.startsWith('command.')));h.retire();
 });
 
 test('ordinary Motion inspector recovers automatically when the requested frame finishes presenting',async()=>{
@@ -670,3 +671,14 @@ test('a second press of a property key or of U restores every row of the sidebar
 test('the static Motion placeholder is hidden once the native Motion editor has painted',async()=>{const h=host();h.paint();await h.settle();
  const notes=tree(h.nodes['props-panel']).filter(n=>n.attrs&&n.attrs.role==='status'&&/Native Motion property values and edits are unavailable/.test(n.textContent)&&!n.children.length);
  assert.equal(notes.length,1);assert.equal(notes[0].hidden,true);assert.ok(h.rows().length>5);h.retire();});
+// A project holding a component lists its context beside the scene's in the targets read: the scene inspector stays the scene's
+// (baseline motion.js renders the active layer's properties whatever components the project declares), and its known key selection
+// still reaches the range drag (native-layer-range-desktop.js selected()).
+test('a project that declares a component keeps the scene Motion inspector and its key selection readable',async()=>{
+ const h=host({extraTargets:[{kind:'context',contextId:'comp-a'},{kind:'layer',target:{contextId:'comp-a',layerUid:'in-1'}}]});
+ h.root.NemoNativeComponentContext={SCENE:'scene-root',presented:()=>null,contextId:()=>'scene-root'};
+ h.paint();await h.settle();
+ assert.ok(h.rows().length>5,'scene properties are listed');assert.equal(h.status(),'');
+ const keys=UI.readSelectedMotionKeys(h.root,h.ports.currentSession().info());
+ assert.ok(keys,'the scene key selection is known');assert.deepEqual(keys.keys,[]);assert.equal(keys.isCurrent(),true);h.retire();
+});

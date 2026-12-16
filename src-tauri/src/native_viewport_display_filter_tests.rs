@@ -267,3 +267,73 @@ fn gpu_mirror_check_flips_each_row_and_keeps_its_color_check() {
         "production mirror GPU validation"
     );
 }
+
+/// Retina jaggies: the final display copy stretches the compositor output onto the surface. It filters linearly, so a
+/// residual ratio (a rounded or capped supersample) blends neighbouring texels instead of repeating them as stair
+/// steps: a 2-texel black|white source drawn into 4 pixels gives 0, ~64, ~191, 255 (nearest would give 0, 0, 255, 255),
+/// on the plain copy and on a preset shader alike.
+#[test]
+fn gpu_display_copy_stretches_with_linear_filtering() {
+    use ViewportDisplayFilter::{Mirrored, None as Off};
+    let gpu = Compositor::new().unwrap();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let make = |width: u32, usage: wgpu::TextureUsages| {
+        gpu.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("display-filter-stretch"),
+            size: wgpu::Extent3d { width, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage,
+            view_formats: &[],
+        })
+    };
+    let source = make(2, wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST);
+    gpu.queue().write_texture(
+        wgpu::TexelCopyTextureInfo { texture: &source, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        &[0, 0, 0, 255, 255, 255, 255, 255],
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(8), rows_per_image: Some(1) },
+        wgpu::Extent3d { width: 2, height: 1, depth_or_array_layers: 1 },
+    );
+    let source_view = source.create_view(&Default::default());
+    let blitter = DisplayFilterBlitter::new(gpu.device(), format);
+    let run = |filter| {
+        let target = make(4, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+        let view = target.create_view(&Default::default());
+        let mut encoder = gpu.device().create_command_encoder(&Default::default());
+        blitter.copy(gpu.device(), &mut encoder, &source_view, &view, filter);
+        let buffer = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("display-filter-stretch-readback"),
+            size: u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT),
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &target, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT), rows_per_image: Some(1) },
+            },
+            wgpu::Extent3d { width: 4, height: 1, depth_or_array_layers: 1 },
+        );
+        gpu.queue().submit(Some(encoder.finish()));
+        let slice = buffer.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        gpu.device().poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap().unwrap();
+        let reds: Vec<u8> = slice.get_mapped_range()[..16].chunks_exact(4).map(|p| p[0]).collect();
+        buffer.unmap();
+        reds
+    };
+    for (filter, expected) in [(Off, [0u8, 64, 191, 255]), (Mirrored, [255, 191, 64, 0])] {
+        let reds = run(filter);
+        assert!(
+            reds.iter().zip(expected).all(|(&a, b)| a.abs_diff(b) <= 2),
+            "{filter:?}: {reds:?}"
+        );
+    }
+}
