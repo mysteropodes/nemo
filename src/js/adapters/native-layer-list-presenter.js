@@ -105,7 +105,7 @@
   }
   function row(doc,layer,i,context,slots){
     var label=layer.name===undefined?layer.layerUid:layer.name;
-    var node=text(doc,'div',''),pick=text(doc,'button',label+' — '+(layer.visible===false?'Hidden':'Visible'));
+    var node=text(doc,'div',''),pick=text(doc,'button',label);
     // The row is the baseline .lrow (34px, Motion 22px, .act/.sel highlight) and its name the baseline .lnm text, not a filled button.
     var chosen=context.selection.indexOf(i)>=0,active=typeof context.active==='number'?context.active===i:context.selection[0]===i;
     node.className='native-object-layer lrow'+(active&&chosen?' act':'')+(chosen?' sel':'');node.dataset.layerUid=layer.layerUid;node.style.display='flex';

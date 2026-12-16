@@ -168,7 +168,7 @@ test('the four controls stay the first four children; the column order is CSS on
  paint(r,info(ROWS),false);
  const row=list.children[1],kids=row.children;
  assert.deepEqual(kids.slice(0,4).map(c=>c.dataset.nativeLayerDecor),[undefined,undefined,undefined,undefined]);
- assert.equal(kids[0].textContent,'Open — Visible');
+ assert.equal(kids[0].textContent,'Open');
  const decor=kids.slice(4);assert.ok(decor.length>=3&&decor.every(c=>c.dataset.nativeLayerDecor==='true'));
  assert.ok(kids.every(c=>c.style.order===undefined),'no child carries an inline order: Animation 2D and Motion order the same DOM differently');
  assert.deepEqual(kids.slice(1,4).map(c=>c.dataset.policyFlag),[undefined,'locked','shy'],'eye, lock, shy by position');

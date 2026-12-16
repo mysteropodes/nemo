@@ -345,6 +345,16 @@ test('actual Tauri transport invalidates a successful wrong-owner timing respons
   assert.equal(transport.status(), null);
 });
 
+test('range markers may carry a hex or null colour and a name of up to 32 code points; anything else refuses the read',async()=>{
+ const q=timingRead();q.payload.view='range';const base={rawInPoint:0,rawOutPoint:30,inPoint:0,outPoint:20,hasCustomRange:false,hasTimeLink:false};
+ const reply=markers=>request=>{const {view,...selector}=request.payload;return {apiVersion:2,requestId:request.requestId,instanceId:request.instanceId,documentId:request.documentId,
+   contentRevision:selector.atRevision,ok:true,result:{kind:'layerRange',instanceId:request.instanceId,documentId:request.documentId,...selector,range:{...base,markers}}};};
+ const good=[{frame:1,name:'\u{1D11E}'.repeat(32),color:'#fff'},{frame:2,color:null},{frame:3,color:'#4A9EFF80'},{frame:4,color:'#336699'},{frame:5}];
+ assert.deepEqual((await adapter(reply(good)).api.dispatch(q)).result.range.markers,good);
+ for(const bad of [{frame:1,color:'red'},{frame:1,color:'#ffff'},{frame:1,color:''},{frame:1,color:1},{frame:1,color:'#gggggg'},{frame:1,tint:'#fff'},
+   {frame:1,name:'x'.repeat(33)},{frame:1,name:''}])await assert.rejects(adapter(reply([bad])).api.dispatch(q),TypeError,JSON.stringify(bad));
+});
+
 test('range-only timing view is closed correlated and distinct from original cell exposure',async()=>{
  const q=timingRead();q.payload.view='range';const range={rawInPoint:-2.5,rawOutPoint:30,inPoint:0,outPoint:20,hasCustomRange:true,hasTimeLink:false};
  function response(request){const {view,...selector}=request.payload;return {apiVersion:2,requestId:request.requestId,instanceId:request.instanceId,documentId:request.documentId,contentRevision:selector.atRevision,ok:true,result:{kind:'layerRange',instanceId:request.instanceId,documentId:request.documentId,...selector,range:{...range}}};}

@@ -108,15 +108,21 @@
       return this;
     };
     // The layer's markers ({frame, name, color}) as the range read gives them: in frame order, only those inside the composition, names
-    // cut at 32 characters, and no colour (the document stores one, the range read does not expose it), so color is null. A list the
-    // read may have cut short is refused (read-markers-truncated) rather than returned shortened.
+    // cut at 32 characters, and the stored colour (null without one, as the baseline `m.color || null`). The read leaves out a colour
+    // equal to the layer's label at the run's pin (or the default without one), so that label is the colour. A list the read may have
+    // cut short is refused (read-markers-truncated) rather than returned shortened.
+    // The colour layer.marker.add stores on a layer: its label, or the baseline DEFAULT_COLOR without one (ld.color || DEFAULT_COLOR).
+    function markerColor(layer) { return layer && typeof layer.color === 'string' && layer.color ? layer.color : '#e8b64c'; }
     Layer.prototype.markers = function () {
       var row = S + 'Layer.markers'; ctx.need(row);
       var uid = ctx.find(this.layerUid).layer.layerUid, real = ctx.layerFor(row, uid, 'range').layerUid;
-      var list = ctx.pull(row, { kind: 'layerMarkers', uid: real, frame: playhead() }).map(function (m) { return { frame: m.frame, name: m.name || '', color: null }; });
+      var pinned = ctx.start.layers.filter(function (l) { return l.layerUid === real; })[0], label = markerColor(pinned);
+      var list = ctx.pull(row, { kind: 'layerMarkers', uid: real, frame: playhead() }).map(function (m) {
+        return { frame: m.frame, name: m.name || '', color: m.color === undefined ? label : m.color || null };
+      });
       // This run's own markers, as the baseline read its addMarker back: one per frame, a stored one at that frame kept.
       (marks[uid] || []).forEach(function (m) {
-        if (!list.some(function (x) { return x.frame === m.frame; })) list.push({ frame: m.frame, name: Array.from(m.name).slice(0, 32).join(''), color: null });
+        if (!list.some(function (x) { return x.frame === m.frame; })) list.push({ frame: m.frame, name: Array.from(m.name).slice(0, 32).join(''), color: m.color });
       });
       return list.sort(function (a, b) { return a.frame - b.frame; });
     };
@@ -125,12 +131,13 @@
     // (an existing one makes the step an unchanged no-op) and colours the marker with the layer's label, as the baseline did.
     Layer.prototype.addMarker = function (frame, name) {
       var row = S + 'Layer.addMarker'; ctx.entry(row, 'layerMarker');
-      var uid = ctx.find(this.layerUid).layer.layerUid, last = Math.max(0, ctx.start.totalFrames - 1);
+      var layer = ctx.find(this.layerUid).layer, uid = layer.layerUid, last = Math.max(0, ctx.start.totalFrames - 1);
+      var color = markerColor(layer); // the colour the owner will store: the label as this run has it when the marker is queued
       var f = Math.max(0, Math.min(last, frame === null || frame === undefined ? playhead() : frame | 0)), text = String(name || '');
       if (utf8(text) > 1024) throw fail('a layer marker name holds at most 1024 bytes in a native document');
       ctx.queue.push({ kind: 'layerMarker', uid: uid, frame: f, name: text });
       var mine = marks[uid] || (marks[uid] = []);
-      if (!mine.some(function (m) { return m.frame === f; })) mine.push({ frame: f, name: text });
+      if (!mine.some(function (m) { return m.frame === f; })) mine.push({ frame: f, name: text, color: color });
       return this;
     };
     // Time Remap on a component layer, as the baseline enableTimeRemap: two linear keys from the instance's first frame at the layer's
