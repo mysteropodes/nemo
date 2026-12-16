@@ -109,6 +109,7 @@
     // The row is the baseline .lrow (34px, Motion 22px, .act/.sel highlight) and its name the baseline .lnm text, not a filled button.
     var chosen=context.selection.indexOf(i)>=0,active=typeof context.active==='number'?context.active===i:context.selection[0]===i;
     node.className='native-object-layer lrow'+(active&&chosen?' act':'')+(chosen?' sel':'');node.dataset.layerUid=layer.layerUid;node.style.display='flex';
+    node.dataset.layerNumber=String(i+1); // the After Effects layer number, drawn in Motion only (style.css)
     pick.type='button';pick.className='lnm';pick.style.flex='1';pick.style.textAlign='left';
     pick.setAttribute('aria-pressed',String(context.selection.indexOf(i)>=0));
     pick.setAttribute('aria-label',label+' ('+layer.layerUid+')');
@@ -152,11 +153,22 @@
     var kids=row&&typeof row==='object'?row.children:null;
     return !!kids&&typeof kids==='object'&&typeof kids.length==='number';
   }
+  // Motion column header under the #layer-hdr buttons (Cyrill's mockup, 2026-12-16): one inert row of column titles, the 3D and
+  // duplicator icons copied from the first row so they stay that row's. Drawn in Motion only (style.css); never a control.
+  function header(doc,rows){
+    var host=doc&&typeof doc.getElementById==='function'?doc.getElementById('layer-hdr'):null;if(!host||typeof host.querySelector!=='function')return;
+    var h=host.querySelector('.native-layer-colhdr');if(!h){h=doc.createElement('div');h.className='native-layer-colhdr';h.setAttribute('aria-hidden','true');host.appendChild(h);}
+    var cells=[['eye',''],['lock',''],['solo','S'],['dot',''],['num','#'],['name',word('Layer name','Layer name')],['col3d',''],['coldup',''],['parent',word('Parent','Parent')]];
+    h.replaceChildren.apply(h,cells.map(function(c){var el=text(doc,'span',c[1]);el.className='colhdr-'+c[0];
+      var from=(c[0]==='col3d'||c[0]==='coldup')&&rows[0]&&typeof rows[0].querySelector==='function'?rows[0].querySelector(c[0]==='col3d'?'.motion-col-3d':'.motion-col-duplicator'):null;
+      if(from)el.innerHTML=from.innerHTML;return el;}));
+  }
   function mountRows(root,seam,context){
     if(!seam.isMounted(root,'layer-list'))seam.register(root,'layer-list',api);
     var result=seam.present(root,'layer-list',context),rows=result&&result.rows;
     if(!Array.isArray(rows)||rows.length!==context.info.layers.length||!rows.every(element))
       throw new Error('Native layer-list presenter returned rows that do not match the read model');
+    try{header(context.document,rows);}catch(_){}
     return rows;
   }
   var api=Object.freeze({render:render,mountRows:mountRows,hiddenByFolder:hiddenByFolder});
