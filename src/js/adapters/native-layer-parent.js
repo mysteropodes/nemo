@@ -155,7 +155,7 @@
       if (oi === li) continue; // a layer can't parent itself
       const uid = adapter.layerUid(oi), folder = adapter.rowKind(oi) === 'folder';
       items.push({
-        label: 'Parent A : ' + adapter.nameOf(oi) + (bad.has(oi) ? '  (descendant)' : '') + (folder ? '  (dossier)' : ''),
+        label: tr(host, 'Parent A: ', 'Parent A: ') + adapter.nameOf(oi) + (bad.has(oi) ? tr(host, '  (descendant)', '  (descendant)') : '') + (folder ? tr(host, '  (folder)', '  (folder)') : ''),
         disabled: !uid || bad.has(oi) || folder || current === uid,
         action: () => { pick(host, adapter, li, oi, onChanged); },
       });

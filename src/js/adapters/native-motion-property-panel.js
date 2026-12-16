@@ -460,8 +460,13 @@
           groups.push(Object.freeze({target:t,rows:rows,hasVertices:hasVertices,moreVertices:more}));page.categories.forEach(function(c){categories.set(c.category,c);});}
         if(!current(token,ticket,selection.signature))throw new Error('Native selection changed');
         accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);
-        var painted=paint();if(painted)restoreDrawers(reopen,ticket);return painted;
-      }catch(_){if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
+        var painted=paint();if(painted)restoreDrawers(reopen,ticket);
+        else pendingDrawers=null; // nothing was painted: the drawers are not carried to a later refresh
+        return painted;
+      }catch(_){
+        // This refresh failed (not one superseded by a newer refresh, which carries the drawers on): drop them too.
+        if(ticket===serial)pendingDrawers=null;
+if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
     }
     async function select(target,token,ticket,signature,preserve){if(!current(token,ticket,signature)||typeof ports.selectTarget!=='function')return false;
       try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}
