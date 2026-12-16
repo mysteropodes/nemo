@@ -9,7 +9,7 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
     is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
-use crate::object_frame_packet::ObjectFramePacket;
+use crate::object_frame_packet::{ObjectFramePacket, SnapshotIndex};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,15 +26,19 @@ pub(super) fn chain(
     let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
+    let lookup = SnapshotIndex::of(packet.snapshot());
+    // The index maps the document's own layers; a component context keeps the scan of its layers.
+    let document_layers = std::ptr::eq(packet.source_layers(), packet.snapshot().document().layers());
     while let Some(uid) = next {
         if seen.len() > CHAIN_NODE_LIMIT {
             return Err("ordinary vector parent chain exceeds64 ancestors");
         }
-        let index = packet
-            .source_layers()
-            .iter()
-            .position(|l| l.layer_uid() == uid)
-            .ok_or("ordinary vector parent target is unavailable")?;
+        let index = if document_layers {
+            lookup.layer(uid)
+        } else {
+            packet.source_layers().iter().position(|l| l.layer_uid() == uid)
+        }
+        .ok_or("ordinary vector parent target is unavailable")?;
         if !seen.insert(index) {
             return Err("ordinary vector parent chain is cyclic");
         }
@@ -123,17 +127,19 @@ fn rest(
         None => None,
     };
     let mut result = Vec::new();
-    for (index, record) in packet
-        .snapshot()
-        .document()
-        .objects()
+    let document = packet.snapshot().document();
+    let lookup = SnapshotIndex::of(packet.snapshot());
+    // The first selected record of each source object, as `records().find` returned it.
+    let mut selected = std::collections::HashMap::new();
+    for source in packet.records() {
+        selected.entry(source.source_object_index()).or_insert(source);
+    }
+    for (index, record) in lookup
+        .layer_object_indices(packet.context_id(), layer.layer_uid())
         .iter()
-        .enumerate()
+        .map(|&index| (index, &document.objects()[index]))
         .filter(|(_, r)| {
-            r.target.context_id == packet.context_id()
-                && r.target.layer_uid == layer.layer_uid()
-                && &r.target.frame_scope.kind == packet.scope_kind()
-                && r.target.frame_scope.frame == frame
+            &r.target.frame_scope.kind == packet.scope_kind() && r.target.frame_scope.frame == frame
         })
     {
         let pose = posed.and_then(|p| {
@@ -142,7 +148,7 @@ fn rest(
                 .find(|s| s.stroke_id == record.target.stroke_id)
         });
         let vector = if is_vector_record(record) {
-            match packet.records().find(|r| r.source_object_index() == index) {
+            match selected.get(&index).copied() {
                 Some(source) => evaluate_record_rest_with_pose(packet, source, pose),
                 None => evaluate_vector_rest(packet.snapshot(), index, packet.frame()),
             }

@@ -132,10 +132,13 @@ fn animated_drawing(strokes: usize, per_layer: usize, element: bool) -> Value {
 #[test]
 #[ignore = "timing benchmark"]
 fn playback_cost_per_frame_of_animated_vector_documents() {
-    for (strokes, per_layer, element) in [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true)] {
+    let cases = [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true), (500, 500, true), (2000, 2000, true)];
+    for (strokes, per_layer, element) in cases {
         let o = owner(&animated_drawing(strokes, per_layer, element));
         let s = o.acquire_snapshot(0).unwrap();
+        let cold = std::time::Instant::now();
         let _ = plan(&packet(&o, &s, 0));
+        let cold = cold.elapsed().as_secs_f64() * 1000.;
         let started = std::time::Instant::now();
         let mut commands = 0;
         for frame in 0..24 {
@@ -144,7 +147,7 @@ fn playback_cost_per_frame_of_animated_vector_documents() {
         }
         assert_eq!(commands, strokes * 24);
         let ms = started.elapsed().as_secs_f64() * 1000. / 24.;
-        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame");
+        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame, first {cold:.1} ms");
     }
 }
 

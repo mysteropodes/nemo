@@ -164,11 +164,12 @@ fn element_holder<'a>(
     snapshot: &'a ObjectSnapshot,
     record: &ObjectRecord,
 ) -> Option<&'a PropertyHolder> {
-    snapshot.document().property_holders()?.iter().find(|h| {
-        h.target().context_id() == record.target.context_id
-            && h.target().layer_uid() == record.target.layer_uid
-            && h.target().stroke_id() == Some(record.target.stroke_id.as_str())
-    })
+    let target = PropertyHolderTarget {
+        context_id: record.target.context_id.clone(),
+        layer_uid: record.target.layer_uid.clone(),
+        stroke_id: Presence::Present(record.target.stroke_id.clone()),
+    };
+    crate::object_frame_packet::SnapshotIndex::of(snapshot).first_holder(snapshot.document(), &target)
 }
 fn authored(holder: &PropertyHolder, key: &str) -> bool {
     holder.properties().iter().any(|p| {
