@@ -51,13 +51,15 @@
     function scope(lease){var base=baseScope(lease);if(!base)return null;
       var contextId=base.explicit;if(!contextId&&uniqueContextAllowed()&&cacheMatches(base)&&contextCache.available)contextId=contextCache.contextId;if(!contextId)return null;
       var primary,selected;if(base.override){primary=base.override.primary;selected=base.override.selected;}
-      else{selected=base.indices.map(function(i){return Object.freeze({contextId:contextId,layerUid:base.info.layers[i].layerUid});});
-        // Layers opened with their timeline twirl (Cyrill 2026-12-16: several layers open, independent of the selection) are listed too.
-        if(base.opened.length&&!selected.length&&base.info.layers.length)selected.push(Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}));
-        base.opened.forEach(function(uid){if(!selected.some(function(t){return t.layerUid===uid;}))selected.push(Object.freeze({contextId:contextId,layerUid:uid}));});primary=base.info.layers.length?Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}):null;}
+      else{selected=base.indices.map(function(i){return Object.freeze({contextId:contextId,layerUid:base.info.layers[i].layerUid});});primary=base.info.layers.length?Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}):null;}
       var seen=new Set();if(primary&&primary.contextId!==contextId)return null;
       for(var t of selected){if(t.contextId!==contextId||seen.has(key(t)))return null;seen.add(key(t));}
-      return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),primary:primary});
+      // Layers opened with their timeline twirl (Cyrill 2026-12-16: several open, independent of the selection) are LISTED by the
+      // panel after the selection, never selected: selection-driven gestures keep reading `selected`.
+      var listed=selected.slice(),opened=[];if(!base.override){
+        if(base.opened.length&&!listed.length&&primary)listed.push(primary);
+        base.opened.forEach(function(uid){if(!listed.some(function(t){return t.layerUid===uid;})){var t=Object.freeze({contextId:contextId,layerUid:uid});listed.push(t);opened.push(uid);}});}
+      return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),listed:Object.freeze(listed),opened:Object.freeze(opened),primary:primary});
     }
     function clearWait(){if(waiting){waiting.button.removeEventListener('click',cancel);if(waiting.node.parentNode===options.container)options.container.removeChild(waiting.node);waiting=null;}}
     // The baseline Cancel button's SM.t string (i18n.js btnCancel); without a table it stays English.
@@ -84,7 +86,8 @@
     }
     function readContext(lease){var v=scope(lease);return v?v.context:null;}
     function readSelection(lease){var v=scope(lease);return v?v.primary:null;}
-    function readSelections(lease){var v=scope(lease);return v?v.selected:null;}
+    function readSelections(lease){var v=scope(lease);return v?v.listed:null;}
+    function readOpenedLayers(){var v=scope();return v?v.opened:[];}
     function readContextId(lease){var v=scope(lease);return v?v.contextId:null;}
     async function query(selector){var before=scope();if(!before||!selector||selector.instanceId!==before.identity.instanceId||selector.documentId!==before.identity.documentId||selector.atRevision!==before.identity.contentRevision||selector.documentSnapshotId!==before.identity.documentSnapshotId)throw new Error('Native metadata read unavailable');
       var value=await reader(selector),after=scope();if(!after||before.session!==after.session||!same(before.identity,after.identity)||before.context.viewGeneration!==after.context.viewGeneration||before.context.frame!==after.context.frame)throw new Error('Native metadata read became stale');return value;}
@@ -171,7 +174,7 @@
         var controls=ctl&&typeof ctl.build==='function'?ctl.build(root,{readContext:readContext,query:query,editProperty:editProperty},target):null;
         return ctl&&typeof ctl.compose==='function'?ctl.compose(root,link,controls):link;},
       pathOpened:function(t){var V=root.NemoNativeMotionVertices;if(V&&typeof V.open==='function')V.open(root,t);},
-      selectTarget:selectTarget,labelTarget:labelTarget,labelProperty:options.labelProperty,dimLabels:options.dimLabels,readPreference:options.readPreference,writePreference:options.writePreference});
+      selectTarget:selectTarget,readOpenedLayers:readOpenedLayers,labelTarget:labelTarget,labelProperty:options.labelProperty,dimLabels:options.dimLabels,readPreference:options.readPreference,writePreference:options.writePreference});
     async function update(force){var ticket=++updateSerial,base=baseScope();if(base&&!base.explicit&&!cacheMatches(base)&&uniqueContextAllowed())showWait('Loading properties…',true);
       if(base)await resolveContext(base,!!force);if(retired||ticket!==updateSerial||options.isCurrent&&options.isCurrent()!==true)return false;clearWait();return caller.update(force);}
     function cancel(){var wasPending=!!pending;updateSerial++;resolveSerial++;pending=null;clearWait();var stopped=caller.cancel();if(wasPending&&!retired)showWait('Property read cancelled.',false);return wasPending||stopped;}
@@ -182,7 +185,7 @@
     var actionScopes=new WeakMap();
     function captureShortcutScope(){var value=baseScope();if(!value)return null;var token=Object.freeze({});actionScopes.set(token,{session:value.session,signature:value.uiSignature,identity:value.identity,frame:value.context.frame});return token;}
     function isShortcutScopeCurrent(token){var before=token&&actionScopes.get(token),after=baseScope();return !!before&&!!after&&before.session===after.session&&before.signature===after.uiSignature&&same(before.identity,after.identity)&&before.frame===after.context.frame;}
-    return Object.freeze({readKeyTimelines:function(){return scope()?caller.readKeyTimelines():null;},readKeyTimeline:function(){return scope()?caller.readKeyTimeline():null;},captureSelectedKeys:function(){return scope()?caller.captureSelectedKeys():null;},update:update,shortcut:shortcut,editKeys:editKeys,captureShortcutScope:captureShortcutScope,isShortcutScopeCurrent:isShortcutScopeCurrent,isMounted:caller.isMounted,setFilter:function(mode){return caller.setFilter(mode);},cancel:cancel,dispose:dispose,readContext:readContext,readSelection:readSelection,readSelections:readSelections,readContextId:readContextId,query:query,selectTarget:selectTarget});
+    return Object.freeze({readKeyTimelines:function(){return scope()?caller.readKeyTimelines():null;},readKeyTimeline:function(){return scope()?caller.readKeyTimeline():null;},captureSelectedKeys:function(){return scope()?caller.captureSelectedKeys():null;},update:update,shortcut:shortcut,editKeys:editKeys,captureShortcutScope:captureShortcutScope,isShortcutScopeCurrent:isShortcutScopeCurrent,isMounted:caller.isMounted,setFilter:function(mode){return caller.setFilter(mode);},cancel:cancel,dispose:dispose,readContext:readContext,readSelection:readSelection,readSelections:readSelections,readOpenedLayers:readOpenedLayers,readContextId:readContextId,query:query,selectTarget:selectTarget});
   }
   var owners=new WeakMap();
   var revealKeys=['p','a','r','s','t','u','e','m'];

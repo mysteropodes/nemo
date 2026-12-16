@@ -3119,3 +3119,4 @@ body.mode-motion #frame-grid .native-key-durblock{display:none;}
 body.mode-motion #frame-grid .native-key-connect,body.mode-motion #frame-grid .native-key-connect.tinted{background:linear-gradient(transparent calc(50% - 1px),#3F6BF5 calc(50% - 1px),#3F6BF5 calc(50% + 1px),transparent calc(50% + 1px));opacity:.6;filter:none;border-radius:0;}
 body.mode-motion #frame-grid .native-key-connect:hover{opacity:.9;}
 body.mode-motion #frame-grid .native-key-connect.sel{background:linear-gradient(transparent calc(50% - 2px),#7EA0FA calc(50% - 2px),#7EA0FA calc(50% + 2px),transparent calc(50% + 2px));opacity:1;filter:none;}
+body.mode-motion #frame-grid .frow.folder-drop-target{background-image:none;} /* the drop tint stays visible over the row gradient */

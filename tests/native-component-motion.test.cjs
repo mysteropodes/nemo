@@ -147,3 +147,10 @@ test('layers opened with their twirl join the selected ones in the Motion scope'
   before.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-1'] };
   assert.notEqual(before.created.readContext().viewGeneration, g, 'opening a layer is a scope change the panel reads again');
 });
+test('opened layers are listed, not selected: the selection and its gestures keep the user\'s own layers', () => {
+  const b = binding();
+  b.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-1'] };
+  assert.deepEqual(b.created.readOpenedLayers(), ['in-1']);
+  const opened = binding(); opened.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-2'] };
+  assert.deepEqual(opened.created.readOpenedLayers(), [], 'a selected layer that is also open is just selected');
+});

@@ -59,7 +59,7 @@ function setup() {
     MouseEvent: function (type, init) { return Object.assign({ type }, init); }, requestAnimationFrame: (f) => setTimeout(f, 0),
     NemoNativeLayerRangeDesktop: { refreshKeys() { root.refreshed = (root.refreshed || 0) + 1; } } };
   const tracks = [{ target: TARGET, property: 'position', items: [{ frame: 0 }, { frame: 20 }] }, { target: TARGET, property: 'rotation', items: [{ frame: 20 }] }];
-  return { root, doc, row, tw, pick, l1, l2, pos, rot, tracks, gone };
+  return { root, doc, row, tw, pick, l1, l2, pos, rot, tracks, gone, panelRow };
 }
 
 test('each open track line gets the panel name, value and key controls; the twirl is open', () => {
@@ -143,6 +143,16 @@ test('opening the twirl opens the key track of every panel row with the panel\'s
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(alts, [['position', true], ['rotation', true]]);
   assert.ok(!Rows.collapsed(t.root, 'L4'));
+});
+
+test('the twirl leaves the Order drawer closed: its read-only key editor would refuse every key selection', async () => {
+  const t = setup(), order = t.panelRow('order', 'Order', [1], false);
+  Rows.decorate(t.root, { tracks: [] }, true);
+  const alts = [];
+  [t.pos, t.rot, order].forEach((r) => r.querySelector('.motion-stopwatch').addEventListener('click', () => alts.push(r.dataset.property)));
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(alts, ['position', 'rotation']);
 });
 
 test('outside Motion the twirl does nothing', () => {
@@ -233,4 +243,19 @@ test('a reset that no redraw follows (no track left open at all) counts as every
   Rows.decorate(t.root, null, true);
   await new Promise((r) => setTimeout(r, 360));
   assert.deepEqual(alts, [true]);
+});
+
+// Review of #2982: one heal per drop, and only for layers the list still presents.
+test('a track the panel keeps hidden is asked for once, not again and again; a layer gone from the list is forgotten', async () => {
+  const t = setup();
+  Rows.decorate(t.root, { tracks: [] }, true);
+  t.doc.fire('click', ev('click', { target: t.tw }));
+  await new Promise((r) => setTimeout(r, 30));
+  let ups = 0; t.root.updateUI = () => { ups++; };
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  for (let i = 0; i < 4; i++) { Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true); await new Promise((r) => setTimeout(r, 340)); }
+  assert.equal(ups, 1, 'one attempt, then the lower count is the new mark');
+  t.row.dataset.layerUid = 'other';
+  Rows.decorate(t.root, { tracks: [] }, true);
+  assert.deepEqual(Rows.openLayers(t.root), []);
 });

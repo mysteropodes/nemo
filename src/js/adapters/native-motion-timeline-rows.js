@@ -42,7 +42,7 @@
 
   // Opening: let the panel list the layer, wait for its rows, then open the key track of each. One layer at a time: a layer
   // asked for meanwhile (several reopened after one write) waits its turn.
-  async function expand(root, row, uid) {
+  async function expand(root, row, uid, quiet) {
     var s = state(root), doc = root.document; if (!motion(root)) return false;
     if (s.busy) { s.waiting.add(uid); return false; } s.busy = true;
     try {
@@ -50,9 +50,9 @@
       if (typeof root.updateUI === 'function') root.updateUI();
       var rows = [];
       for (var i = 0; i < 90 && !rows.length; i++) { await frameWait(root); rows = layerRows(doc, uid); }
-      if (!rows.length) { if (typeof root.showToast === 'function') root.showToast(word(root, 'The properties of this layer are not available right now.')); return false; }
+      if (!rows.length) { if (!quiet && typeof root.showToast === 'function') root.showToast(word(root, 'The properties of this layer are not available right now.')); return false; }
       for (var r of rows) {
-        var sw = r.querySelector('.motion-stopwatch'); if (!sw || !r.isConnected) continue;
+        var sw = r.querySelector('.motion-stopwatch'); if (!sw || !r.isConnected || r.dataset.property === 'order') continue; // Order has no key editor: its open track would refuse every key selection
         click(root, sw, { altKey: true, detail: 1 }); // the panel's own "open the key track" gesture; it never writes
         await frameWait(root);
       }
@@ -60,7 +60,7 @@
     } finally {
       s.busy = false; refresh(root);
       var next = Array.from(s.waiting).find(function (u) { return s.opened.has(u); }); s.waiting.forEach(function (u) { if (!s.opened.has(u)) s.waiting.delete(u); });
-      if (next) { s.waiting.delete(next); expand(root, null, next); }
+      if (next) { s.waiting.delete(next); expand(root, null, next, true); }
     }
   }
   function tracksOf(value, uid) { return ((value && value.tracks) || []).filter(function (t) { return t.target.layerUid === uid; }).length; }
@@ -178,7 +178,11 @@
     // The most tracks this opened layer has shown: fewer now means a write's panel refresh closed some (several layers can lose
     // theirs at once). They are opened again once the refreshes settle; a row that never opens does not lower the mark, so no loop.
     var most = st.opened.get(uid); if (count > most) st.opened.set(uid, count);
-    if (count < most) { clearTimeout(st.heal); st.heal = setTimeout(function () { st.opened.forEach(function (m, u) { if (tracksOf(st.lastValue, u) < m) expand(root, null, u); }); }, 300); }
+    // One attempt per drop: the mark comes down to what is shown when the attempt starts, so a track the panel keeps hidden
+    // (filter, search, collapsed panel, a drawer closed there) is not asked for again and again.
+    if (count < most && !st.heal) st.heal = setTimeout(function () {
+      st.heal = null; st.opened.forEach(function (m, u) { var now = tracksOf(st.lastValue, u); if (now < m) { st.opened.set(u, now); expand(root, null, u, true); } });
+    }, 300);
   }
   // Called by the frame grid after every key refresh: marks the twirls and dresses the property rows the grid just laid out.
   function decorate(root, value, again) {
@@ -195,6 +199,8 @@
     var reopened = false;
     st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
     if (reopened) { Promise.resolve().then(function () { refresh(root); }); return; }
+    if (value) { var present = new Set(Array.prototype.map.call(list.querySelectorAll('.native-object-layer'), function (r) { return r.dataset.layerUid; }));
+      st.opened.forEach(function (m, u) { if (!present.has(u)) st.opened.delete(u); }); } // a deleted layer, another project or component
     var byLayer = new Map();
     ((value && value.tracks) || []).forEach(function (t) { if (collapsed(root, t.target.layerUid)) return; var g = byLayer.get(t.target.layerUid) || []; g.push(t); byLayer.set(t.target.layerUid, g); });
     Array.prototype.forEach.call(list.querySelectorAll('.native-object-layer'), function (row) {
