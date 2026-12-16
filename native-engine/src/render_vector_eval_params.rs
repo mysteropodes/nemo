@@ -370,6 +370,29 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
     })
 }
 
+/// A root component instance keeps its own layer Motion (`convertLayerToComponent` leaves `ld.motion` on the instance and
+/// `buildSceneJson` moves the placed shapes by `motionMat`). The placed-component paint applies its sampled Position
+/// (object_component_render_scene.rs); Anchor only sets the pivot, which nothing rotates or scales here. Rotation, Scale,
+/// 3D keys, expressions, a parent or a dependent layer on the instance stay unavailable until their provider exists.
+fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::motion::{layer_is_referenced, ordinary_root_layer};
+    let target = holder.target();
+    ordinary_root_layer(document, target)
+        && document
+            .component_set()
+            .is_some_and(|set| set.instance(target.context_id(), target.layer_uid()).is_some())
+        && !layer_is_referenced(document, target.layer_uid())
+        && holder.controls.value().is_none_or(|controls| controls.is_empty())
+        && !holder.properties().is_empty()
+        && holder.properties().iter().all(|property| {
+            !property.expression.value().is_some_and(|code| code.enabled)
+                && matches!(
+                    property.property(),
+                    "position" | "anchor" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset"
+                )
+        })
+}
+
 fn holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
     if crate::object_document::bitmap_brush::trim_holder_consumed(document, holder) {
         return true;
@@ -386,6 +409,9 @@ fn holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
         return consumed;
     }
     if crate::evaluation::object_vector_kernels::render_vector_eval::motion::widget_holder_consumed(document, holder) {
+        return true;
+    }
+    if component_host_holder_consumed(document, holder) {
         return true;
     }
     let target = holder.target();

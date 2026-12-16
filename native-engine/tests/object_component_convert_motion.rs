@@ -449,3 +449,59 @@ fn custom_only_first_holder_keeps_empty_inner_container_and_one_complete_outer_c
     assert_eq!(history.history_depths(), (1, 0));
     assert!(decode_storage_project(&bytes(&history)).is_ok());
 }
+
+/// Mac recheck at 1a9e7c2d: converting a layer with Position keys blanked the page and the saved file did not reopen.
+/// The instance keeps its layer Motion and the placed component moves by it, as `buildSceneJson`'s `motionMat`.
+#[cfg(feature = "compositor")]
+#[test]
+fn converted_position_keyed_layer_draws_moved_saves_reopens_and_element_keys_refuse() {
+    use crate::object_document::FrameScopeKind;
+    use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
+    use crate::object_render_scene::{ordered_entries, prepare_object_paint_plan, prepare_object_render_scene, PaintEntry};
+    use crate::revision::ObjectSnapshot;
+    use vello::kurbo::Shape;
+    fn x0(s: &ObjectSnapshot, frame: u32) -> f64 {
+        let pins = ObjectFrameSelector {
+            instance_id: s.instance_id(), document_id: s.document_id(),
+            content_revision: s.content_revision(), document_snapshot_id: s.snapshot_id(),
+            context_id: "scene-root", scope_kind: FrameScopeKind::Authored, frame,
+        };
+        let packet = prepare_object_exposure_frame(s, &pins).expect("the frame is admitted");
+        let scene = prepare_object_render_scene(&packet, &pins).expect("the scene is drawn");
+        let plan = prepare_object_paint_plan(&scene, &pins).expect("the paint plan is drawn");
+        let mut placed = ordered_entries(&plan).filter_map(|entry| match entry {
+            PaintEntry::Component(paint) => Some(paint.path.bounding_box().x0),
+            _ => None,
+        });
+        placed.next().expect("the component paints")
+    }
+    let keys = json!([{"property":"position","track":{"keys":[{"frame":0,"v":[0,0]},{"frame":4,"v":[8,0]}]}}]);
+    let input = document(
+        &[layer("a", "A", &[(0, "ink-a")]), layer("b", "B", &[(0, "ink-b")])],
+        json!({"propertyHolders":[holder("scene-root", "a", None, keys.clone())]}),
+    );
+    let mut history = owner(&input);
+    assert_eq!(history.commit_component_setup(prepare(&history, &["a"])).unwrap(), 1);
+    let s = history.acquire_snapshot(1).unwrap();
+    let rest = x0(&s, 0);
+    let near = |actual: f64, expected: f64| assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+    for (frame, moved) in [(2, 4.), (4, 8.), (9, 8.)] {
+        near(x0(&s, frame), rest + moved);
+    }
+    let reopened = NativeObjectHistory::new("reopened", decode_storage_project(&bytes(&history)).unwrap()).unwrap();
+    near(x0(&reopened.acquire_snapshot(0).unwrap(), 2), rest + 4.);
+    // Element keys would land inside the component, which cannot draw them yet: refused, nothing written.
+    let input = document(
+        &[layer("a", "A", &[(0, "ink-a")])],
+        json!({"propertyHolders":[holder("scene-root", "a", Some("ink-a"), keys)]}),
+    );
+    let history = owner(&input);
+    let before = bytes(&history);
+    let request = json!({"command":"object.component.convert","contextId":"scene-root","layerUids":["a"]});
+    let refused = history
+        .prepare_component_setup_json(SetupKind::Convert, request.to_string().as_bytes())
+        .unwrap_err();
+    assert_eq!(refused.code, DispatchErrorCode::Unavailable);
+    assert!(matches!(refused.error, Some(crate::commands::SetupError::HoldersUnavailable { .. })));
+    assert_eq!((bytes(&history), history.history_depths()), (before, (0, 0)));
+}

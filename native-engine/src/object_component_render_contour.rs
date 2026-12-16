@@ -100,6 +100,7 @@ pub(crate) fn compile(
     host_factor: f64,
     inner_frame: f64,
     symbol: &str,
+    offset: [f64; 2],
 ) -> Result<ComponentPaint, ObjectSceneError> {
     let source = shape.source.as_ref();
     let target = source.target();
@@ -181,7 +182,8 @@ pub(crate) fn compile(
     let segments: Vec<_> = segments
         .iter()
         .map(|segment| CubicSegment {
-            point: segment.point,
+            // The host's Position (`motionMat` translation); handles are relative and do not move.
+            point: [segment.point[0] + offset[0], segment.point[1] + offset[1]],
             handle_in: segment.handle_in,
             handle_out: segment.handle_out,
         })

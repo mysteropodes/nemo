@@ -183,11 +183,37 @@ pub(crate) fn plan_convert(
             });
         }
     }
-    if indices.len() == 1 {
+    let plan = if indices.len() == 1 {
         convert_single(document, next_revision, indices[0])
     } else {
         convert_merge(document, next_revision, &indices)
+    }?;
+    keeps_motion_drawable(document, &plan.document, &document.layers[indices[0]].layer_uid)?;
+    Ok(plan)
+}
+
+/// A conversion never turns a drawable document into one the frame gate refuses (every Motion holder consumed):
+/// that blanked the whole page, and a file saved in that state could not present its first frame on reopen. Motion
+/// the placed component cannot draw yet (element keys inside it, Rotation/Scale on the instance) is refused instead.
+fn keeps_motion_drawable(
+    before: &ObjectDocument,
+    after: &ObjectDocument,
+    layer_uid: &str,
+) -> Result<(), SetupError> {
+    #[cfg(feature = "evaluation")]
+    {
+        use crate::evaluation::object_vector_kernels::render_vector_eval::{
+            holders_fully_consumed, params::holders_fully_consumed_with_motion,
+        };
+        let lost = |consumed: fn(&ObjectDocument) -> bool| consumed(before) && !consumed(after);
+        if lost(holders_fully_consumed) || lost(holders_fully_consumed_with_motion) {
+            return Err(SetupError::HoldersUnavailable {
+                layer_uid: layer_uid.to_string(),
+            });
+        }
     }
+    let _ = (before, after, layer_uid);
+    Ok(())
 }
 
 fn convert_single(

@@ -80,6 +80,37 @@ fn provider_reason(reason: &ComponentUnavailable) -> &'static str {
     }
 }
 
+/// The host layer's own Position at the outer frame: the instance keeps its layer Motion, and `buildSceneJson` moves the
+/// placed shapes by its `motionMat`. With no rotation or scale (the consumption gate admits neither on an instance) that
+/// is a pure translation, so the pivot (bounds centre plus Anchor) never matters. No holder: no sample, no offset.
+fn host_offset(
+    packet: &ObjectFramePacket,
+    host_uid: &str,
+    index: usize,
+) -> Result<[f64; 2], ObjectSceneError> {
+    use crate::object_document::{Presence, PropertyHolderTarget};
+    let target = PropertyHolderTarget {
+        context_id: "scene-root".to_owned(),
+        layer_uid: host_uid.to_owned(),
+        stroke_id: Presence::Missing,
+    };
+    let document = packet.snapshot().document();
+    if !document
+        .property_holders()
+        .is_some_and(|holders| holders.iter().any(|holder| holder.target() == &target))
+    {
+        return Ok([0.0, 0.0]);
+    }
+    let values = packet
+        .snapshot()
+        .sampled_motion_values(&target, f64::from(packet.frame()))
+        .map_err(|_| unavailable(index, "component host Motion sample is unavailable"))?;
+    if values.rotation != 0.0 || values.scale != [100.0, 100.0] {
+        return Err(unavailable(index, "component host rotation or scale is unavailable"));
+    }
+    Ok(values.position)
+}
+
 /// `rasters` and `texts` are the scene's sources; each placed image and text block is appended.
 pub(crate) fn prepare(
     packet: &ObjectFramePacket,
@@ -178,6 +209,7 @@ pub(crate) fn prepare(
                         }
                     }
                 }
+                let offset = host_offset(packet, host.layer_uid(), entry.source_layer_index)?;
                 let host_factor = packet
                     .layer_opacity(entry.source_layer_index)
                     .map_err(|_| {
@@ -287,7 +319,7 @@ pub(crate) fn prepare(
                                     "component order/source correlation is not unique",
                                 ));
                             }
-                            let placement = placed.placement.as_ref().ok_or_else(|| {
+                            let mut placement = *placed.placement.as_ref().ok_or_else(|| {
                                 unavailable(
                                     entry.source_layer_index,
                                     "component placement is unavailable",
@@ -295,10 +327,17 @@ pub(crate) fn prepare(
                             })?;
                             let inner = &component.layers()[at];
                             if is_text {
+                                if offset != [0.0, 0.0] {
+                                    // Translate after camera and symMatrix: the last affine of the glyph chain.
+                                    let [a, b, c, d, e, f] =
+                                        placement.sym_matrix.unwrap_or([1., 0., 0., 1., 0., 0.]);
+                                    placement.sym_matrix =
+                                        Some([a, b, c, d, e + offset[0], f + offset[1]]);
+                                }
                                 let painted = image::text(
                                     packet,
                                     inner,
-                                    placement,
+                                    &placement,
                                     item,
                                     entry.source_layer_index,
                                     host_factor,
@@ -308,15 +347,19 @@ pub(crate) fn prepare(
                                 sequence.push((entry.source_layer_index, PaintIndex::Text(painted)));
                                 continue;
                             }
-                            rasters.push(image::raster(
+                            let mut raster = image::raster(
                                 packet,
                                 inner,
-                                placement,
+                                &placement,
                                 item,
                                 entry.source_layer_index,
                                 host_factor,
                                 frame,
-                            )?);
+                            )?;
+                            // `transformImageRect` with no rotation or scale: the rect moves, its own rotation stays.
+                            raster.source.rect.x += offset[0];
+                            raster.source.rect.y += offset[1];
+                            rasters.push(raster);
                             sequence.push((
                                 entry.source_layer_index,
                                 PaintIndex::Raster(rasters.len() - 1),
@@ -357,6 +400,7 @@ pub(crate) fn prepare(
                             host_factor,
                             f64::from(frame),
                             &entry.symbol_id,
+                            offset,
                         )?);
                         sequence.push((
                             entry.source_layer_index,
