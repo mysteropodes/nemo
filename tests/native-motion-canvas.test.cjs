@@ -263,6 +263,10 @@ test('a layer the native read cannot box says so once instead of staying silent 
   assert.equal(h.edits.length, 0);
   const transient = harness({ boundsError: 'stale_revision' }); await transient.ready();
   assert.deepEqual(transient.toasts, [], 'only a typed unavailable is a notice');
+  // A converted component is not a text layer: its notice names what it is.
+  const instance = harness({ boundsError: 'unavailable', layer: { kind: 'component' } });
+  await instance.ready(); await instance.ctl.refresh();
+  assert.deepEqual(instance.toasts, ['The Motion box of a component is not available on a native project yet. Use the property fields.']);
 });
 
 test('a text layer is boxed on its glyph-run bounds from the hit-test listing, and a parented, turned or mixed layer keeps the notice (C-motion-canvas-4)', async () => {
