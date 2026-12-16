@@ -1,0 +1,17 @@
+'use strict';
+// The key drawer numbers frames like the timeline ruler (1-based: ruler cell text is i+1) and the
+// influence field uses the Motion field styling instead of an unstyled native input.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const keys=fs.readFileSync(path.join(root,'src/js/adapters/native-motion-property-keys.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'src/css/style.css'),'utf8');
+test('drawer rows label frames 1-based like the ruler',()=>{
+ assert.match(keys,/'Frame '\+String\(k\.frame\+1\)/);
+ assert.match(keys,/'Select key at frame '\+String\(k\.frame\+1\)/);
+ assert.doesNotMatch(keys,/'Frame '\+String\(k\.frame\)/);
+});
+test('influence input is styled as a Motion field and scrubbable',()=>{
+ assert.match(keys,/percent\.className='pi scrub motion-val motion-key-influence'/);
+ assert.match(css,/\.motion-keys-drawer \.pi\.motion-key-influence\{/);
+ assert.match(css,/\.native-motion-property-status:empty\{display:none;\}/);
+});

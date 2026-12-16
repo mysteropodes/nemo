@@ -86,7 +86,7 @@
     }
     function button(label,action){var n=make('button',label);n.type='button';listen(n,'click',function(){return apply(action);});toolbar.appendChild(n);actionNodes.push(n);return n;}
     [['Linear','linear'],['Ease','ease'],['Ease In','easeIn'],['Ease Out','easeOut'],['Hold','hold']].forEach(function(pair){button(pair[0],{kind:'preset',preset:pair[1]});});
-    var percent=make('input','');percent.type='number';percent.step='any';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
+    var percent=make('input','');percent.type='number';percent.step='any';percent.className='pi scrub motion-val motion-key-influence';percent.dataset.step='1';percent.placeholder='%';percent.title='Key influence percent';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
     function influence(side,label){var n=make('button',label);n.type='button';listen(n,'click',function(){var raw=String(percent.value),number=Number(raw);if(!raw.trim()||!Number.isFinite(number)){status.textContent='Enter a finite influence percentage.';return false;}return apply({kind:'influence',side:side,percent:number});});toolbar.appendChild(n);actionNodes.push(n);}
     influence('in','Incoming influence');influence('out','Outgoing influence');button('Subdivide',{kind:'subdivide'});
     // D37: the baseline per-key "Lock keyframes on:" menu. Items read the selected keys' native lockTo; a pick is one track edit that
@@ -109,8 +109,8 @@
     function render(value,ticket){
       clearRows();
       value.items.forEach(function(k){
-        var label=make('label',''),check=make('input',''),text=make('span','Frame '+String(k.frame)+' · '+JSON.stringify(k.v)+(k.hold===true?' · Hold':''));
-        check.type='checkbox';check.setAttribute('aria-label','Select key at frame '+String(k.frame));
+        var label=make('label',''),check=make('input',''),text=make('span','Frame '+String(k.frame+1)+' · '+JSON.stringify(k.v)+(k.hold===true?' · Hold':''));
+        check.type='checkbox';check.setAttribute('aria-label','Select key at frame '+String(k.frame+1));
         listen(check,'change',function(){
           if(accepted!==value||!current(value,ticket)||busy||typeof ports.editPropertyTrack!=='function'){check.checked=false;return refuse('Native key selection is unavailable or stale.');}
           var proposed=Array.from(selected);if(check.checked&&!selected.has(k.frame))proposed.push(k.frame);else proposed=proposed.filter(function(frame){return frame!==k.frame;});
