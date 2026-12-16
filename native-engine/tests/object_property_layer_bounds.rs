@@ -293,14 +293,21 @@ mod against_the_renderer {
             .collect()
     }
     fn check(parents: &[(&str, &str)], poses: &[(&str, &str, Value)], what: &str) {
+        check_with(parents, poses, what, |_| {});
+    }
+    fn pin_of(doc: &Value) -> ObjectSnapshot {
+        ObjectSnapshot::new("box-vs-render", decode_storage_project(doc.to_string().as_bytes()).unwrap()).unwrap()
+    }
+    fn check_with(parents: &[(&str, &str)], poses: &[(&str, &str, Value)], what: &str, edit: impl Fn(&mut Value)) {
         let mut all = vec![
             ("C", "position", json!([3, 7])),
             ("C", "rotation", json!([12])),
             ("C", "anchor", json!([4, -2])),
         ];
         all.extend(poses.iter().cloned());
-        let doc = document(parents, &all);
-        let pin = ObjectSnapshot::new("box-vs-render", decode_storage_project(doc.to_string().as_bytes()).unwrap()).unwrap();
+        let mut doc = document(parents, &all);
+        edit(&mut doc);
+        let pin = pin_of(&doc);
         let drawn = rendered(&pin, 0);
         let corners = boxed(&pin, ([3., 7.], [4., -2.], 12., [100., 100.]));
         for corner in &corners {
@@ -340,6 +347,79 @@ mod against_the_renderer {
         check(&[("C", "P"), ("P", "E")], &[empty.as_slice(), pose.as_slice()].concat(), "C -> P -> E");
         // translation alone is enough to show the skip
         check(&[("C", "E")], &[("E", "position", json!([30, -12]))], "C -> E translated");
+    }
+
+    #[test]
+    fn the_box_follows_a_parent_drawn_with_a_legacy_contour() {
+        // The renderer pivots a `closed-solid-fill-cubic-path` parent about its rest contour (`legacy_record_rest`).
+        let legacy = |doc: &mut Value| {
+            let p = &mut doc["objects"][1];
+            p["family"] = json!("closed-solid-fill-cubic-path");
+            p.as_object_mut().unwrap().remove("vector");
+        };
+        let pose = [("P", "position", json!([10, -4])), ("P", "rotation", json!([30])), ("P", "anchor", json!([6, -9]))];
+        check_with(&[("C", "P")], &pose, "C -> legacy P", legacy);
+    }
+
+    #[test]
+    fn the_posed_union_follows_a_parent_with_nothing_drawn() {
+        // `layersWorldUnion` through an empty, turned parent is the extent of what the renderer draws.
+        let doc = document(&[("C", "E")], &[("E", "position", json!([40, 25])), ("E", "rotation", json!([90]))]);
+        let pin = pin_of(&doc);
+        let drawn = rendered(&pin, 0);
+        let extent = drawn.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |u, p| [u[0].min(p[0]), u[1].min(p[1]), u[2].max(p[0]), u[3].max(p[1])]);
+        let union = crate::object_snapshot::object_parent_pivot_read::layers_world_union(&pin, "scene-root", &["C"], 0).unwrap();
+        assert!(union.iter().zip(&extent).all(|(a, b)| (a - b).abs() < 1e-6), "{union:?} != {extent:?}");
+    }
+
+    fn with_item(doc: &mut Value, layer: &str, stroke: &str, item: (&str, Value)) {
+        let target = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":layer,"strokeId":stroke});
+        let entry = if item.0 == "raster" { json!({"target":target,"item":item.1}) } else { json!({"target":target,"block":item.1}) };
+        doc["items"][item.0] = json!([entry]);
+        let n = doc["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array().unwrap().iter().filter(|e| e["layerUid"] == layer).count();
+        doc["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap()
+            .push(json!({"layerUid":layer,"strokeId":stroke,"naturalPosition":n,"order":{}}));
+    }
+
+    #[test]
+    fn the_box_follows_a_parent_holding_paths_and_an_image_about_their_union() {
+        // The scene parent chain (`include_vectors` + `include_rasters`) pivots P about the union of its rect and its image; the
+        // box used the rect alone. The oracle is that chain, for an image child Q of P.
+        use crate::evaluation::motion_parent_chain::{apply_chain_to_segments, Segment};
+        let mut doc = document(&[], &[("P", "position", json!([10, -4])), ("P", "rotation", json!([30])), ("P", "anchor", json!([6, -9]))]);
+        doc["layers"].as_array_mut().unwrap().push(layer("Q", Some("P"), false));
+        doc["compositionOrder"]["contexts"][0]["layers"].as_array_mut().unwrap().push(json!({"layerUid":"Q","naturalPosition":4,"order":{}}));
+        doc["items"] = json!({});
+        let image = |x: i32, y: i32| json!({"assetId":"img","x":x,"y":y,"width":40,"height":40,"opacity":1});
+        with_item(&mut doc, "P", "rP", ("raster", image(-50, -30)));
+        let mut both = doc["items"]["raster"].as_array().unwrap().clone();
+        with_item(&mut doc, "Q", "rQ", ("raster", image(300, 40)));
+        both.extend(doc["items"]["raster"].as_array().unwrap().iter().cloned());
+        doc["items"]["raster"] = json!(both);
+        let pin = pin_of(&doc);
+        let selector = ObjectFrameSelector { instance_id: pin.instance_id(), document_id: pin.document_id(), content_revision: pin.content_revision(),
+            document_snapshot_id: pin.snapshot_id(), context_id: "scene-root", scope_kind: FrameScopeKind::Authored, frame: 0 };
+        let packet = crate::object_frame_packet::prepare_object_rest_geometry_frame(&pin, &selector).unwrap();
+        let q = packet.source_layers().iter().position(|l| l.layer_uid() == "Q").unwrap();
+        let chains = crate::object_render_scene::text_scene::parent_chain::SceneParentChains::new(&packet).unwrap();
+        let chain = chains.chain(q).unwrap();
+        let unit = [[0., 0.], [1., 0.], [0., 1.]].map(|point| Segment { point, handle_in: None, handle_out: None });
+        let [o, x, y] = [0, 1, 2].map(|i| apply_chain_to_segments(&unit, &chain)[i].point);
+        let want = [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]];
+        close(affine(&read(&pin, layer_target("Q"), json!(0)).unwrap()), want);
+    }
+
+    #[test]
+    fn a_text_parent_refuses_the_box_instead_of_drawing_it_unparented() {
+        // A Text ancestor's glyph bounds live in the render-scene text join, which this read cannot reach: the read refuses
+        // (the canvas says so once) rather than skip the ancestor and draw the box where the child is not.
+        let mut doc = document(&[("C", "P")], &[("P", "rotation", json!([30]))]);
+        doc["objects"].as_array_mut().unwrap().remove(1);
+        doc["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap().retain(|e| e["layerUid"] != "P");
+        let block = json!({"text":"Hi","font":{"kind":"bundled","fontKey":"Roboto-Regular"},"size":48,"color":"#112233","align":"left","anchorTopLeft":{"x":10,"y":20}});
+        doc["items"] = json!({});
+        with_item(&mut doc, "P", "tP", ("text", block));
+        assert_eq!(read(&pin_of(&doc), layer_target("C"), json!(0)), Err(DispatchErrorCode::Unavailable));
     }
 }
 
