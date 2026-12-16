@@ -46,6 +46,9 @@ pub enum SurfaceScalePolicy { StretchToSurface }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewportMapping { css_bounds: CssBounds, physical: PhysicalExtent, composition: PhysicalExtent, reported_dpr: f64 }
 
+/// The smallest preview scale: a tiny or collapsed surface still composes a usable frame.
+const MIN_PREVIEW_SCALE: f64 = 1. / 16.;
+
 #[rustfmt::skip]
 impl ViewportMapping {
     pub fn new(css_bounds: CssBounds, physical: PhysicalExtent, composition: PhysicalExtent, reported_dpr: f64) -> Result<Self, ViewportError> {
@@ -73,14 +76,17 @@ impl ViewportMapping {
     }
     /// The output scale an on-screen preview composes at so the surface stretch is ~1:1 (baseline parity: the
     /// browser engine renders at the canvas backing store). Composition units stay document px for every mapping;
-    /// only the target is denser. Uniform (the smaller axis ratio), never below 1x, capped so no scaled side passes
+    /// only the target is resized. Uniform (the smaller axis ratio), down to 1/16, capped so no scaled side passes
     /// `OutputScale::MAX_SIDE`. An export never reads this.
     pub fn supersample_scale(self) -> OutputScale {
         let ratio = |physical: u32, composition: u32| f64::from(physical) / f64::from(composition);
         let fit = ratio(self.physical.width, self.composition.width).min(ratio(self.physical.height, self.composition.height));
         let cap = f64::from(OutputScale::MAX_SIDE) / f64::from(self.composition.width.max(self.composition.height));
-        let factor = fit.min(cap);
-        if factor > 1. { OutputScale::from_factor(factor).unwrap_or_default() } else { OutputScale::ONE }
+        // Below 1x too: a surface smaller than the document (a 1x screen) composes at the surface's own size, as
+        // the baseline renders at the canvas backing store, instead of a document-sized frame the display copy
+        // must shrink (a two-tap linear shrink past ~1.5x skips texels and steps edges). Floored at 1/16.
+        let factor = fit.min(cap).max(MIN_PREVIEW_SCALE);
+        if factor == 1. { OutputScale::ONE } else { OutputScale::from_factor(factor).unwrap_or_default() }
     }
     fn scale_point(self, client: CssPoint, target: PhysicalExtent) -> CssPoint {
         CssPoint { x: (client.x - self.css_bounds.x) * f64::from(target.width) / self.css_bounds.width, y: (client.y - self.css_bounds.y) * f64::from(target.height) / self.css_bounds.height }
