@@ -73,8 +73,10 @@ impl ObjectFillOwner {
             };
             let natural_position = u32::try_from(document.layers.len())
                 .map_err(|_| DispatchErrorCode::Unavailable)?;
+            // A declared component's order context stacks that component's own layers (`declared_component_ids`).
+            let components = document.declared_component_ids();
             if let Presence::Present(plan) = &mut document.composition_order {
-                for context in &mut plan.contexts {
+                for context in plan.contexts.iter_mut().filter(|context| !components.contains(&context.context_id)) {
                     context.layers.push(OrderLayer {
                         layer_uid: layer_uid.clone(),
                         natural_position,

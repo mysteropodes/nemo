@@ -146,6 +146,18 @@ test('ordinary add key and BPM buttons submit native intents and display confirm
   assert.equal(h.root.SMBpm.framesPerBeat(),60/137.5*24);h.unchanged();
 });
 
+test('a component marker-strip origin is accepted for the project BPM only, never for a scene marker edit',async()=>{
+  const h=fixture();await h.ready();const shown=h.controller.read();
+  // Intents built in the page realm, as the browser controls build them (the contract admits only that realm's plain objects).
+  const Page=Object.getPrototypeOf(shown).constructor,intent=x=>Page.assign(new Page(),x);
+  const origin={info:shown.info,context:'comp-a',composition:{...shown.composition,markers:[{ordinal:1,frame:0}]}};
+  for(const action of [{kind:'removeMarker',ordinal:1},{kind:'updateMarker',ordinal:1,name:'x'},{kind:'clearMarkers'}])
+    assert.equal((await h.controller.edit(intent(action),origin)).status,'unavailable',action.kind);
+  assert.equal(h.edits().length,0,'no component-ordinal marker intent reaches the scene markers');
+  assert.equal((await h.controller.edit(intent({kind:'setBpm',bpm:100,bpmShow:true}),origin)).status,'applied-presented');
+  assert.deepEqual(h.edits().map(q=>q.payload.action.kind),['setBpm']);
+});
+
 test('native drag changes only temporary DOM and commits exactly one captured ordinal edit',async()=>{
   const h=fixture();await h.ready();const marker=h.marker(),before=h.root.SMMarkers.compMarkers();
   marker.fire('mousedown',{clientX:10});h.document.fire('mousemove',{clientX:40});
