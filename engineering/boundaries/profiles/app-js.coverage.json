@@ -4918,6 +4918,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-motion-timecode.js",
+      "moduleId": "app.native.motion-timecode.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2809,
+          "scriptOrdinal": 455
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-motion-connector-drag.js",
       "moduleId": "app.native.motion-connector-drag.adapter",
       "executionClass": "document-classic",
