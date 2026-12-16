@@ -13,7 +13,7 @@
     if(!target||!descriptor||typeof descriptor.property!=='string'||!descriptor.property||
         !Number.isInteger(descriptor.dimension)||descriptor.dimension<1||descriptor.dimension>4||
         !ports||!ports.document||typeof ports.readContext!=='function'||typeof ports.readProperty!=='function')throw TypeError('Native property value ports are unavailable');
-    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,armed=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
+    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
     var element=make('div',''),fields=element,status=make('span',''),sw=make('div',''),unit=unitText(descriptor.unit),dims=dimLabels();
     element.className='native-motion-property-value motion-fields';element.setAttribute('aria-label',descriptor.property+' value');
     status.setAttribute('role','status');status.className='native-motion-property-status';sw.setAttribute('role','button');sw.setAttribute('tabindex','0');
@@ -117,6 +117,7 @@
         // publication retires this row. No optimistic value or auto-retry.
         return true;
       }catch(error){if(ticket!==serial||!mounted())return false;return clear('Property edit refused: '+String(error&&error.message||error));}
+      finally{if(deferred){deferred=false;Promise.resolve().then(function(){return mounted()?refresh(true):false;}).catch(function(){});}}
     }
     for(var i=0;i<descriptor.dimension;i++){
       if(dims){var dl=make('span',dims[i]);dl.className='motion-dim-label';fields.appendChild(dl);}
@@ -148,6 +149,8 @@
     // keep: a frame-only re-read (follower below). The shown numbers stay until the new value lands, and a read that the next frame overtook
     // is dropped silently instead of blanking the field; only a refusal at the frame it asked clears it.
     async function refresh(keep){
+      // An edit in flight keeps its own ticket (its completion re-enables the controls); the frame re-read waits for it to settle.
+      if(keep===true&&busy){deferred=true;return false;}
       if(keep===true){serial++;drop();}else clear('Reading property value…');var ticket=serial,context,token;
       try{context=ports.readContext();token=View.captureContext(context);}catch(_){}
       if(!token)return keep===true?false:clear('Native property value is unavailable.');
@@ -163,7 +166,7 @@
             ['instanceId','documentId','atRevision','documentSnapshotId'].some(function(k){return result[k]!==selector[k];})||
             result.kind!=='rawSample'||result.property!==descriptor.property||result.frame!==value.frame||result.dimension!==descriptor.dimension||
             !Array.isArray(result.value)||result.value.length!==descriptor.dimension||!Array.from(result.value).every(Number.isFinite))throw Error('Native property read is uncorrelated or malformed.');
-        accepted=value;shown=result.value.slice();inputs.forEach(function(input,i){input.value=String(result.value[i]);});
+        accepted=value;shown=result.value.slice();inputs.forEach(function(input,i){if(keep!==true||doc.activeElement!==input)input.value=String(result.value[i]);}); // base liveRefreshVisiblePropertyFields skips the focused field
         say('');controls();
         if(animated()){try{var here=await readKeyHere(value,ticket);if(here!==null&&ticket===serial&&mounted()){keyHere=here;controls();}}catch(_){if(ticket===serial&&mounted()){keyHere=null;controls();}}}
         return ticket===serial;
