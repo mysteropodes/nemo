@@ -393,7 +393,7 @@ impl NativeObjectHost {
             key
         };
         // Scaled preview: the canvas-space witness (checker, outline, brushes, reference, hit-test source all above)
-        // is painted under one uniform scale into a surface-sized target; a layered scene-effect plan keeps 1x.
+        // is painted under one uniform scale into a surface-sized target, layered scene effects too.
         let key = match supersampled.filter(|_| composition.composes_scaled_output()) {
             Some(output) => key.with_output_spec(output).map_err(|e| e.to_string())?,
             None => key,

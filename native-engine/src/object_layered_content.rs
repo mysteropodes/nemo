@@ -29,6 +29,8 @@ pub(in crate::compositor) type CameraWrap = ([f64; 6], (u32, u32));
 pub(in crate::compositor) struct LayerContext<'w> {
     witness: &'w ObjectCompositionWitness,
     camera: Option<CameraWrap>,
+    /// The output scale (a preview at the surface's density): every pass is painted under it, as the flat frame is.
+    scale: f64,
     entries: BTreeMap<usize, Vec<PaintEntry<'w>>>,
     non_contour: BTreeSet<usize>,
     every_layer: bool,
@@ -37,6 +39,7 @@ pub(in crate::compositor) struct LayerContext<'w> {
 impl<'w> LayerContext<'w> {
     pub(in crate::compositor) fn new(
         witness: &'w ObjectCompositionWitness,
+        scale: f64,
     ) -> Result<Self, CompositorError> {
         let camera = match witness.camera_matrix() {
             Some(matrix) => Some((
@@ -59,6 +62,7 @@ impl<'w> LayerContext<'w> {
         Ok(Self {
             witness,
             camera,
+            scale,
             entries,
             non_contour,
             // Outline and hidden guides change how a CONTOUR is drawn, so every layer takes the entry path.
@@ -82,9 +86,22 @@ impl<'w> LayerContext<'w> {
         (f64::from(packet.frame()) / if fps > 0. { fps } else { 24. }) as f32
     }
 
+    /// The output scale every pass of this frame is painted under (1 unscaled).
+    pub(in crate::compositor) fn scale(&self) -> f64 {
+        self.scale
+    }
+
+    /// Put a pass's canvas-space scene under the output scale, exactly as the flat frame's `scale_scene`.
+    pub(in crate::compositor) fn scale_scene(&self, scene: &mut vello::Scene) {
+        crate::compositor::object_compositor::output_spec::scale_scene_by(self.scale, scene);
+    }
+
+    /// Canvas to target pixels: the stored camera, then the output scale.
     fn view(&self) -> [f64; 6] {
-        self.camera
-            .map_or([1., 0., 0., 1., 0., 0.], |(matrix, _)| matrix)
+        let matrix = self
+            .camera
+            .map_or([1., 0., 0., 1., 0., 0.], |(matrix, _)| matrix);
+        matrix.map(|coefficient| coefficient * self.scale)
     }
 
     /// The entries of one source layer the layered frame draws (hidden shadow guides left out), in authored order.
@@ -135,7 +152,10 @@ impl<'w> LayerContext<'w> {
 
     /// Baseline `document_bbox_px`: the whole document (the project canvas) under the stored camera.
     pub(in crate::compositor) fn document_bbox(&self, canvas: (u32, u32)) -> (f32, f32, f32, f32) {
-        let (width, height) = self.witness.camera_canvas_dimensions().unwrap_or(canvas);
+        // Without a camera the document is the unscaled target (`view` applies the output scale).
+        let unscale = |side: u32| (f64::from(side) / self.scale).round() as u32;
+        let unscaled = (unscale(canvas.0), unscale(canvas.1));
+        let (width, height) = self.witness.camera_canvas_dimensions().unwrap_or(unscaled);
         let document = FxItemBounds::Path {
             bounds: [0., 0., f64::from(width), f64::from(height)],
             transform: None,
@@ -191,7 +211,7 @@ impl Compositor {
             (Some(ctx), Some(layer)) if ctx.through_entries(layer) => {
                 self.render_layer_entries(ctx, layer, view, size)
             }
-            _ => self.render_paints(&[paint], ctx.and_then(LayerContext::camera), view, size),
+            _ => self.render_paints(&[paint], ctx, view, size),
         }
     }
 
@@ -227,8 +247,8 @@ impl Compositor {
         };
         let mut drawn = Ok(());
         for entry in entries.iter().copied() {
-            // The layered path is never scaled (`composes_scaled_output`).
-            drawn = emit_entry(witness, entry, scene, outline, 1.);
+            // Image-mesh seams keep half a target pixel below the document size, as in the flat sequence.
+            drawn = emit_entry(witness, entry, scene, outline, ctx.scale.min(1.));
             if drawn.is_err() {
                 break;
             }
@@ -237,6 +257,7 @@ impl Compositor {
             if let Some(camera) = ctx.camera {
                 self.append_camera(&artwork, camera);
             }
+            ctx.scale_scene(&mut self.scene);
         }
         let rendered = match drawn {
             Ok(()) => self.render_target(view, width, height, Color::TRANSPARENT),
@@ -275,6 +296,7 @@ impl Compositor {
                 }
             }
         }
+        ctx.scale_scene(&mut self.scene);
         let rendered = self.render_target(view, width, height, Color::TRANSPARENT);
         self.scene.reset();
         rendered

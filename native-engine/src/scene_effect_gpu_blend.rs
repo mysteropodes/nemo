@@ -39,7 +39,7 @@ pub(crate) use crate::compositor::scene_effect_gpu_blend::stack::{
     GpuFolderChild, GpuLayerStack, GpuMask, GpuMaskMode, GpuStep, GpuUnavailable,
 };
 
-use crate::compositor::object_compositor::layered::{CameraWrap, LayerContext};
+use crate::compositor::object_compositor::layered::LayerContext;
 use crate::compositor::scene_effect_gpu_blend::stack::FEATHER_PASS_THRESHOLD;
 use crate::compositor::object_target::{reserve_target_bytes, ObjectTarget, TargetReservation};
 use crate::compositor::scene_effect_gpu_blend::pool::{Pool, Role};
@@ -50,6 +50,11 @@ use vello::kurbo::Affine;
 use vello::peniko::{
     Blob, Color, Extend, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
 };
+
+/// The output scale as the effect passes take it: radii and feathers are target pixels, so they follow it (1 without a witness).
+fn fx_scale(ctx: Option<&LayerContext<'_>>) -> f32 {
+    ctx.map_or(1., |ctx| ctx.scale() as f32)
+}
 
 /// Encode original fill order in ONE Vello scene using straight RGB swatches.
 /// Vello's solid brush quantises premultiplied RGB before coverage is applied.
@@ -212,7 +217,7 @@ impl Compositor {
                 let plan = input.effects.expect("admitted by the stack");
                 self.grade_backdrop(
                     plan,
-                    (document_box, time),
+                    (document_box, time, fx_scale(ctx)),
                     pool.view(current),
                     pool.view(spare),
                     size,
@@ -257,7 +262,7 @@ impl Compositor {
             let graded = match input.effects.filter(|_| step.effects) {
                 Some(plan) => {
                     let bbox = if step.folder.is_some() { canvas_box } else { layer_box(step.layer) };
-                    Some(self.apply_layer_effects(plan, (bbox, time), pool.view(source), size)?)
+                    Some(self.apply_layer_effects(plan, (bbox, time, fx_scale(ctx)), pool.view(source), size)?)
                 }
                 None => None,
             };
@@ -342,11 +347,11 @@ impl Compositor {
     pub(super) fn render_paints(
         &mut self,
         paints: &[&GpuLayerPaint<'_>],
-        camera: Option<CameraWrap>,
+        ctx: Option<&LayerContext<'_>>,
         view: &wgpu::TextureView,
         (width, height): (u32, u32),
     ) -> Result<(), CompositorError> {
-        let swatches = match camera {
+        let swatches = match ctx.and_then(LayerContext::camera) {
             Some(camera) => {
                 let mut artwork = vello::Scene::new();
                 let swatches = encode_straight_paints(&mut artwork, paints);
@@ -356,6 +361,9 @@ impl Compositor {
             }
             None => encode_straight_paints(&mut self.scene, paints),
         };
+        if let Some(ctx) = ctx {
+            ctx.scale_scene(&mut self.scene);
+        }
         let rendered = self.render_target(view, width, height, Color::TRANSPARENT);
         // Release our own references on both success and Vello error. The existing
         // renderer atlas can retain a swatch until pressure eviction or renderer drop.
@@ -390,7 +398,7 @@ impl Compositor {
             let graded = match stack.inputs()[child.layer].effects.filter(|_| child.effects) {
                 Some(plan) => Some(self.apply_layer_effects(
                     plan,
-                    (layer_box(child.layer), time),
+                    (layer_box(child.layer), time, fx_scale(ctx)),
                     pool.view(Role::Aux),
                     size,
                 )?),
@@ -424,7 +432,6 @@ impl Compositor {
         reserve: &dyn Fn(usize) -> Result<TargetReservation, &'static str>,
     ) -> Result<(), CompositorError> {
         let size = pool.size();
-        let camera = ctx.and_then(LayerContext::camera);
         for role in [Role::Aux, Role::MaskA, Role::MaskB, Role::Masked] {
             pool.ensure(self, role, reserve)?;
         }
@@ -437,7 +444,7 @@ impl Compositor {
         if adds.is_empty() {
             kernels.clear(pool.view(Role::MaskA), wgpu::Color::WHITE);
         } else {
-            self.render_paints(&adds, camera, pool.view(Role::Aux), size)?;
+            self.render_paints(&adds, ctx, pool.view(Role::Aux), size)?;
             kernels.copy(pool.texture(Role::Aux), pool.texture(Role::MaskA), size);
         }
         let (mut current, mut spare) = (Role::MaskA, Role::MaskB);
@@ -446,7 +453,7 @@ impl Compositor {
             .iter()
             .filter(|mask| mask.mode != GpuMaskMode::Add)
         {
-            self.render_paints(&[&mask.paint], camera, pool.view(Role::Aux), size)?;
+            self.render_paints(&[&mask.paint], ctx, pool.view(Role::Aux), size)?;
             kernels.matte(
                 pool.view(current),
                 pool.view(Role::Aux),
@@ -461,7 +468,7 @@ impl Compositor {
             let blur = self.effect_pipelines();
             blur.blur(
                 pool.view(current),
-                input.mask_feather,
+                input.mask_feather * fx_scale(ctx),
                 size,
                 pool.view(Role::Aux),
                 pool.view(spare),

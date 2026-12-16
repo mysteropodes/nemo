@@ -85,12 +85,22 @@ impl ObjectOutputSpec {
     /// The whole canvas-space scene drawn at the export scale: one uniform affine over every family, exactly as
     /// the baseline renders `canvas * scale` natively. At 1x the scene is left untouched (no re-encoding).
     pub(crate) fn scale_scene(&self, scene: &mut vello::Scene) {
-        if !self.is_scaled() {
-            return;
-        }
-        let canvas = std::mem::take(scene);
-        scene.append(&canvas, Some(Affine::scale(self.scale)));
+        scale_scene_by(self.scale, scene);
     }
+
+    /// The output scale (1 for an unscaled frame).
+    pub(crate) fn scale(&self) -> f64 {
+        self.scale
+    }
+}
+
+/// One uniform affine over a whole canvas-space scene; the flat frame and every layered pass share it. 1 leaves it untouched.
+pub(crate) fn scale_scene_by(scale: f64, scene: &mut vello::Scene) {
+    if scale == 1. {
+        return;
+    }
+    let canvas = std::mem::take(scene);
+    scene.append(&canvas, Some(Affine::scale(scale)));
 }
 
 /// Check both the GPU target and padded readback BEFORE either allocation.

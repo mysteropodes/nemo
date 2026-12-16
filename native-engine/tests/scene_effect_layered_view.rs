@@ -478,10 +478,9 @@ fn the_mask_feather_softens_the_silhouette_edge_symmetrically() {
     assert_eq!(export, soft_image, "the export is the viewport image");
 }
 
-/// Retina supersampling: a supersampled viewport may only schedule a scaled output for a witness the flat path
-/// paints (the layered stack refuses a scaled output); the host keeps 1x for a layered one.
+/// Retina supersampling: a supersampled viewport schedules a scaled output for a flat AND a layered witness.
 #[test]
-fn only_a_flat_witness_composes_a_scaled_output() {
+fn flat_and_layered_witnesses_compose_a_scaled_output() {
     let flat = guided(None).acquire_snapshot(0).unwrap();
     let layered = guided(Some("multiply")).acquire_snapshot(0).unwrap();
     assert!(viewport(&flat, 1., [0., 0.]).composes_scaled_output());
@@ -490,5 +489,8 @@ fn only_a_flat_witness_composes_a_scaled_output() {
         select_composition_path(witness.scene_effects().unwrap(), witness.plan()),
         Ok(PathSelection::Layered(_))
     ));
-    assert!(!witness.composes_scaled_output());
+    assert!(witness.composes_scaled_output());
 }
+
+#[path = "scene_effect_layered_view_scale.rs"]
+mod scaled;
