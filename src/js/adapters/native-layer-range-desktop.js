@@ -106,7 +106,7 @@
     if(layout.length&&(!w.ports||typeof w.ports.setKeyTimelineRows!=='function'||w.ports.setKeyTimelineRows(layout,w.info)!==true))throw Error('Native property label rows unavailable');
     if(!layout.length&&w.ports&&typeof w.ports.setKeyTimelineRows==='function')w.ports.setKeyTimelineRows([],w.info);
     w.rows.forEach(function(row,i){var entry=layout.find(function(v){return v.layerUid===w.info.layers[i].layerUid;}),extra=entry?entry.labels.length:0;
-      row.style.height=((1+extra)*22)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'18px':'';}
+      row.style.height=((1+extra)*24)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'20px':'';}
     });
   }
   var MARKER_HEX=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/; // a layer marker's colour (#2354): null when it stored none
@@ -169,7 +169,7 @@
         if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;})});
         tracks.forEach(function(track,lane){track.items.forEach(function(key){
           // Preflight ALL coordinates in ALL tracks before publishing labels or nodes.
-          var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*22+6;
+          var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*24+7;
           if(!Number.isFinite(left)||!Number.isFinite(top))throw Error('Native key coordinate overflow');
           positions.push({track:track,key:key,index:index,left:left,top:top});
         });});
@@ -459,7 +459,7 @@
     clearKeys(w);if(w.node&&w.node.parentNode)w.node.parentNode.removeChild(w.node);
     var node=root.document.createElement('div');node.className='native-layer-range-rows';w.node=node;
     w.rows=info.layers.map(function(layer,li){var row=root.document.createElement('div');row.className='frow native-layer-range-row';row.dataset.layer=String(li);row.dataset.layerUid=layer.layerUid;
-      row.style.position='relative';row.style.height='22px';if(typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)&&typeof row.style.setProperty==='function')row.style.setProperty('--layer-color',layer.color);row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
+      row.style.position='relative';row.style.height='24px';if(typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)&&typeof row.style.setProperty==='function')row.style.setProperty('--layer-color',layer.color);row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
       return row;});
     w.rows.forEach(function(row,li){node.appendChild(row);if(w.barUiReady)w.ports.barUi.buildBar(row,li);});grid.appendChild(node);refreshKeys(root);sceneCells(root,w,s);
     if(!s||typeof s.readLayerRange!=='function')return;
