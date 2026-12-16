@@ -1,6 +1,7 @@
 /* #2256: the timeline of an ENTERED native component (baseline timeline.js renderTimeline after enterSymbol, 1065e9d8): one .lrow in #layer-list and
- * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px (entered components keep the legacy 22 px; native layer rows are 24 px)) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
- * with the component's OWN frames drawn as the baseline .fc cells (key dot, held span, tween, span end) and its layer range as the in/out bar (editable through native-component-range-edit.js).
+ * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px: entered components keep the legacy 22 px; native layer rows are 24 px) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
+ * with the component's OWN frames drawn as the baseline .fc cells (key dot, held span, tween, span end; Animation 2D only: a Motion row is the bar alone)
+ * and its layer range as the in/out bar (editable through native-component-range-edit.js).
  * It owns no state and writes nothing: the cells and the range come from the pinned timing reads of the declared component context (the same
  * owner reads the scene grid uses, asked with the entered context), each answer is applied only while the entered context, its revision and the
  * playhead frame are still the ones asked, and a row whose read was refused stays blank (never a guess). Clicking a row activates the layer through
@@ -55,6 +56,7 @@
   function moveHead(host, st, held, frame, selKey) {
     var s = host.state, fc = Number.isFinite(host.FC) && host.FC > 0 ? host.FC : 14, list = host.document.getElementById('layer-list'), grid = host.document.getElementById('frame-grid');
     var header = host.document.getElementById('frame-hdr');
+    if (held.motion !== (s.appMode === 'motion')) return false; // a mode switch changes the row skin (cells in Animation 2D, none in Motion)
     if (held.rows !== st.rows || held.list !== list || held.grid !== grid || held.header !== header || held.active !== s.activeLayerIdx || held.sel !== selKey || held.waIn !== s.waIn ||
       held.waOut !== s.waOut || held.total !== st.totalFrames || held.fc !== fc || held.name !== st.name || frame < 0 || frame >= st.totalFrames) return false;
     if (!held.lrows.every(function (row) { return row.parentNode === list; }) || !held.frows.every(function (row) { return row.parentNode === grid; }) || held.caption.parentNode !== header) return false;
@@ -75,6 +77,9 @@
     var selKey = sel.join(',');
     if (frameOnly === true && st.gridView && moveHead(host, st, st.gridView, frame, selKey)) return true;
     var asked = { rows: st.rows };
+    // Motion rows are property lanes (baseline layer-inout.js: the Motion layer row has the in/out bar and no frame cells), as paintScene does for
+    // the scene rows; the cells are still read so the legacy frame facts (layer.frames) stay those of the component in both modes.
+    var motion = s.appMode === 'motion';
     var lrows = st.rows.map(function (layer, i) {
       var row = node(host, 'div', 'lrow native-component-layer' + (i === active ? ' act' : '') + (sel.indexOf(i) >= 0 && sel.length > 1 ? ' sel' : ''));
       row.dataset.layer = String(i); row.dataset.layerUid = layer.layerUid;
@@ -98,7 +103,7 @@
       row.dataset.layer = String(i); row.dataset.layerUid = layer.layerUid; row.style.position = 'relative'; row.style.width = (st.totalFrames * fc) + 'px';
       if (s.shyEnabled === true && layer.shy === true) { row.hidden = true; row.style.display = 'none'; }
       if (layer.color) { row.style.setProperty('--dot-color', layer.color); }
-      for (var fi = 0; fi < st.totalFrames; fi += 1) {
+      for (var fi = 0; !motion && fi < st.totalFrames; fi += 1) {
         var cell = node(host, 'div', 'fc' + (fi === frame ? ' cur' : '') + (fi < s.waIn || fi > s.waOut ? ' outside-wa' : '') + (picked.has(i + ':' + fi) ? ' sel' : '')); cell.dataset.frame = String(fi); cell.dataset.layer = String(i);
         if (layer.color) cell.style.setProperty('--dot-color', layer.color);
         cells.push(cell); row.appendChild(cell);
@@ -111,7 +116,7 @@
     header.replaceChildren(cap);
     grid.replaceChildren.apply(grid, frows);
     st.gridView = { rows: st.rows, list: list, header: header, grid: grid, lrows: lrows, frows: frows, caption: cap, active: active, sel: selKey, waIn: s.waIn, waOut: s.waOut,
-      total: st.totalFrames, fc: fc, name: st.name, frame: frame };
+      total: st.totalFrames, fc: fc, name: st.name, frame: frame, motion: motion };
     // The cells and the range are functions of the revision alone (the playhead is not an input), so an answer is applied whatever frame it lands on.
     var current = function () { return ports.current() && st.rows === asked.rows; };
     frows.forEach(function (row, i) {
