@@ -419,7 +419,7 @@ function exportFrameRange(opts){
 function exportTauri(){return window.__TAURI__;}
 async function exportPickDir(title){
   var t=exportTauri();
-  return await t.dialog.open({directory:true,title:SM.t(title||'Choose a folder')});
+  return await t.dialog.open({directory:true,title:exportNativeSay(title||'Choose a folder')});
 }
 async function exportPickSaveFile(title,defaultName,filters){
   var t=exportTauri();
