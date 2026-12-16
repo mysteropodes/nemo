@@ -877,6 +877,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-object-version-history.js",
+      "moduleId": "app.native.object.recovery.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2573,
+          "scriptOrdinal": 228
+        }
+      ]
+    },
+    {
       "path": "src/js/application/presenter-seam.js",
       "moduleId": "app.presenter.seam",
       "executionClass": "document-classic",
