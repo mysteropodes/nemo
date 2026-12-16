@@ -10,6 +10,8 @@ function el(tag) {
   return { tag, attrs: {}, style: {}, children: [], removed: false,
     setAttribute(k, v) { this.attrs[k] = String(v); },
     appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
+    get nextSibling() { const p = this.parentNode, i = p ? p.children.indexOf(this) : -1; return i < 0 ? null : p.children[i + 1] || null; },
+    insertBefore(c, ref) { const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); c.parentNode = this; return c; },
     remove() { this.removed = true; if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); } };
 }
 function harness(transform = [1, 0, 0, 1, 0, 0], native = true) {
@@ -17,6 +19,10 @@ function harness(transform = [1, 0, 0, 1, 0, 0], native = true) {
   const pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 7, documentSnapshotId: 'native-object:d:7', canvasW: 1920, canvasH: 1080, layers: [] };
   let presentation = { ...pin, owner: 'native', status: 'presented', contextId: 'scene-root', frame: 0 };
   const rect = { left: 10, top: 20, width: 960, height: 540 };
+  // #canvas-area: the canvas, then the chrome drawn over it (frame info, zoom pills); the Labs floating tool bar is a fixed sibling (z 6).
+  const area = el('div'), canvas = el('canvas'), info = el('div'), floatBar = el('div');
+  canvas.getBoundingClientRect = () => rect; floatBar.style.zIndex = '6';
+  area.appendChild(canvas); area.appendChild(info); body.appendChild(area); body.appendChild(floatBar);
   // Any engine route (a command, a write, a read of the document) is recorded: a view aid must use none of them.
   // renderPreview is the one sanctioned route (a presentation request, no command): it is recorded apart from the forbidden ones.
   const session = new Proxy({ info: () => pin, isActive: () => true, blocksLegacy: () => true, readPresentedObjectSession: () => ({ ...pin, presentation }),
@@ -25,15 +31,15 @@ function harness(transform = [1, 0, 0, 1, 0, 0], native = true) {
   const classes = new Set();
   const button = { classList: { toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); } } };
   const root = { state: { canvasClip: false, safetyZones: false, previewAlphaBg: false, currentFrame: 5 },
-    document: { body, getElementById: () => ({ getBoundingClientRect: () => rect }), createElementNS: (_n, tag) => el(tag) },
+    document: { body, getElementById: () => canvas, createElementNS: (_n, tag) => el(tag) },
     requestAnimationFrame: (fn) => frames.push(fn),
     NemoNativeObjectProject: { desktop: () => (native ? session : null) },
     NemoNativeViewportUnderlay: { canvasMapping: { transform: () => transform } },
     NemoSelectCanvasIntent: Intent, NemoNativeViewAids: Aids };
-  return { root, body, rect, button, classes, calls, previews, pin,
+  return { root, body, rect, button, classes, calls, previews, pin, area, canvas, info, floatBar,
     setView: (t) => { transform = t; presentation = { ...presentation }; },
     tick: () => frames.splice(0).forEach((fn) => fn()),
-    svgs: () => body.children.filter((c) => c.tag === 'svg') };
+    svgs: () => area.children.concat(body.children).filter((c) => c.tag === 'svg') };
 }
 const nums = (s) => s.split(/[ ,]+/).map(Number);
 
@@ -90,7 +96,7 @@ for (const [name, V] of [['fit', [1, 0, 0, 1, 0, 0]], ['zoom 2 panned', [2, 0, 0
     assert.deepEqual(outer, [-100000, -100000, 100000, -100000, 100000, 100000, -100000, 100000]);
     const map = (x, y) => [V[0] * x + V[2] * y + V[4], V[1] * x + V[3] * y + V[5]];
     assert.deepEqual(inner, [].concat(map(0, 0), map(1920, 0), map(1920, 1080), map(0, 1080)));
-    assert.equal(Number(svg.style.zIndex) < 20, true); // under the Select overlay, like the baseline layer order
+    assert.equal(svg.style.zIndex, 'auto'); // under the Select overlay (z 20) and the canvas chrome, like the baseline layer order
   });
 }
 
@@ -142,6 +148,20 @@ test('aids on from a loaded project draw when the presentation arrives and stack
   assert.deepEqual(under.children.map((c) => c.tag), ['path']); // the clip mask only: the checker is drawn by the engine
   assert.equal(over.children.length, 2);
   assert.ok(Number(over.style.zIndex) > 20); // safety above the selection handles, as in the baseline
+});
+
+test('Clip to canvas stays under the canvas chrome: the floating tool bar and the frame info are not clipped with the page', () => {
+  const h = harness([0.4, 0, 0, 0.4, 300, 200]);
+  Aids.toggle(h.root, 'clip', h.button);
+  const [svg] = h.svgs();
+  // Seated right after the canvas with no stacking layer of its own: the chrome that follows the canvas, and every positive z-index
+  // (the Labs floating tool bar at 6), paints over the bands, as over the baseline's scene-item bands.
+  assert.equal(svg.parentNode, h.area);
+  assert.deepEqual(h.area.children.map((n) => [h.canvas, svg, h.info].indexOf(n)), [0, 1, 2]);
+  assert.equal(svg.style.zIndex, 'auto');
+  assert.ok(Number(h.floatBar.style.zIndex) > 0);
+  Aids.toggle(h.root, 'clip', h.button);
+  assert.deepEqual(h.area.children.map((n) => [h.canvas, h.info].indexOf(n)), [0, 1], 'turning Clip off removes the bands');
 });
 
 test('export stays unaffected: the module is DOM-only, outside every export path, and registered once', () => {

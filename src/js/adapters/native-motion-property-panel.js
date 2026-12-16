@@ -114,9 +114,11 @@
       return {target:entry.target,property:entry.property,frames:sel?sel[2]:[]};});}
     // Each one whose row is painted again, in order; a later refresh (ticket) stops the rest.
     async function restoreDrawers(list,ticket){
-      for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;try{await reopenKeys(d.target,d.property,d.frames);}catch(_){}}
+      var failed=[];
+      for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;var ok=false;try{ok=await reopenKeys(d.target,d.property,d.frames);}catch(_){}if(!ok)failed.push(d);}
       // Only the list this restore was given: a no-context refresh does not bump the ticket and may have carried a newer one meanwhile.
-      if(ticket===serial&&pendingDrawers===list)pendingDrawers=null;
+      // A reopen refused because the panel went stale under it (a revision landed during its key read) stays carried for the next refresh.
+      if(ticket===serial&&pendingDrawers===list)pendingDrawers=failed.length&&!validAccepted()?failed:null;
     }
     // A write's refresh and its revision's repaint overlap: the later refresh finds the drawers already closed by the
     // earlier one, so the drawers still waiting to be reopened carry over to it (key drag, value edit, ease).
@@ -468,12 +470,12 @@
         if(!current(token,ticket,selection.signature))throw new Error('Native selection changed');
         accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);
         var painted=paint();if(painted)restoreDrawers(reopen,ticket);
-        else pendingDrawers=null; // nothing was painted: the drawers are not carried to a later refresh
+        else if(validAccepted())pendingDrawers=null; // nothing painted on purpose (an unavailable filter): the drawers are not carried on
         return painted;
       }catch(_){
-        // This refresh failed (not one superseded by a newer refresh, which carries the drawers on): drop them too.
-        if(ticket===serial)pendingDrawers=null;
-if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
+        // A failed refresh (a read refused or gone stale because the write's revision landed under it) keeps the drawers it carried:
+        // the repaint of that revision reopens them, as the baseline Motion rows stay expanded. Only a painted refresh or Cancel drops them.
+        if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
     }
     async function select(target,token,ticket,signature,preserve){if(!current(token,ticket,signature)||typeof ports.selectTarget!=='function')return false;
       try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}
