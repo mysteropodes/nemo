@@ -145,10 +145,12 @@
       }
       throw Error('Native key read exceeded its bound.');
     }
-    async function refresh(){
-      clear('Reading property value…');var ticket=serial,context,token;
+    // keep: a frame-only re-read (follower below). The shown numbers stay until the new value lands, and a read that the next frame overtook
+    // is dropped silently instead of blanking the field; only a refusal at the frame it asked clears it.
+    async function refresh(keep){
+      if(keep===true){serial++;drop();}else clear('Reading property value…');var ticket=serial,context,token;
       try{context=ports.readContext();token=View.captureContext(context);}catch(_){}
-      if(!token)return clear('Native property value is unavailable.');
+      if(!token)return keep===true?false:clear('Native property value is unavailable.');
       var value={token:token,frame:context.frame};
       var selector=frozen({instanceId:token.pin.instanceId,documentId:token.pin.documentId,atRevision:token.pin.contentRevision,documentSnapshotId:token.pin.documentSnapshotId,
         view:{kind:'rawSample',target:JSON.parse(JSON.stringify(target)),property:descriptor.property,frame:value.frame}});
@@ -165,10 +167,33 @@
         say('');controls();
         if(animated()){try{var here=await readKeyHere(value,ticket);if(here!==null&&ticket===serial&&mounted()){keyHere=here;controls();}}catch(_){if(ticket===serial&&mounted()){keyHere=null;controls();}}}
         return ticket===serial;
-      }catch(error){if(ticket!==serial||!mounted())return false;return clear('Native property value unavailable: '+String(error&&error.message||error));}
+      }catch(error){if(ticket!==serial||!mounted()||keep===true&&!sameFrame(value.frame))return false;return clear('Native property value unavailable: '+String(error&&error.message||error));}
     }
+    function sameFrame(frame){try{return ports.readContext().frame===frame;}catch(_){return false;}}
     controls();
     return Object.freeze({element:element,refresh:refresh,cancel:function(){return clear('Property read cancelled.');},dispose:function(){if(retired)return;retired=true;serial++;accepted=null;cancelClick();drop();bindings.forEach(function(b){b[0].removeEventListener(b[1],b[2]);});if(element.parentNode===container)container.removeChild(element);}});
   }
-  return Object.freeze({create:create});
+  // Mac run 8 (#2986): a frame change re-reads only the values, in place (the rows do not depend on the frame), so the panel never shows a
+  // loading placeholder for it. Frames that arrive while a batch is in flight coalesce into one re-read at the latest frame (playback ticks).
+  // An open key drawer is fenced to the frame it was read at, so it is reopened (with its selection) once the playhead rests, not per tick.
+  // ports: readContext, isPlaying, values() (editors), drawers() (open drawers), reopen(drawer), valid() (the accepted rows are still current).
+  function follower(ports){
+    var shown=null,keysAt=null,flight=null,wanted=false;
+    function frame(){try{var c=ports.readContext();return View.captureContext(c)?c.frame:null;}catch(_){return null;}}
+    function playing(){try{return ports.isPlaying()===true;}catch(_){return false;}}
+    function painted(){shown=keysAt=frame();}
+    function run(){
+      if(flight){wanted=true;return flight;}
+      var at=frame();if(at===null||!ports.valid())return null;
+      var values=at!==shown,keys=!playing()&&at!==keysAt;if(!values&&!keys)return null;
+      var editors=values?ports.values().slice():[],drawers=keys?ports.drawers():[];shown=at;if(keys)keysAt=at;
+      flight=(async function(){
+        await Promise.all(editors.map(function(editor){return Promise.resolve().then(function(){return editor.refresh(true);}).catch(function(){});}));
+        for(var d of drawers){if(!ports.valid()||frame()!==at)break;try{await ports.reopen(d);}catch(_){}}
+      })().then(function(){flight=null;if(wanted){wanted=false;run();}});
+      return flight;
+    }
+    return Object.freeze({painted:painted,run:run});
+  }
+  return Object.freeze({create:create,follower:follower});
 }));

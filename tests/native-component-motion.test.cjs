@@ -154,16 +154,14 @@ test('opened layers are listed, not selected: the selection and its gestures kee
   const opened = binding(); opened.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-2'] };
   assert.deepEqual(opened.created.readOpenedLayers(), [], 'a selected layer that is also open is just selected');
 });
-// Mac run 7 (#2986): inside a component the panel values froze after the first frame change. The navigation presents the new frame BEFORE the
-// UI paint, so the accepted view stayed current and its values were never re-read; at the scene root other readers invalidate it meanwhile.
-test('inside a component a frame change is a new view generation, so the panel re-reads its values at the new frame', () => {
-  const b = binding(), first = b.created.readContext().viewGeneration;
-  assert.equal(b.created.readContext().viewGeneration, first, 'the same frame keeps its generation');
-  b.root.state.currentFrame = 6; b.presented.presentation.frame = 6;
-  const next = b.created.readContext();
-  assert.equal(next.frame, 6);
-  assert.notEqual(next.viewGeneration, first, 'the new frame is a new view');
-  const s = binding({ scene: true }), scene = s.created.readContext().viewGeneration;
-  s.root.state.currentFrame = 6; s.presented.presentation.frame = 6;
-  assert.equal(s.created.readContext().viewGeneration, scene, 'the scene root keeps its frame-only invariant');
+// Mac run 8 (#2986): a frame change is not a new view, inside a component as at the scene root. Making it one re-read the whole panel on every
+// playback tick ("Loading properties…" blinking); the panel's follower re-reads only the values in place instead.
+test('a frame change keeps the view generation inside a component as at the scene root', () => {
+  for (const scene of [false, true]) {
+    const b = binding({ scene }), first = b.created.readContext().viewGeneration;
+    b.root.state.currentFrame = 6; b.presented.presentation.frame = 6;
+    const next = b.created.readContext();
+    assert.equal(next.frame, 6);
+    assert.equal(next.viewGeneration, first, (scene ? 'scene' : 'component') + ': the same view at another frame');
+  }
 });
