@@ -2989,13 +2989,15 @@
       "files": [
         "native-object-recovery.js",
         "native-object-recovery-resume.js",
-        "native-object-recovery-cleanup.js"
+        "native-object-recovery-cleanup.js",
+        "native-object-version-history.js"
       ],
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-object-recovery.js",
         "native-object-recovery-resume.js",
-        "native-object-recovery-cleanup.js"
+        "native-object-recovery-cleanup.js",
+        "native-object-version-history.js"
       ]
     },
     {

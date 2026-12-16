@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "7342742e9733d885422e6780ff6406f777789561",
-  "describe": "7342742e9"
+  "head": "a8b44abb8b92b69167230523a826bea2c68df7e2",
+  "describe": "a8b44abb8"
  },
- "inputsDigest": "eaffa1de7fc86ba409d6631f00560cd33cddde1d7060d56aa04ad0ba6bc5b369",
+ "inputsDigest": "285b26adb6c003254febabb669fc21e86d1a7266c6ce92333ffc2a82b529aebb",
  "states": [
   "inventoried",
   "characterized",
@@ -181,7 +181,7 @@
   },
   "SM": {
    "file": "src/js/timeline.js",
-   "line": 11587,
+   "line": 11592,
    "members": 0
   },
   "SMKitsu": {
@@ -14865,7 +14865,7 @@
    "capability": "Collapse panel",
    "area": "timeline-layers-frames",
    "handler": [
-    "src/js/timeline.js:11586 initPropsPanelCollapse()"
+    "src/js/timeline.js:11591 initPropsPanelCollapse()"
    ],
    "events": [
     "click"
@@ -14889,7 +14889,7 @@
     "functionsVisited": 9,
     "via": "variable btn",
     "references": [
-     "src/js/timeline.js:11579 syncPropsPanelCollapseTitle()"
+     "src/js/timeline.js:11584 syncPropsPanelCollapseTitle()"
     ]
    },
    "fixtures": [
