@@ -111,7 +111,11 @@
       if (I.pickContext(root) !== job.ctx) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
       layerUid = smoothed.layerUid; frame = smoothed.frame; steps = smoothed.steps;
     } else steps = job.recolor ? S.recolourSteps(apply, job.recolor.from, job.recolor.to) : S.restyleSteps(apply, job.style, job.last);
-    if (!steps.length) return { status: 'noop' };
+    if (!steps.length) {
+      // Gradient along the path switched on over brush strokes only: the baseline drew nothing there either. Say why instead of nothing.
+      if (!job.recolor && S.alongOnBrushOnly(apply, job.style)) notice(root, 'Gradient along path has no effect on a brush stroke: it is a filled shape, not an outline.');
+      return { status: 'noop' };
+    }
     if (JSON.stringify(steps).length > MAX_BYTES) { notice(root, 'Too much to restyle at once — select fewer items.'); return { status: 'too_large' }; }
     var result;
     try { result = await labs.batchStrokes(layerUid, frame, steps, { skipUnavailable: true, select: true }); } catch (_) { result = null; }

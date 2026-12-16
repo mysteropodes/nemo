@@ -160,8 +160,9 @@ fn native_tween_pressure_output_capacity_is_unavailable_without_mutation() {
                 if let crate::object_document::Presence::Present(center) =
                     &mut pressure.center_segments
                 {
+                    // Past the 8192 samples a centreline may take (6 units each): a refit cannot help.
                     for p in center {
-                        p.point.x = serde_json::Number::from_f64(p.point.x.as_f64().unwrap() * 20.)
+                        p.point.x = serde_json::Number::from_f64(p.point.x.as_f64().unwrap() * 1000.)
                             .unwrap();
                     }
                 }
@@ -357,4 +358,45 @@ fn native_tween_stamping_seed_is_persisted_per_pair_and_never_on_dabs() {
     }
     assert_eq!(anchors, 4);
     assert!(dabs > 0);
+}
+/// A Brush stroke drawn across an HD canvas (here 1200 units) tweens like a short one: the generated ribbon's outline samples past the
+/// 256 anchors a native record holds, so it is refitted the way the drawing tool refits its own (baseline tweens.js has no cap).
+#[test]
+fn a_long_pressure_brush_pair_tweens_with_its_outline_refitted_to_a_record() {
+    let case = fixture_cases()
+        .into_iter()
+        .find(|c| c["input"]["name"] == "pressure-backdrop-both")
+        .unwrap();
+    let mut frames = case["input"]["frames"].clone();
+    let scale = |v: &mut Value| {
+        for key in ["point", "handleIn", "handleOut"] {
+            v[key] = json!([v[key][0].as_f64().unwrap() * 20., v[key][1].as_f64().unwrap() * 20.]);
+        }
+    };
+    for f in frames.as_array_mut().unwrap() {
+        for s in f["strokes"].as_array_mut().unwrap() {
+            for key in ["segments", "centerSegments"] {
+                if let Some(list) = s.get_mut(key).and_then(Value::as_array_mut) {
+                    list.iter_mut().for_each(scale);
+                }
+            }
+        }
+    }
+    let mut o = NativeObjectHistory::new("long-brush", document(&frames, true)).unwrap();
+    let q = request(&o, "long", "tween.generate", json!({"command":"object.tween.generate","layerUid":"L0"}));
+    let response = dispatch(&mut o, &q);
+    assert_eq!(response["ok"], true, "{response}");
+    let doc = head(&o);
+    let ribbons: Vec<_> = doc
+        .objects
+        .iter()
+        .filter(|r| r.target.frame_scope.frame == 1 && r.vector_ext.value().is_some_and(|v| v.pressure.value().is_some()))
+        .collect();
+    assert_eq!(ribbons.len(), 1, "one interpolated ribbon on the in-between");
+    let outline = &ribbons[0].geometry;
+    assert!(outline.closed && (2..=256).contains(&outline.segments.len()), "{}", outline.segments.len());
+    let xs: Vec<f64> = outline.segments.iter().map(|s| s.point.x.as_f64().unwrap()).collect();
+    let (lo, hi) = xs.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+    // Between the keys' centrelines (x 0..1200 and 240..1500), it still spans more than 1100 units.
+    assert!(lo > -20. && hi < 1520. && hi - lo > 1100., "the refit keeps the stroke's extent: {lo}..{hi}");
 }

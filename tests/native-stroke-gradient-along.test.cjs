@@ -120,3 +120,69 @@ test('timeline: the panel view of a listed native item carries its stored stroke
   const reflect = timelineSlice("var sgCk=document.getElementById('p-strokegrad-along');", '// A native image or unfilled stroke');
   assert.match(reflect, /ref\.data&&ref\.data\.strokeGradientAlongPath/, 'the reflect reads the view the native item is shown through');
 });
+
+// The real restyle commit (native-selection-style.js over select-canvas-intent.js and the overlay), against a listing and a batch route that apply the
+// engine's own rule: a plain stroke takes the stored gradient, a ribbon is never sent one.
+function commitHarness(items) {
+  const Intent = require('../src/js/adapters/select-canvas-intent.js'), Style = require('../src/js/adapters/native-selection-style.js');
+  const Paper = require('./helpers/native-import-paper.cjs'), overlayStub = require('./helpers/native-selection-overlay-stub.cjs');
+  const paper = Paper.load(), toasts = [], batches = [], timers = [];
+  const pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 1, documentSnapshotId: 's1', canvasW: 400, canvasH: 400, layers: [{ layerUid: 'L' }] };
+  const store = items.map((i) => JSON.parse(JSON.stringify(i)));
+  const session = { info: () => pin, isActive: () => true, blocksLegacy: () => true, readPresentedObjectSession: () => ({ presentation: { ...pin, frame: 0 } }),
+    async readPresentedStrokes(_selector, _pin, wanted) { return { items: store.map((item) => { const { segments, ...rest } = item; return wanted(rest) ? { ...rest, segments } : rest; }) }; } };
+  const mapped = { ...Intent, worldPoint: (_root, x, y) => ({ x, y, perPixel: 1 }) };
+  const root = { paper, Path: paper.Path, CompoundPath: paper.CompoundPath || function CompoundPath() {}, Point: paper.Point, Matrix: paper.Matrix,
+    state: { tool: 'select', appMode: 'anim2d', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
+    selectedPaths: [], showToast: (t) => toasts.push(t), setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { timers[id - 1] = null; },
+    updateUI() {}, SMEngineBridge: { renderNow() {} }, SM: { t: (key) => `t:${key}` },
+    NemoNativeObjectProject: { desktop: () => session, selectLayerUI: () => true },
+    NemoNativeObjectLabs: { desktop: () => ({ batchStrokes: async (layerUid, frame, steps) => {
+      batches.push({ layerUid, frame, steps: JSON.parse(JSON.stringify(steps)) });
+      for (const step of steps) store.find((i) => i.stableTarget.strokeId === step.restyle.stableTarget.strokeId).style.strokeGradientAlongPath = step.restyle.style.strokeGradientAlongPath;
+      return { status: 'applied' };
+    } }) },
+    NemoSelectCanvasIntent: mapped, NemoNativeSelectionSteps: Steps, NemoNativeSelectionStyle: Style };
+  root.NemoNativeSelectOverlay = overlayStub(mapped);
+  root.window = root;
+  return { root, toasts, batches, store, Style,
+    async select(list) { const layers = await Intent.layerPaths(root, (item) => list.includes(item.stableTarget.strokeId), false, 0); root.selectedPaths = layers.paths; root.NemoNativeSelectOverlay.show(root); },
+    async tick(edit) {
+      const done = Style.apply(root, edit);
+      for (let i = 0; i < 8; i++) { await new Promise((r) => setTimeout(r, 0)); timers.splice(0).filter(Boolean).forEach((fn) => fn()); }
+      return done;
+    } };
+}
+const seg = (x, y) => ({ point: [x, y], handleIn: [0, 0], handleOut: [0, 0] });
+const listed = (id, role, style) => ({ stableTarget: { contextId: 'scene-root', layerUid: 'L', frameScope: { kind: 'authored', frame: 0 }, strokeId: id },
+  closed: role === 'ribbon', count: 4, role, filled: role === 'ribbon', bounds: [0, 0, 80, 20], matrix: [1, 0, 0, 1, 0, 0],
+  segments: [seg(0, 0), seg(80, 0), seg(80, 20), seg(0, 20)], style });
+const RIBBON = (id) => listed(id, 'ribbon', { fill: '#101010', width: 8, opacity: 1 });
+const PLAIN = (id) => listed(id, 'plain', { stroke: '#445566', width: 4, opacity: 1 });
+
+test('a brush stroke (pressure ribbon) selected alone: switching the gradient on sends nothing and SAYS why, as one translated notice', async () => {
+  const h = commitHarness([RIBBON('R1'), RIBBON('R2')]);
+  await h.select(['R1', 'R2']);
+  assert.equal(h.root.selectedPaths.length, 2);
+  const result = await h.tick({ strokeGradientAlongPath: ALONG });
+  assert.equal(result.status, 'noop');
+  assert.deepEqual(h.batches, [], 'the engine is never sent a gradient for a ribbon');
+  assert.deepEqual(h.toasts, ['t:Gradient along path has no effect on a brush stroke: it is a filled shape, not an outline.']);
+  // Switching it off over a ribbon has nothing to clear: no notice (the baseline delete was a no-op too).
+  h.toasts.length = 0;
+  assert.equal((await h.tick({ strokeGradientAlongPath: null })).status, 'noop');
+  assert.deepEqual(h.toasts, []);
+});
+
+test('a mixed selection: the plain stroke takes the gradient through the real vector contract, the ribbon is skipped without a notice', async () => {
+  const h = commitHarness([PLAIN('P'), RIBBON('R')]);
+  await h.select(['P', 'R']);
+  assert.equal((await h.tick({ strokeGradientAlongPath: ALONG })).status, 'applied');
+  assert.equal(h.batches.length, 1);
+  assert.deepEqual(h.batches[0].steps.map((s) => [s.restyle.stableTarget.strokeId, s.restyle.style]), [['P', { strokeGradientAlongPath: ALONG }]]);
+  assert.doesNotThrow(() => Contract.payload(Contract.VECTOR, { command: 'object.vector.batch',
+    ops: h.batches[0].steps.map((s) => ({ op: 'restyle', stableTarget: s.restyle.stableTarget, style: s.restyle.style, frame: h.batches[0].frame })) }));
+  assert.deepEqual(h.toasts, []);
+  assert.equal(Steps.alongOnBrushOnly([path_('plain', { nativeBrush: 'texture' })], { strokeGradientAlongPath: ALONG }), true, 'a texture or bitmap brush stroke is a brush stroke too');
+  assert.equal(Steps.alongOnBrushOnly([path_('mask')], { strokeGradientAlongPath: ALONG }), false, 'a mask alone is not a brush stroke');
+});
