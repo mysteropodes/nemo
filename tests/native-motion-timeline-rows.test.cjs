@@ -34,6 +34,7 @@ function ev(type, extra) { return Object.assign({ type, button: 0, clientX: 0, p
 const TARGET = { contextId: 'scene', layerUid: 'L4', strokeId: null };
 function setup() {
   const body = el('div'), list = el('div'), docListeners = {};
+  body.id = 'motion-props-body';
   const doc = { createElement: (t) => el(t), getElementById: (id) => (id === 'motion-props-body' ? body : id === 'layer-list' ? list : null),
     addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, removeEventListener(t, f) { const l = docListeners[t] || []; if (l.includes(f)) l.splice(l.indexOf(f), 1); },
     fire(t, e) { (docListeners[t] || []).slice().forEach((f) => f(e)); } };
@@ -226,6 +227,10 @@ test('a drawer opened from the panel for a layer closed with its twirl shows it 
   assert.ok(Rows.collapsed(t.root, 'L4'));
   Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
   assert.ok(Rows.collapsed(t.root, 'L4'), 'the same tracks stay hidden');
+  Rows.decorate(t.root, { tracks: t.tracks }, true);
+  assert.ok(Rows.collapsed(t.root, 'L4'), 'a drawer back after a panel refresh, with no gesture, does not reopen it (Mac run 6)');
+  Rows.decorate(t.root, { tracks: [t.tracks[0]] }, true);
+  t.doc.fire('click', ev('click', { target: t.rot.querySelector('.motion-stopwatch'), isTrusted: true }));
   Rows.decorate(t.root, { tracks: t.tracks }, true);
   assert.ok(!Rows.collapsed(t.root, 'L4'));
   await new Promise((r) => setTimeout(r, 0));

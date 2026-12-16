@@ -85,7 +85,21 @@
     var list = root.document.getElementById && root.document.getElementById('layer-list');
     if (list && typeof root.ResizeObserver === 'function') new root.ResizeObserver(moved).observe(list);
     root.document.addEventListener('mousedown', function (event) { if (event.target && event.target.closest && event.target.closest('.native-object-layer>.ltwirl')) event.stopPropagation(); }, true);
+    // Only the user's own gesture on one of the layer's rows in the panel may show it again once folded (see decorate).
+    var touched = function (event) {
+      if (!event.isTrusted) return;
+      var uid = null, inside = false;
+      for (var n = event.target; n; n = n.parentNode) {
+        if (uid === null && n.dataset && n.dataset.targetKey) { try { uid = JSON.parse(n.dataset.targetKey)[1]; } catch (_) { uid = null; } }
+        if (n.id === 'motion-props-body') { inside = true; break; }
+      }
+      if (!inside || uid === null) return;
+      s.touch = { uid: uid, at: Date.now() };
+    };
+    root.document.addEventListener('click', touched, true); root.document.addEventListener('dblclick', touched, true);
   }
+  // A recent gesture of the user's own on this layer's panel rows.
+  function touchedFor(s, uid) { return !!s.touch && Date.now() - s.touch.at < 3000 && s.touch.uid === uid; }
 
   // One property row's controls, mirrored from its panel row.
   function stop(event) { event.stopPropagation(); }
@@ -195,9 +209,10 @@
     if (!value) setTimeout(function () { if (!st.reset || st.lastValue) return; var l = doc0(root); if (l) Array.prototype.forEach.call(l.querySelectorAll('.native-object-layer'), function (row) { reopen(root, st, row, row.dataset.layerUid, 0); }); }, 0);
     if (!again && !root.state.playing) { clearTimeout(st.later); st.later = setTimeout(function () { decorate(root, value, true); }, 250); }
     var doc = root.document, list = doc && doc.getElementById && doc.getElementById('layer-list'); if (!list) return;
-    // A drawer opened from the panel for a layer whose twirl was closed shows it again.
+    // A drawer the user opens from the panel for a layer whose twirl was closed shows it again.
+    // A drawer that only comes back after a panel refresh does not: that reopened folded layers by themselves (Mac run 6).
     var reopened = false;
-    st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
+    st.collapsed.forEach(function (count, uid) { if (value && tracksOf(value, uid) > count && touchedFor(st, uid)) { st.collapsed.delete(uid); reopened = true; } else if (value) st.collapsed.set(uid, Math.min(count, tracksOf(value, uid))); });
     if (reopened) { Promise.resolve().then(function () { refresh(root); }); return; }
     var byLayer = new Map();
     ((value && value.tracks) || []).forEach(function (t) { if (collapsed(root, t.target.layerUid)) return; var g = byLayer.get(t.target.layerUid) || []; g.push(t); byLayer.set(t.target.layerUid, g); });
