@@ -13926,6 +13926,9 @@ var n20RequireLegacyWrite=typeof n20RequireLegacyWrite==='function'?n20RequireLe
     ui.bindMotion(window,binding.createOrdinary(window,{
       labelProperty:function(property){return PROP_LABEL[property]||property;},
       dimLabels:function(property){return typeof PROP_DIM_LABELS==='object'&&PROP_DIM_LABELS&&PROP_DIM_LABELS[property]||null;},
+      // The context the inspector edits: the entered component, else the scene. A project that declares a component lists both contexts
+      // in its targets read, so the binding cannot infer a unique one there (the baseline inspector always showed the active layer's).
+      readContextId:function(){var c=window.NemoNativeComponentContext,held=c&&typeof c.presented==='function'?c.presented(window):null;return held&&held.contextId||'scene-root';},
       readPreference:function(key){return key==='nemo-motion-filter'?_motionFilterMode:null;},
       writePreference:function(key,value){if(key!=='nemo-motion-filter'||modes.indexOf(value)<0)return;_motionFilterMode=value;try{localStorage.setItem(key,value);}catch(_){}},
       acceptsTarget:function(event){

@@ -116,16 +116,26 @@
     var current = function () { return ports.current() && st.rows === asked.rows; };
     frows.forEach(function (row, i) {
       var layer = st.rows[i];
-      Promise.resolve(ports.read('cells', layer.layerUid)).then(function (runs) {
-        if (!runs || !current() || row.parentNode !== grid) return;
+      ask(host, function () { return current() && row.parentNode === grid; }, function () { return ports.read('cells', layer.layerUid); }, function (runs) {
         applyRuns(row.nativeCells, runs); layer.frames = framesOf(st.totalFrames, runs);
-      }).catch(function () { /* a refused read leaves the row blank */ });
-      Promise.resolve(ports.read('range', layer.layerUid)).then(function (result) {
-        if (!result || !result.range || !current() || row.parentNode !== grid) return;
-        paintBar(host, row, result.range);
-      }).catch(function () { /* the bar stays absent */ });
+      });
+      ask(host, function () { return current() && row.parentNode === grid; }, function () { return ports.read('range', layer.layerUid); }, function (result) {
+        if (result.range) paintBar(host, row, result.range);
+      });
     });
     return true;
+  }
+  // A row read refused while another queued command hides the presentation (a composition edit's own settings read, for one) answers null.
+  // A still timeline has no next paint, so it is asked again a few times on its own, as the scene rows are; it stays blank if still refused.
+  var RETRIES = 8, RETRY_MS = 250;
+  function ask(host, live, read, apply, tries) {
+    var again = function () {
+      if ((tries || 0) < RETRIES && live() && typeof host.setTimeout === 'function') host.setTimeout(function () { if (live()) ask(host, live, read, apply, (tries || 0) + 1); }, RETRY_MS);
+    };
+    Promise.resolve(read()).then(function (value) {
+      if (!live()) return;
+      if (value) apply(value); else again();
+    }).catch(function () { if (live()) again(); });
   }
   // The SCENE rows of a native project (baseline timeline.js renderTimeline: one .fc cell per frame with its key dot, held span and tween mark).
   // `view` is the range grid's own state (native-layer-range-desktop.js: rows, info, frame), `session` the project session. Display only: the cells
