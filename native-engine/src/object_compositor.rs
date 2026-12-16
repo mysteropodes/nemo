@@ -42,12 +42,11 @@ fn check_flat_masks(witness: &ObjectCompositionWitness) -> Result<(), Compositor
 }
 
 impl ObjectCompositionWitness {
-    /// Whether `compose_scheduled_object` paints this witness through the flat path, the only one that honours a
-    /// scaled output (the layered stack refuses one). A supersampled viewport falls back to 1x otherwise.
+    /// Whether `compose_scheduled_object` can paint this witness at a scaled output: the flat path and the layered
+    /// stack both honour one. A witness whose composition path is unavailable keeps 1x (it is refused either way).
     pub fn composes_scaled_output(&self) -> bool {
-        self.scene_effects().is_none_or(|effects| {
-            matches!(select_composition_path(effects, self.plan()), Ok(PathSelection::Flat))
-        })
+        self.scene_effects()
+            .is_none_or(|effects| select_composition_path(effects, self.plan()).is_ok())
     }
 }
 
@@ -168,12 +167,6 @@ impl Compositor {
         stack: &GpuLayerStack<'_>,
     ) -> Result<ObjectCompositionResult, CompositorError> {
         let plan = prepared.plan();
-        // #2375: the layered stack paints effects in target pixels; a scaled layered export is not claimed.
-        if output.is_scaled() {
-            return Err(CompositorError::new(
-                "scaled export of a layered composition is unavailable",
-            ));
-        }
         output_budget(
             output.width,
             output.height,
@@ -187,7 +180,8 @@ impl Compositor {
                 "layer stack does not cover the composition plan",
             ));
         }
-        let context = layered::LayerContext::new(prepared)?;
+        // Every pass is painted under the output scale; effect radii follow it (baseline `effect_zoom`), the mask feather does not.
+        let context = layered::LayerContext::new(prepared, output.scale())?;
         // All layered/style admission above must precede retiring
         // a prior native image that could fill Vello's private atlas.
         #[cfg(all(feature = "application", feature = "project_media_codec"))]

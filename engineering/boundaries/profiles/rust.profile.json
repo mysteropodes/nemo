@@ -2034,6 +2034,7 @@
         "scene_effect_scene_join_item_families.rs",
         "scene_effect_scene_join_expressed_matte.rs",
         "scene_effect_layered_view.rs",
+        "scene_effect_layered_view_scale.rs",
         "scene_effect_scene_join_stack.rs",
         "scene_effect_scene_join_support.rs",
         "object_parametric_edit.rs",
