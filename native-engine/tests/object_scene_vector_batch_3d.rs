@@ -243,12 +243,13 @@ fn mixed_document_plans_are_unchanged_by_the_revision_index() {
     }
     // Rows 0-2 recorded on the base revision (1a9e7c2d). Row 3 was (24, 24, 7636155589200576955) there: a converted
     // instance's own layer Motion refused every frame (the blank page of "Convert to component" on a keyed layer). It is
-    // re-recorded now that the placed component draws by the instance's Position and Rotation.
+    // re-recorded on this branch now that the placed component draws by the instance's Position and Rotation; with its
+    // component paints in the row it pins that output, but no base value exists to compare it with.
     let base: [(usize, usize, u64); 4] = [
         (384, 0, 10516629132520414807),
         (336, 0, 16415319424624003945),
         (336, 0, 10447838352824589461),
-        (288, 0, 391061261508021717),
+        (336, 0, 8010383349648909823),
     ];
     assert_eq!(recorded, base);
 }
