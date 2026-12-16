@@ -410,6 +410,28 @@ mod against_the_renderer {
     }
 
     #[test]
+    fn a_drawing_child_of_an_image_parent_is_drawn_about_the_image() {
+        // Baseline `legacyParentChainMats` pivots the parent about `userLayers[idx].bounds`, which for an image layer is the
+        // image rect. The vector batch pivoted an image-only parent about the origin, so the drawing missed its own box.
+        let image_only = |doc: &mut Value| {
+            doc["objects"].as_array_mut().unwrap().remove(1);
+            doc["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap().retain(|e| e["layerUid"] != "P");
+            doc["items"] = json!({});
+            with_item(doc, "P", "rP", ("raster", json!({"assetId":"img","x":-50,"y":-30,"width":40,"height":40,"opacity":1})));
+        };
+        let pose = [("P", "position", json!([10, -4])), ("P", "rotation", json!([30])), ("P", "scale", json!([150, 150])), ("P", "anchor", json!([6, -9]))];
+        check_with(&[("C", "P")], &pose, "C -> image P", image_only);
+        let grand = [("G", "position", json!([-25, 60])), ("G", "rotation", json!([-70]))];
+        check_with(&[("C", "G"), ("G", "P")], &[pose.as_slice(), grand.as_slice()].concat(), "C -> G -> image P", image_only);
+        // A parent holding its rect AND an image pivots about their union, as the item chain does.
+        let rect_and_image = |doc: &mut Value| {
+            doc["items"] = json!({});
+            with_item(doc, "P", "rP", ("raster", json!({"assetId":"img","x":-50,"y":-30,"width":40,"height":40,"rotation":20,"opacity":1})));
+        };
+        check_with(&[("C", "P")], &pose, "C -> rect and image P", rect_and_image);
+    }
+
+    #[test]
     fn a_text_parent_refuses_the_box_instead_of_drawing_it_unparented() {
         // A Text ancestor's glyph bounds live in the render-scene text join, which this read cannot reach: the read refuses
         // (the canvas says so once) rather than skip the ancestor and draw the box where the child is not.
