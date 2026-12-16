@@ -190,11 +190,10 @@ fn valid_chain_survives_real_owner_reopen_and_pinned_frame_scene_preparation() {
     );
 }
 /// #2256 the baseline draws an entered component's layers as ordinary layers: a parented vector multiplies its ancestors'
-/// opacity (engine-bridge `op *= parentChain[pc].mat.op`), while the placed instance applies each inner layer's own Motion
-/// only (app.js `getEffectiveStrokes`, `computeMotionMatFor(symLayer)`), so there the parent changes nothing.
+/// opacity (engine-bridge `op *= parentChain[pc].mat.op`).
 #[cfg(all(feature = "history", feature = "compositor"))]
 #[test]
-fn an_entered_component_draws_the_parent_chain_opacity_and_the_placed_instance_ignores_it() {
+fn an_entered_component_draws_the_parent_chain_opacity_of_its_own_layers() {
     use crate::history::NativeObjectHistory;
     use crate::object_document::FrameScopeKind;
     use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
@@ -238,14 +237,9 @@ fn an_entered_component_draws_the_parent_chain_opacity_and_the_placed_instance_i
         };
         let packet = prepare_object_exposure_frame(&snapshot, &pins).unwrap();
         let scene = prepare_object_render_scene(&packet, &pins).unwrap();
-        if context == "scene-root" {
-            return scene.components.paints.iter().map(|p| p.style.fill.solid().unwrap().channels()[3].as_f64().unwrap()).collect();
-        }
         scene.entries().map(|entry| entry.layer_opacity()).collect()
     };
     assert_eq!(opacities(false, "comp"), vec![0.8], "unparented: the layer's own opacity");
     assert_eq!(opacities(true, "comp"), vec![0.8 * 0.5 * 0.5], "entered: own x parent x grandparent");
-    let placed = opacities(false, "scene-root");
-    assert_eq!(placed.len(), 1);
-    assert_eq!(opacities(true, "scene-root"), placed, "the placed instance ignores the inner parents");
+    // the placed instance (object_component_render_scene.rs) is drawn with the inner layer's own opacity, parented or not
 }

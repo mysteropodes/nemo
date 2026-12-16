@@ -489,3 +489,24 @@ mod pixels {
         }
     }
 }
+/// #2256 the baseline's placed instance applies each inner layer's own Motion only (app.js `getEffectiveStrokes`,
+/// `computeMotionMatFor(symLayer)`): an inner parent link, which the entered view composes, changes nothing here.
+#[test]
+fn a_placed_instance_ignores_the_inner_parent_links_its_entered_view_composes() {
+    let world = |parented: bool| {
+        let mut d = drawing();
+        let comp = &mut d["componentTables"]["components"]["components"][0];
+        comp["layers"].as_array_mut().unwrap().push(json!({"layerUid":"lead","timing":timing(&[0])}));
+        if parented {
+            comp["layers"][0]["parentLayerUid"] = json!("lead");
+        }
+        d["propertyHolders"] = json!([{"target":{"contextId":"comp-a","layerUid":"lead"},
+            "properties":[{"property":"opacity","static":[50]}]}]);
+        d
+    };
+    let free = owner(&world(false));
+    let parented = owner(&world(true));
+    let (free, parented) = (free.acquire_snapshot(0).unwrap(), parented.acquire_snapshot(0).unwrap());
+    assert_eq!(alpha(&scene(&free, 0)), 1.0, "the inner record's own opacity");
+    assert_eq!(alpha(&scene(&parented, 0)), 1.0, "the 50% parent is not composed into the placed instance");
+}

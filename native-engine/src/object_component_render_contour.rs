@@ -35,7 +35,9 @@ pub(crate) fn layer_supported(
             "component layer blend mode requires a layered consumer",
         ));
     }
-    if layer.parent_layer_uid.value().is_some_and(Option::is_some)
+    // #2256: the placed instance never reads an INNER parent link (app.js `getEffectiveStrokes` applies each inner layer's own
+    // Motion only); only the host layer's own parent still needs a provider.
+    if (joined && layer.parent_layer_uid.value().is_some_and(Option::is_some))
         || layer.rig().is_some()
         || layer.is_folder_layer()
         || (!joined
