@@ -79,7 +79,7 @@
         if (!range) return tooLong();
         if (cancelled(opts)) return { cancelled: true };
         var submitted = pin(authority);
-        var dir = await ports.pick('Dossier de séquence SVG');
+        var dir = await ports.pick('SVG sequence folder');
         if (!dir || cancelled(opts)) return { cancelled: true };
         var current = nativeAuthority(opts);
         var latest = current && pin(current);
@@ -92,7 +92,7 @@
       assertLegacy();
       var legacyRange = ports.range(opts);
       if (ports.available()) {
-        var legacyDir = await ports.pick('Dossier de séquence SVG');
+        var legacyDir = await ports.pick('SVG sequence folder');
         if (!legacyDir) return { cancelled: true };
         assertLegacy();
         return toDir(legacyDir, opts);

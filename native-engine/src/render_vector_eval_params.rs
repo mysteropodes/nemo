@@ -82,10 +82,8 @@ pub(crate) fn animated_params(
         layer_uid: record.target.layer_uid.clone(),
         stroke_id: Presence::Present(record.target.stroke_id.clone()),
     };
-    let holder = snapshot
-        .document()
-        .property_holders()
-        .and_then(|holders| holders.iter().find(|holder| holder.target() == &target));
+    let index = crate::object_frame_packet::SnapshotIndex::of(snapshot);
+    let holder = index.first_holder(snapshot.document(), &target);
     let sample = |property: &'static str| track_value(snapshot, &target, holder, property, frame);
     let mut animated = AnimatedParams::default();
     match kind {

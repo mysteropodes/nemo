@@ -25,13 +25,11 @@ impl ObjectSnapshot {
         target: &PropertyHolderTarget,
         frame: f64,
     ) -> Result<MotionValues, PropertySampleError> {
-        if self.document().property_holders().is_some_and(|holders| {
-            holders.iter().any(|holder| {
-                holder.target() == target
-                    && holder.properties().iter().any(|property| {
-                        MOTION_2D_KEYS.contains(&property.property())
-                            && property.expression.value().is_some_and(|code| code.enabled)
-                    })
+        let index = crate::object_frame_packet::SnapshotIndex::of(self);
+        if index.holders(self.document(), target).any(|holder| {
+            holder.properties().iter().any(|property| {
+                MOTION_2D_KEYS.contains(&property.property())
+                    && property.expression.value().is_some_and(|code| code.enabled)
             })
         }) {
             return Err(PropertySampleError::Unavailable);
