@@ -119,8 +119,9 @@ fn ordinary_default_new_reaches_preview_target_with_its_owned_canvas_without_gpu
 #[test]
 fn preview_project_size_and_bare_drawing_compatibility_refuse_before_target() {
     for (width, height, output_width, output_height) in [
-        (64, 48, 320, 180),
-        (320, 180, 1920, 1080),
+        // A target smaller than the canvas on either axis; a larger one frames it (see the test below).
+        (64, 48, 63, 48),
+        (320, 180, 1920, 179),
         (1920, 1080, 320, 180),
     ] {
         let (state, mut raw) = extent_project(width, height);
@@ -157,6 +158,29 @@ fn preview_project_size_and_bare_drawing_compatibility_refuse_before_target() {
     .is_err());
     assert_eq!(f.creations.get(), 0);
     assert_eq!(f.trace.borrow().acquisitions, 0);
+}
+
+/// The baseline canvas fills the whole canvas area: a preview target larger than the project canvas frames it, with the
+/// pasteboard around, so it reaches the target (exports keep `require_project_output`'s exact extent).
+#[test]
+fn preview_target_larger_than_the_canvas_frames_it_and_reaches_the_target_without_gpu() {
+    let (state, mut raw) = extent_project(320, 180);
+    let document = raw["documentId"].as_str().unwrap().to_owned();
+    let before = state.native_project_info(&document).unwrap();
+    raw["outputSpec"]["width"] = json!(400);
+    raw["outputSpec"]["height"] = json!(240);
+    raw["viewport"]["compositionExtent"] = json!({"width":400,"height":240});
+    let request = admit_request(&raw.to_string(), state.instance_id()).unwrap();
+    let called = std::cell::Cell::new(0);
+    let error = crate::native_object_desktop_preview::preview_with_target(&state, &request, |_| {
+        called.set(called.get() + 1);
+        Err(host_error("unavailable", "framed-controlled-target"))
+    })
+    .err()
+    .unwrap();
+    assert_eq!(error.message, "framed-controlled-target");
+    assert_eq!(called.get(), 1);
+    assert_eq!(state.native_project_info(&document).unwrap(), before);
 }
 
 #[path = "native_object_desktop_preview_camera_return_tests.rs"]

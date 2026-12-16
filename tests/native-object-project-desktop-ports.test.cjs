@@ -24,10 +24,12 @@ function fixture(initialLayers=[{layerUid:'drawing',visible:true}],realSubscript
   const log=[],calls=[],classes=new Set(),styles=new Map(),transports=[],notifications=[];
   let layerRows=initialLayers.map(row=>({...row}));
   let rect={left:20.5,top:30.25,width:320.5,height:180.25};
+  let area=null;
   const document={addEventListener(){},removeEventListener(){},documentElement:{clientWidth:1200,clientHeight:900,
     classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
     style:{getPropertyValue:k=>styles.get(k)||'',getPropertyPriority:()=>'',setProperty:(k,v)=>styles.set(k,v),removeProperty:k=>styles.delete(k)}},
     getElementById:id=>{
+      if(id==='canvas-area')return area?{getBoundingClientRect:()=>area}:null;
       if(['palette-grid','palette-tabs','btn-palette-new','btn-palette-add-fill','btn-palette-add-stroke',
         'btn-palette-replace','btn-palette-swap','palette-replace-scope','fb-avatars-pop','zoom-scrub'].includes(id))return null;
       assert.equal(id,'drawing-canvas');return {getBoundingClientRect:()=>rect};}};
@@ -130,7 +132,7 @@ function fixture(initialLayers=[{layerUid:'drawing',visible:true}],realSubscript
     layers:value=>{layerRows=value.map(row=>({...row}));},paletteReplyGate:value=>{paletteReplyHold=value;},
     commentsReplyGate:value=>{commentsReplyHold=value;},
     syncFault:value=>{syncFault=value;},ackCheck:value=>{ackCheck=value;},
-    hold:v=>held=v,foreign:v=>foreign=v,rect:v=>rect=v,refuseProjection:v=>projectionRefused=v,ackGate:v=>rawAck=v,previewGate:v=>previewHold=v,mutateReply:v=>replyMutation=v,
+    hold:v=>held=v,foreign:v=>foreign=v,rect:v=>rect=v,area:v=>area=v,refuseProjection:v=>projectionRefused=v,ackGate:v=>rawAck=v,previewGate:v=>previewHold=v,mutateReply:v=>replyMutation=v,
     async emit(){const t=transports.at(-1),from=revision;revision++;
       if(realSubscription)return listeners.get('nemo-native-revision')({payload:{instanceId:'instance',documentId,lifecycleGeneration:generation,
         requestId:'event-'+revision,fromRevision:from,toRevision:revision}});
@@ -149,6 +151,24 @@ test('desktop factory preserves actual underlay mapping, frame and projection re
   assert.ok(f.classes.has('nemo-native-underlay'));assert.equal(f.styles.get('--nemo-native-left'),'20.5px');
   f.rect({left:45,top:60,width:200,height:100});await f.session.presentPreview(2);assert.equal(f.styles.get('--nemo-native-left'),'45px');
   assert.equal(f.calls.filter(c=>c.command==='nemo_native_object_preview').at(-1).r.frame,2);
+});
+test('the preview surface covers the whole canvas area like the baseline canvas, the document box stays the overlay frame',async()=>{
+  const f=fixture();await f.open();
+  // A 40% view: the document box (#drawing-canvas, the page aspect) is centred in a larger canvas area.
+  f.rect({left:300,top:200,width:320,height:180});f.area({left:100,top:50,width:720,height:480});
+  await f.session.presentPreview(1);
+  const r=f.calls.filter(c=>c.command==='nemo_native_object_preview').at(-1).r,v=r.viewport;
+  assert.deepEqual(v.compositionExtent,{width:720,height:480});
+  assert.deepEqual([r.outputSpec.width,r.outputSpec.height],[720,480]);
+  assert.deepEqual(v.cssBounds,{x:100,y:50,width:720,height:480});assert.deepEqual(v.physicalExtent,{width:1440,height:960});
+  // The opening is the whole area; the box edges every overlay checks are still #drawing-canvas.
+  assert.deepEqual(['left','top','right','bottom'].map(k=>f.styles.get('--nemo-native-hole-'+k)),['100px','50px','820px','530px']);
+  assert.deepEqual(['left','top','right','bottom'].map(k=>f.styles.get('--nemo-native-'+k)),['300px','200px','620px','380px']);
+  // A box that already fills the area keeps the document-sized target and no separate opening.
+  f.rect({left:100,top:50,width:720,height:405});f.area({left:100,top:50,width:720,height:405});await f.session.presentPreview(1);
+  const plain=f.calls.filter(c=>c.command==='nemo_native_object_preview').at(-1).r;
+  assert.deepEqual([plain.outputSpec.width,plain.outputSpec.height],[320,180]);assert.deepEqual(plain.viewport.compositionExtent,{width:320,height:180});
+  assert.equal(f.styles.has('--nemo-native-hole-left'),false);
 });
 test('actual desktop subscription and revision publication preserve ordered UI ports and one common transport',async()=>{
   const f=fixture();await f.open();assert.equal(f.transports.length,1);assert.deepEqual(f.log.filter(x=>['connect','subscribe'].includes(x)),['connect','subscribe']);

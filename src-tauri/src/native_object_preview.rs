@@ -343,9 +343,10 @@ impl NativeObjectHost {
             crate::native_dispatch::video::now_ms(),
         )
         .map_err(|refusal| refusal.to_string())?;
+        let frame = key.output_spec().dimensions();
         let composition = self.prepare_reference_preview(
             &plan,
-            key.output_spec().dimensions(),
+            frame,
             compositor,
             |previous| {
                 prepare_object_navigated_viewport_composition(
@@ -358,6 +359,8 @@ impl NativeObjectHost {
                     // #2371: the view-only canvas rotation, never a document or export input.
                     navigation.rotation(),
                 )
+                // The host's target may frame the canvas in the whole canvas area (baseline pasteboard).
+                .and_then(|composition| composition.with_viewport_frame(frame))
                 .map_err(|e| format!("preview reference: {e:?}"))
             },
         )?;
@@ -365,7 +368,7 @@ impl NativeObjectHost {
             view,
             navigation,
             composition
-                .viewport_document_transform()
+                .viewport_presented_transform()
                 .ok_or("preview requires an actual viewport witness")?,
             composition.viewport_stored_camera_available(),
         )?;
@@ -378,7 +381,9 @@ impl NativeObjectHost {
         // #2358 GHOST-UNDER: onion / Ghost All composed UNDER the live frame (preview witness only, never an export).
         let (composition, ghost_receipt) = prepare::attach_ghosts(composition, ghosts.as_ref(), &snapshot, expected.frame)?;
         // #2373 checker / #2372 outline: view-only aids of this viewport witness (never the retained hit-test source).
-        let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers, review)?;
+        // The checker covers the project canvas (the artboard), never the framed target's pasteboard.
+        let page = self.history.project_canvas_dimensions().ok().flatten().unwrap_or(frame);
+        let composition = prepare::attach_view_aids(composition, page, alpha_checker, current_outline, hide_shadow_guides, solo_layers, review)?;
         let key = if media.draws_video(expected.frame) {
             EvaluationKey::new(
                 key.document_snapshot_id(),

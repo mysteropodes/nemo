@@ -139,6 +139,9 @@ pub struct ObjectCompositionWitness {
     viewport: bool,
     viewport_quality: Option<String>,
     camera: Option<[f64; 6]>,
+    /// A viewport's target when the host framed the project canvas, centred, in a larger one (the baseline canvas
+    /// fills the whole canvas area); `None` when the target is the canvas itself, which every export witness is.
+    viewport_frame: Option<(u32, u32)>,
     resources: Option<Arc<ObjectSceneResourceSet>>,
     /// Viewport-only transparency checker painted under the artwork (#2373); never present on an export witness.
     viewport_checker: Option<viewport_checker::ViewportChecker>,
@@ -176,6 +179,7 @@ pub fn prepare_object_composition(
         viewport_outline: None,
         viewport_filter: Default::default(),
         camera,
+        viewport_frame: None,
         resources: None,
         scene_effects: None,
         media: None,
@@ -222,6 +226,11 @@ impl ObjectCompositionWitness {
             .snapshot()
             .project()
             .map(|p| p.project().canvas_dimensions())
+    }
+    /// The target the camera's artwork is clipped to: a framed viewport's whole target, otherwise the project canvas.
+    pub(crate) fn camera_clip_dimensions(&self) -> Option<(u32, u32)> {
+        self.camera?;
+        self.viewport_frame.or_else(|| self.camera_canvas_dimensions())
     }
     /// Read the same retained snapshot used for every painted record.
     pub(crate) fn canvas_background_rgba8(&self) -> [u8; 4] {
@@ -299,6 +308,7 @@ impl ObjectCompositionWitness {
         self.viewport == other.viewport
             && self.viewport_quality == other.viewport_quality
             && self.camera == other.camera
+            && self.viewport_frame == other.viewport_frame
             && self.instance_id() == other.instance_id()
             && self.document_id() == other.document_id()
             && self.content_revision() == other.content_revision()

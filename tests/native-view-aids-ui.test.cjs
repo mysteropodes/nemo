@@ -100,6 +100,17 @@ for (const [name, V] of [['fit', [1, 0, 0, 1, 0, 0]], ['zoom 2 panned', [2, 0, 0
   });
 }
 
+test('Clip bands cover the whole canvas area, where the native surface shows off-page artwork as the baseline pasteboard does', () => {
+  const h = harness([0.4, 0, 0, 0.4, 576, 324]), areaRect = { left: 0, top: 0, width: 980, height: 600 };
+  h.area.getBoundingClientRect = () => areaRect;
+  h.root.document.getElementById = (id) => (id === 'canvas-area' ? h.area : h.canvas);
+  Aids.toggle(h.root, 'clip', h.button);
+  const [svg] = h.svgs();
+  assert.deepEqual([svg.style.left, svg.style.top, svg.style.width, svg.style.height], ['0px', '0px', '980px', '600px']);
+  // Same composition units as the document box (1920 / 960 = 2 per CSS px), shifted to the area's corner.
+  assert.deepEqual(nums(svg.attrs.viewBox), [-20, -40, 1960, 1200]);
+});
+
 test('"Show transparency" only flips the view flag and asks for a preview: no overlay, no command, nothing for an export to contain', () => {
   const h = harness([2, 0, 0, 2, -300, 120]);
   assert.equal(Aids.toggle(h.root, 'alpha', h.button), true);

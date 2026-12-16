@@ -9,6 +9,36 @@
   var properties = ['left', 'top', 'right', 'bottom'].map(function (edge) {
     return '--nemo-native-' + edge;
   });
+  // The opening itself when the host target is larger than the document box (the CSS falls back to the box edges above,
+  // which every overlay keeps checking against #drawing-canvas).
+  var holeProperties = ['left', 'top', 'right', 'bottom'].map(function (edge) {
+    return '--nemo-native-hole-' + edge;
+  });
+  var MAX_SIDE = 4096; // the host's object output bound (native_application_contract.rs admit_object)
+  // The baseline canvas fills the whole canvas area (style.css #drawing-canvas 100%), so the pasteboard and off-page artwork
+  // show at any zoom and pan. #drawing-canvas stays the document box every overlay maps through; the host target grows by
+  // whole composition pixels on each side, the canvas centred in it as the host centres it, until it covers `area`.
+  // null: nothing to grow (or no usable geometry), the target stays the document.
+  function framedSurface(canvas, area, w, h, dpr) {
+    var sx = canvas.width / w, sy = canvas.height / h;
+    if (![canvas.x, canvas.y, sx, sy, area.left, area.top, area.width, area.height, dpr].every(Number.isFinite) ||
+        !(sx > 0) || !(sy > 0) || !(dpr > 0) || !Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w > MAX_SIDE || h > MAX_SIDE) return null;
+    function grow(before, after, scale, side) {
+      var need = Math.ceil(Math.max(0, before, after) / scale - 1e-6);
+      return Math.max(0, Math.min(need, Math.floor((MAX_SIDE - side) / 2)));
+    }
+    var mx = grow(canvas.x - area.left, area.left + area.width - canvas.x - canvas.width, sx, w),
+      my = grow(canvas.y - area.top, area.top + area.height - canvas.y - canvas.height, sy, h);
+    if (!mx && !my) return null;
+    var W = w + 2 * mx, H = h + 2 * my, css = { x: canvas.x - mx * sx, y: canvas.y - my * sy, width: W * sx, height: H * sy };
+    return { cssBounds: css, physicalExtent: { width: Math.max(1, Math.round(css.width * dpr)), height: Math.max(1, Math.round(css.height * dpr)) },
+      compositionExtent: { width: W, height: H }, reportedDpr: dpr };
+  }
+  function intersect(a, b) {
+    var left = Math.max(a.left, b.left), top = Math.max(a.top, b.top),
+      right = Math.min(a.left + a.width, b.left + b.width), bottom = Math.min(a.top + a.height, b.top + b.height);
+    return right > left && bottom > top ? { left: left, top: top, width: right - left, height: bottom - top } : null;
+  }
   function identity(value) {
     if (!value || !['instanceId', 'documentId'].every(function (key) {
       return typeof value[key] === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value[key]);
@@ -58,7 +88,7 @@
   function create(ports) {
     var element = ports.document.documentElement, style = element.style;
     if (element.classList.contains(className)) throw new Error('Native underlay already has an owner');
-    var previous = properties.map(function (property) {
+    var previous = properties.concat(holeProperties).map(function (property) {
       return { property: property, value: style.getPropertyValue(property),
         priority: style.getPropertyPriority(property) };
     });
@@ -74,8 +104,8 @@
       if (backdropHidden) { backdropHidden = false; ports.setBackdropHidden(false); }
       return true;
     }
-    function measure() {
-      var rect = ports.measure(), width = element.clientWidth, height = element.clientHeight;
+    function measure(rect) {
+      var width = element.clientWidth, height = element.clientHeight;
       if (!rect || ![rect.left, rect.top, rect.width, rect.height, width, height].every(Number.isFinite) ||
           rect.width <= 0 || rect.height <= 0 || width <= 0 || height <= 0) {
         throw new Error('Native underlay canvas bounds are unavailable');
@@ -92,8 +122,12 @@
       var next;
       try {
         next = identity(value);
-        var edges = measure();
+        var edges = measure(ports.measure()), hole = typeof ports.opening === 'function' ? ports.opening() : null;
+        hole = hole ? measure(hole) : null;
         properties.forEach(function (property, index) { style.setProperty(property, edges[index] + 'px'); });
+        holeProperties.forEach(function (property, index) {
+          if (hole) style.setProperty(property, hole[index] + 'px'); else style.removeProperty(property);
+        });
         if (typeof ports.setBackdropHidden === 'function') {
           backdropHidden = true; ports.setBackdropHidden(true);
         }
@@ -109,7 +143,14 @@
     });
   }
   function desktop(root) {
-    var underlay = null, bounds = null, backdrop = null;
+    var underlay = null, bounds = null, backdrop = null, opening = null, framing = null;
+    function areaRect() {
+      try {
+        var doc = root.document, area = doc && typeof doc.getElementById === 'function' && doc.getElementById('canvas-area');
+        var r = area && area.getBoundingClientRect();
+        return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+      } catch (_) { return null; }
+    }
     // The stage is a non-document Paper backdrop; retain all other Paper/DOM overlays.
     function setBackdropHidden(hidden) {
       if (hidden) {
@@ -159,15 +200,33 @@
           physicalExtent: { width: Math.max(1, Math.round(rect.width * dpr)), height: Math.max(1, Math.round(rect.height * dpr)) },
           compositionExtent: { width: info.canvasW, height: info.canvasH }, reportedDpr: dpr };
       },
-      surfaceChanged: function (presentation, mapping) {
+      // A preview request framed in the whole canvas area: a copy with the larger host target, or the request itself.
+      surface: function (request) {
         try {
-          if (!presentation) { if (underlay) underlay.clear(); bounds = null; unfit(); return; }
-          if (!underlay) underlay = create({ document: root.document, measure: function () { return bounds; }, setBackdropHidden: setBackdropHidden });
+          var v = request.viewport, area = areaRect(), o = request.outputSpec;
+          if (!area || !v || !o || o.width !== v.compositionExtent.width || o.height !== v.compositionExtent.height) return request;
+          var framed = framedSurface(v.cssBounds, area, o.width, o.height, v.reportedDpr);
+          if (!framed) return request;
+          return Object.assign({}, request, { viewport: framed,
+            outputSpec: Object.assign({}, o, { width: framed.compositionExtent.width, height: framed.compositionExtent.height }) });
+        } catch (_) { return request; }
+      },
+      surfaceChanged: function (presentation, mapping, surfaceBounds) {
+        try {
+          if (!presentation) { if (underlay) underlay.clear(); bounds = null; opening = null; framing = null; unfit(); return; }
+          if (!underlay) underlay = create({ document: root.document, measure: function () { return bounds; },
+            opening: function () { return opening; }, setBackdropHidden: setBackdropHidden });
           bounds = { left: mapping.x, top: mapping.y, width: mapping.width, height: mapping.height };
+          // The opening is the host target inside the canvas area; a re-shown prior frame keeps the opening of its own box.
+          var key = JSON.stringify(bounds), area = null;
+          if (surfaceBounds) framing = ['x', 'y', 'width', 'height'].every(function (k) { return surfaceBounds[k] === mapping[k]; }) ? null :
+            { key: key, surface: { left: surfaceBounds.x, top: surfaceBounds.y, width: surfaceBounds.width, height: surfaceBounds.height } };
+          if (framing && framing.key === key) area = areaRect();
+          opening = area ? intersect(framing.surface, area) : null;
           underlay.present(presentation);
         } finally { nudgeSelect(); }
       }
     });
   }
-  return Object.freeze({ create: create, desktop: desktop, canvasMapping: Object.freeze({bounds:bounds,point:point,screen:screen,transform:transform,matchesView:matchesView}) });
+  return Object.freeze({ create: create, desktop: desktop, framedSurface: framedSurface, canvasMapping: Object.freeze({bounds:bounds,point:point,screen:screen,transform:transform,matchesView:matchesView}) });
 }));

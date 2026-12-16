@@ -193,6 +193,7 @@ pub fn prepare_object_navigated_viewport_composition(
         viewport_outline: None,
         viewport_filter: Default::default(),
         camera,
+        viewport_frame: None,
         resources: None,
         scene_effects: None,
         media: None,
@@ -222,6 +223,53 @@ impl ObjectCompositionWitness {
     pub fn viewport_document_transform(&self) -> Option<[f64; 6]> {
         self.viewport
             .then(|| self.camera.unwrap_or([1., 0., 0., 1., 0., 0.]))
+    }
+
+    /// Frame this viewport in `target`, the host's composition extent. The baseline canvas fills the whole canvas area
+    /// (style.css `#drawing-canvas` 100%), so the pasteboard and off-page artwork reach its edges at any zoom and pan: a
+    /// target larger than the project canvas holds the canvas centred and the rest is pasteboard. The framing is the
+    /// outermost step, after navigation and the stored camera, and moves the reference image with the artwork. A target
+    /// equal to the canvas leaves the witness unchanged, bit for bit; a smaller one, an export or a framed witness refuse.
+    pub fn with_viewport_frame(mut self, target: (u32, u32)) -> Result<Self, ObjectSceneError> {
+        let refused = ObjectSceneError::UnsupportedGeometry {
+            source_object_index: 0,
+            reason: "viewport frame unavailable",
+        };
+        let page = self
+            .plan
+            .packet()
+            .snapshot()
+            .project()
+            .ok_or(ObjectSceneError::ReferenceUnavailable)?
+            .project()
+            .canvas_dimensions();
+        if target == page {
+            return Ok(self);
+        }
+        if !self.viewport || self.viewport_frame.is_some() || target.0 < page.0 || target.1 < page.1 {
+            return Err(refused);
+        }
+        let offset = Affine::translate((f64::from(target.0 - page.0) * 0.5, f64::from(target.1 - page.1) * 0.5));
+        let camera = offset * Affine::new(self.camera.unwrap_or([1., 0., 0., 1., 0., 0.]));
+        // The reference transform holds the camera it was placed with (or none): it takes the same outermost offset.
+        if let Some(reference) = self.reference.as_mut() {
+            reference.transform = offset * reference.transform;
+        }
+        self.camera = Some(camera.as_coeffs());
+        self.viewport_frame = Some(target);
+        Ok(self)
+    }
+
+    /// The document -> composition affine a host reports: `viewport_document_transform` less the framing offset, so the
+    /// presented composition keeps the project canvas' own extent whatever target the host framed it in.
+    pub fn viewport_presented_transform(&self) -> Option<[f64; 6]> {
+        let [a, b, c, d, e, f] = self.viewport_document_transform()?;
+        match (self.viewport_frame, self.camera_canvas_dimensions()) {
+            (Some((fw, fh)), Some((w, h))) => {
+                Some([a, b, c, d, e - f64::from(fw - w) * 0.5, f - f64::from(fh - h) * 0.5])
+            }
+            _ => Some([a, b, c, d, e, f]),
+        }
     }
 
     /// Compose `ghosts` under the live frame. Only a viewport witness takes them, and only the ones prepared from the

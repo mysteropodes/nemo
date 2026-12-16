@@ -223,6 +223,19 @@ impl NativeObjectHost {
         Ok(())
     }
 
+    /// A preview's target: the project canvas, or a larger one framing it in the whole canvas area (the baseline
+    /// pasteboard). Exports keep `require_project_output`'s exact extent, as does a bare object (no project).
+    pub(crate) fn require_preview_output(&self, dimensions: (u32, u32)) -> Result<(), String> {
+        let project = self
+            .history
+            .project_canvas_dimensions()
+            .map_err(|_| "native project dimensions unavailable")?;
+        match project {
+            Some((w, h)) if dimensions.0 >= w && dimensions.1 >= h => Ok(()),
+            _ => self.require_project_output(dimensions),
+        }
+    }
+
     pub(crate) fn project_file_info(&self) -> Result<serde_json::Value, String> {
         self.history
             .project_file_info()

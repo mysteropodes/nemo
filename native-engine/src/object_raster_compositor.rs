@@ -79,7 +79,7 @@ impl Compositor {
         let clip = if camera.is_some() {
             Some(
                 prepared
-                    .camera_canvas_dimensions()
+                    .camera_clip_dimensions()
                     .ok_or_else(|| CompositorError::new("stored camera clip is unavailable"))?,
             )
         } else {
