@@ -2,9 +2,10 @@
 //! Retained owner numeric values feed the actual whole-layer geometry and parent stages.
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::{PosedStroke, RigPoseEvaluation};
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    common_layer_motion_target_at, evaluate_record_rest_with_pose, parent_blend_holder,
-    is_vector_record, record_layer_has_active_path_fx, EvalSegment, EvaluatedVector,
+    common_layer_motion_target_at, evaluate_record_rest_with_pose, is_vector_record,
+    parent_blend_holder, EvaluatedVector,
 };
+use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::PaintPose;
 use crate::object_frame_packet::projection::{
     apply_layer_entry, layer_chain_entry, project_layer_3d_bounded,
@@ -12,7 +13,7 @@ use crate::object_frame_packet::projection::{
 use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
 use crate::object_frame_packet::SnapshotIndex;
 use crate::object_frame_packet::{MotionValues, ObjectFramePacket, ObjectFrameRecord};
-use crate::object_frame_packet::{ObjectRecord, Presence, PropertyHolderTarget};
+use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use std::collections::BTreeMap;
 
 #[path = "object_scene_vector_parent.rs"]
@@ -335,72 +336,6 @@ pub(super) fn legacy_rest(
     pose: Option<&PosedStroke>,
 ) -> Result<EvaluatedVector, &'static str> {
     legacy_record_rest(packet, source.source_object_index(), source.record(), pose)
-}
-
-fn legacy_record_rest(
-    packet: &ObjectFramePacket,
-    source_index: usize,
-    record: &ObjectRecord,
-    pose: Option<&PosedStroke>,
-) -> Result<EvaluatedVector, &'static str> {
-    if record_layer_has_active_path_fx(packet, record) {
-        return Err("layer path effects on a legacy record await the vector join");
-    }
-    // Field access is confined to the original record returned by the admitted
-    // evaluation port. No document lookup or second source authority exists.
-    let geometry = &record.geometry;
-    if record.family != "closed-solid-fill-cubic-path"
-        || geometry.kind != "cubic-path"
-        || !geometry.closed
-        || geometry.coordinate_space != "document-world"
-        || geometry.handle_space != "relative"
-    {
-        return Err("packet geometry has no admitted contour representation");
-    }
-    let number = |value: &serde_json::Number| {
-        value
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .ok_or("packet geometry coordinates must be finite f64 values")
-    };
-    let segments = geometry
-        .segments
-        .iter()
-        .map(|segment| {
-            Ok(EvalSegment {
-                point: [number(&segment.point.x)?, number(&segment.point.y)?],
-                handle_in: [number(&segment.handle_in.x)?, number(&segment.handle_in.y)?],
-                handle_out: [
-                    number(&segment.handle_out.x)?,
-                    number(&segment.handle_out.y)?,
-                ],
-            })
-        })
-        .collect::<Result<Vec<_>, &'static str>>()?;
-    if pose.is_some_and(|pose| {
-        pose.stroke_id != record.target.stroke_id
-            || pose.closed != geometry.closed
-            || pose.segments.len() != geometry.segments.len()
-    }) {
-        return Err("rig pose topology differs from the selected stored path");
-    }
-    let segments = match pose {
-        Some(pose) => pose
-            .segments
-            .iter()
-            .map(|segment| EvalSegment {
-                point: segment.point,
-                handle_in: segment.handle_in,
-                handle_out: segment.handle_out,
-            })
-            .collect(),
-        None => segments,
-    };
-    Ok(EvaluatedVector {
-        source_object_index: source_index,
-        closed: true,
-        segments,
-    })
 }
 
 #[path = "object_scene_subselect_projection.rs"]

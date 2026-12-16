@@ -312,23 +312,7 @@ impl SceneParentChains {
     /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
     /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin.
     fn empty_at_frame(&self, layer: usize) -> bool {
-        let uid = self.packet.source_layers()[layer].layer_uid();
-        let document = self.packet.snapshot().document();
-        let target = PropertyHolderTarget {
-            context_id: self.packet.context_id().to_owned(),
-            layer_uid: uid.to_owned(),
-            stroke_id: Presence::Missing,
-        };
-        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_kind(document, &target)
-            && !document
-            .objects()
-            .iter()
-            .any(|r| r.target().layer_uid() == uid && self.matches(layer, r.target()))
-            && document.item_records().is_none_or(|items| {
-                !items
-                    .targets()
-                    .any(|t| t.layer_uid() == uid && self.matches(layer, t))
-            })
+        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
     }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.

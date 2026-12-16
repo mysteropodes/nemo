@@ -168,7 +168,7 @@ test('the four controls stay the first four children; the column order is CSS on
  paint(r,info(ROWS),false);
  const row=list.children[1],kids=row.children;
  assert.deepEqual(kids.slice(0,4).map(c=>c.dataset.nativeLayerDecor),[undefined,undefined,undefined,undefined]);
- assert.equal(kids[0].textContent,'Open — Visible');
+ assert.equal(kids[0].textContent,'Open');
  const decor=kids.slice(4);assert.ok(decor.length>=3&&decor.every(c=>c.dataset.nativeLayerDecor==='true'));
  assert.ok(kids.every(c=>c.style.order===undefined),'no child carries an inline order: Animation 2D and Motion order the same DOM differently');
  assert.deepEqual(kids.slice(1,4).map(c=>c.dataset.policyFlag),[undefined,'locked','shy'],'eye, lock, shy by position');
@@ -205,9 +205,10 @@ test('style.css lays the native row out like the baseline: 34px on both panels, 
  assert.equal(rule(R+'button[data-policy-flag="shy"]'),'display:none;');assert.doesNotMatch(CSS,/content:'SHY'/);
  assert.match(rule('.native-object-layer'),/overflow:hidden/);assert.match(rule(R+'button.lnm'),/flex:1 1 0;min-width:0/);
  assert.match(rule(R+'button.lnm'),/background:none/);
- // Motion: grouped columns, [dot eye lock S] | [arrow kind name badges] | [3D duplicator] | [parent], with dividers and a fixed parent width.
- const M='body.mode-motion .native-object-layer>',motion=[M+'.layer-color-dot',M+'button:not(.lnm)',M+'.solo-btn',M+'.larrow,'+M+'.larrow-spacer',M+'.lkind',
-  M+'button.lnm',M+'.comp-badge',M+'.motion-col-3d,'+M+'.motion-col-duplicator',M+'.lparent'].map(order);
+ // Motion (Cyrill's mockup, 2026-12-16): [eye lock S dot number] | [arrow kind name badges] | [3D duplicator] | [parent], with dividers and a fixed parent width.
+ const M='body.mode-motion .native-object-layer>',motion=[M+'button:not(.lnm)',M+'.solo-btn',M+'.layer-color-dot','body.mode-motion .native-object-layer::before',
+  M+'.larrow,'+M+'.larrow-spacer',M+'.lkind',M+'button.lnm',M+'.comp-badge',M+'.motion-col-3d,'+M+'.motion-col-duplicator',M+'.lparent'].map(order);
+ assert.match(rule('body.mode-motion .native-object-layer::before'),/content:attr\(data-layer-number\)/,'the layer number column');
  assert.deepEqual(motion,motion.slice().sort((a,b)=>a-b));assert.equal(new Set(motion).size,motion.length);
  assert.match(rule(M+'.lparent'),/width:84px/);assert.match(rule(M+'.motion-col-3d'),/border-left:1px solid/);
  assert.match(CSS,/body\.mode-motion \.native-object-layer>\.motion-col-duplicator\{[^}]*border-right:1px solid/);

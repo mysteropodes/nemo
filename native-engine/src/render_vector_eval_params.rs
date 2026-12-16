@@ -8,7 +8,9 @@
 use crate::evaluation::object_vector_kernels::object_parametric_geometry::boxed::{
     AnimatedParams, ParamShape, ParamShapeKind,
 };
-use crate::evaluation::object_vector_kernels::render_vector_eval::{finite, VectorEvalError};
+use crate::evaluation::object_vector_kernels::render_vector_eval::{
+    finite, record_layer_has_active_path_fx, EvalSegment, EvaluatedVector, VectorEvalError,
+};
 use crate::object_document::{
     FrameScopeKind, ObjectDocument, ObjectRecord, ParamShape as ParamShapeRecord, Presence,
     PropertyHolder, PropertyHolderTarget, VECTOR_FAMILY,
@@ -227,6 +229,97 @@ fn motion_only_kind(document: &ObjectDocument, target: &PropertyHolderTarget, nu
         && !crate::evaluation::object_vector_kernels::render_vector_eval::has_unjoined_parent_blend(
             document, target,
         )
+}
+
+/// An ordinary drawing layer (`empty_drawing_kind`) of which no record and no item is held at the packet's frame: the parent
+/// chains pivot it about the origin (the baseline empty Paper bounds). Shared by the scene parent chain and the Motion box read.
+pub(crate) fn empty_drawing_at_frame(packet: &crate::object_frame_packet::ObjectFramePacket, layer: usize) -> bool {
+    let Some(source) = packet.source_layers().get(layer) else {
+        return false;
+    };
+    let (uid, document) = (source.layer_uid(), packet.snapshot().document());
+    let target = PropertyHolderTarget {
+        context_id: packet.context_id().to_owned(),
+        layer_uid: uid.to_owned(),
+        stroke_id: Presence::Missing,
+    };
+    let held = |t: &crate::object_document::ObjectTarget| {
+        t.layer_uid() == uid
+            && t.context_id() == packet.context_id()
+            && t.scope_kind() == packet.scope_kind()
+            && packet.source_frame_for_layer(layer) == Some(t.frame())
+    };
+    empty_drawing_kind(document, &target)
+        && !document.objects().iter().any(|r| held(r.target()))
+        && document.item_records().is_none_or(|items| !items.targets().any(held))
+}
+
+/// The rest contour of an original closed SolidFill record (`closed-solid-fill-cubic-path`), or its rig pose: the geometry the
+/// vector batch draws and the parent chains pivot about. Shared by the render scene and the Motion box read.
+pub(crate) fn legacy_record_rest(
+    packet: &crate::object_frame_packet::ObjectFramePacket,
+    source_index: usize,
+    record: &ObjectRecord,
+    pose: Option<&crate::evaluation::object_image_mesh_kernels::rig_pose_eval::PosedStroke>,
+) -> Result<EvaluatedVector, &'static str> {
+    if record_layer_has_active_path_fx(packet, record) {
+        return Err("layer path effects on a legacy record await the vector join");
+    }
+    // Field access is confined to the original record returned by the admitted
+    // evaluation port. No document lookup or second source authority exists.
+    let geometry = &record.geometry;
+    if record.family != "closed-solid-fill-cubic-path"
+        || geometry.kind != "cubic-path"
+        || !geometry.closed
+        || geometry.coordinate_space != "document-world"
+        || geometry.handle_space != "relative"
+    {
+        return Err("packet geometry has no admitted contour representation");
+    }
+    let number = |value: &serde_json::Number| {
+        value
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .ok_or("packet geometry coordinates must be finite f64 values")
+    };
+    let segments = geometry
+        .segments
+        .iter()
+        .map(|segment| {
+            Ok(EvalSegment {
+                point: [number(&segment.point.x)?, number(&segment.point.y)?],
+                handle_in: [number(&segment.handle_in.x)?, number(&segment.handle_in.y)?],
+                handle_out: [
+                    number(&segment.handle_out.x)?,
+                    number(&segment.handle_out.y)?,
+                ],
+            })
+        })
+        .collect::<Result<Vec<_>, &'static str>>()?;
+    if pose.is_some_and(|pose| {
+        pose.stroke_id != record.target.stroke_id
+            || pose.closed != geometry.closed
+            || pose.segments.len() != geometry.segments.len()
+    }) {
+        return Err("rig pose topology differs from the selected stored path");
+    }
+    let segments = match pose {
+        Some(pose) => pose
+            .segments
+            .iter()
+            .map(|segment| EvalSegment {
+                point: segment.point,
+                handle_in: segment.handle_in,
+                handle_out: segment.handle_out,
+            })
+            .collect(),
+        None => segments,
+    };
+    Ok(EvaluatedVector {
+        source_object_index: source_index,
+        closed: true,
+        segments,
+    })
 }
 
 /// True when every property holder of the document is one this join consumes: an element holder of a stroke whose every

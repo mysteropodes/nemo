@@ -67,7 +67,7 @@ async function harness(options={}){
  if(options.markersRender)root.SMMarkers={render:options.markersRender};
  const legacyFn=()=>{legacy++;throw Error('LEGACY WRITER');},actual=actualHandlers(root,legacyFn);
  root.SMLayerInOut={...actual,getBarSelection:()=>Array.from(actual.readBars(),v=>({...v})),setBarSelection(v){barSel=v.slice();actual.writeBars(v.slice());}};
- const ports={readMotionKeyTimeline:()=>keyEditor?keyEditor.readKeyTimeline():null,barUi:root.SMLayerInOut,readLegacyMotionSelection:()=>root.SMMotion.getKeySelection(),readSelectedMotionKeys:pin=>root.NemoNativeObjectUI.readSelectedMotionKeys(root,pin),selectLayer(i,choice){root.state.activeLayerIdx=i;root._layerSel=choice&&choice.mode==='toggle'?(root._layerSel.includes(i)?root._layerSel.filter(v=>v!==i):root._layerSel.concat(i)):[i];return true;}};
+ const ports={setKeyTimelineRows:()=>true,readMotionKeyTimeline:()=>keyEditor?keyEditor.readKeyTimeline():null,barUi:root.SMLayerInOut,readLegacyMotionSelection:()=>root.SMMotion.getKeySelection(),readSelectedMotionKeys:pin=>root.NemoNativeObjectUI.readSelectedMotionKeys(root,pin),selectLayer(i,choice){root.state.activeLayerIdx=i;root._layerSel=choice&&choice.mode==='toggle'?(root._layerSel.includes(i)?root._layerSel.filter(v=>v!==i):root._layerSel.concat(i)):[i];return true;}};
  const controller=Desktop.install(root);await s.openPath('/range.json');await s.presentPreview(2);Range.mount(root,grid,s.info(),ports);await turn();await turn();
  if(options.propertyKeys){
   const Keys=require('../src/js/adapters/native-motion-property-keys.js'),container=doc.createElement('div');doc.body.appendChild(container);
@@ -115,6 +115,14 @@ test('a layer range read carrying layer markers asks the ordinary marker strip t
  assert.deepEqual(h.rows()[0].nativeRange.range.markers,[{frame:3,name:'Cut'}]);
  assert.equal(h.rows()[1].nativeRange.range.markers,undefined);
  assert.equal(h.legacy(),0);
+});
+test('a layer marker rides the range read with its stored colour; a colour that is not hex refuses the read',async()=>{
+ const marked={markers:[{frame:3,name:'Cut',color:'#4a9eff'},{frame:5,color:'#fff'},{frame:7,name:'\u{1D11E}'.repeat(32),color:null},{frame:9}]};
+ const h=await harness({rangeExtras:uid=>uid==='alpha'?marked:{}});
+ assert.deepEqual(h.rows()[0].nativeRange.range.markers,marked.markers);
+ const bad=await harness({rangeExtras:uid=>uid==='alpha'?{markers:[{frame:3,color:'red'}]}:{}});
+ assert.equal(bad.rows()[0].nativeRange&&bad.rows()[0].nativeRange.range,undefined);
+ assert.equal(h.legacy()+bad.legacy(),0);
 });
 test('real layer-inout native mount and handles render only qualified raw D27 points, never legacy ranges',async()=>{
  const h=await harness();assert.equal(h.rows().length,2);assert.equal(h.bar(0).style.left,'-25px');assert.equal(h.bar(0).style.width,'175px');assert.equal(h.bar(0).attrs['aria-disabled'],'false');
@@ -265,6 +273,15 @@ test('real multi-property inspectors render paired native label/grid lanes and s
  assert.deepEqual(h.root.SMLayerInOut.getBarSelection(),[{li:0,part:'in'}]);assert.equal(h.commands().length,0);
  h.down(0,'both');h.move(120);h.up(120);await h.settle();
  assert.equal(h.commands().length,1);assert.deepEqual(h.commands()[0].q.payload.selectedKeys.map(k=>[k.target.property,k.frame]),[['opacity',2.25],['position',4.5]]);assert.equal(h.legacy(),0);
+});
+
+// Cyrill 2026-12-16: a property key never sits on the layer row; ONE open track is already its own labelled row under the layer.
+test('a single open property track draws on its own labelled row under the layer, both panels 44px',async()=>{
+ const target={contextId:'scene-root',layerUid:'alpha'},h=await harness({propertyTracks:[{target,property:'position',dimension:2,items:[{frame:3,v:[1,2]},{frame:9,v:[4,5]}]}]});
+ assert.equal(h.rows()[0].style.height,'44px');assert.equal(h.leftRows[0].style.height,'44px');
+ assert.equal(h.rows()[1].style.height,'22px');assert.equal(h.leftRows[1].style.height,'22px');
+ assert.deepEqual(h.leftRows[0].children[0].children.map(n=>n.textContent),['alpha','position']);
+ assert.equal(h.bar(0).style.height,'18px');assert.deepEqual(h.keyNodes().map(n=>n.style.top),['28px','28px']);
 });
 
 test('multi-property clicks preserve typed targets and Ctrl selections across native layer rows',async()=>{

@@ -100,8 +100,8 @@ test('actual Motion capture uses the same rectangle for real inspector property 
  const c=await captured({propertyKeys:[9,10,11]}),h=c.h;
  c.down(h.keyNodes()[1],{clientX:105});assert.deepEqual(h.keyEditor.captureSelectedKeys().keys.map(k=>k.frame),[10]);
  assert.equal(c.legacyStarts(),0);assert.equal(h.commands().length,0);
- h.keyNodes().forEach(n=>{const x=(Number(n.dataset.frame)+0.5)*h.root.FC;n.getBoundingClientRect=()=>({left:x-4.5,top:6,width:9,height:9});});
- c.down(c.wrap,{clientX:95,clientY:0});h.doc.fire('mousemove',{clientX:115,clientY:43});h.doc.fire('mouseup',{clientX:115,clientY:43});
+ h.keyNodes().forEach(n=>{const x=(Number(n.dataset.frame)+0.5)*h.root.FC;n.getBoundingClientRect=()=>({left:x-4.5,top:28,width:9,height:9});}); // keys sit on their own property row under the layer
+ c.down(c.wrap,{clientX:95,clientY:0});h.doc.fire('mousemove',{clientX:115,clientY:65});h.doc.fire('mouseup',{clientX:115,clientY:65});
  assert.deepEqual(h.keyEditor.captureSelectedKeys().keys.map(k=>k.frame),[9,10,11]);
  assert.deepEqual(h.root.SMLayerInOut.getBarSelection(),[{li:0,part:'in'},{li:1,part:'out'}]);
  assert.equal(c.legacyStarts(),0);assert.equal(h.legacy(),0);assert.equal(h.commands().length,0);
