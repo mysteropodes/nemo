@@ -15,8 +15,9 @@ use crate::object_document::object_component_record_kernels::object_component_re
 use crate::object_document::object_group_kernels::object_layer_lifecycle_plan::release_context_tables;
 use crate::object_document::tween::TweenStore;
 use crate::object_document::{
-    AuthoredOrder, FrameScope, FrameScopeKind, ItemRecords, ObjectDocument, ObjectRecord,
-    OrderContext, OrderElement, OrderLayer, OrderPlan, OrderScope, Presence, PropertyHolder,
+    AuthoredOrder, FrameScope, FrameScopeKind, ItemRecords, ObjectDocument, ObjectLayer,
+    ObjectRecord, ObjectTarget, OrderContext, OrderElement, OrderLayer, OrderPlan, OrderScope,
+    Presence, PropertyHolder,
 };
 use crate::object_snapshot::ObjectSnapshot;
 use crate::request_receipts::DispatchErrorCode;
@@ -123,8 +124,23 @@ fn no_order() -> AuthoredOrder {
 
 /// The natural-order plan of a view: layers in stack order, every authored record and item once, in stored order per (frame, layer).
 fn natural_context(view: &ObjectDocument) -> OrderContext {
-    let layers = view
-        .layers
+    let targets = view.objects.iter().map(|record| &record.target).chain(
+        view.items
+            .value()
+            .into_iter()
+            .flat_map(|items| items.targets()),
+    );
+    natural_order(SCENE_CONTEXT, &view.layers, targets)
+}
+
+/// The order `natural_component` reads for an implicit context: `layers` in stack order, then every authored target
+/// (records, then items, in stored order) once per (frame, layer), all under `context_id`.
+pub(crate) fn natural_order<'a>(
+    context_id: &str,
+    layers: &[ObjectLayer],
+    targets: impl Iterator<Item = &'a ObjectTarget>,
+) -> OrderContext {
+    let layers = layers
         .iter()
         .zip(0u32..)
         .map(|(layer, natural_position)| OrderLayer {
@@ -133,12 +149,6 @@ fn natural_context(view: &ObjectDocument) -> OrderContext {
             order: no_order(),
         })
         .collect();
-    let targets = view.objects.iter().map(|record| &record.target).chain(
-        view.items
-            .value()
-            .into_iter()
-            .flat_map(|items| items.targets()),
-    );
     let mut scopes: Vec<OrderScope> = Vec::new();
     for target in targets.filter(|t| t.frame_scope.kind == FrameScopeKind::Authored) {
         let frame = target.frame_scope.frame;
@@ -172,7 +182,7 @@ fn natural_context(view: &ObjectDocument) -> OrderContext {
     }
     scopes.sort_by_key(|scope| scope.frame_scope.frame);
     OrderContext {
-        context_id: SCENE_CONTEXT.to_owned(),
+        context_id: context_id.to_owned(),
         layers,
         scopes,
     }
