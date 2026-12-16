@@ -468,7 +468,7 @@ impl crate::object_render_scene::ObjectCompositionWitness {
     /// Geometry is retained in document space. Only seam dilation is replanned
     /// for the current output view; the compositor applies that artwork matrix.
     /// `downscale` (< 1 only for a preview composed below the document size) joins that view, so the seams keep half
-    /// a TARGET pixel; at 1x and above the view, and every export's bytes, are unchanged.
+    /// a TARGET pixel; at 1x and above (and so for 1x+ exports) the view is unchanged. A sub-1x export gets the same fix.
     pub(crate) fn replay_raster_mesh(
         &self,
         index: usize,

@@ -22,7 +22,7 @@ pub(crate) struct ObjectOutputSpec {
     pub(super) width: u32,
     pub(super) height: u32,
     under: Under,
-    /// Canvas units to target pixels: a scheduled export (#2375) or the desktop preview supersample (surface density, >= 1).
+    /// Canvas units to target pixels: a scheduled export (#2375) or the desktop preview scale (surface over document, 1/16 and up).
     scale: f64,
 }
 
@@ -64,7 +64,7 @@ impl ObjectOutputSpec {
     }
 
     /// The output scale when it shrinks the canvas (a preview below the document size), else 1: image-mesh seam
-    /// dilation joins it so seams keep half a target pixel. Scales >= 1 keep their accepted dilation (export bytes).
+    /// dilation joins it so seams keep half a target pixel. Scales >= 1 keep their accepted dilation, so 1x+ export bytes are unchanged.
     pub(crate) fn downscale(&self) -> f64 {
         self.scale.min(1.)
     }
