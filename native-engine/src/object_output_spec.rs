@@ -22,7 +22,7 @@ pub(crate) struct ObjectOutputSpec {
     pub(super) width: u32,
     pub(super) height: u32,
     under: Under,
-    /// Canvas units to target pixels; only a scheduled export (the closed 0.5/1/2/3/4 list) sets it.
+    /// Canvas units to target pixels: a scheduled export (#2375) or the desktop preview supersample (surface density, >= 1).
     scale: f64,
 }
 

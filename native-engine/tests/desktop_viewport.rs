@@ -7,7 +7,7 @@ use crate::render_scene::{
     prepare, GeometryPaintInput, LayerGeometry, OpaqueSrgbPaint, ScheduledFrameIdentity,
 };
 use crate::scheduler::{
-    EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, OutputSpec,
+    EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, OutputScale, OutputSpec,
     PublicationDisposition,
 };
 use std::cell::RefCell;
@@ -360,4 +360,140 @@ fn replacement_reconciles_deferred_viewport_work_before_later_disposal() {
     let mut host = DesktopViewportHost::new(FakePort::default(), standard()); host.register(pending.clone()).unwrap(); host.register(deferred.clone()).unwrap(); queue(&mut host, &[Step::Timeout]); assert_eq!(host.simulate_port_completion(deferred.clone()).unwrap().status(), &ViewportStatus::Deferred(DeferredAction::Timeout));
     let replaced = scheduler.replace_document("replacement-document").unwrap(); let replaced_ids: Vec<_> = replaced.iter().map(|receipt| receipt.work_id()).collect(); assert_eq!(replaced_ids, vec![pending.work_id(), deferred.work_id()]);
     assert_eq!(host.reconcile_replaced(&replaced_ids), replaced_ids); assert!(host.pending_work_ids().is_empty()); assert!(host.reconcile_replaced(&replaced_ids).is_empty()); assert!(host.dispose().is_empty()); assert_eq!(host.test_port().disposals, 1); assert_leases(&scheduler, 2);
+}
+
+/// Retina jaggies: the preview composes near the surface's physical size so the stretch is ~1:1; never below 1x,
+/// uniform on the smaller axis ratio, capped at the compositor's per-side bound.
+#[test]
+fn supersample_scale_follows_the_surface_density_within_the_side_bound() {
+    let at = |physical: (u32, u32), composition: (u32, u32)| {
+        mapping(
+            PhysicalExtent {
+                width: physical.0,
+                height: physical.1,
+            },
+            PhysicalExtent {
+                width: composition.0,
+                height: composition.1,
+            },
+            2.0,
+        )
+        .supersample_scale()
+    };
+    assert_eq!(at((320, 180), (320, 180)), OutputScale::ONE, "1:1 surface");
+    assert_eq!(
+        at((160, 90), (320, 180)),
+        OutputScale::ONE,
+        "a smaller surface never shrinks the target"
+    );
+    assert_eq!(at((640, 360), (320, 180)).factor(), 2.0);
+    assert_eq!(
+        at((640, 360), (320, 180)).scaled_extent((320, 180)),
+        (640, 360)
+    );
+    // Rounded physical sides differ per axis: the smaller ratio, so no side passes the surface.
+    let uneven = at((2801, 1574), (1920, 1080));
+    assert_eq!(uneven.factor(), 1574. / 1080.);
+    let (width, height) = uneven.scaled_extent((1920, 1080));
+    assert!(width <= 2801 && height == 1574, "{width}x{height}");
+    // Capped: a 5K-wide surface over a 1920 document stops at the 4096 px side bound, never refused.
+    let capped = at((5120, 2880), (1920, 1080));
+    assert_eq!(capped.scaled_extent((1920, 1080)), (4096, 2304));
+    // A document already at the bound stays 1x.
+    assert_eq!(at((8192, 8192), (4096, 4096)), OutputScale::ONE);
+}
+
+fn scaled_identity(
+    app: &NativeOpacityApplication,
+    scheduler: &mut FrameScheduler,
+    scale: OutputScale,
+) -> ScheduledFrameIdentity {
+    let snapshot = app.acquire_snapshot(0).unwrap();
+    let output = OutputSpec::new("frame", "rgba8", 320, 180, "srgb", "straight")
+        .unwrap()
+        .scaled_export(scale, false)
+        .unwrap();
+    let key = EvaluationKey::new(
+        snapshot.id(),
+        "scene-root",
+        1,
+        "final",
+        output,
+        Vec::<(String, String)>::new(),
+    )
+    .unwrap();
+    ScheduledFrameIdentity::from_scheduled(&scheduler.schedule(snapshot, key).unwrap())
+}
+
+/// The presented source must be the composition extent at the scheduled output's own scale: the supersampled
+/// extent is accepted for a 2x preview, the 1x extent is not (and vice versa); mapping stays in document units.
+#[test]
+fn require_extent_accepts_exactly_the_scheduled_scale_of_the_composition() {
+    let app = app();
+    let mut scheduler = FrameScheduler::new();
+    let host = DesktopViewportHost::new(
+        FakePort::default(),
+        mapping(
+            PhysicalExtent {
+                width: 640,
+                height: 360,
+            },
+            PhysicalExtent {
+                width: 320,
+                height: 180,
+            },
+            2.0,
+        ),
+    );
+    let one = identity(&app, &mut scheduler, 1);
+    let two = scaled_identity(&app, &mut scheduler, OutputScale::from_factor(2.).unwrap());
+    let base = PhysicalExtent {
+        width: 320,
+        height: 180,
+    };
+    let dense = PhysicalExtent {
+        width: 640,
+        height: 360,
+    };
+    assert_eq!(host.require_extent(base, &one), Ok(()));
+    assert_eq!(host.require_extent(dense, &two), Ok(()));
+    assert_eq!(
+        host.require_extent(base, &two),
+        Err(ViewportError::CompositionExtentMismatch {
+            expected: dense,
+            actual: base
+        })
+    );
+    assert_eq!(
+        host.require_extent(dense, &one),
+        Err(ViewportError::CompositionExtentMismatch {
+            expected: base,
+            actual: dense
+        })
+    );
+    assert_eq!(
+        host.require_extent(
+            PhysicalExtent {
+                width: 639,
+                height: 360
+            },
+            &two
+        ),
+        Err(ViewportError::CompositionExtentMismatch {
+            expected: dense,
+            actual: PhysicalExtent {
+                width: 639,
+                height: 360
+            }
+        })
+    );
+    // Pointer and selection mapping still answer in composition (document) units.
+    assert_eq!(
+        host.pointer_intent(CssPoint { x: 420.0, y: 230.0 })
+            .unwrap(),
+        CssPoint { x: 160.0, y: 90.0 }
+    );
+    for id in [one, two] {
+        scheduler.succeed(id.work_id()).unwrap();
+    }
 }

@@ -48,6 +48,8 @@ pub(super) struct Trace {
     pub(super) color: [u8; 4],
     pub(super) pixel_check: Option<fn(&SurfacePresentation<'_>)>,
     pub(super) filters: Vec<native_engine::desktop_viewport::ViewportDisplayFilter>,
+    /// The source width the surface must receive; `None` is the 320 px document at 1x.
+    pub(super) source_width: Option<u32>,
 }
 struct Port {
     context: (wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue),
@@ -68,8 +70,8 @@ impl SurfacePort for Port {
         assert_eq!(source.adapter, &self.context.1);
         assert_eq!(source.device, &self.context.2);
         assert_eq!(source.queue, &self.context.3);
-        assert_eq!(source.texture.width(), 320);
         let mut trace = self.trace.borrow_mut();
+        assert_eq!(source.texture.width(), trace.source_width.unwrap_or(320));
         trace.acquisitions += 1;
         trace.filters.push(source.display_filter);
         if let Some(check) = trace.pixel_check {

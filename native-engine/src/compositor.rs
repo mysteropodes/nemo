@@ -24,7 +24,7 @@ mod scene_effect_scene_join_stack;
 #[cfg(all(test, feature = "history"))]
 pub(crate) use object_compositor::scheduled_tests::{
     owner as object_test_owner, plan as object_test_plan, schedule as schedule_test_object,
-    selector as object_test_selector,
+    schedule_scaled as schedule_scaled_test_object, selector as object_test_selector,
 };
 pub(crate) use object_compositor::ScheduledObjectCompositionResult;
 #[cfg(all(feature = "application", feature = "project_media_codec"))]

@@ -15,7 +15,7 @@ use native_engine::{
     object_document::FrameScopeKind,
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{GhostReceipt, GhostUnderlayRequest, ViewportReviewRequest},
-    scheduler::OutputSpec,
+    scheduler::{OutputScale, OutputSpec},
 };
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
@@ -240,6 +240,8 @@ pub(crate) struct ObjectPreviewConsumer<'a> {
     solo_layers: Vec<String>,
     /// The Review view and the screen px per composition px of the shown canvas (#2371).
     review: Option<(ViewportReviewRequest, f64)>,
+    /// The surface's density over the document: the preview composes at this scale so the stretch is ~1:1.
+    supersample: OutputScale,
 }
 impl ObjectPreviewConsumer<'_> {
     pub(crate) fn present<P: SurfacePort>(
@@ -258,6 +260,7 @@ impl ObjectPreviewConsumer<'_> {
             self.hide_shadow_guides,
             &self.solo_layers,
             self.review.as_ref().map(|(review, scale)| (review, *scale)),
+            self.supersample,
             &mut diagnostic,
         )?;
         diagnostic.finish(presented.receipt.status());
@@ -297,7 +300,7 @@ pub(crate) fn preview_with_target(
 ) -> HostResult<ObjectPreviewReceipt> {
     let selector = request.selector();
     let output: OutputSpec = request.output_spec.admit_object()?;
-    request.viewport.admit_object(&output)?;
+    let supersample = request.viewport.admit_object(&output)?.supersample_scale();
     let revision_event = request
         .revision_sync
         .as_ref()
@@ -329,6 +332,7 @@ pub(crate) fn preview_with_target(
                         hide_shadow_guides: request.hide_shadow_guides,
                         solo_layers: request.solo_layers.clone(),
                         review: request.review.clone().map(|review| (review, request.viewport.display_scale())),
+                        supersample,
                     }))
                 };
                 owner.with_prepared_object_preview_for_navigation(
