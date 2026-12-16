@@ -403,12 +403,31 @@
     menu.open(root,event,{info:info,li:li,uid:info.layers[li].layerUid,selection:selection,rows:rows,setSelection:function(values){
       w.ports.barUi.setBarSelection(values.map(function(v){return {li:info.layers.findIndex(function(l){return l.layerUid===v.layerUid;}),part:v.part};}));}});
   }
+  // Animation 2D: a right-click on the row (bar or not) is the baseline frame-cell menu (origin/main timeline.js #frame-grid contextmenu): the
+  // pressed cell is selected unless it already is, the layer activated, the playhead moved, then native-layer-range-menu.js cellItems opens.
+  function cellMenu(root,event,li,row){
+    var menu=root.NemoNativeLayerRangeMenu,w=works.get(root),info=w&&w.info,box=row&&typeof row.getBoundingClientRect==='function'?row.getBoundingClientRect():null,controller=null,sel=root._sel;
+    try{controller=root.NemoNativeFrameEditDesktop.install(root);}catch(_){}
+    if(!menu||typeof menu.openCells!=='function'||!controller||!w||w.rows[li]!==row||!info||!info.layers[li]||!box||!Number.isFinite(box.left)||!Number.isFinite(event.clientX)||
+       !Number.isFinite(root.FC)||root.FC<=0||w.down||w.marquee||w.capture||!sel||!Array.isArray(sel.frames)){notice(root,'Native frame editing is unavailable.');return;}
+    var frame=Math.max(0,Math.min(info.totalFrames-1,Math.floor((event.clientX-box.left)/root.FC)));
+    if(!sel.frames.some(function(c){return !!c&&c.layer===li&&c.frame===frame;})){
+      if(typeof root.selClear==='function')root.selClear();else sel.frames=[];
+      if(typeof root.selAdd==='function')root.selAdd(li,frame);else root._sel.frames.push({layer:li,frame:frame});
+      if(typeof root.selApplyCSS==='function')root.selApplyCSS();
+    }
+    if(li!==root.state.activeLayerIdx&&w.ports&&typeof w.ports.selectLayer==='function')w.ports.selectLayer(li,false,info.layers[li].layerUid,info);
+    if(typeof root.goToFrame==='function'){var jump=root.goToFrame(frame);if(jump&&typeof jump.catch==='function')jump.catch(function(){notice(root,'The playhead could not move to this frame.');});}
+    var keys=(row.nativeCells||[]).reduce(function(out,c,i){var k=String(c&&c.className||'').split(' ');if(k.indexOf('kf-full')>=0||k.indexOf('kf-empty')>=0)out.push(i);return out;},[]);
+    menu.openCells(root,event,{li:li,frame:frame,keys:keys,controller:controller});
+  }
   function buildBar(root,row,li){var w=works.get(root);if(!w||w.rows[li]!==row)return true;
     var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');
     ['in','out'].forEach(function(part){var handle=root.document.createElement('div');handle.className='layer-inout-handle '+(part==='in'?'left':'right');
       handle.addEventListener('mousedown',function(event){w.ports.barUi.onDown(li,row,part,event,handle);});bar.appendChild(handle);});
     bar.addEventListener('mousedown',function(event){if(event.target===bar)w.ports.barUi.onDown(li,row,'both',event);});
-    bar.addEventListener('contextmenu',function(event){event.preventDefault();event.stopPropagation();barMenu(root,event,li,row);});
+    bar.addEventListener('contextmenu',function(event){event.preventDefault();event.stopPropagation();if(root.state.appMode==='motion')barMenu(root,event,li,row);else cellMenu(root,event,li,row);});
+    row.addEventListener('contextmenu',function(event){if(event.target!==row||root.state.appMode==='motion')return;event.preventDefault();event.stopPropagation();cellMenu(root,event,li,row);});
     row.appendChild(bar);row.addEventListener('mousedown',function(event){if(event.target===row){event.preventDefault();event.stopPropagation();if((event.button===undefined||event.button===0)&&cellMode(root,'both',event))cellPress(root,li,row,event);else startMarquee(root,event);}});paint(root,row,li);return true;
   }
   function owns(root,grid,noticeNode){var w=works.get(root);return !!w&&w.grid===grid&&w.node&&w.node.parentNode===grid&&grid.children.length===2&&grid.children[0]===noticeNode&&grid.children[1]===w.node;}
@@ -450,8 +469,11 @@
       if(!range||!Object.keys(range).every(function(k){return fields.includes(k)||k==='markers'||k==='effectKeys'||k==='keyFrames';})||!fields.every(function(k){return Object.prototype.hasOwnProperty.call(range,k);})||!snapLists(range)||
         !fields.slice(0,4).every(function(k){return Number.isFinite(range[k]);})||typeof range.hasCustomRange!=='boolean'||typeof range.hasTimeLink!=='boolean')return;
       row.nativeRange=freeze({pin:Object.assign({},info),range:JSON.parse(JSON.stringify(range))});paint(root,row,li);
+      if(range.markers)layerMarkers(root);
     }).catch(function(){});
   }
+  // The layer markers of a row ride the range read (range.markers): the ordinary marker strip (src/js/markers.js) draws them once it arrives.
+  function layerMarkers(root){try{if(root.SMMarkers&&typeof root.SMMarkers.render==='function')root.SMMarkers.render();}catch(_){/* presentation only */}}
   // #2371: the property key tracks the timeline draws (the Time Remap lanes left out), current, or null; read by the Curve editor.
   function keyTracks(root){var w=works.get(root);try{return w&&w.node&&w.node.parentNode&&root.state.appMode==='motion'&&ready(root,session(root),w.info)?propertyViews(root,w):null;}catch(_){return null;}}
   return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,keyTracks:keyTracks,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});

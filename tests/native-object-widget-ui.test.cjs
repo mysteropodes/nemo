@@ -428,3 +428,15 @@ test('a queue that never frees gives a puck release one clear notice and writes 
   assert.deepEqual(h.toasts, ['The canvas is still busy - try the pad again.']);
   assert.deepEqual(h.fx.owner.log.received, []);
 });
+
+// The page layers the gizmo must stay under, read from the stylesheet (Mac run 2dcb02a3: it was drawn over the start screen and Settings).
+const pageLayers = () => { const css = fs.readFileSync(path.join(__dirname, '../src/css/style.css'), 'utf8'), z = (sel) => Number(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css)[1]); return Math.min(z('#start-screen'), z('.modal-overlay')); };
+
+test('the widget pad overlay sits under the start screen and the modals, like the baseline engine overlay', async () => {
+  const h = await started();
+  h.flushFrames();
+  const svg = h.created.find((n) => n.attrs['aria-hidden'] === 'true' && n.style.position === 'fixed');
+  assert.ok(svg, 'the pad overlay is drawn');
+  const z = Number(svg.style.zIndex);
+  assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});

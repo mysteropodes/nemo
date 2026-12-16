@@ -582,6 +582,17 @@ test('a layer with Motion stores the shape where the pose maps the pointer back 
  assert.equal((await turned.gesture()).status,'applied');
  assert.deepEqual(turned.calls[0].payload.record.geometry.segments.map(s=>[s.point.x,s.point.y]),[[20,-20],[80,-100]]);
 });
+// Mac trial of abad5e0b: drawing on a child layer (a parent set in Motion) was refused. The baseline draws there, mapping the pointer through the
+// parent chain (motion.js layerMotionPointMap); the engine's layer pose already composes that chain, so the child reads it like a moved layer.
+test('a parented layer, with or without Motion of its own, stores the shape where its pose maps the pointer back to',async()=>{
+ for(const facts of [{parentLayerUid:'P'},{parentLayerUid:'P',hasMotion:true}]){
+  const f=await fixture('rect',true,facts),seen={};pose(f,[1,0,0,1,10,-5],seen);
+  const result=await f.gesture();assert.equal(result.status,'applied',JSON.stringify(facts));assert.equal(seen.idx,0);
+  assert.deepEqual(f.calls[0].payload.record.vectorExt.paramShape.box,{x1:10,y1:25,x2:90,y2:85},JSON.stringify(facts));
+ }
+ const f=await fixture('rect',true,{parentLayerUid:'P'});pose(f,null);const refused=await f.gesture();
+ assert.equal(refused.status,'unavailable');assert.equal(f.calls.length,0);assert.ok(f.log.some(x=>/Motion transform could not be read/.test(x)),'a chain that cannot be read is said out loud');
+});
 test('a layer without Motion reads no pose, and a pose that cannot be read draws nothing',async()=>{
  const plain=await fixture();let reads=0;plain.root.NemoSelectCanvasIntent={async layerPaths(){reads++;return null;}};
  assert.equal((await plain.gesture()).status,'applied');assert.equal(reads,0);
@@ -596,8 +607,8 @@ test('a frame past the entered component is not drawable even though the scene h
  const f=await fixture('rect');const leave=enter(f,'comp-a',3);f.root.state.currentFrame=5;
  const down=f.area.fire('pointerdown');assert.equal(f.calls.length,0);assert.equal(f.body.children.length,0,'no gesture started: '+down.stopped);leave();
 });
-test('a hidden, locked, parented or 3D component layer is not drawable: the gate reads the owner\'s facts like the scene',async()=>{
- for(const facts of [{visible:false},{locked:true},{parentLayerUid:'other'},{threeD:true}]){
+test('a hidden, locked or 3D component layer is not drawable: the gate reads the owner\'s facts like the scene',async()=>{
+ for(const facts of [{visible:false},{locked:true},{threeD:true}]){
   const f=await fixture('rect');const leave=enter(f,'comp-a',8,facts);await f.session.presentPreview(2);
   f.area.fire('pointerdown');assert.equal(f.calls.length,0,JSON.stringify(facts));assert.equal(f.body.children.length,0,'no gesture started: '+JSON.stringify(facts));leave();
  }

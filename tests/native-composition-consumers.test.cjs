@@ -46,13 +46,16 @@ function fixture(options={}) {
           if(options.reconcile==='unpublished')return next;
           projected=next;return next;}});
     }).finally(()=>{pending--;});tail=work.catch(()=>{});return work;}};
+  // #2256 held component: the resource route refuses (native-object-project.js insideComponent); the component and query routes run.
+  if(options.held){const scene=session.runResourceCommand;session.runComponentCommand=scene;session.runResourceQuery=scene;
+    session.runResourceCommand=()=>Promise.reject(new Error('Native edits are not available inside a component; return to the Scene first'));}
   currentSession=session;
   const h={session,published,calls,reconciliations,divergence,
     replaceSession(){currentSession={...session};},unready(){available=false;},
     native:()=>({revision:nativeRevision,metadata:clone(metadata)}),projected:()=>clone(projected),
     replace(){projected={...projected,documentId:'replacement',lifecycleGeneration:2,documentSnapshotId:'replacement-0'};},
     resubscribe(){ticket++;},retire(){active=false;}};
-  h.controller=Desktop.create({currentSession:()=>currentSession,available:()=>active&&pending===0&&available,
+  h.controller=Desktop.create({currentSession:()=>currentSession,available:()=>active&&pending===0&&available,held:()=>!!options.held,
     publish(value){assert.equal(pending,0,'never publish an incomplete queued read');published.push(value);return true;}});
   return h;
 }
@@ -65,6 +68,10 @@ test('edit receipt advances only native head; explicit reconciliation precedes p
   assert.equal(projection.composition.bpm,137.5);assert.equal(hasOwn(projection.composition,'bpmOffset'),false);
   assert.deepEqual(projection.composition.markers,[{ordinal:1,frame:-2},{ordinal:2,frame:30.5,name:'',color:''}]);
   assert(Object.isFrozen(projection.composition.markers[0]));
+});
+test('inside a held component the project BPM edit takes the component route and is confirmed (baseline state.bpm is global)',async()=>{
+  const h=fixture({held:true});const out=await h.controller.edit({kind:'setBpm',bpm:90,bpmShow:true});
+  assert.equal(out.status,'applied-presented');assert.equal(h.native().metadata.bpm,90);assert.equal(h.controller.read().composition.bpm,90);
 });
 function hasOwn(o,k){return Object.prototype.hasOwnProperty.call(o,k);}
 

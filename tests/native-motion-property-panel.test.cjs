@@ -601,6 +601,39 @@ test('f(x) click opens one expression drawer in the row slot, announces open/clo
  assert.equal(drawers().filter(n=>!n.hidden).length,0);assert.ok(layout.includes('expression-close'));assert.equal(writes.length,0);
  panel.dispose();
 });
+// Mac trial of abad5e0b: the f(x) of a property without an expression opened nothing and said nothing. The panel is built on the first paint;
+// when the native edit port was not offered at that moment (a project not presented yet) the editor was never built and every later press
+// fell to the Bake offer, which has nothing to offer without an expression. The editor is now built on the press, or the press says why.
+function fxPanel(withEdit){
+ const Panel=require('../src/js/adapters/native-motion-property-panel.js'),doc=document(),container=doc.createElement('div');doc.body.appendChild(container);
+ const pin={instanceId:'x-instance',documentId:'x-document',lifecycleGeneration:1,contentRevision:0,documentSnapshotId:'x-snapshot'},target={contextId:'scene-root',layerUid:'L0'};
+ const context=()=>({pin,frame:3,viewGeneration:1,presented:{...pin,available:true,presentation:{...pin,owner:'native',status:'presented',frame:3}}});
+ const row=clone(fixture.propertyPageOracle.find(r=>r.property==='opacity'));row.authored={availability:'available',keyCount:0,hasStaticOverride:false,expressionEnabled:false};
+ const categories=clone(fixture.cases.find(c=>c.expectedResult).expectedResult.unavailableCategories),toasts=[],menus=[];
+ const ports={document:doc,readContext:context,readSelection:()=>target,readSelections:()=>[target],readContextId:()=>target.contextId,
+  async query(q){return {instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:q.view.kind,target:q.view.kind==='targets'?null:q.view.target,items:q.view.kind==='targets'?[{kind:'context',contextId:target.contextId},{kind:'layer',target}]:[clone(row)],nextOffset:null,unavailableCategories:categories};},
+  async readProperty(q){const b={instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:q.view.kind,target:q.view.target,property:q.view.property,dimension:1};
+   if(q.view.kind==='expressionSource')return {...b,expression:null};
+   if(q.view.kind==='expressionState')return {...b,frame:q.view.frame,expression:{present:false,enabled:false},evaluation:{state:'evaluated',diagnostic:null}};
+   return {...b,frame:q.view.frame,value:[100]};},
+  keyTimelineChanged(){},showContextMenu:(x,y,items)=>menus.push(items),showToast:m=>toasts.push(m),translate:k=>k,editProperty:undefined};
+ const panel=Panel.create(container,ports);
+ if(withEdit)ports.editProperty=async()=>({applied:true,historyEntriesAdded:1});
+ return {panel,container,ports,toasts,menus,fx:()=>tree(container).find(n=>/\bmotion-expr-btn\b/.test(n.className||'')),
+  drawers:()=>tree(container).filter(n=>/\bmotion-expr-drawer\b/.test(n.className||'')&&!n.hidden)};
+}
+test('f(x) opens the expression editor once the edit port is offered, even if it was not when the panel was built',async()=>{
+ const p=fxPanel(true);assert.equal(await p.panel.refresh(true),true);await tick();await tick();
+ assert.equal(p.drawers().length,0);await p.fx().fire('click');await tick();await tick();
+ assert.equal(p.drawers().length,1,'the editor drawer is open under the row');assert.deepEqual(p.toasts,[]);assert.deepEqual(p.menus,[]);
+ p.panel.dispose();
+});
+test('f(x) without an edit port says that expression editing is unavailable instead of doing nothing',async()=>{
+ const p=fxPanel(false);assert.equal(await p.panel.refresh(true),true);await tick();await tick();
+ await p.fx().fire('click');await tick();
+ assert.equal(p.drawers().length,0);assert.deepEqual(p.toasts,['Expression editing is unavailable.']);assert.deepEqual(p.menus,[]);
+ p.panel.dispose();
+});
 // #2256 B-comp-edit-rest: the Motion inspector of an ENTERED component (baseline enterSymbol swapped state.layers, so the Motion panel worked on the component's layers).
 // The scene's own paint is skipped while a component is entered, so Project asks paintMotionHeld for the inspector: real UI, Binding, Panel and SDK.
 test('inside an entered component the Motion inspector reads and lists the ENTERED rows with the held context id',async()=>{

@@ -243,3 +243,19 @@ fn an_effect_layer_and_a_layer_with_items_are_refused_in_typed_receipts_that_pub
 fn owner_for_items() -> NativeObjectHistory {
     owner(&s1_with_animated_item("ly_hand", 3))
 }
+
+/// Converting scene layers in a document whose order plan already stacks a declared component's own layer (`comp-x`,
+/// `inner`): the new instance layer joins the scene's contexts only, and that component's context stays as it was.
+#[test]
+fn a_merge_convert_leaves_a_declared_components_order_context_alone() {
+    let mut doc = s2_document();
+    doc["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+        "components":[{"symbolId":"comp-x","totalFrames":24,"layers":[{"layerUid":"inner"}],"objects":[]}],"instances":[]}});
+    let own = json!({"contextId":"comp-x","layers":[{"layerUid":"inner","naturalPosition":0,"order":{}}],"scopes":[]});
+    doc["compositionOrder"]["contexts"].as_array_mut().unwrap().push(own.clone());
+    let mut merged = owner(&doc);
+    let reply = send(&mut merged, "many", CONVERT, convert(&["ly_a", "ly_b"]));
+    assert_eq!(reply["ok"], true, "{reply}");
+    let contexts = value(&merged)["compositionOrder"]["contexts"].clone();
+    assert_eq!(contexts.as_array().unwrap().iter().find(|c| c["contextId"] == "comp-x"), Some(&own));
+}
