@@ -70,7 +70,10 @@
       var intent=Contract.action(value);invalidate();var stamp=capture(),receipt=null,after=null;
       if(expected&&!same(expected,stamp.info))throw fault('stale_revision');
       try {
-        await stamp.session.runResourceCommand(async function(ctx){
+        // The baseline's BPM is project-global (state.bpm, never swapped by enterSymbol): while a component is held the same edit runs
+        // on the component route, the only write route the entered presentation admits (the resource route refuses there).
+        var held=typeof ports.held==='function'&&ports.held()===true&&typeof stamp.session.runComponentCommand==='function';
+        await (held?stamp.session.runComponentCommand:stamp.session.runResourceCommand).call(stamp.session,async function(ctx){
           actionReady(stamp,ctx);var pin=stamp.info;
           var request={apiVersion:2,requestId:stamp.session.requestId('composition-edit'),instanceId:pin.instanceId,documentId:pin.documentId,
             operation:Contract.EDIT,expectedRevision:pin.contentRevision,payload:{command:'object.project.composition.edit',action:intent}};

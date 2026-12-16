@@ -12,7 +12,9 @@
       root.NemoNativeObjectProjectFile.projectionReadyForUI(root,info)===true;}
     function repaint(){if(root.SMMarkers)root.SMMarkers.render();if(root.SMBpm)root.SMBpm.refresh();}
     function notice(){if(typeof root.showToast==='function')root.showToast('Composition changes are not confirmed. Wait for synchronization before trying again.');}
-    var model=Desktop.create({currentSession:current,available:ready,publish:function(){return true;}});
+    // Held: a component is presented (its edits take the component route; BPM stays the project's, as in the baseline).
+    function held(){var c=root.NemoNativeComponentContext;return !!c&&typeof c.presented==='function'&&!!c.presented(root);}
+    var model=Desktop.create({currentSession:current,available:ready,held:held,publish:function(){return true;}});
     function finishRead(value){
       var intent=readIntent;readIntent=null;
       if(intent)intent.resolve(value);
@@ -89,6 +91,8 @@
     async function edit(action,expected){
       cancelRead();
       var shown=model.read();
+      // Inside a component the marker strip's origin (NemoNativeComponentState.read) carries the scene projection's own info.
+      if(expected&&expected.context&&shown&&expected.info===shown.info)expected=shown;
       if(retired||pending||loading||!expected||!shown||shown!==expected){notice();return {status:'unavailable'};}
       pending=true;
       try {var result=await model.edit(action,expected.info);repaint();
