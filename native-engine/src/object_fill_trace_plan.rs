@@ -160,12 +160,12 @@ fn recolor(
 /// One element of the cell's stack. A layer may hold raster items (an image, a bitmap-brush companion) and text blocks
 /// beside its vector records; the order plan lists them all. The baseline fill walls only paths (`fillCollectWalls`) and
 /// matches only filled paths, but `fillInsertIndexFor` places the fill above the topmost Raster whose bounds hold the click.
-enum Child<'a> {
+pub(crate) enum Child<'a> {
     Record(&'a ObjectRecord),
     /// A raster item's Paper `bounds` (its turned, mirrored and sheared rect); a text block has no layout here: `None`.
     Item(Option<Bounds>),
 }
-fn child_of<'a>(
+pub(crate) fn child_of<'a>(
     document: &'a ObjectDocument,
     scope: &Scope,
     id: &str,

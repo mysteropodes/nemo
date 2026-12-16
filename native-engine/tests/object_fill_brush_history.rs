@@ -341,3 +341,42 @@ fn a_hand_drawn_outline_passes_the_dispatcher_envelope() {
     assert_eq!(owner.history_depths(), (1, 0), "one undo entry");
     assert_eq!(f::frame_records(&f::state(&owner), "L0", 0).len(), 1);
 }
+
+#[path = "object_raster_asset_commands_support.rs"]
+mod assets;
+
+/// A layer holding a raster item (a bitmap-brush companion) above a red fill, both overlapping the stroke. The baseline
+/// `applyFillBrushPlacement` (tools.js:5278-5300 @origin/main) merges only into a filled Path/CompoundPath, puts Below at
+/// index 0 and leaves Above on top; `fillMergeSameColor` (tools.js:2799) looks at Paths only. Every commit used to be refused.
+fn mixed_owner() -> NativeObjectHistory {
+    let mut drawing = f::document(2, vec![fill("red", 0.0, 0.0, 20.0, 20.0, [1.0, 0.0, 0.0, 1.0])], None, None);
+    let target = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":"L0","strokeId":"paint"});
+    drawing["items"] = json!({"raster":[{"target":target,"item":{"assetId":"img-1","x":20,"y":15,"width":30,
+        "height":30,"isBitmapBrush":true,"brushGroupId":"g","isBrushTextureCopy":true}}]});
+    drawing["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap()
+        .push(json!({"layerUid":"L0","strokeId":"paint","naturalPosition":1,"order":{}}));
+    let drawing = crate::object_codec::decode_storage_project(drawing.to_string().as_bytes()).unwrap();
+    let metadata = crate::object_document::ProjectMetadata::new(320, 180, 24.).unwrap();
+    let project = crate::object_document::ProjectEnvelope::no_media(metadata, drawing)
+        .with_asset_inventory(Some(assets::images_only()));
+    NativeObjectHistory::from_admitted_project("mixed-fill-brush", project).unwrap()
+}
+
+#[test]
+fn on_a_mixed_layer_fill_brush_places_and_merges_past_the_raster_item() {
+    for (placement, order) in [
+        ("above", ["red", "paint", "native-stroke:1:0"].as_slice()),
+        ("below", ["native-stroke:1:0", "red", "paint"].as_slice()),
+        ("merge", ["red", "paint"].as_slice()),
+    ] {
+        let mut owner = mixed_owner();
+        let records = brush(&mut owner, &payload(outline(5.0, 5.0, 30.0, 20.0), placement));
+        let state = f::state(&owner);
+        assert_eq!(f::plan_order(&state, "L0", 0), order, "{placement}");
+        assert_eq!(state["items"]["raster"][0]["target"]["strokeId"], "paint");
+        if placement == "merge" {
+            assert_eq!(ids(&records), ["red"], "united into the filled path, never the raster");
+            assert_eq!(extent(&records[0]), [0.0, 0.0, 35.0, 25.0]);
+        }
+    }
+}
