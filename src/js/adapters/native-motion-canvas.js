@@ -24,6 +24,8 @@
   const HANDLE = 'rgba(255,184,108,.9)', BLUE = 'rgba(74,158,255,.86)', RING = 'rgba(74,158,255,.67)', PATH = 'rgba(120,170,255,.8)', WHITE = 'rgba(255,255,255,1)', ACCENT = 'rgba(255,184,108,1)', DOT = 'rgba(230,230,230,1)', CUR = 'rgba(255,170,40,1)';
   const THRESHOLD = 3, MAX_KEY_PAGES = 4, MAX_FRAME_DOTS = 120, round = (v) => Math.round(v * 1e6) / 1e6;
   const UNBOXED = 'The Motion box is not available for this layer on a native project (text layers have none yet). Use the property fields.';
+  // A component instance: the baseline boxes the union of its placed shapes (`symbolUnionBounds`); no native read gives it yet.
+  const UNBOXED_COMPONENT = 'The Motion box of a component is not available on a native project yet. Use the property fields.';
 
   function create(win) {
     let cached = null, noticed = '', serial = 0, drag = null, busy = false, overlay = null, queued = false, watching = false, signature = '';
@@ -96,7 +98,7 @@
     // A typed refusal of the geometry read means this layer has no box to follow: say so once per layer instead of drawing nothing.
     function unboxed(error, layer) {
       if (!error || error.code !== 'unavailable' || noticed === layer.layerUid) return;
-      noticed = layer.layerUid; toast(UNBOXED);
+      noticed = layer.layerUid; toast(layer.kind === 'component' ? UNBOXED_COMPONENT : UNBOXED);
     }
     const keyOf = (proof, layer) => JSON.stringify([PIN.map((k) => proof.info[k]), proof.selector.contextId, proof.selector.frame, layer.layerUid]);
     function refresh() {

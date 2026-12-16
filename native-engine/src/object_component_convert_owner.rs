@@ -110,7 +110,7 @@ fn refusal_of(error: SetupError) -> SetupRefusal {
         SetupError::NestedContext(_) => (Unavailable, "Close the component first."),
         SetupError::HoldersUnavailable { .. } => (
             Unavailable,
-            "Motion of a merged layer cannot enter a component yet.",
+            "This Motion cannot be drawn inside a component yet; nothing was converted.",
         ),
         SetupError::ElementHoldersUnavailable { .. } => (
             Unavailable,
