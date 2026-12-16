@@ -3860,6 +3860,18 @@
       ]
     },
     {
+      "id": "app.native.motion-key-ease-box.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-key-ease-box.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-key-ease-box.js"
+      ]
+    },
+    {
       "id": "app.native.motion-graph.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

@@ -101,7 +101,7 @@
     value.tracks.map(function(track){return [trackIdentity(track),track.items.map(function(k){return k.frame;})];})]);}
   function keyAddress(track,frame){return {target:{kind:'property',target:track.target,property:track.property},frame:frame};}
   function selectedAddresses(value){var keys=[];value.tracks.forEach(function(track){track.items.forEach(function(key){if(key.selected)keys.push(keyAddress(track,key.frame));});});return keys;}
-  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.keySig=null;if(w.box)w.box.remove();}
+  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[],w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.easeNodes=[];w.keySig=null;if(w.box)w.box.remove();}
   function keyRows(root,w,layout){
     if(layout.length&&(!w.ports||typeof w.ports.setKeyTimelineRows!=='function'||w.ports.setKeyTimelineRows(layout,w.info)!==true))throw Error('Native property label rows unavailable');
     if(!layout.length&&w.ports&&typeof w.ports.setKeyTimelineRows==='function')w.ports.setKeyTimelineRows([],w.info);
@@ -173,7 +173,7 @@
         });});
       });
       var signature=keySignature(root,w,fc,layout,positions);
-      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;return;}
+      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;easeBoxes(root,w,value,fc);return;}
       resetKeys(root,w);keyRows(root,w,layout);w.keyValue=value;
       // #2377: the duration blocks and connector bars behind the keys, tinted like the keys (baseline motion.js trackRowHtml).
       if(root.NemoNativeMotionKeySpans){
@@ -206,7 +206,7 @@
         row.appendChild(node);w.keyNodes.push(node);
       });
       w.keySig=signature;
-      boxUpdate(root,w);
+      boxUpdate(root,w);easeBoxes(root,w,value,fc);
     }catch(_){clearKeys(w);try{keyRows(root,w,[]);}catch(_){}notice(root,'Native key timeline coordinates are unavailable.');}
   }
   // A press on a connector selects its two end keys (baseline: "le trait est une cible") and moves the playhead to the first of them.
@@ -249,6 +249,9 @@
       tracks:function(){try{var v=keyViews(root,w);return v&&v.tracks;}catch(_){return null;}},onEnd:function(){w.keyDrag=null;}});
   }
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
+  // Ease-influence boxes beside the selected key (baseline buildKeyEaseBox): checked on every key refresh, since a curve change keeps the signature.
+  function easeBoxes(root,w,value,fc){var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
+    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
     if(!w.box)w.box=root.NemoNativeMotionKeyBox.attach({doc:root.document,host:root,
