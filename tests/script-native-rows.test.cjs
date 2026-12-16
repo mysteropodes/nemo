@@ -120,7 +120,13 @@ function owner(options = {}) {
     async readLayerRange(uid, f, info) {
       sent.push({ operation: 'query.document.object.layer.timing', uid, frame: f });
       const range = { rawInPoint: 0, rawOutPoint: 11, inPoint: 0, outPoint: 11, hasCustomRange: false, hasTimeLink: false };
-      if (hidden.markers[uid]) range.markers = hidden.markers[uid].map((m) => Object.assign({}, m));
+      // The engine's read (object_layer_range_snapshot.rs): the colour equal to the layer's label (or the default) is left out, none is null.
+      const label = rowOf(info.layers, uid).color || '#e8b64c';
+      if (hidden.markers[uid]) range.markers = hidden.markers[uid].map((m) => {
+        const out = Object.assign({}, m);
+        if (m.color === label) delete out.color; else if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(m.color || '')) out.color = null;
+        return out;
+      });
       return { kind: 'layerRange', atRevision: info.contentRevision, layerUid: uid, frame: f, range };
     },
     async readHistory() {
@@ -232,6 +238,12 @@ test('markers reads the layer\'s stored markers from the range read, each with i
   const { value } = await script(o, '[nemo.layer("A").markers(), nemo.layer("B").markers(), nemo.markers.list === undefined]');
   assert.deepEqual(value, [[{ frame: 3, name: 'hit', color: '#ff0000' }, { frame: 7, name: '', color: null }], [], false]);
   typed(() => Api.createRun(o.ports).nemo.layer('A').markers(), 'Layer.markers', 'not-prefetched');
+  // A marker in the layer's label rides the read without its colour, and reads back in that label; the default under a label does not.
+  const o2 = owner();
+  o2.hidden.markers.a = [{ frame: 1, color: '#3366ff' }, { frame: 2, name: 'old', color: '#e8b64c' }];
+  o2.hidden.markers.b = [{ frame: 4, color: '#e8b64c' }];
+  const read = await script(o2, '[nemo.layer("A").markers(), nemo.layer("B").markers()]');
+  assert.deepEqual(read.value, [[{ frame: 1, name: '', color: '#3366ff' }, { frame: 2, name: 'old', color: '#e8b64c' }], [{ frame: 4, name: '', color: '#e8b64c' }]]);
 });
 
 test('markers refuses a list the range read may have cut at its 1024-byte budget, rather than returning it shortened', async () => {
@@ -258,6 +270,12 @@ test('markers refuses a list the range read may have cut at its 1024-byte budget
   const coloured = Array.from({ length: 17 }, (_, i) => ({ frame: i, name: 'm' + i, color: '#e8b64c' }));
   const tail = Array.from({ length: 32 }, (_, n) => coloured.concat([{ frame: 30, name: 'x'.repeat(n + 1), color: '#e8b64c' }])).find((l) => used(l) > 781 && used(l) <= 801);
   assert.ok(tail, 'the fixture lands between the two limits');
+  // The read prints at most 64 markers, so a list of 64 may have been cut as well; 63 cannot have been.
+  const short = (n) => Array.from({ length: n }, (_, i) => ({ frame: i % 12, color: '#3366ff' }));
+  const o5 = owner(); o5.hidden.markers.a = short(64);
+  assert.match((await Api.execute(o5.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/);
+  const o6 = owner(); o6.hidden.markers.a = short(63);
+  assert.equal((await script(o6, 'nemo.layer("A").markers().length')).value, 63);
   const o4 = owner();
   o4.hidden.markers.a = tail;
   assert.match((await Api.execute(o4.ports, 'nemo.layer("A").markers()')).error, /read-markers-truncated/);

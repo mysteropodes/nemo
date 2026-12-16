@@ -190,14 +190,15 @@ test('native layer markers of the pinned range read are drawn on their own row; 
   const h=fixture();await h.ready();
   const row=h.document.createElement('div');row.className='frow native-layer-range-row';row.dataset={layer:'0',layerUid:'drawing'};
   h.elements['frame-grid'].appendChild(row);
-  // Each marker keeps the colour it was stored with (the baseline m.color), not the layer's current label; none stored is DEFAULT_COLOR.
+  // Each marker keeps the colour it was stored with (the baseline m.color): a printed colour as is, an absent one is the layer's label
+  // at the read's pin (the read leaves out the colour layer.marker.add stores), and null (none stored) is DEFAULT_COLOR.
   row.nativeRange={pin:{...h.fullInfo(),layers:[{layerUid:'drawing',visible:true,color:'#ff0000'}]},
     range:{rawInPoint:0,rawOutPoint:39,inPoint:0,outPoint:39,hasCustomRange:false,hasTimeLink:false,
-      markers:[{frame:5,name:'Hit',color:'#00ff0080'},{frame:12},{frame:20,color:'#36f'},{frame:30,color:'red'},{frame:45,color:'#123456'}]}};
+      markers:[{frame:5,name:'Hit',color:'#00ff0080'},{frame:12},{frame:20,color:'#36f'},{frame:30,color:null},{frame:45,color:'#123456'}]}};
   const drawn=()=>row.children.filter(x=>x.className==='tl-marker tl-marker-layer');
   h.root.SMMarkers.render();h.root.SMMarkers.render();
   assert.deepEqual(drawn().map(x=>x.style.left),['50px','120px','200px','300px']);
-  assert.deepEqual(drawn().map(x=>x.style['--marker-color']),['#00ff0080','#e8b64c','#36f','#e8b64c']);
+  assert.deepEqual(drawn().map(x=>x.style['--marker-color']),['#00ff0080','#ff0000','#36f','#e8b64c']);
   assert.equal(drawn()[0].textContent,'Hit');assert.equal(drawn()[1].textContent,'');
   drawn()[0].fire('contextmenu');const menu=h.menus.at(-1);
   menu.find(x=>x.label==='Aller à ce repère').action();assert.deepEqual(h.jumps,[5]);

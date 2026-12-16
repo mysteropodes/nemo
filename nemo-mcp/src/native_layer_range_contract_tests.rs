@@ -55,7 +55,7 @@ fn range_selector_is_exact_and_result_carries_only_same_snapshot_requested_edges
 fn the_optional_snap_lists_are_closed_and_a_plain_range_keeps_its_six_fields() {
     let q = query();
     let mut with = output();
-    with["range"]["markers"] = json!([{"frame":3,"name":"Cut","color":"#e8b64c"},{"frame":9},{"frame":10,"color":"#fff"},
+    with["range"]["markers"] = json!([{"frame":3,"name":"Cut","color":"#e8b64c"},{"frame":9,"color":null},{"frame":10,"color":"#fff"},
         {"frame":11,"color":"#4A9EFF80"}]);
     with["range"]["effectKeys"] = json!([0, 4, 12]);
     with["range"]["keyFrames"] = json!([0, 4, 4, 9]);
@@ -69,7 +69,8 @@ fn the_optional_snap_lists_are_closed_and_a_plain_range_keeps_its_six_fields() {
         ("markers", json!([{"frame":1,"color":"red"}])),
         ("markers", json!([{"frame":1,"color":"#ffff"}])),
         ("markers", json!([{"frame":1,"color":"#gggggg"}])),
-        ("markers", json!([{"frame":1,"color":null}])),
+        ("markers", json!([{"frame":1,"color":1}])),
+        ("markers", json!([{"frame":1,"color":""}])),
         ("markers", json!([{"frame":1,"tint":"#fff"}])),
         ("markers", json!([{"name":"Cut"}])),
         (

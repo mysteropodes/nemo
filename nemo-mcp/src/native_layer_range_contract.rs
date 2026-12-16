@@ -23,8 +23,8 @@ pub(super) fn request(value: &Value) -> bool {
                 .all(|k| p[*k].as_str().is_some_and(|s| !s.is_empty()))
     })
 }
-/// The layer's own markers: at most 64 `{frame, name?, color?}`, a name of 1..=32 characters and a `#rgb`, `#rrggbb` or
-/// `#rrggbbaa` colour.
+/// The layer's own markers: at most 64 `{frame, name?, color?}`, a name of 1..=32 characters and a colour that is `null` (none
+/// stored) or `#rgb`, `#rrggbb` or `#rrggbbaa` (absent: the layer's label).
 fn markers(value: &Value) -> bool {
     value.as_array().is_some_and(|list| {
         list.len() <= 64
@@ -36,7 +36,7 @@ fn markers(value: &Value) -> bool {
                                 .is_some_and(|n| (1..=32).contains(&n.chars().count()))
                         })
                         && m.get("color")
-                            .is_none_or(|c| c.as_str().is_some_and(hex_color))
+                            .is_none_or(|c| c.is_null() || c.as_str().is_some_and(hex_color))
                 })
             })
     })

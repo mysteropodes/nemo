@@ -2764,7 +2764,7 @@
                 "type": "boolean"
               },
               "markers": {
-                "description": "The layer's own markers in frame order, each with its stored colour, as printed while they fit the read (the baseline snap targets and marker strip); absent without any.",
+                "description": "The layer's own markers in frame order, at most 64, each with its colour where it differs from the layer's label, as printed while they fit the read (the baseline snap targets and marker strip); absent without any.",
                 "type": "array",
                 "maxItems": 64,
                 "items": {
@@ -2784,8 +2784,11 @@
                       "maxLength": 32
                     },
                     "color": {
-                      "description": "The marker's stored colour (the baseline m.color: the layer's colour label, or #e8b64c, when it was added); absent when it stored none or a value that is not a hex colour.",
-                      "type": "string",
+                      "description": "The marker's stored colour (the baseline m.color), only where it is not the layer's colour label at this snapshot (or #e8b64c without one), the colour layer.marker.add stores: absent means that colour; null means the marker stored none or a value that is not a hex colour (drawn as #e8b64c).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
                     }
                   }

@@ -35,6 +35,10 @@ fn range_error(error: RangeError) -> DispatchErrorCode {
 /// Bytes each of the three optional snap lists may take of the 4 KiB read; a longer list is cut at the last entry that fits.
 const SNAP_LIST_BYTES: usize = 1024;
 const MAX_MARKER_NAME: usize = 32;
+/// The most markers one read prints (the `maxItems` of its schema).
+const MAX_MARKERS: usize = 64;
+/// The colour layer.marker.add stores on a layer without a label (object_layer_marker_add.rs, the baseline DEFAULT_COLOR).
+const DEFAULT_MARKER_COLOR: &str = "#e8b64c";
 /// The entries of `list` that still fit `SNAP_LIST_BYTES`, in order; the first entry that does not fit ends the list.
 fn within_budget<T>(list: Vec<T>, size: impl Fn(&T) -> usize) -> Vec<T> {
     let mut bytes = 0;
@@ -117,7 +121,15 @@ impl ObjectSnapshot {
         // The snap targets of the baseline `snapMotionFrame`, only when the layer has any (a plain layer keeps the six-field range):
         // the layer's own markers ("Repère calque", frame order) and every frame carrying a key of its effect stack.
         let total = i64::from(context.total_frames());
-        // Each marker also carries its stored colour (the baseline `m.color`, drawn as the marker's tint) when it is a hex colour.
+        // Each marker's stored colour (the baseline `m.color`, the marker's tint) only where a reader could not infer it: the
+        // layer.marker.add colour (the layer's label, or DEFAULT_MARKER_COLOR) is left out, since the reader holds the label at this
+        // snapshot; another hex colour (a relabel since, an imported colour) is printed; none, or a value that is not a hex colour,
+        // prints `null` (the baseline `m.color || DEFAULT_COLOR` draws the default and a script reads null).
+        let label = layer
+            .color
+            .value()
+            .filter(|label| !label.is_empty())
+            .map_or(DEFAULT_MARKER_COLOR, String::as_str);
         let mut markers: Vec<(i64, Value)> = range
             .and_then(|r| r.markers.value())
             .map(|list| {
@@ -129,8 +141,10 @@ impl ObjectSnapshot {
                             entry["name"] =
                                 json!(name.chars().take(MAX_MARKER_NAME).collect::<String>());
                         }
-                        if let Some(color) = m.color.value().filter(|c| marker_color(c)) {
-                            entry["color"] = json!(color);
+                        match m.color.value().filter(|c| marker_color(c)) {
+                            Some(color) if color == label => {}
+                            Some(color) => entry["color"] = json!(color),
+                            None => entry["color"] = Value::Null,
                         }
                         (m.frame, entry)
                     })
@@ -139,7 +153,11 @@ impl ObjectSnapshot {
             .unwrap_or_default();
         markers.sort_by_key(|(frame, _)| *frame);
         let markers = within_budget(
-            markers.into_iter().map(|(_, entry)| entry).collect(),
+            markers
+                .into_iter()
+                .take(MAX_MARKERS)
+                .map(|(_, entry)| entry)
+                .collect(),
             |entry| entry.to_string().len(),
         );
         if !markers.is_empty() {

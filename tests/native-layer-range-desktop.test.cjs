@@ -117,7 +117,7 @@ test('a layer range read carrying layer markers asks the ordinary marker strip t
  assert.equal(h.legacy(),0);
 });
 test('a layer marker rides the range read with its stored colour; a colour that is not hex refuses the read',async()=>{
- const marked={markers:[{frame:3,name:'Cut',color:'#4a9eff'},{frame:5,color:'#fff'}]};
+ const marked={markers:[{frame:3,name:'Cut',color:'#4a9eff'},{frame:5,color:'#fff'},{frame:7,name:'\u{1D11E}'.repeat(32),color:null},{frame:9}]};
  const h=await harness({rangeExtras:uid=>uid==='alpha'?marked:{}});
  assert.deepEqual(h.rows()[0].nativeRange.range.markers,marked.markers);
  const bad=await harness({rangeExtras:uid=>uid==='alpha'?{markers:[{frame:3,color:'red'}]}:{}});

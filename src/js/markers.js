@@ -159,8 +159,9 @@
   }
 
   // Native layer markers: the pinned range read of each native bar row (native-layer-range-desktop.js `row.nativeRange`,
-  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers: each in its own stored colour
-  // (the layer's label, or DEFAULT_COLOR, when it was added; a later relabel does not repaint it), DEFAULT_COLOR when it has none.
+  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers, each in its stored colour. The
+  // read leaves out the colour layer.marker.add stores (the layer's label, or DEFAULT_COLOR), so an absent colour is the label of
+  // the pin the read was taken at; a relabel since or an imported colour is printed, and null (none stored) is DEFAULT_COLOR.
   function nativeLayerMarkers(inRange) {
     var grid = document.getElementById('frame-grid');
     if (!grid || typeof grid.querySelectorAll !== 'function') return;
@@ -169,8 +170,9 @@
       if (!range || !Array.isArray(range.markers) || !range.markers.length || !Number.isInteger(li)) return;
       var layer = v.pin && Array.isArray(v.pin.layers) ? v.pin.layers[li] : null;
       if (!layer || layer.layerUid !== row.dataset.layerUid) return;
+      var label = typeof layer.color === 'string' && MARKER_HEX.test(layer.color) ? layer.color : DEFAULT_COLOR;
       range.markers.filter(inRange).forEach(function (m) {
-        var color = typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
+        var color = m.color === undefined ? label : typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
         row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color }, null, li));
       });
     });
