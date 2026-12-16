@@ -3872,6 +3872,18 @@
       ]
     },
     {
+      "id": "app.native.motion-timeline-rows.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-timeline-rows.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-timeline-rows.js"
+      ]
+    },
+    {
       "id": "app.native.motion-graph.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

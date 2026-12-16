@@ -145,7 +145,7 @@
     beatCandidates(root).forEach(function(b){extra.push(b);});
     return v||extra.length?{tracks:v?v.tracks:[],extra:extra}:null;
   }
-  function resetKeys(root,w){clearKeys(w);keyRows(root,w,[]);}
+  function resetKeys(root,w){clearKeys(w);keyRows(root,w,[]);if(root.NemoNativeMotionTimelineRows)root.NemoNativeMotionTimelineRows.decorate(root,null);}
   // The key buttons depend on the key frames, selection, lanes and zoom, not on which frame is shown: a playback tick whose projection prints the same
   // signature keeps its buttons (#2371) and only swaps the live value their handlers read.
   function keySignature(root,w,fc,layout,positions){
@@ -159,7 +159,8 @@
       var live=w.node&&root.state.appMode==='motion'&&ready(root,session(root),w.info),value=live?keyViews(root,w):null,fc=root.FC;
       if(!value||!Number.isFinite(fc)||fc<=0){resetKeys(root,w);return;}
       var groups=new Map(),layout=[],positions=[];
-      value.tracks.forEach(function(track){
+      var Rows=root.NemoNativeMotionTimelineRows;
+      value.tracks.forEach(function(track){if(Rows&&Rows.collapsed(root,track.target.layerUid))return; // a twirl closed in the timeline hides that layer's rows
         var index=w.info.layers.findIndex(function(l){return l.layerUid===track.target.layerUid;});if(index<0)throw Error('Foreign native key layer');
         var group=groups.get(index)||[];group.push(track);groups.set(index,group);
       });
@@ -251,7 +252,7 @@
   }
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
   // Ease-influence boxes beside the selected key (baseline buildKeyEaseBox): checked on every key refresh, since a curve change keeps the signature.
-  function easeBoxes(root,w,value,fc){var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
+  function easeBoxes(root,w,value,fc){if(root.NemoNativeMotionTimelineRows)root.NemoNativeMotionTimelineRows.decorate(root,value);var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
     w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
