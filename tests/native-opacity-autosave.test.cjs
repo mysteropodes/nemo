@@ -262,6 +262,20 @@ test('an active native object project skips the legacy tick with no warning and 
   }
 });
 
+test('an active native object project asks for one native version-history snapshot per tick (base v15 history)', () => {
+  const fixture = harness();
+  const calls = [];
+  fixture.window.NemoNativeObjectProject = { desktop() { return { isActive: () => true, blocksLegacy: () => true }; } };
+  fixture.window.NemoNativeObjectVersionHistory = { desktop(root) {
+    assert.equal(root, fixture.window);
+    return { snapshot() { calls.push('snapshot'); return Promise.resolve(true); } };
+  } };
+  assert.equal(fixture.tick().status, 'native-recovery');
+  assert.deepEqual(calls, ['snapshot']);
+  assert.deepEqual(fixture.effects, []);
+  assert.deepEqual(fixture.warnings, []);
+});
+
 test('an opening or indeterminate native object project (blocksLegacy true, isActive false) is skipped too', () => {
   const fixture = harness();
   fixture.window.NemoNativeObjectProject = { desktop() { return { isActive: () => false, blocksLegacy: () => true }; } };

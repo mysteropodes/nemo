@@ -222,6 +222,8 @@ pub fn run() {
             native_object_bootstrap::nemo_native_object_recovery_list,
             native_object_bootstrap::nemo_native_object_recovery_discard,
             native_object_bootstrap::nemo_native_object_recovery_quarantine,
+            native_object_bootstrap::nemo_native_object_history_write,
+            native_object_bootstrap::nemo_native_object_history_settle,
             native_reproduction_session::nemo_native_reproduction_session,
             native_dispatch::nemo_native_prepare_inactive_project,
             native_dispatch::nemo_native_cancel_inactive_project,
