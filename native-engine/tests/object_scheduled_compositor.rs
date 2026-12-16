@@ -12,7 +12,7 @@ use crate::render_scene::ScheduledFrameIdentity;
 use crate::revision::ObjectSnapshot;
 use crate::scheduler::{
     EvaluationKey, FrameFailure, FrameFailureKind, FrameScheduler, ObjectSchedulePins,
-    ObjectScheduleScope, OutputSpec, ScheduledFrame,
+    ObjectScheduleScope, OutputScale, OutputSpec, ScheduledFrame,
 };
 use serde_json::json;
 
@@ -175,6 +175,27 @@ pub(crate) fn schedule(
             pins(snapshot, frame),
             key(snapshot, frame),
         )
+        .unwrap()
+}
+/// The same frame scheduled into the supersampled preview spec (`OutputSpec::scaled_export`, opaque).
+pub(crate) fn schedule_scaled(
+    scheduler: &mut FrameScheduler,
+    snapshot: &ObjectSnapshot,
+    frame: u32,
+    scale: OutputScale,
+) -> ScheduledFrame {
+    let output = output().scaled_export(scale, false).unwrap();
+    let key = EvaluationKey::new(
+        snapshot.snapshot_id(),
+        "scene-root",
+        frame,
+        "final",
+        output,
+        [],
+    )
+    .unwrap();
+    scheduler
+        .schedule_object(snapshot.clone(), pins(snapshot, frame), key)
         .unwrap()
 }
 fn edit(owner: &mut NativeObjectHistory) {
