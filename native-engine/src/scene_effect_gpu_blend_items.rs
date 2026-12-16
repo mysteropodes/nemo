@@ -116,7 +116,7 @@ impl Compositor {
             let graded = match run.effect {
                 Some((plan, bbox)) => Some(self.apply_layer_effects(
                     plan,
-                    (bbox, ctx.time()),
+                    (bbox, ctx.time(), ctx.scale() as f32),
                     pool.view(Role::Run),
                     size,
                 )?),

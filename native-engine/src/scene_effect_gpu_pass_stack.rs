@@ -104,6 +104,8 @@ pub(crate) struct GpuEffectStack<'a> {
     needs: GpuEffectNeeds,
     fx_needs: GpuFxNeeds,
     frame: Option<FxFrame>,
+    /// Blur, glow and bloom radii are target pixels: a frame painted at an output scale multiplies them by it.
+    radius_scale: f32,
 }
 
 fn finite(values: &[f32]) -> bool {
@@ -289,7 +291,18 @@ impl<'a> GpuEffectStack<'a> {
             needs,
             fx_needs,
             frame,
+            radius_scale: 1.,
         })
+    }
+
+    /// The same admitted stack for a target painted at `scale` (1 keeps the planned radii).
+    pub(crate) fn with_radius_scale(mut self, scale: f32) -> Self {
+        self.radius_scale = scale;
+        self
+    }
+
+    pub(crate) fn radius_scale(&self) -> f32 {
+        self.radius_scale
     }
 
     pub(crate) fn steps(&self) -> &'a [PassStep] {
