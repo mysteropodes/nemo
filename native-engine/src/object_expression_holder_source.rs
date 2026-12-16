@@ -33,11 +33,8 @@ pub(crate) fn record<'a>(
     property: &str,
 ) -> Option<&'a PropertyRecord> {
     match target {
-        ExpressionHolder::Property(target) => snapshot
-            .document()
-            .property_holders()?
-            .iter()
-            .find(|h| h.target() == target)?
+        ExpressionHolder::Property(target) => crate::object_frame_packet::SnapshotIndex::of(snapshot)
+            .first_holder(snapshot.document(), target)?
             .properties()
             .iter()
             .find(|p| p.property() == property),

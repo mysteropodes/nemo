@@ -1,7 +1,7 @@
 //! Pure raw Motion sampling from one retained native snapshot. No expression execution.
 use crate::animation_curve::{evaluate_curve, CurveSample};
 use crate::object_document::{
-    ObjectDocument, OrderKey, Presence, PropertyHolder, PropertyHolderTarget, PropertyRecord,
+    OrderKey, Presence, PropertyHolder, PropertyHolderTarget, PropertyRecord,
 };
 use crate::revision::ObjectSnapshot;
 use serde_json::Number;
@@ -38,7 +38,8 @@ fn handle(value: &Presence<Vec<Number>>) -> [f64; 2] {
         .map(|v| [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()])
         .unwrap_or([0., 0.])
 }
-fn target_exists(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+pub(crate) fn target_exists(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
+    let document = snapshot.document();
     if let Some(component) = document.component_set().and_then(|set| {
         set.components
             .iter()
@@ -69,20 +70,16 @@ fn target_exists(document: &ObjectDocument, target: &PropertyHolderTarget) -> bo
                     .iter()
                     .any(|context| context.context_id == target.context_id())
             });
+    let index = index::SnapshotIndex::of(snapshot);
+    // Both operands are pure; the layer-local record check runs first because it is the cheap one.
     context_exists
-        && document
-            .layers
-            .iter()
-            .any(|layer| layer.layer_uid() == target.layer_uid())
+        && index.layer(target.layer_uid()).is_some()
         && target.stroke_id().is_none_or(|stroke| {
-            PropertyHolder::item_target_exists(document, target)
-                || document.objects.iter().any(|object| {
-                    object.target.context_id == target.context_id()
-                        && object.target.layer_uid == target.layer_uid()
-                        && object.target.stroke_id == stroke
-                        && object.target.frame_scope.kind
-                            == crate::object_document::FrameScopeKind::Authored
-                })
+            index.layer_objects(document, target).any(|object| {
+                object.target.stroke_id == stroke
+                    && object.target.frame_scope.kind
+                        == crate::object_document::FrameScopeKind::Authored
+            }) || PropertyHolder::item_target_exists(document, target)
         })
 }
 pub(crate) fn default_curve() -> Vec<CurveSample> {
@@ -123,10 +120,12 @@ pub fn sample_property_raw(
         return Err(PropertySampleError::InvalidFrame);
     }
     let document = snapshot.document();
-    if PropertyHolder::mesh_is_unbound(document, target) {
+    let index = index::SnapshotIndex::of(snapshot);
+    let retained = index.retains_mesh_source(target);
+    if retained && PropertyHolder::mesh_is_unbound(document, target) {
         return Err(PropertySampleError::Unavailable);
     }
-    if !target_exists(document, target) {
+    if !target_exists(snapshot, target) {
         return Err(PropertySampleError::MissingTarget);
     }
     if property == "order" {
@@ -146,14 +145,9 @@ pub fn sample_property_raw(
         controls: Presence::Missing,
         properties: vec![],
     };
-    let holder = document
-        .property_holders()
-        .unwrap_or(&[])
-        .iter()
-        .find(|holder| holder.target() == target)
-        .unwrap_or(&empty);
+    let holder = index.first_holder(document, target).unwrap_or(&empty);
     let metadata = holder
-        .metadata_in_document(document, property)
+        .metadata_with_retained(document, property, Some(retained))
         .ok_or(PropertySampleError::UnsupportedProperty)?;
     let record = holder
         .properties()
@@ -252,3 +246,175 @@ fn sample_keys(
 
 #[path = "object_text_animator_evaluation.rs"]
 mod text_animator;
+
+/// Keyed lookups over one immutable revision, built once and shared by every frame evaluated from it. Playback samples
+/// each holder target several times per frame; a linear scan of the holders, layers and records per sample made a frame
+/// quadratic in the document size. Every lookup answers exactly what the scan it replaces answered, in document order.
+pub(crate) mod index {
+    use crate::object_document::{ObjectDocument, ObjectRecord, PropertyHolder, PropertyHolderTarget};
+    use crate::revision::ObjectSnapshot;
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, Weak};
+
+    #[derive(Default)]
+    struct LayerSlots {
+        holders: Vec<usize>,
+        stroke_holders: HashMap<String, Vec<usize>>,
+        objects: Vec<usize>,
+    }
+
+    type Slots = HashMap<String, HashMap<String, LayerSlots>>;
+
+    #[derive(Default)]
+    pub(crate) struct SnapshotIndex {
+        layers: HashMap<String, usize>,
+        slots: Slots,
+        retained_mesh: Vec<bool>,
+        /// Layers of the first scene-root context of the composition order, when the document has one.
+        scene_order: Option<std::collections::HashSet<String>>,
+        motion_targets: Mutex<HashMap<(String, bool), bool>>,
+        flags: Mutex<HashMap<&'static str, bool>>,
+    }
+
+    struct Memo {
+        revision: Weak<dyn std::any::Any + Send + Sync>,
+        index: Arc<SnapshotIndex>,
+    }
+    /// The revision handle is weak, so a retired revision is dropped here at the next lookup; holding it also keeps its
+    /// allocation from being reused while the entry exists, so a pointer match always names the same immutable value.
+    static MEMO: Mutex<Vec<Memo>> = Mutex::new(Vec::new());
+    const MEMO_REVISIONS: usize = 4;
+
+    impl SnapshotIndex {
+        pub(crate) fn of(snapshot: &ObjectSnapshot) -> Arc<Self> {
+            let revision = snapshot.revision_identity();
+            if let Ok(mut memo) = MEMO.lock() {
+                memo.retain(|m| m.revision.strong_count() > 0);
+                if let Some(m) = memo.iter().find(|m| Weak::ptr_eq(&m.revision, &revision)) {
+                    return Arc::clone(&m.index);
+                }
+            }
+            let index = Arc::new(Self::build(snapshot.document()));
+            if let Ok(mut memo) = MEMO.lock() {
+                memo.insert(0, Memo { revision, index: Arc::clone(&index) });
+                memo.truncate(MEMO_REVISIONS);
+            }
+            index
+        }
+
+        fn build(document: &ObjectDocument) -> Self {
+            let mut index = Self::default();
+            for (i, layer) in document.layers().iter().enumerate() {
+                index.layers.entry(layer.layer_uid().to_owned()).or_insert(i);
+            }
+            fn slot<'a>(slots: &'a mut Slots, context: &str, layer: &str) -> &'a mut LayerSlots {
+                slots.entry(context.to_owned()).or_default().entry(layer.to_owned()).or_default()
+            }
+            for (i, object) in document.objects().iter().enumerate() {
+                slot(&mut index.slots, &object.target.context_id, &object.target.layer_uid).objects.push(i);
+            }
+            let holders = document.property_holders().unwrap_or(&[]);
+            for (i, holder) in holders.iter().enumerate() {
+                let target = holder.target();
+                let slot = slot(&mut index.slots, target.context_id(), target.layer_uid());
+                match target.stroke_id() {
+                    None => slot.holders.push(i),
+                    Some(stroke) => slot.stroke_holders.entry(stroke.to_owned()).or_default().push(i),
+                }
+            }
+            index.scene_order = document.composition_order.value().and_then(|order| {
+                let context = order.contexts.iter().find(|c| c.context_id == "scene-root")?;
+                Some(context.layers.iter().map(|l| l.layer_uid.clone()).collect())
+            });
+            index.retained_mesh = holders.iter().map(PropertyHolder::has_retained_mesh_source).collect();
+            index
+        }
+
+        fn slot(&self, context: &str, layer: &str) -> Option<&LayerSlots> {
+            self.slots.get(context)?.get(layer)
+        }
+
+        fn holder_indices(&self, target: &PropertyHolderTarget) -> &[usize] {
+            let Some(slot) = self.slot(target.context_id(), target.layer_uid()) else {
+                return &[];
+            };
+            match target.stroke_id() {
+                None => &slot.holders,
+                Some(stroke) => slot.stroke_holders.get(stroke).map_or(&[], Vec::as_slice),
+            }
+        }
+
+        /// First index of `layer_uid` among the document's layers (`layers().iter().position`).
+        pub(crate) fn layer(&self, layer_uid: &str) -> Option<usize> {
+            self.layers.get(layer_uid).copied()
+        }
+
+        /// Whether the first scene-root order context lists `layer_uid` (false without one).
+        pub(crate) fn ordered_in_scene(&self, layer_uid: &str) -> bool {
+            self.scene_order.as_ref().is_some_and(|layers| layers.contains(layer_uid))
+        }
+
+        /// The first holder whose target equals `target` (`iter().find`).
+        pub(crate) fn first_holder<'d>(
+            &self,
+            document: &'d ObjectDocument,
+            target: &PropertyHolderTarget,
+        ) -> Option<&'d PropertyHolder> {
+            let holders = document.property_holders().unwrap_or(&[]);
+            self.holder_indices(target).first().map(|&i| &holders[i])
+        }
+
+        /// Every holder whose target equals `target`, in document order.
+        pub(crate) fn holders<'a>(
+            &'a self,
+            document: &'a ObjectDocument,
+            target: &PropertyHolderTarget,
+        ) -> impl Iterator<Item = &'a PropertyHolder> + 'a {
+            let holders = document.property_holders().unwrap_or(&[]);
+            self.holder_indices(target).iter().map(move |&i| &holders[i])
+        }
+
+        /// Whether a holder of `target` retains a mesh source (the scan `retained_mesh_source` starts with).
+        pub(crate) fn retains_mesh_source(&self, target: &PropertyHolderTarget) -> bool {
+            self.holder_indices(target).iter().any(|&i| self.retained_mesh[i])
+        }
+
+        /// The document's records on `target`'s context and layer, in document order.
+        pub(crate) fn layer_objects<'a>(
+            &'a self,
+            document: &'a ObjectDocument,
+            target: &PropertyHolderTarget,
+        ) -> impl Iterator<Item = &'a ObjectRecord> + 'a {
+            let objects = document.objects();
+            self.slot(target.context_id(), target.layer_uid())
+                .map_or(&[][..], |slot| &slot.objects[..])
+                .iter()
+                .map(move |&i| &objects[i])
+        }
+
+        /// A pure frame-independent answer of this revision, computed once.
+        pub(crate) fn flag(&self, key: &'static str, compute: impl FnOnce() -> bool) -> bool {
+            if let Some(known) = self.flags.lock().ok().and_then(|m| m.get(key).copied()) {
+                return known;
+            }
+            let value = compute();
+            if let Ok(mut memo) = self.flags.lock() {
+                memo.insert(key, value);
+            }
+            value
+        }
+
+        /// A pure per-layer answer of this revision, computed once.
+        pub(crate) fn motion_target(&self, layer_uid: &str, three_d: bool, compute: impl FnOnce() -> bool) -> bool {
+            let key = (layer_uid.to_owned(), three_d);
+            if let Some(known) = self.motion_targets.lock().ok().and_then(|m| m.get(&key).copied()) {
+                return known;
+            }
+            let value = compute();
+            if let Ok(mut memo) = self.motion_targets.lock() {
+                memo.insert(key, value);
+            }
+            value
+        }
+    }
+}

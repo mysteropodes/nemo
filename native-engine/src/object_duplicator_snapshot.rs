@@ -58,23 +58,16 @@ impl SnapshotMotion<'_> {
         target: &PropertyHolderTarget,
         key: &'static str,
     ) -> Result<Sampled, Unavailable> {
-        if self
-            .snapshot
-            .document()
-            .property_holders()
-            .is_some_and(|holders| {
-                holders.iter().any(|holder| {
-                    holder.target() == target
-                        && holder.properties().iter().any(|property| {
-                            property.property() == key
-                                && property
-                                    .expression
-                                    .value()
-                                    .is_some_and(|expression| expression.enabled)
-                        })
-                })
+        let index = crate::object_frame_packet::SnapshotIndex::of(self.snapshot);
+        if index.holders(self.snapshot.document(), target).any(|holder| {
+            holder.properties().iter().any(|property| {
+                property.property() == key
+                    && property
+                        .expression
+                        .value()
+                        .is_some_and(|expression| expression.enabled)
             })
-        {
+        }) {
             return Err(Unavailable::Property(key));
         }
         let values = sample_property_raw(self.snapshot, target, key, self.frame)

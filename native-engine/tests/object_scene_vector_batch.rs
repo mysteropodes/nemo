@@ -502,3 +502,230 @@ fn switching_a_layer_to_3d_through_the_policy_leaves_the_contours_in_place_until
 
 #[path = "object_scene_vector_batch_3d.rs"]
 mod three_d_scene_tests;
+
+/// `per_layer` strokes on each of `strokes / per_layer` layers. Every layer keys Position and Rotation; with `element` every
+/// stroke also keys its own Position (element Motion), the shape of a real animated drawing.
+fn animated_drawing(strokes: usize, per_layer: usize, element: bool) -> Value {
+    let base = drawing(false);
+    let template = base["objects"][0].clone();
+    let (mut layers, mut order, mut objects, mut holders, mut elements) = (vec![], vec![], vec![], vec![], vec![]);
+    let key = |frame: u32, v: Value| json!({"frame":frame,"v":v});
+    for layer in 0..strokes.div_ceil(per_layer) {
+        let uid = format!("L{layer}");
+        layers.push(json!({"layerUid":uid,"timing":{"format":"nemo.native-layer-timing","formatVersion":1,
+            "family":"drawing","contextId":"scene-root","keys":[{"frame":0}],"samples":[]}}));
+        order.push(json!({"layerUid":uid,"naturalPosition":layer,"order":{}}));
+        holders.push(json!({"target":{"contextId":"scene-root","layerUid":uid},"properties":[
+            {"property":"position","track":{"keys":[key(0, json!([0,0])),key(23, json!([layer % 50,7]))]}},
+            {"property":"rotation","track":{"keys":[key(0, json!([0])),key(23, json!([layer % 30]))]}}]}));
+        for n in 0..per_layer.min(strokes - layer * per_layer) {
+            let stroke = format!("s{layer}-{n}");
+            let mut record = template.clone();
+            record["target"] = json!({"contextId":"scene-root","layerUid":uid,"strokeId":stroke,
+                "frameScope":{"kind":"authored","frame":0}});
+            for s in record["geometry"]["segments"].as_array_mut().unwrap() {
+                s["point"]["x"] = json!(s["point"]["x"].as_f64().unwrap() + n as f64);
+            }
+            objects.push(record);
+            elements.push(json!({"layerUid":uid,"strokeId":stroke,"naturalPosition":n,"order":{}}));
+            if element {
+                holders.push(json!({"target":{"contextId":"scene-root","layerUid":uid,"strokeId":stroke},
+                    "properties":[{"property":"position","track":{"keys":[key(0, json!([0,0])),key(23, json!([n % 9,3]))]}}]}));
+            }
+        }
+    }
+    json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":24,"layers":layers,"objects":objects,
+        "propertyHolders":holders,"compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,
+            "documentFormatVersion":2,"migration":"explicit-plan-required","referencePolicy":"unresolved","contexts":[{
+                "contextId":"scene-root","layers":order,"scopes":[{"frameScope":{"kind":"authored","frame":0},
+                    "elements":elements}]}]}})
+}
+
+/// Playback cost per frame: the real owner -> evaluated packet -> scene -> paint plan route the viewport takes.
+/// `cargo test --release ... playback_cost -- --ignored --nocapture`
+#[test]
+#[ignore = "timing benchmark"]
+fn playback_cost_per_frame_of_animated_vector_documents() {
+    for (strokes, per_layer, element) in [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true)] {
+        let o = owner(&animated_drawing(strokes, per_layer, element));
+        let s = o.acquire_snapshot(0).unwrap();
+        let _ = plan(&packet(&o, &s, 0));
+        let started = std::time::Instant::now();
+        let mut commands = 0;
+        for frame in 0..24 {
+            let p = packet(&o, &s, frame);
+            commands += plan(&p).commands().len();
+        }
+        assert_eq!(commands, strokes * 24);
+        let ms = started.elapsed().as_secs_f64() * 1000. / 24.;
+        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame");
+    }
+}
+
+/// Parents (a chain), then a Null parent, then a Position expression, then a component instance, added one per `level`.
+fn mixed_owner(level: u8) -> NativeObjectHistory {
+    let mut source = animated_drawing(16, 2, true);
+    let layers = source["layers"].as_array_mut().unwrap();
+    layers[1]["parentLayerUid"] = json!("L0");
+    layers[2]["parentLayerUid"] = json!("L1");
+    layers[6]["name"] = json!("Six");
+    if level >= 1 {
+        layers[3]["isNullLayer"] = json!(true);
+        layers[4]["parentLayerUid"] = json!("L3");
+        source["objects"].as_array_mut().unwrap().retain(|o| o["target"]["layerUid"] != "L3");
+        source["propertyHolders"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|h| h["target"]["layerUid"] != "L3" || h["target"]["strokeId"].is_null());
+        for scope in source["compositionOrder"]["contexts"][0]["scopes"].as_array_mut().unwrap() {
+            scope["elements"].as_array_mut().unwrap().retain(|e| e["layerUid"] != "L3");
+        }
+    }
+    if level >= 2 {
+        source["propertyHolders"][0]["properties"][0] = json!({"property":"position","static":[0,0],
+            "expression":{"enabled":true,"code":"[frame*2,frame-3]"}});
+    }
+    let mut o = owner(&source);
+    if level >= 3 {
+        let convert = json!({"command":"object.component.convert","contextId":"scene-root","layerUids":["L6"]});
+        let candidate = o
+            .prepare_component_setup_json(crate::commands::SetupKind::Convert, convert.to_string().as_bytes())
+            .unwrap();
+        o.commit_component_setup(candidate).unwrap();
+    }
+    o
+}
+
+/// Every command of the plan at every frame, in plan order (source, contour points, paint), or the frame's refusal.
+fn mixed_plans(o: &NativeObjectHistory) -> String {
+    let s = o.acquire_snapshot(o.content_revision()).unwrap();
+    let mut out = String::new();
+    for frame in 0..24 {
+        let mut effects = None;
+        let selector = pins(&s, frame);
+        let plan = prepare_object_motion_exposure_frame_for_owner(o, &s, &selector, &mut effects).and_then(|p| {
+            let scene = prepare_object_render_scene(&p, &selector).map_err(|e| format!("{e:?}"))?;
+            prepare_object_paint_plan(&scene, &selector).map_err(|e| format!("{e:?}"))
+        });
+        match plan {
+            Ok(plan) => {
+                for c in plan.commands() {
+                    let points: Vec<_> = c.contour().segments().iter().map(|s| s.point).collect();
+                    let stroke = &c.source().record().target.stroke_id;
+                    out += &format!("{frame} {stroke} {points:?} {:?}\n", c.paint());
+                }
+            }
+            Err(error) => out += &format!("{frame} refused {error}\n"),
+        }
+    }
+    out
+}
+
+fn fnv(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+}
+
+/// Plans of the mixed documents, recorded on the base revision before the revision index existed: lookups through the
+/// index and the per-revision memos leave every evaluated contour, paint and refusal identical.
+#[test]
+fn mixed_document_plans_are_unchanged_by_the_revision_index() {
+    let mut recorded = vec![];
+    for level in 0..4 {
+        let o = mixed_owner(level);
+        let first = mixed_plans(&o);
+        assert_eq!(first, mixed_plans(&o), "a warm memo answers what a cold one did");
+        let refused = first.lines().filter(|l| l.contains(" refused ")).count();
+        recorded.push((first.lines().count(), refused, fnv(&first)));
+        if std::env::var_os("NEMO_PRINT_MIXED_PLANS").is_some() {
+            println!("mixed plans {level}: {:?}\n{}", recorded[level as usize], first.lines().take(3).collect::<Vec<_>>().join("\n"));
+        }
+    }
+    // Recorded on the base revision (1a9e7c2d): three rendered documents and the component one the frame refuses.
+    let base: [(usize, usize, u64); 4] = [
+        (384, 0, 10516629132520414807),
+        (336, 0, 16415319424624003945),
+        (336, 0, 10447838352824589461),
+        (24, 24, 7636155589200576955),
+    ];
+    assert_eq!(recorded, base);
+}
+
+/// Each keyed lookup of the revision index answers exactly what the document scan it replaced answers, for every holder,
+/// layer and record target of the mixed document (scene and component contexts) and for absent ones.
+#[test]
+fn revision_index_lookups_match_the_document_scans() {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{
+        common_layer_motion_target, common_layer_motion_target_at,
+    };
+    use crate::object_document::{Presence, PropertyHolderTarget};
+    use crate::object_frame_packet::SnapshotIndex;
+    let o = mixed_owner(3);
+    let s = o.acquire_snapshot(o.content_revision()).unwrap();
+    let document = s.document();
+    assert!(document.component_set().is_some(), "the mixed document holds a component");
+    let index = SnapshotIndex::of(&s);
+    let target = |context: &str, layer: &str, stroke: Option<&str>| PropertyHolderTarget {
+        context_id: context.to_owned(),
+        layer_uid: layer.to_owned(),
+        stroke_id: stroke.map_or(Presence::Missing, |s| Presence::Present(s.to_owned())),
+    };
+    let holders = document.property_holders().unwrap_or(&[]);
+    let mut targets: Vec<_> = holders.iter().map(|h| h.target().clone()).collect();
+    for record in document.objects() {
+        let t = &record.target;
+        targets.push(target(&t.context_id, &t.layer_uid, Some(&t.stroke_id)));
+        targets.push(target(&t.context_id, &t.layer_uid, None));
+        targets.push(target(&t.context_id, &t.layer_uid, Some("absent")));
+    }
+    for layer in document.layers() {
+        targets.push(target("scene-root", layer.layer_uid(), None));
+        targets.push(target("other", layer.layer_uid(), None));
+    }
+    for component in &document.component_set().unwrap().components {
+        for layer in component.layers() {
+            targets.push(target(component.symbol_id(), layer.layer_uid(), None));
+        }
+    }
+    targets.push(target("scene-root", "absent", None));
+    let mut motion = 0;
+    for t in &targets {
+        let scanned: Vec<_> = holders.iter().filter(|h| h.target() == t).collect();
+        let indexed: Vec<_> = index.holders(document, t).collect();
+        let same = |a: &[&crate::object_document::PropertyHolder], b: &[&crate::object_document::PropertyHolder]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| std::ptr::eq(*x, *y))
+        };
+        assert!(same(&indexed, &scanned), "{t:?}");
+        let first = index.first_holder(document, t);
+        assert!(first.is_some() == !scanned.is_empty() && first.is_none_or(|h| std::ptr::eq(h, scanned[0])));
+        let retained = holders.iter().any(|h| h.target() == t && h.has_retained_mesh_source());
+        assert_eq!(index.retains_mesh_source(t), retained, "{t:?}");
+        let records: Vec<_> = document
+            .objects()
+            .iter()
+            .filter(|r| r.target.context_id == t.context_id() && r.target.layer_uid == t.layer_uid())
+            .map(|r| r as *const _)
+            .collect();
+        assert_eq!(index.layer_objects(document, t).map(|r| r as *const _).collect::<Vec<_>>(), records);
+        assert_eq!(
+            index.layer(t.layer_uid()),
+            document.layers().iter().position(|l| l.layer_uid() == t.layer_uid())
+        );
+        let ordered = document.composition_order.value().and_then(|o| o.contexts.iter().find(|c| c.context_id == "scene-root"))
+            .is_some_and(|c| c.layers.iter().any(|l| l.layer_uid == t.layer_uid()));
+        assert_eq!(index.ordered_in_scene(t.layer_uid()), ordered);
+        for _ in 0..2 {
+            assert_eq!(common_layer_motion_target_at(&s, t), common_layer_motion_target(document, t), "{t:?}");
+        }
+        motion += usize::from(common_layer_motion_target(document, t));
+        if let Some(holder) = scanned.first() {
+            for property in ["position", "rotation", "opacity", "vtx0"] {
+                assert_eq!(
+                    holder.metadata_with_retained(document, property, Some(retained)),
+                    holder.metadata_in_document(document, property),
+                    "{t:?} {property}"
+                );
+            }
+        }
+    }
+    assert!(motion > 0 && targets.len() > 60, "{motion} common layers of {} targets", targets.len());
+}

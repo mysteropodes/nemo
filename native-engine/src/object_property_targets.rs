@@ -160,6 +160,13 @@ impl PropertyHolder {
         document: &ObjectDocument,
         target: &PropertyHolderTarget,
     ) -> bool {
+        Self::target_ambiguous_with(document, target, None)
+    }
+    fn target_ambiguous_with(
+        document: &ObjectDocument,
+        target: &PropertyHolderTarget,
+        retained: Option<bool>,
+    ) -> bool {
         let records = document
             .component_set()
             .and_then(|set| set.component(target.context_id()))
@@ -169,11 +176,13 @@ impl PropertyHolder {
             document.image_meshes(),
             records,
             target,
-            document
-                .property_holders()
-                .unwrap_or(&[])
-                .iter()
-                .any(|holder| holder.target() == target && holder.has_retained_mesh_source()),
+            retained.unwrap_or_else(|| {
+                document
+                    .property_holders()
+                    .unwrap_or(&[])
+                    .iter()
+                    .any(|holder| holder.target() == target && holder.has_retained_mesh_source())
+            }),
         )
     }
     pub(crate) fn vertex_index(property: &str) -> Option<usize> {
@@ -220,7 +229,17 @@ impl PropertyHolder {
         document: &ObjectDocument,
         property: &str,
     ) -> Option<crate::object_document::PropertyMetadata> {
-        if Self::target_ambiguous(document, self.target()) {
+        self.metadata_with_retained(document, property, None)
+    }
+    /// `retained`, when given, is whether any holder of this target retains a mesh source, read from an index of this
+    /// same document instead of a scan of every holder.
+    pub(crate) fn metadata_with_retained(
+        &self,
+        document: &ObjectDocument,
+        property: &str,
+        retained: Option<bool>,
+    ) -> Option<crate::object_document::PropertyMetadata> {
+        if Self::target_ambiguous_with(document, self.target(), retained) {
             return None;
         }
         let mut metadata = self.metadata(property).or_else(|| {

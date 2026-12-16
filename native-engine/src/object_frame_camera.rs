@@ -12,7 +12,7 @@ impl ObjectSnapshot {
         let layers = self.document().layers();
         layers.iter()
             .any(|layer| crate::object_frame_packet::solo_view::layer_visible("scene-root", layers, layer) && layer.three_d.value() == Some(&true)
-                && !crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target(self.document(), &PropertyHolderTarget {
+                && !crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target_at(self, &PropertyHolderTarget {
                     context_id: "scene-root".into(), layer_uid: layer.layer_uid().to_owned(), stroke_id: crate::object_document::Presence::Missing,
                 })
                 // #2520: a plain layer with nothing on it yet has nothing to place; its switch must not make the frame unavailable.
@@ -109,7 +109,7 @@ impl ObjectSnapshot {
             .ok_or(PropertySampleError::MissingTarget)?;
         // Validate identity without evaluating a dormant 3D track. The active
         // consumer below samples each required value exactly once.
-        if !crate::object_frame_packet::property_sampling::target_exists(self.document(), target) {
+        if !crate::object_frame_packet::property_sampling::target_exists(self, target) {
             return Err(PropertySampleError::MissingTarget);
         }
         if layer.three_d.value() != Some(&true) {
