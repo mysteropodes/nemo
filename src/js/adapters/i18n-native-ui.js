@@ -10,6 +10,11 @@
   'use strict';
   var TABLES = {
     fr: {
+      "Show properties": "Afficher les propriétés",
+      "Hide properties": "Masquer les propriétés",
+      "Previous key": "Clé précédente",
+      "Next key": "Clé suivante",
+      "The properties of this layer are not available right now.": "Les propriétés de ce calque ne sont pas disponibles pour le moment.",
       "Layer name": "Nom du calque",
       "Plugins require the native script module (not loaded).": "Les plugins exigent le module natif des scripts (non chargé).",
       "Plugins run on an open native document only.": "Les plugins ne fonctionnent que sur un document natif ouvert.",
@@ -51,6 +56,11 @@
       "Updating text animation…": "Mise à jour de l’animation du texte…",
     },
     ja: {
+      "Show properties": "プロパティを表示",
+      "Hide properties": "プロパティを隠す",
+      "Previous key": "前のキー",
+      "Next key": "次のキー",
+      "The properties of this layer are not available right now.": "このレイヤーのプロパティは現在利用できません。",
       "Layer name": "レイヤー名",
       "Plugins require the native script module (not loaded).": "プラグインにはネイティブのスクリプトモジュールが必要です（未読み込み）。",
       "Plugins run on an open native document only.": "プラグインは開いているネイティブドキュメントでのみ動作します。",
@@ -92,6 +102,11 @@
       "Updating text animation…": "テキストアニメーションを更新中…",
     },
     es: {
+      "Show properties": "Mostrar propiedades",
+      "Hide properties": "Ocultar propiedades",
+      "Previous key": "Clave anterior",
+      "Next key": "Clave siguiente",
+      "The properties of this layer are not available right now.": "Las propiedades de esta capa no están disponibles en este momento.",
       "Layer name": "Nombre de la capa",
       "Plugins require the native script module (not loaded).": "Los plugins requieren el módulo nativo de scripts (no cargado).",
       "Plugins run on an open native document only.": "Los plugins solo funcionan en un documento nativo abierto.",

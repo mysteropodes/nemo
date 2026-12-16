@@ -357,7 +357,7 @@ fn bases(
     strict: bool,
 ) -> Result<Vec<([f64; 2], [f64; 4])>, &'static str> {
     use crate::evaluation::object_vector_kernels::render_vector_eval::{
-        common_layer_motion_target, evaluate_record_rest_with_pose, evaluate_vector_rest,
+        common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
         is_vector_record,
     };
     use crate::object_frame_packet::projection::layer_bounds;
@@ -406,7 +406,7 @@ fn bases(
         // The gizmo read (`strict == false`) boxes any layer that holds geometry, so a mask or a duplicated source is boxed
         // too; a layer with no geometry of its own (effect, widget), a 3D layer and a rig stay without a complete pivot.
         let boxable = if strict {
-            common_layer_motion_target(snapshot.document(), &target)
+            common_layer_motion_target_at(snapshot, &target)
         } else {
             !layer.is_effect_layer() && layer.widget.value().is_none()
         };

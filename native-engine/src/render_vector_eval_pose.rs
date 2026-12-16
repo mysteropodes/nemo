@@ -5,7 +5,9 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
     EvalSegment, EvaluatedVector, VectorEvalError,
 };
 use crate::object_document::{FrameScopeKind, ObjectDocument, PropertyHolderTarget, VECTOR_FAMILY};
+use crate::object_frame_packet::SnapshotIndex;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord};
+use crate::revision::ObjectSnapshot;
 
 /// Existing strict API retains its old layer-Position and duplicator seed admission.
 pub(crate) fn evaluate_record_with_pose(
@@ -88,7 +90,17 @@ pub(crate) fn common_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    motion_target(document, target, false)
+    motion_target(document, target, false, None)
+}
+
+/// `common_layer_motion_target` of a retained revision: answered once per layer of that revision, through its index.
+pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
+    let document = snapshot.document();
+    if target.context_id() != "scene-root" || target.stroke_id().is_some() {
+        return motion_target(document, target, false, None);
+    }
+    let index = SnapshotIndex::of(snapshot);
+    index.motion_target(target.layer_uid(), false, || motion_target(document, target, false, Some(&*index)))
 }
 
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no
@@ -120,10 +132,15 @@ pub(crate) fn three_d_joins_batch(document: &ObjectDocument, layer_uid: &str) ->
         layer_uid: layer_uid.to_owned(),
         stroke_id: crate::object_document::Presence::Missing,
     };
-    motion_target(document, &target, true)
+    motion_target(document, &target, true, None)
 }
 
-fn motion_target(document: &ObjectDocument, target: &PropertyHolderTarget, assume_three_d: bool) -> bool {
+fn motion_target(
+    document: &ObjectDocument,
+    target: &PropertyHolderTarget,
+    assume_three_d: bool,
+    index: Option<&SnapshotIndex>,
+) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
         || target.stroke_id().is_some()
@@ -143,11 +160,18 @@ fn motion_target(document: &ObjectDocument, target: &PropertyHolderTarget, assum
     while let Some(uid) = next {
         if seen.len() > crate::evaluation::motion_parent_chain::CHAIN_NODE_LIMIT
             || !seen.insert(uid)
-            || !context.layers.iter().any(|l| l.layer_uid == uid)
+            || !index.map_or_else(
+                || context.layers.iter().any(|l| l.layer_uid == uid),
+                |index| index.ordered_in_scene(uid),
+            )
         {
             return false;
         }
-        let Some(layer) = document.layers().iter().find(|l| l.layer_uid() == uid) else {
+        let layer = match index {
+            Some(index) => index.layer(uid).map(|i| &document.layers()[i]),
+            None => document.layers().iter().find(|l| l.layer_uid() == uid),
+        };
+        let Some(layer) = layer else {
             return false;
         };
         let current = PropertyHolderTarget {
@@ -161,7 +185,7 @@ fn motion_target(document: &ObjectDocument, target: &PropertyHolderTarget, assum
         // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
         let empty_ancestor = uid != target.layer_uid()
             && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &current);
-        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d) {
+        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, index) {
             return false;
         }
         if own_three_d {
@@ -178,6 +202,7 @@ fn common_layer_content_target(
     target: &PropertyHolderTarget,
     layer: &crate::object_document::ObjectLayer,
     still_images: bool,
+    index: Option<&SnapshotIndex>,
 ) -> bool {
     if layer.is_effect_layer()
         || layer.widget.value().is_some()
@@ -186,7 +211,10 @@ fn common_layer_content_target(
             set.duplicator(target.context_id(), target.layer_uid())
                 .is_some_and(|d| d.duplicator.effective_clone_count() > 1.)
         }))
-        || has_unjoined_parent_blend(document, target)
+        || match index {
+            Some(index) => index.holders(document, target).any(parent_blend_holder),
+            None => has_unjoined_parent_blend(document, target),
+        }
     {
         return false;
     }
@@ -194,9 +222,14 @@ fn common_layer_content_target(
         return crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(document, target);
     }
     let mut found = false;
-    for record in document.objects().iter().filter(|r| {
+    let on_target = |r: &&crate::object_document::ObjectRecord| {
         r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
-    }) {
+    };
+    let records: Box<dyn Iterator<Item = &crate::object_document::ObjectRecord>> = match index {
+        Some(index) => Box::new(index.layer_objects(document, target)),
+        None => Box::new(document.objects().iter().filter(on_target)),
+    };
+    for record in records {
         found = true;
         if record.target.frame_scope.kind != FrameScopeKind::Authored
             || !matches!(
@@ -243,12 +276,14 @@ pub(crate) fn has_unjoined_parent_blend(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    document.property_holders().is_some_and(|holders| {
-        holders.iter().any(|h| {
-            h.target() == target
-                && h.properties().iter().any(|p| {
-                    p.property() == "parentBlend" || p.property().starts_with("parentWeight")
-                })
-        })
-    })
+    document
+        .property_holders()
+        .is_some_and(|holders| holders.iter().any(|h| h.target() == target && parent_blend_holder(h)))
+}
+
+pub(crate) fn parent_blend_holder(holder: &crate::object_document::PropertyHolder) -> bool {
+    holder
+        .properties()
+        .iter()
+        .any(|p| p.property() == "parentBlend" || p.property().starts_with("parentWeight"))
 }

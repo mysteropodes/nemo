@@ -412,11 +412,8 @@ fn apply_layer_position_with_consumption(
         layer_uid: record.target.layer_uid.clone(),
         stroke_id: Presence::Missing,
     };
-    let Some(holder) = snapshot
-        .document()
-        .property_holders()
-        .and_then(|holders| holders.iter().find(|holder| holder.target() == &target))
-    else {
+    let index = crate::object_frame_packet::SnapshotIndex::of(snapshot);
+    let Some(holder) = index.first_holder(snapshot.document(), &target) else {
         return Ok(segments);
     };
     if !holder
