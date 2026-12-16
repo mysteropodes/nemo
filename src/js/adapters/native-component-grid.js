@@ -1,5 +1,5 @@
 /* #2256: the timeline of an ENTERED native component (baseline timeline.js renderTimeline after enterSymbol, 1065e9d8): one .lrow in #layer-list and
- * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
+ * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px: entered components keep the legacy 22 px; native layer rows are 24 px) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
  * with the component's OWN frames drawn as the baseline .fc cells (key dot, held span, tween, span end; Animation 2D only: a Motion row is the bar alone)
  * and its layer range as the in/out bar (editable through native-component-range-edit.js).
  * It owns no state and writes nothing: the cells and the range come from the pinned timing reads of the declared component context (the same

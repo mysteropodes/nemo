@@ -7,7 +7,7 @@
   else root.NemoNativeMotionKeySpans = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  const ROW_H = 22, BAR_H = 5;
+  const ROW_H = 24, BAR_H = 5;
   function changed(a, b) {
     if (!Array.isArray(a.v) || !Array.isArray(b.v)) return true; // no value to compare: draw the span rather than hide a move
     return a.v.length !== b.v.length || a.v.some((n, d) => n !== b.v[d]);
@@ -22,12 +22,12 @@
     node.classList.add('tinted');
     if (typeof node.style.setProperty === 'function') node.style.setProperty('--key-color', colour); else node.style['--key-color'] = colour;
   }
-  /* entries: [{ track, lane, top }] of one row (top = the key buttons' top, 6px under the lane's top); returns the nodes appended to `row`. */
+  /* entries: [{ track, lane, top }] of one row (top = the key buttons' top, 7px under the lane's top); returns the nodes appended to `row`. */
   function draw(doc, row, entries, fc, onPick) {
     const out = [];
     if (!doc || !row || !Array.isArray(entries) || !(fc > 0)) return out;
     entries.forEach(function (entry) {
-      const items = entry.track.items, lane = entry.top - 6;
+      const items = entry.track.items, lane = entry.top - 7;
       if (fc >= 18) {
         items.forEach(function (key) {
           const block = box(doc, 'native-key-durblock motion-key-durblock', key.frame * fc, lane, fc, ROW_H);

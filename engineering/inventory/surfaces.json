@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "6838ff72f9f8ed7cc8fc07484a7d5415c7a175cb",
-  "describe": "6838ff72f"
+  "head": "fefaa8f782d8767851d320bc4918cab0a35c5541",
+  "describe": "fefaa8f78"
  },
- "inputsDigest": "2f66b77c8905b3148a79fcf1bc2ecc6849c0e4ad2302a27630a4536f0c67d89d",
+ "inputsDigest": "af83967ed26b64006eec49b997d80f252c1a375831241dfca4610eb6dfe2c2e9",
  "states": [
   "inventoried",
   "characterized",
@@ -356,7 +356,7 @@
   },
   "SMTimelineZoom": {
    "file": "src/js/timeline-zoom.js",
-   "line": 311,
+   "line": 316,
    "members": 6
   },
   "SMShapeGroup": {
@@ -17557,7 +17557,7 @@
     "functionsVisited": 250,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-project-desktop.js:380 presented()",
+     "src/js/adapters/native-object-project-desktop.js:368 presented()",
      "src/js/app.js:536 updZoom()",
      "src/js/tools.js:7086 show()"
     ]
