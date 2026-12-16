@@ -293,6 +293,7 @@
       if (refreshRaf) { cancelAnimationFrame(refreshRaf); refreshRaf = 0; }
       if (dragMode !== 'pan') refresh();
       dragMode = null;
+      redrawScrollbar(); // a resize skipped during the drag (ResizeObserver below) is caught up here
       thumb.style.cursor = 'grab';
       localStorage.setItem(KEY, String(window.FC));
       window.removeEventListener('pointermove', onMove);
