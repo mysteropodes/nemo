@@ -90,17 +90,24 @@ pub(crate) fn common_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    motion_target(document, target, false, None)
+    motion_target(document, target, false, None, false)
 }
 
 /// `common_layer_motion_target` of a retained revision: answered once per layer of that revision, through its index.
 pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
     let document = snapshot.document();
     if target.context_id() != "scene-root" || target.stroke_id().is_some() {
-        return motion_target(document, target, false, None);
+        return motion_target(document, target, false, None, false);
     }
     let index = SnapshotIndex::of(snapshot);
-    index.motion_target(target.layer_uid(), false, || motion_target(document, target, false, Some(&*index)))
+    index.motion_target(target.layer_uid(), false, || motion_target(document, target, false, Some(&*index), false))
+}
+
+/// Whether `target` can pose the layers parented to it, judged as an ancestor: what `common_layer_motion_target` admits on
+/// an ancestor, which also takes a layer holding plain still images (baseline `legacyParentChainMats` pivots it about its
+/// Paper bounds, which include them; the vector batch's parent chain does the same).
+pub(crate) fn ancestor_motion_target(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    motion_target(document, target, false, None, true)
 }
 
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no
@@ -132,7 +139,7 @@ pub(crate) fn three_d_joins_batch(document: &ObjectDocument, layer_uid: &str) ->
         layer_uid: layer_uid.to_owned(),
         stroke_id: crate::object_document::Presence::Missing,
     };
-    motion_target(document, &target, true, None)
+    motion_target(document, &target, true, None, false)
 }
 
 fn motion_target(
@@ -140,6 +147,7 @@ fn motion_target(
     target: &PropertyHolderTarget,
     assume_three_d: bool,
     index: Option<&SnapshotIndex>,
+    target_as_ancestor: bool,
 ) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
@@ -181,11 +189,12 @@ fn motion_target(
         };
         // Original3D suppresses its single-parent affine; retain that existing boundary. The target's own 3D layer also
         // takes still images (their rect is projected); an ancestor never does.
-        let own_three_d = uid == target.layer_uid() && (assume_three_d || layer.three_d.value() == Some(&true));
+        let ancestor = uid != target.layer_uid() || target_as_ancestor;
+        let own_three_d = !ancestor && (assume_three_d || layer.three_d.value() == Some(&true));
         // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
-        let empty_ancestor = uid != target.layer_uid()
+        let empty_ancestor = ancestor
             && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &current);
-        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, index) {
+        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, ancestor, index) {
             return false;
         }
         if own_three_d {
@@ -202,6 +211,7 @@ fn common_layer_content_target(
     target: &PropertyHolderTarget,
     layer: &crate::object_document::ObjectLayer,
     still_images: bool,
+    ancestor: bool,
     index: Option<&SnapshotIndex>,
 ) -> bool {
     if layer.is_effect_layer()
@@ -249,8 +259,9 @@ fn common_layer_content_target(
         return found;
     };
     // A 3D layer places plain still images and Text (glyph vertices through the layer projector); bitmap-brush and
-    // brush-texture items stay unjoined.
-    let images = still_images
+    // brush-texture items stay unjoined. An ancestor pivots its children about plain still images too, but not about Text:
+    // its glyph bounds come from the render-scene text join, which the vector batch's parent chain does not reach.
+    let images = (still_images || (ancestor && !items.text_entries().iter().any(|e| on_layer(&e.target))))
         && items.raster_entries().iter().filter(|e| on_layer(&e.target)).all(|e| {
             e.item.is_bitmap_brush() != Some(true)
                 && e.item.brush_group_id().is_none()
