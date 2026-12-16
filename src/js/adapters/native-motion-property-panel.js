@@ -444,7 +444,9 @@
     }
     async function refresh(force,repaint){var ticket=serial,token,selection;
       try{token=View.captureContext(ports.readContext());selection=selectionInfo();}catch(_){token=null;}
-      if(!token){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
+      // A write's publication repaints while its queue hides the presented session (no context yet): the drawers it closes here are
+      // carried to the refresh that follows the settled write, as the baseline Motion rows stay expanded (value edit, drawer ease).
+      if(!token){drawersToReopen();accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }
