@@ -428,3 +428,43 @@ fn a_same_colour_fill_brush_shape_the_trace_did_not_use_is_kept_apart() {
     assert_eq!(kept["vectorExt"], json!({"isFillShape": true}), "the shape keeps its flag");
     assert_eq!(fill(&state)["vectorExt"]["fillTrace"]["walls"], json!(["wall"]));
 }
+
+#[path = "object_raster_asset_commands_support.rs"]
+mod assets;
+
+/// A layer holding a bitmap-brush companion raster (an order-plan element with no vector record) beside a
+/// vector wall: the baseline walls only paths (`fillCollectWalls`) and puts the fill just above the topmost
+/// child covering the click, a Raster by its bounds (`fillInsertIndexFor`). Every fill used to be refused.
+fn mixed_owner() -> NativeObjectHistory {
+    let mut drawing = document();
+    let target = json!({"contextId":"scene-root","frameScope":{"kind":"authored","frame":0},"layerUid":"L0","strokeId":"paint"});
+    drawing["items"] = json!({"raster":[{"target":target,"item":{"assetId":"img-1","x":30,"y":30,"width":10,
+        "height":10,"isBitmapBrush":true,"brushGroupId":"g","isBrushTextureCopy":true}}]});
+    drawing["compositionOrder"]["contexts"][0]["scopes"][0]["elements"].as_array_mut().unwrap()
+        .push(json!({"layerUid":"L0","strokeId":"paint","naturalPosition":1,"order":{}}));
+    let drawing = decode_storage_project(drawing.to_string().as_bytes()).unwrap();
+    let metadata = crate::object_document::ProjectMetadata::new(320, 180, 24.).unwrap();
+    let project = crate::object_document::ProjectEnvelope::no_media(metadata, drawing)
+        .with_asset_inventory(Some(assets::images_only()));
+    NativeObjectHistory::from_admitted_project("mixed-fill", project).unwrap()
+}
+
+#[test]
+fn a_mixed_layer_with_a_raster_item_fills_and_keeps_the_raster_in_its_order() {
+    for (point, order) in [
+        ([20, 20], ["native-stroke:1:0", "wall", "paint"]),
+        ([30, 30], ["wall", "paint", "native-stroke:1:0"]),
+    ] {
+        let mut owner = mixed_owner();
+        let before = f::bytes(&owner);
+        let mut click = payload();
+        click["point"] = json!(point);
+        paint(&mut owner, &click);
+        let state = f::state(&owner);
+        assert_eq!(f::plan_order(&state, "L0", 0), order, "click {point:?}");
+        assert_eq!(fill(&state)["vectorExt"]["fillTrace"]["walls"], json!(["wall"]));
+        assert_eq!(state["items"]["raster"][0]["target"]["strokeId"], "paint");
+        owner.undo(1).unwrap();
+        assert_eq!(f::bytes(&owner), before);
+    }
+}
