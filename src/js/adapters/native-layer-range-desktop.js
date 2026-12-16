@@ -249,7 +249,7 @@
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
   // Ease-influence boxes beside the selected keys (baseline buildKeyEaseBox): redrawn on every key refresh, since a curve change keeps the signature.
   function easeBoxes(root,w,value,fc){var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function')return;
-    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){return Promise.resolve(edit(action)).then(function(){refreshKeys(root);},function(){notice(root,'The key edit was refused.');});}},w.easeNodes);}
+    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
     if(!w.box)w.box=root.NemoNativeMotionKeyBox.attach({doc:root.document,host:root,

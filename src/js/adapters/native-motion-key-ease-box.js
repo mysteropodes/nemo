@@ -45,7 +45,8 @@
   function box(doc, side, value, edit) {
     const label = doc.createElement('label');
     label.className = 'motion-key-ease-box ' + side;
-    label.title = side === 'in' ? 'Incoming ease — drag or type an influence (0–100 %)' : 'Outgoing ease — drag or type an influence (0–100 %)';
+    // The baseline's own titles (motion.js buildKeyEaseBox), French literals there too.
+    label.title = side === 'in' ? 'Lissage entrant — glisser ou saisir une influence (0–100 %)' : 'Lissage sortant — glisser ou saisir une influence (0–100 %)';
     const marker = doc.createElement('span');
     marker.className = 'motion-key-ease-marker';
     marker.textContent = side === 'in' ? '◀' : '▶';
