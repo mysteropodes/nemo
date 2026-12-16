@@ -40,7 +40,10 @@
         override={primary:raw.primary==null?null:View.normalizeTarget(raw.primary),selected:raw.selected.map(function(t){var v=View.normalizeTarget(t);if(!v)throw new Error('Invalid native UI target');return v;})};if(raw.primary!=null&&!override.primary)return invalidate();}
       var explicit=options.readContextId?options.readContextId(info,presented):held?held.contextId:null;if(options.readContextId&&(typeof explicit!=='string'||!explicit))return invalidate();
       var transport=options.readTransportGeneration?options.readTransportGeneration():null,opened=openedLayers(root,info);
-      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,override?null:opened]);
+      // Inside an entered component a frame change is a new view: the panel re-reads its rows and values at the new frame. Nothing else
+      // invalidates it there (the scene's key lanes, which read this scope while a navigation hides the presentation, are not mounted).
+      var heldFrame=held?root.state.currentFrame:null;
+      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,override?null:opened,heldFrame]);
       if(lastSession!==session||lastSignature!==signature){generation++;lastSession=session;lastSignature=signature;}
       var context={pin:identity,presented:presented,frame:root.state.currentFrame,viewGeneration:generation},token=View.captureContext(context);if(!token)return invalidate();
       return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,opened:opened,uiSignature:signature});

@@ -114,7 +114,7 @@ function binding(options = {}) {
   const ui = { currentSession: () => session, projectionReady: () => true };
   const container = { appendChild() {}, removeChild() {}, replaceChildren() {}, children: [], childNodes: [], ownerDocument: root.document };
   const created = Binding.create(root, ui, async (selector) => { queries.push(selector); return {}; }, { container, readContextId: options.scene ? () => 'scene-root' : undefined });
-  return { created, queries, root, info };
+  return { created, queries, root, info, presented };
 }
 test('inside a component the binding reads the entered rows and the held context id, not the scene layer table', () => {
   const b = binding();
@@ -153,4 +153,17 @@ test('opened layers are listed, not selected: the selection and its gestures kee
   assert.deepEqual(b.created.readOpenedLayers(), ['in-1']);
   const opened = binding(); opened.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-2'] };
   assert.deepEqual(opened.created.readOpenedLayers(), [], 'a selected layer that is also open is just selected');
+});
+// Mac run 7 (#2986): inside a component the panel values froze after the first frame change. The navigation presents the new frame BEFORE the
+// UI paint, so the accepted view stayed current and its values were never re-read; at the scene root other readers invalidate it meanwhile.
+test('inside a component a frame change is a new view generation, so the panel re-reads its values at the new frame', () => {
+  const b = binding(), first = b.created.readContext().viewGeneration;
+  assert.equal(b.created.readContext().viewGeneration, first, 'the same frame keeps its generation');
+  b.root.state.currentFrame = 6; b.presented.presentation.frame = 6;
+  const next = b.created.readContext();
+  assert.equal(next.frame, 6);
+  assert.notEqual(next.viewGeneration, first, 'the new frame is a new view');
+  const s = binding({ scene: true }), scene = s.created.readContext().viewGeneration;
+  s.root.state.currentFrame = 6; s.presented.presentation.frame = 6;
+  assert.equal(s.created.readContext().viewGeneration, scene, 'the scene root keeps its frame-only invariant');
 });

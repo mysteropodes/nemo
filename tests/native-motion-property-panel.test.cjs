@@ -651,6 +651,19 @@ test('inside an entered component the Motion inspector reads and lists the ENTER
  assert.ok(views.every(v=>v.target.contextId==='comp-a'&&v.target.layerUid==='in-2'),'every read names the held context and the active ENTERED row');
  assert.ok(h.rows().length>5,'the property rows are listed');h.retire();
 });
+// Mac run 7 (#2986): the navigation presents the new frame before the UI paint, so inside a component the accepted panel stayed current and kept
+// the first frame's values. The held frame is part of the view: a frame change repaints the rows from fresh reads at the new frame.
+test('inside an entered component a frame change re-reads the Motion inspector at the new frame',async()=>{
+ const h=host();h.paint();await h.settle();
+ Object.assign(h.root,{NemoNativeComponentContext:{presented:()=>({contextId:'comp-a',totalFrames:12,fps:12}),layers:()=>[{layerUid:'in-1',name:'Inner 1'}]}});
+ h.root.state.activeSymbolId='comp-a';h.root.state.activeLayerIdx=0;h.root._layerSel=[0];h.root.state.currentFrame=3;
+ const read=h.ports.readPropertyMetadata;
+ h.ports.readPropertyMetadata=async selector=>{const result=await read(selector);
+  if(result.kind==='targets')result.items=[{kind:'context',contextId:'comp-a'},{kind:'layer',target:{contextId:'comp-a',layerUid:'in-1'}}];return result;};
+ UI.paintMotionHeld(h.root,h.ports);await h.settle();const before=h.calls.length;assert.ok(h.rows().length>5);
+ h.root.state.currentFrame=4;UI.paintMotionHeld(h.root,h.ports);await h.settle();
+ assert.ok(h.calls.length>before,'the rows are read again for the new frame');assert.ok(h.rows().length>5);assert.equal(h.status(),'');h.retire();
+});
 test('paintMotionHeld does nothing at the scene root and outside Motion',async()=>{
  const h=host();h.paint();await h.settle();const before=h.calls.length;
  UI.paintMotionHeld(h.root,h.ports);await h.settle();
