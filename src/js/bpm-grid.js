@@ -11,7 +11,7 @@
 (function () {
   function native() { return !!(window.__TAURI__ && window.__TAURI__.core); }
   // An English sentence that is its own i18n-native key (adapters/i18n-native-labels.js); no table leaves it as it is.
-  function say(sentence) { var v = window.SM && typeof SM.t === 'function' ? SM.t(sentence) : null; return typeof v === 'string' && v ? v : sentence; }
+  function say(sentence) { var v = typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t(sentence) : null; return typeof v === 'string' && v ? v : sentence; }
   function projection(onRefusal) {
     var c = window.NemoNativeCompositionController;
     if (!c && typeof onRefusal === 'function') try { onRefusal('controller-missing'); } catch (_) {}
@@ -115,7 +115,7 @@
     input.inputMode = 'decimal'; input.style.width = '100%';
     body.appendChild(label); body.appendChild(input);
     var actions = element('div', 'pr'); actions.style.justifyContent = 'flex-end';
-    var cancelWord = window.SM && typeof SM.t === 'function' ? SM.t('btnCancel') : null;
+    var cancelWord = typeof SM === 'object' && SM && typeof SM.t === 'function' ? SM.t('btnCancel') : null;
     var cancel = element('button', 'pbtn', cancelWord && cancelWord !== 'btnCancel' ? cancelWord : 'Cancel'); cancel.type = 'button'; cancel.id = 'bpm-settings-cancel';
     var confirm = element('button', 'pbtn ac', 'OK'); confirm.type = 'submit'; confirm.id = 'bpm-settings-confirm';
     actions.appendChild(cancel); actions.appendChild(confirm); body.appendChild(actions);
