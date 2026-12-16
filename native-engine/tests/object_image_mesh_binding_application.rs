@@ -12,6 +12,9 @@ mod fixtures;
 #[path = "object_raster_asset_commands_support.rs"]
 mod support;
 use fixtures::*;
+// 1x-screen preview seams (a frame composed below the document size).
+#[path = "object_image_mesh_downscale_seams.rs"]
+mod downscale_seams;
 
 fn wire(owner: &NativeObjectHistory) -> Value {
     serde_json::from_slice(&support::bytes(owner)).unwrap()
@@ -498,3 +501,4 @@ fn original_mesh_pixels_reach_the_real_metal_viewport_compositor_and_png_at_thre
         }
     }
 }
+

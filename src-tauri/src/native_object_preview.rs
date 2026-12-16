@@ -259,8 +259,7 @@ impl NativeObjectHost {
         hide_shadow_guides: bool,
         solo_layers: &[String],
         review: Option<(&ViewportReviewRequest, f64)>,
-        // The on-screen surface's density over the document (`ViewportMapping::supersample_scale`); ONE keeps 1x.
-        supersample: OutputScale,
+        supersample: OutputScale, // `ViewportMapping::supersample_scale`; ONE keeps the document size
         observer: &mut dyn crate::native_dispatch::ObjectPreviewObserver,
     ) -> Result<ObjectPresentedFrame, String> {
         let mut prepared = self
@@ -298,10 +297,9 @@ impl NativeObjectHost {
         // Cancel a different source or viewport identity before brush retirement.
         // The same immutable admission and navigation may retain deferred work.
         let quality = prepared.quality();
-        // The pending work may hold the supersampled spec of this same output; the exact key check below settles it.
-        let supersampled = (supersample != OutputScale::ONE)
-            .then(|| prepared.output.scaled_export(supersample, false))
-            .flatten();
+        // The pending work may hold the scaled spec of this same output; the exact key check below settles it.
+        let supersampled =
+            (supersample != OutputScale::ONE).then(|| prepared.output.scaled_export(supersample, false)).flatten();
         if self.preview.pending.as_ref().is_some_and(|work| {
             let key = work.key();
             key.document_snapshot_id() != prepared.snapshot.snapshot_id()
@@ -394,19 +392,10 @@ impl NativeObjectHost {
         } else {
             key
         };
-        // Supersampled preview: the canvas-space witness is painted under one uniform scale into a target about the
-        // surface's physical size, so the final stretch is ~1:1. Everything above (checker, outline, brushes,
-        // reference, hit-test source) stays in canvas units; a layered scene-effect plan keeps 1x.
+        // Scaled preview: the canvas-space witness (checker, outline, brushes, reference, hit-test source all above)
+        // is painted under one uniform scale into a surface-sized target; a layered scene-effect plan keeps 1x.
         let key = match supersampled.filter(|_| composition.composes_scaled_output()) {
-            Some(output) => EvaluationKey::new(
-                key.document_snapshot_id(),
-                key.context_id(),
-                key.frame(),
-                key.quality(),
-                output,
-                key.declared_resource_versions().clone(),
-            )
-            .map_err(|e| e.to_string())?,
+            Some(output) => key.with_output_spec(output).map_err(|e| e.to_string())?,
             None => key,
         };
         if self

@@ -62,7 +62,7 @@
     catch(_){return false;}
   }
   function isNativeText(json){return /^\s*\{[\s\S]{0,400}?"format"\s*:\s*"nemo\.native-/.test(String(json));}
-  // A history snapshot written by the baseline app is a baseline project. A native snapshot is not restored through this route.
+  // A history snapshot written by the baseline app is a baseline project. A native snapshot restores through version history.
   async function restoreSnapshot(deps,path,name){
     var json=await deps.fs.readTextFile(path);
     if(isNativeText(json))return false;
@@ -120,8 +120,10 @@
     return Object.freeze({
       // A version restore replaces the open native document with the (converted) baseline snapshot.
       owns:function(){return ports.object.isActive()===true;},
+      // A native snapshot (the version history written by the native host) restores in place; a baseline one converts.
       restore:async function(path){
-        var done=await restoreSnapshot(deps,path,ports.name());
+        var H=root.NemoNativeObjectVersionHistory,versions=H&&H.desktop(root,ports.object);
+        var done=versions&&isNativeText(await tauri.fs.readTextFile(path))?await versions.restore(path):await restoreSnapshot(deps,path,ports.name());
         if(done&&ports.restored)ports.restored();
         return !!done;
       },

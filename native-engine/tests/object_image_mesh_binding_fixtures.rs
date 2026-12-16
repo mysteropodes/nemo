@@ -373,6 +373,14 @@ pub(super) mod pixel_consumer {
         }
     }
     pub(crate) fn pixels(gpu: &mut Compositor, witness: &ObjectCompositionWitness) -> Vec<u8> {
+        pixels_at(gpu, witness, crate::scheduler::OutputScale::ONE)
+    }
+    /// The 1920x1080 frame composed at `scale` (a preview below or above the document size; ONE is `pixels`).
+    pub(crate) fn pixels_at(
+        gpu: &mut Compositor,
+        witness: &ObjectCompositionWitness,
+        scale: crate::scheduler::OutputScale,
+    ) -> Vec<u8> {
         let snapshot = witness.plan().packet().snapshot();
         let mut scheduler = FrameScheduler::new();
         let resources = witness
@@ -384,7 +392,10 @@ pub(super) mod pixel_consumer {
             "scene-root",
             witness.frame(),
             witness.expected_quality(),
-            OutputSpec::new("frame", "rgba8", 1920, 1080, "srgb", "straight").unwrap(),
+            OutputSpec::new("frame", "rgba8", 1920, 1080, "srgb", "straight")
+                .unwrap()
+                .scaled_export(scale, false)
+                .unwrap(),
             resources,
         )
         .unwrap();

@@ -171,3 +171,35 @@ fn an_unrotated_view_keeps_its_exact_matrix_and_export_never_sees_the_rotation()
     assert_eq!(export.camera_matrix(), None);
     assert_eq!(owner.history_depths(), (0, 0));
 }
+
+#[test]
+fn the_viewport_artboard_follows_the_view_on_the_pasteboard_and_an_export_keeps_its_clear() {
+    let owner = owner();
+    let s = owner.acquire_snapshot(0).unwrap();
+    let (p, selector) = (plan(&s), pins(&s));
+    // Baseline bgItems: the canvas rect under the same view transform as the artwork, the pasteboard around it.
+    let witness = prepare_object_navigated_viewport_composition(&p, &selector, None, false, 0.5, [20., -10.], FRAC_PI_2).unwrap();
+    let (transform, rect) = witness.viewport_page().unwrap();
+    assert_eq!((rect.x0, rect.y0, rect.x1, rect.y1), (0., 0., 200., 100.));
+    let m = witness.viewport_document_transform().unwrap();
+    for corner in [[0., 0.], [200., 0.], [200., 100.], [0., 100.]] {
+        let shown = transform * vello::kurbo::Point::new(corner[0], corner[1]);
+        assert!(close([shown.x, shown.y], apply(m, corner)));
+        assert!(close([shown.x, shown.y], baseline(0.5, [20., -10.], FRAC_PI_2, corner)));
+    }
+    assert!(witness.shows_viewport_pasteboard());
+    // The unnavigated view's artboard IS the whole target: nothing of the pasteboard shows and nothing is painted for it.
+    let plain = prepare_object_navigated_viewport_composition(&p, &selector, None, false, 1., [0., 0.], 0.).unwrap();
+    assert_eq!(plain.viewport_page().unwrap().0, vello::kurbo::Affine::IDENTITY);
+    assert!(!plain.shows_viewport_pasteboard());
+    let mut scene = vello::Scene::new();
+    plain.paint_viewport_pasteboard(&mut scene);
+    assert!(scene.encoding().is_empty());
+    witness.paint_viewport_pasteboard(&mut scene);
+    assert!(!scene.encoding().is_empty());
+    // The transparency checker sits on the same pasteboard; an export has neither page nor pasteboard.
+    let checked = witness.with_viewport_checker((200, 100), 1.).unwrap();
+    assert!(checked.shows_viewport_pasteboard());
+    let export = prepare_object_composition(&p, &selector).unwrap();
+    assert!(export.viewport_page().is_none() && !export.shows_viewport_pasteboard());
+}

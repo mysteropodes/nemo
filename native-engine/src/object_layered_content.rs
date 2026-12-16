@@ -150,7 +150,7 @@ impl<'w> LayerContext<'w> {
     /// True when anything is painted beneath the artwork (viewport witnesses only).
     pub(in crate::compositor) fn has_under(&self) -> bool {
         let w = self.witness;
-        let mut under = w.has_viewport_checker();
+        let mut under = w.has_viewport_checker() || w.shows_viewport_pasteboard();
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         {
             under |= w.reference_image().is_some() || w.ghost_underlay().is_some();
@@ -227,7 +227,8 @@ impl Compositor {
         };
         let mut drawn = Ok(());
         for entry in entries.iter().copied() {
-            drawn = emit_entry(witness, entry, scene, outline);
+            // The layered path is never scaled (`composes_scaled_output`).
+            drawn = emit_entry(witness, entry, scene, outline, 1.);
             if drawn.is_err() {
                 break;
             }
@@ -245,7 +246,7 @@ impl Compositor {
         rendered
     }
 
-    /// The transparency checker, the viewport reference image and the onion frames, in the flat sequence's order, into
+    /// The pasteboard, the transparency checker, the viewport reference image and the onion frames, in the flat sequence's order, into
     /// one transparent texture that the final composite places beneath the accumulator.
     pub(in crate::compositor) fn render_under(
         &mut self,
@@ -255,6 +256,7 @@ impl Compositor {
     ) -> Result<(), CompositorError> {
         let witness = ctx.witness;
         self.scene.reset();
+        witness.paint_viewport_pasteboard(&mut self.scene);
         witness.paint_viewport_checker(&mut self.scene);
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         {

@@ -143,15 +143,10 @@ fn output() -> OutputSpec {
     OutputSpec::new("frame", "rgba8", 64, 64, "srgb", "straight").unwrap()
 }
 fn key(snapshot: &ObjectSnapshot, frame: u32) -> EvaluationKey {
-    EvaluationKey::new(
-        snapshot.snapshot_id(),
-        "scene-root",
-        frame,
-        "final",
-        output(),
-        [],
-    )
-    .unwrap()
+    key_for(snapshot, frame, output())
+}
+fn key_for(snapshot: &ObjectSnapshot, frame: u32, output: OutputSpec) -> EvaluationKey {
+    EvaluationKey::new(snapshot.snapshot_id(), "scene-root", frame, "final", output, []).unwrap()
 }
 fn pins(snapshot: &ObjectSnapshot, frame: u32) -> ObjectSchedulePins {
     ObjectSchedulePins {
@@ -169,13 +164,8 @@ pub(crate) fn schedule(
     snapshot: &ObjectSnapshot,
     frame: u32,
 ) -> ScheduledFrame {
-    scheduler
-        .schedule_object(
-            snapshot.clone(),
-            pins(snapshot, frame),
-            key(snapshot, frame),
-        )
-        .unwrap()
+    let key = key(snapshot, frame);
+    scheduler.schedule_object(snapshot.clone(), pins(snapshot, frame), key).unwrap()
 }
 /// The same frame scheduled into the supersampled preview spec (`OutputSpec::scaled_export`, opaque).
 pub(crate) fn schedule_scaled(
@@ -184,16 +174,7 @@ pub(crate) fn schedule_scaled(
     frame: u32,
     scale: OutputScale,
 ) -> ScheduledFrame {
-    let output = output().scaled_export(scale, false).unwrap();
-    let key = EvaluationKey::new(
-        snapshot.snapshot_id(),
-        "scene-root",
-        frame,
-        "final",
-        output,
-        [],
-    )
-    .unwrap();
+    let key = key_for(snapshot, frame, output().scaled_export(scale, false).unwrap());
     scheduler
         .schedule_object(snapshot.clone(), pins(snapshot, frame), key)
         .unwrap()

@@ -256,6 +256,7 @@ impl Compositor {
             self.last_reference_image = None;
         }
         self.scene.reset();
+        prepared.paint_viewport_pasteboard(&mut self.scene); // around the artboard, which follows the view
         prepared.paint_viewport_checker(&mut self.scene); // #2373: only a viewport witness has one; BEHIND reference and artwork
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         if let Some((image, transform, opacity)) = prepared.reference_image() {
@@ -271,7 +272,7 @@ impl Compositor {
             let brush = vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
             self.scene.draw_image(&brush, transform);
         }
-        self.emit_object_paint_sequence(prepared)?;
+        self.emit_object_paint_sequence(prepared, output.downscale())?;
         output.scale_scene(&mut self.scene);
         let background = Color::new(
             output

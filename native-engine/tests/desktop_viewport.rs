@@ -362,8 +362,8 @@ fn replacement_reconciles_deferred_viewport_work_before_later_disposal() {
     assert_eq!(host.reconcile_replaced(&replaced_ids), replaced_ids); assert!(host.pending_work_ids().is_empty()); assert!(host.reconcile_replaced(&replaced_ids).is_empty()); assert!(host.dispose().is_empty()); assert_eq!(host.test_port().disposals, 1); assert_leases(&scheduler, 2);
 }
 
-/// Retina jaggies: the preview composes near the surface's physical size so the stretch is ~1:1; never below 1x,
-/// uniform on the smaller axis ratio, capped at the compositor's per-side bound.
+/// Jaggies on Retina and 1x screens: the preview composes near the surface's physical size so the stretch is ~1:1;
+/// down to 1/16, uniform on the smaller axis ratio, capped at the compositor's per-side bound.
 #[test]
 fn supersample_scale_follows_the_surface_density_within_the_side_bound() {
     let at = |physical: (u32, u32), composition: (u32, u32)| {
@@ -381,11 +381,14 @@ fn supersample_scale_follows_the_surface_density_within_the_side_bound() {
         .supersample_scale()
     };
     assert_eq!(at((320, 180), (320, 180)), OutputScale::ONE, "1:1 surface");
-    assert_eq!(
-        at((160, 90), (320, 180)),
-        OutputScale::ONE,
-        "a smaller surface never shrinks the target"
-    );
+    // A 1x screen showing a larger document: the target shrinks to the surface instead of a display-side shrink.
+    assert_eq!(at((160, 90), (320, 180)).factor(), 0.5);
+    assert_eq!(at((160, 90), (320, 180)).scaled_extent((320, 180)), (160, 90));
+    let small = at((1100, 619), (1920, 1080));
+    let (width, height) = small.scaled_extent((1920, 1080));
+    assert!(width <= 1100 && height <= 619 && width >= 1099, "{width}x{height}");
+    // Floored: a collapsed surface still composes a usable frame.
+    assert_eq!(at((1, 1), (1920, 1080)).factor(), 1. / 16.);
     assert_eq!(at((640, 360), (320, 180)).factor(), 2.0);
     assert_eq!(
         at((640, 360), (320, 180)).scaled_extent((320, 180)),
