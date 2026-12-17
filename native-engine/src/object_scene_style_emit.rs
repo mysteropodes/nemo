@@ -34,6 +34,9 @@ use vello::kurbo::{Affine, BezPath, Cap, Join, Stroke};
 use vello::peniko::{Color, Fill, Gradient};
 use vello::Scene;
 
+#[path = "object_scene_style_along.rs"]
+pub(crate) mod along;
+
 /// Why a style has no Vello representation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EmitError {
@@ -73,6 +76,8 @@ pub(crate) struct PreparedItem {
     fill: Option<PreparedFill>,
     stroke: Option<(Stroke, Color)>,
     order: [PaintStep; 2],
+    /// #2372: the stroke's gradient along the path (`along`), its start and end colours: only its pieces are painted.
+    along: Option<[Color; 2]>,
 }
 
 /// Validate and convert one style. Nothing is drawn and nothing is retained.
@@ -89,16 +94,24 @@ pub(crate) fn prepare_item(style: &SceneItemStyle) -> Result<PreparedItem, EmitE
         None => None,
         Some(item) => Some((stroke_of(&item.stroke)?, color_of(&item.paint)?)),
     };
+    let along = match style.stroke.as_ref().and_then(|s| s.along.as_ref()) {
+        Some([from, to]) => Some([color_of(from)?, color_of(to)?]),
+        None => None,
+    };
     Ok(PreparedItem {
         fill,
         stroke,
         order: style.order.steps(),
+        along,
     })
 }
 
 impl PreparedItem {
     /// Paint the item in its recorded order. Fill and stroke share the path and transform.
     pub(crate) fn draw(&self, scene: &mut Scene, transform: Affine, path: &BezPath) {
+        if self.draw_along(scene, transform, path) {
+            return;
+        }
         for step in self.order {
             match step {
                 PaintStep::Fill => match &self.fill {
@@ -178,6 +191,9 @@ impl PreparedItem {
     /// authored stroke is kept as it is, an item without one gets the 235,235,240 stroke of `width` at the item's own opacity
     /// (the alpha of its solid fill, which carries the item opacity). Same path and transform as `draw`.
     pub(crate) fn draw_outline(&self, scene: &mut Scene, transform: Affine, path: &BezPath, width: f64) {
+        if self.draw_along(scene, transform, path) {
+            return;
+        }
         if let Some((stroke, color)) = &self.stroke {
             scene.stroke(stroke, transform, *color, None, path);
             return;
@@ -189,6 +205,17 @@ impl PreparedItem {
         let alpha = (255. * opacity).round().clamp(0., 255.) as u8;
         let paint = Color::from_rgba8(235, 235, 240, alpha);
         scene.stroke(&Stroke::new(width), transform, paint, None, path);
+    }
+}
+
+impl PreparedItem {
+    /// #2372: an item with a stroke gradient along its path paints only the gradient's pieces (`along::paint`); false when it has none
+    /// or the path has no length, and the item is then drawn as usual.
+    fn draw_along(&self, scene: &mut Scene, transform: Affine, path: &BezPath) -> bool {
+        match (&self.along, &self.stroke) {
+            (Some(ends), Some((stroke, _))) => along::paint(scene, transform, path, stroke, ends),
+            _ => false,
+        }
     }
 }
 

@@ -34,6 +34,11 @@ impl ScheduledObjectComposition {
     pub(crate) fn dimensions(&self) -> (u32, u32) {
         self.work.key().output_spec().dimensions()
     }
+    /// #2375: the export modal's options of the scheduled output: its scale factor and transparent background.
+    pub(crate) fn export_options(&self) -> (f64, bool) {
+        let spec = self.work.key().output_spec();
+        (spec.scale().factor(), spec.transparent_background())
+    }
 }
 
 /// Borrow the real scheduler throughout each compose/readback/byte-access call.

@@ -53,11 +53,8 @@ pub(crate) fn vertex_offsets(
         layer_uid: record.target.layer_uid.clone(),
         stroke_id: Presence::Present(record.target.stroke_id.clone()),
     };
-    let Some(holder) = snapshot
-        .document()
-        .property_holders()
-        .and_then(|holders| holders.iter().find(|holder| holder.target() == &target))
-    else {
+    let index = crate::object_frame_packet::SnapshotIndex::of(snapshot);
+    let Some(holder) = index.first_holder(snapshot.document(), &target) else {
         return Ok(Vec::new());
     };
     let mut offsets = Vec::new();

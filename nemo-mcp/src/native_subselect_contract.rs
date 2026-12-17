@@ -116,7 +116,7 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
             exact(
                 i,
                 &["stableTarget", "closed", "count", "matrix"],
-                if hit { &["bounds", "role", "filled", "strokeWidth", "owner", "brush", "group", "boxAngle", "xformAnchorKey", "xformAnchorCustom", "style", "paramShape", "groupPath", "vertexOffsets"] } else { &["paintCount"] },
+                if hit { &["bounds", "role", "filled", "strokeWidth", "owner", "brush", "group", "boxAngle", "xformAnchorKey", "xformAnchorCustom", "style", "paramShape", "groupPath", "shapeName", "vertexOffsets"] } else { &["paintCount"] },
             )
             .is_some()
                 && (!hit
@@ -132,6 +132,7 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
                         && i.get("style").is_none_or(listed_style)
                         && i.get("paramShape").is_none_or(listed_param_shape)
                         && i.get("groupPath").is_none_or(listed_group_path)
+                        && i.get("shapeName").is_none_or(listed_shape_name)
                         && i.get("vertexOffsets").is_none_or(|o| {
                             o.as_array().is_some_and(|o| {
                                 Some(o.len() as u64) == i["count"].as_u64()
@@ -360,7 +361,8 @@ fn listed_style(v: &Value) -> bool {
     let hex = |s: &Value| s.as_str().and_then(|s| s.strip_prefix('#')).is_some_and(|d| [6, 8].contains(&d.len()) && d.bytes().all(|b| b.is_ascii_hexdigit()));
     let one_of = |s: &Value, set: &[&str]| s.as_str().is_some_and(|s| set.contains(&s));
     let number = |n: &Value| n.as_f64().is_some_and(f64::is_finite);
-    exact(v, &[], &["fill", "stroke", "width", "opacity", "cap", "join", "miter", "dashOffset", "paintOrder", "strokeStyle", "brushPreset", "maskMode", "maskFeather", "fillGradient"]).is_some_and(|o| !o.is_empty())
+    exact(v, &[], &["fill", "stroke", "width", "opacity", "cap", "join", "miter", "dashOffset", "paintOrder", "strokeStyle", "brushPreset", "maskMode", "maskFeather", "fillGradient",
+        "strokeGradientAlongPath"]).is_some_and(|o| !o.is_empty())
         && v.get("fill").is_none_or(hex)
         && v.get("stroke").is_none_or(hex)
         && v.get("width").is_none_or(|w| w.as_f64().is_some_and(|w| w.is_finite() && w > 0.0))
@@ -375,6 +377,13 @@ fn listed_style(v: &Value) -> bool {
         && v.get("maskMode").is_none_or(|m| one_of(m, &["add", "subtract", "intersect"]))
         && v.get("maskFeather").is_none_or(|f| f.as_f64().is_some_and(|f| f.is_finite() && f >= 0.0))
         && v.get("fillGradient").is_none_or(listed_gradient)
+        && v.get("strokeGradientAlongPath").is_none_or(listed_along)
+}
+
+/// #2372: a record's stored stroke gradient along the path as listed, `{from, to}` colours, the body a `restyle` step takes back.
+fn listed_along(v: &Value) -> bool {
+    let colour = |c: &Value| c.as_str().and_then(|c| c.strip_prefix('#')).is_some_and(|d| [3, 6, 8].contains(&d.len()) && d.bytes().all(|b| b.is_ascii_hexdigit()));
+    exact(v, &["from", "to"], &[]).is_some() && colour(&v["from"]) && colour(&v["to"])
 }
 
 /// #2372 native-fill-gradient: a record's stored two-stop gradient as listed (linear or radial, two finite record-space ends, two stops each
@@ -404,6 +413,12 @@ fn listed_param_shape(v: &Value) -> bool {
         _ => return false,
     };
     exact(v, &["kind"], members).is_some_and(|o| o.iter().all(|(k, n)| k == "kind" || n.as_f64().is_some_and(f64::is_finite)))
+}
+
+/// #2372: the `shapeName` of a listed element: its stored custom name, one to 256 UTF-8 bytes without a control character.
+fn listed_shape_name(v: &Value) -> bool {
+    v.as_str()
+        .is_some_and(|n| !n.is_empty() && n.len() <= 256 && !n.chars().any(char::is_control))
 }
 
 /// #2376: the `groupPath` of a listed record: one to four enclosing groups, outermost first, each a bounded `id` with an optional bounded

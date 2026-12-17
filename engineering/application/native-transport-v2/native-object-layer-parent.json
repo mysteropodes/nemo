@@ -362,6 +362,37 @@
           }
         }
       }
+    },
+    "ObjectLayerMarkerAddPayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "layerUid",
+          "frame"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.layer.marker.add"
+          },
+          "layerUid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "frame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "Clamped by the engine onto the last frame of the timeline, like the baseline addLayerMarker."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        }
+      }
     }
   },
   "requests": [
@@ -499,6 +530,26 @@
               },
               "payload": {
                 "$ref": "#/$defs/ObjectLayerRangeArrangePayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 157,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "command.document.object.layer.marker.add"
+              },
+              "payload": {
+                "$ref": "#/$defs/ObjectLayerMarkerAddPayload"
               }
             }
           }

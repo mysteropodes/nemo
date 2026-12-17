@@ -57,8 +57,8 @@ function poisonFrames(root){root.state.layers.forEach(row=>Object.defineProperty
 test('metadata presenter builds real text/button rows and explicit unavailable timing without reading frames',()=>{
   const root=view();poisonFrames(root);assert.equal(UI.render(root,metadata(),false,fixturePorts(root)),true);
   const rows=root.document.nodes.get('layer-list').children;
-  assert.equal(rows.length,2);assert.equal(pick(root,0).textContent,'<b>A</b> — Visible');assert.equal(rows[0].dataset.layerUid,A.layerUid);
-  assert.equal(pick(root,1).textContent,'B — Hidden');assert.equal(pick(root,0).type,'button');assert.equal(eye(root,1).textContent,'Show');
+  assert.equal(rows.length,2);assert.equal(pick(root,0).textContent,'<b>A</b>');assert.equal(rows[0].dataset.layerUid,A.layerUid);
+  assert.equal(pick(root,1).textContent,'B');assert.equal(pick(root,0).type,'button');assert.equal(eye(root,1).textContent,'Show');
   assert.equal(root.document.nodes.get('frame-hdr').children[0].textContent,'Frame 8 / 24');
   assert.match(root.document.nodes.get('frame-grid').children[0].textContent,/timing is unavailable/);
   assert.equal(root.document.nodes.get('info-badge').style.display,'none');

@@ -2,7 +2,8 @@
  * It lists the active layer's items and groups at the playhead from the native hit-test listing (select-canvas-intent.presented), and
  *   - a row click selects exactly as a Select-tool click does (select-canvas-intent.applyPick on a freshly read presented path);
  *   - "Select members" selects every member of a group; Shift/Alt extends the selection (the baseline's toggle rule);
- *   - Rename on a group is command.document.object.group.rename; on a plain shape the native record has no name, so it reports unavailable;
+ *   - Rename on a group is command.document.object.group.rename and on a shape command.document.object.shape.rename (#2372, the baseline
+ *     commitShapeRename: a trimmed non-empty name is stored, an empty one cancels);
  *   - the combine-mode badge on a group row shows its stored mode (the listing's groupPath mode); a click cycles to the next mode and the row
  *     menu sets a chosen one, each one command.document.object.group.mode.set (one history entry, a refusal toasts, nothing is written locally);
  *   - Ungroup is command.document.object.group.ungroup (one history entry) and dissolves the group's own level - the engine dissolves the
@@ -129,7 +130,11 @@
       if (mode === 'exclude') return win.ICO_COMBINE_EXCLUDE || '';
       return win.ICO_COMBINE_NONE || '';
     }
-    function shapeRename() { notice('Renaming a shape is not available on a native project yet — only groups can be renamed.'); }
+    // The baseline commitShapeRename stored the trimmed name as ld.shapeNames[strokeId]; startRename already cancels an empty one.
+    function renameShape(node, value) {
+      if (value === node.label && node.named) return;
+      edit('renameShape', { strokeId: node.strokeId, name: value }, { failed: 'The shape could not be renamed.' });
+    }
 
     // ---- rows ----------------------------------------------------------------------------------------------------------------------------------
     // The baseline's inline input swap (shapes-panel.js startRename).
@@ -164,9 +169,10 @@
       }
       row.appendChild(swatch); row.appendChild(el('div', 'lnm', node.label));
       row.addEventListener('click', (e) => { select([node.strokeId], e.shiftKey || e.altKey); });
-      row.addEventListener('dblclick', (e) => { e.stopPropagation(); shapeRename(); });
+      const rename = () => startRename(row, node.label, (v) => renameShape(node, v));
+      row.addEventListener('dblclick', (e) => { e.stopPropagation(); rename(); });
       row.addEventListener('contextmenu', (e) => menu(e, [
-        { label: say('elementsRename', 'Rename'), action: shapeRename },
+        { label: say('elementsRename', 'Rename'), action: rename },
         { label: say('elementsSelect', 'Select'), action: () => select([node.strokeId], false) },
       ]));
       return row;
@@ -246,12 +252,12 @@
       const ready = await I.presentedSettled(win);
       const now = keyOf();
       if (!now || now.key !== k.key) { dirty = true; return; }
-      if (!ready) { if (!view) message('The elements could not be read just now.'); return; }
+      if (!ready) { if (!view) message(say('The elements could not be read just now.', 'The elements could not be read just now.')); return; }
       let layers = null;
       try { layers = await I.presented(win, k.idx, () => false); } catch (_) { layers = null; }
       const after = keyOf();
       if (!after || after.key !== k.key) { dirty = true; return; }
-      if (!layers) { if (!view) message('The elements could not be read just now.'); return; }
+      if (!layers) { if (!view) message(say('The elements could not be read just now.', 'The elements could not be read just now.')); return; }
       view = { key: k.key, pin: k.pin, layerIdx: k.idx, layerUid: k.layerUid, contextId: k.contextId, frame: k.frame, tree: model().build(layers.items, labels()) };
       repaint(false);
     }
@@ -286,7 +292,7 @@
       if (section && section.parentNode) section.parentNode.removeChild(section);
       section = null; list = null; view = null; shown = '';
     }
-    return Object.freeze({ mount, refresh, retire, select, ungroup, renameGroup, setMode, node: () => section, state: () => view });
+    return Object.freeze({ mount, refresh, retire, select, ungroup, renameGroup, renameShape, setMode, node: () => section, state: () => view });
   }
 
   // The page-level entry point native-object-ui.js calls on every inspector paint; it answers the binding, or null when the page cannot host it.

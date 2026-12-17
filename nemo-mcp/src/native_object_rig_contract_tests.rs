@@ -1,5 +1,6 @@
 use super::*;
 use crate::contract::NativeApplicationRequest;
+use super::tween_tests::TWEEN;
 use serde_json::json;
 
 const CORPUS: &str = include_str!("../../tests/native-object-rig-fixtures/public-corpus.json");
@@ -22,13 +23,6 @@ pub(super) const LABS: [&str; 8] = [
     "labs.retime",
     "labs.interval",
     "labs.moveToLayer",
-];
-/// D20-D22 (#2358): the four tween commands share the table too; their own shapes are pinned in the tween tests.
-pub(super) const TWEEN: [&str; 4] = [
-    "tween.generate",
-    "tween.regenerate",
-    "tween.split",
-    "tween.reassign",
 ];
 
 /// G39 (#2376): the Motion preset apply shares the table; its own shapes are pinned in the preset tests.
@@ -56,8 +50,8 @@ pub(super) fn envelope(operation: &str, payload: Value) -> NativeApplicationRequ
 }
 
 #[test]
-fn the_table_declares_exactly_the_twenty_nine_operations_and_nothing_else() {
-    assert_eq!(table().len(), 29, "an unparsable table admits nothing");
+fn the_table_declares_exactly_the_thirty_one_operations_and_nothing_else() {
+    assert_eq!(table().len(), 31, "an unparsable table admits nothing");
     for &suffix in OPERATIONS.iter().chain(&LABS).chain(&TWEEN).chain(&PRESET) {
         assert!(admitted(&format!("{P}{suffix}")), "{suffix}");
     }

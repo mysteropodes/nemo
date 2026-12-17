@@ -98,6 +98,7 @@ async function fixture(tool='rect',native=true,facts={}){
  root.SMEngineBridge={isEnabled:()=>true,nativeEditGuard:{allow:()=>!native},screenToWorld:()=>assert.fail('stale legacy viewport used'),suspend:()=>assert.fail('legacy engine suspended')};
  root.window=root;root.console=console;root.TextEncoder=TextEncoder;const context=vm.createContext(root),tools=fs.readFileSync(path.join(ROOT,'src/js/tools.js'),'utf8');
  for(const name of ['constrainSquare','constrainAngle45','applyStrokeStyle'])vm.runInContext(baselineFunction(tools,name),context,{filename:'tools.js:'+name});
+ vm.runInContext(fs.readFileSync(path.join(ROOT,'src/js/adapters/native-review-owner.js'),'utf8'),context,{filename:'native-review-owner.js'});
  vm.runInContext(fs.readFileSync(path.join(ROOT,'src/js/adapters/native-object-draw-paint.js'),'utf8'),context,{filename:'native-object-draw-paint.js'});
  vm.runInContext(fs.readFileSync(path.join(ROOT,'src/js/adapters/native-object-draw-symmetry.js'),'utf8'),context,{filename:'native-object-draw-symmetry.js'});
  vm.runInContext(fs.readFileSync(path.join(ROOT,'src/js/adapters/native-object-draw-bitmap.js'),'utf8'),context,{filename:'native-object-draw-bitmap.js'});
@@ -581,6 +582,17 @@ test('a layer with Motion stores the shape where the pose maps the pointer back 
  assert.equal((await turned.gesture()).status,'applied');
  assert.deepEqual(turned.calls[0].payload.record.geometry.segments.map(s=>[s.point.x,s.point.y]),[[20,-20],[80,-100]]);
 });
+// Mac trial of abad5e0b: drawing on a child layer (a parent set in Motion) was refused. The baseline draws there, mapping the pointer through the
+// parent chain (motion.js layerMotionPointMap); the engine's layer pose already composes that chain, so the child reads it like a moved layer.
+test('a parented layer, with or without Motion of its own, stores the shape where its pose maps the pointer back to',async()=>{
+ for(const facts of [{parentLayerUid:'P'},{parentLayerUid:'P',hasMotion:true}]){
+  const f=await fixture('rect',true,facts),seen={};pose(f,[1,0,0,1,10,-5],seen);
+  const result=await f.gesture();assert.equal(result.status,'applied',JSON.stringify(facts));assert.equal(seen.idx,0);
+  assert.deepEqual(f.calls[0].payload.record.vectorExt.paramShape.box,{x1:10,y1:25,x2:90,y2:85},JSON.stringify(facts));
+ }
+ const f=await fixture('rect',true,{parentLayerUid:'P'});pose(f,null);const refused=await f.gesture();
+ assert.equal(refused.status,'unavailable');assert.equal(f.calls.length,0);assert.ok(f.log.some(x=>/Motion transform could not be read/.test(x)),'a chain that cannot be read is said out loud');
+});
 test('a layer without Motion reads no pose, and a pose that cannot be read draws nothing',async()=>{
  const plain=await fixture();let reads=0;plain.root.NemoSelectCanvasIntent={async layerPaths(){reads++;return null;}};
  assert.equal((await plain.gesture()).status,'applied');assert.equal(reads,0);
@@ -595,8 +607,8 @@ test('a frame past the entered component is not drawable even though the scene h
  const f=await fixture('rect');const leave=enter(f,'comp-a',3);f.root.state.currentFrame=5;
  const down=f.area.fire('pointerdown');assert.equal(f.calls.length,0);assert.equal(f.body.children.length,0,'no gesture started: '+down.stopped);leave();
 });
-test('a hidden, locked, parented or 3D component layer is not drawable: the gate reads the owner\'s facts like the scene',async()=>{
- for(const facts of [{visible:false},{locked:true},{parentLayerUid:'other'},{threeD:true}]){
+test('a hidden, locked or 3D component layer is not drawable: the gate reads the owner\'s facts like the scene',async()=>{
+ for(const facts of [{visible:false},{locked:true},{threeD:true}]){
   const f=await fixture('rect');const leave=enter(f,'comp-a',8,facts);await f.session.presentPreview(2);
   f.area.fire('pointerdown');assert.equal(f.calls.length,0,JSON.stringify(facts));assert.equal(f.body.children.length,0,'no gesture started: '+JSON.stringify(facts));leave();
  }
@@ -743,4 +755,21 @@ test('B-pen-continue with Taper ends: the continued path is replaced under its o
  const moved=await fixture('pen');paperTaper(moved);moved.root.state.taperEnds=true;moved.listing(()=>[listed('native-stroke:0:0',[[20,20],[100,20]],{matrix:[1,0,0,1,10,5]})]);
  const m=await penSlow(moved,[['pointerdown',260,100],['pointerup',260,100],['wait',500],['pointerdown',260,220],['pointerup',260,220],['pointerdown',260,220]]);
  assert.equal(m.status,'unavailable');assert.equal(moved.calls.length,0);
+});
+test('#2371: a shape carries the current profile, and a Pen continuation asks native to stamp the path it finalizes',async()=>{
+ // tagOwner (tools.js:1978-2001) runs on every committed shape (shape-bridge.js:283) and on finalizePen (tools.js:7137/7141),
+ // which a continued path also goes through; without state.userProfile nothing is stamped.
+ const profile={id:'u_ana',name:'Ana',color:'#4a9eff'},ana={ownerId:'u_ana',ownerName:'Ana',ownerColor:'#4a9eff'};
+ const shape=await fixture();shape.root.state.userProfile=profile;assert.equal((await shape.gesture()).status,'applied');
+ assert.deepEqual(shape.calls[0].payload.record.vectorExt.review,ana);
+ const bare=await fixture();assert.equal((await bare.gesture()).status,'applied');
+ assert.equal((bare.calls[0].payload.record.vectorExt||{}).review,undefined);
+ // The vector client is a page script: it reads the page's global state (app.js `var state`), as in the browser.
+ const continued=async(userProfile)=>{const saved=globalThis.state;globalThis.state={userProfile};
+  try{return await penOn([listed('native-stroke:0:0',[[20,20],[100,20]])],[['pointerdown',240,90],['pointerup',240,90],['wait',500],['pointerdown',240,210],['pointerup',240,210],['pointerdown',240,210]]);}
+  finally{globalThis.state=saved;}};
+ const {f,r}=await continued(profile);assert.equal(r.status,'applied');
+ assert.deepEqual([f.calls[0].payload.owner,f.calls[0].payload.ownerRule],[ana,'stamp']);
+ const none=await continued(undefined);assert.equal(none.r.status,'applied');
+ assert.equal(Object.hasOwn(none.f.calls[0].payload,'owner')||Object.hasOwn(none.f.calls[0].payload,'ownerRule'),false);
 });

@@ -4,10 +4,11 @@
  * only authority and repeats every rule (strict original-byte admission, codec, lock and path-effect guards).
  * Mirrors native-engine object_vector_record/codec/ext_codec and the L01-F/L01-G payload tables. */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const commonjs = typeof module === 'object' && module.exports;
+  const api = factory(commonjs ? require('./native-object-vector-receipt.js') : root.NemoNativeObjectVectorReceipt);
+  if (commonjs) module.exports = api;
   else root.NemoNativeObjectVectorContract = api;
-}(typeof globalThis === 'object' ? globalThis : this, function () {
+}(typeof globalThis === 'object' ? globalThis : this, function (Receipt) {
   'use strict';
 
   const VECTOR = 'command.document.object.vector.edit';
@@ -46,7 +47,12 @@
   // #2372 restyle members (SEL-STYLE2: switches, stroke details, preset, feather; native-fill-gradient: a stored two-stop gradient, or null for the flat fill): a paint switched on names its colour; a preset or a feather stands alone.
   const HEX = (v, l) => { if (!/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)) fail(`${l} must be a hex colour`); }, FLAG = (v, l) => { if (typeof v !== 'boolean') fail(`${l} must be a boolean`); }, ENUM = (list) => (v, l) => oneOf(v, list, l), RANGE = (lo, hi) => (v, l) => { if (num(v, l) < lo || v > hi) fail(`${l} is out of range`); };
   const STYLE = { fill: HEX, stroke: HEX, width: RANGE(1e-9, 10000), opacity: unit, fillEnabled: FLAG, strokeEnabled: FLAG, cap: ENUM(CAPS), join: ENUM(JOINS), miter: RANGE(1, 1000), dashOffset: RANGE(-1e6, 1e6), paintOrder: ENUM(ORDERS), strokeStyle: ENUM(['solid', 'dashed', 'dotted']), maskFeather: RANGE(0, 500), maskMode: ENUM(['add', 'subtract', 'intersect']), xformAnchorKey: (v, l) => { if (v !== null) oneOf(v, ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], l); }, xformAnchorCustom: (v, l) => { if (v !== null) pair(v, l); }, unmask: (v, l) => { if (v !== true) fail(`${l} must be true`); }, brushPreset: (v, l) => { if (typeof v !== 'string' || !v.length || v.length > 96 || /[\u0000-\u001f\u007f]/.test(v)) fail(`${l} is invalid`); }, fillGradient: (v, l) => { if (v === null) return; gradient(v, l); if (v.stops.some((stop) => stop.color.length === 4)) fail(`${l} stop colours are #rrggbb[aa]`); } };
-  const restyleStyle = (st, label) => { const keys = Object.keys(st); if (!keys.length || st.fillEnabled === true && !has(st, 'fill') || st.strokeEnabled === true && !has(st, 'stroke') || keys.length > 1 && (has(st, 'brushPreset') || has(st, 'maskFeather') || has(st, 'maskMode') || has(st, 'unmask') || has(st, 'fillGradient')) || keys.some((k) => k.startsWith('xformAnchor')) && !keys.every((k) => k.startsWith('xformAnchor'))) fail(`${label} is invalid`); keys.forEach((k) => STYLE[k](st[k], `${label}.${k}`)); };
+  // #2372 native-stroke-gradient-along: the stroke's two end colours as authored ({from, to}, #rgb / #rrggbb / #rrggbbaa); null clears it.
+  const along = (v, l) => { exact(v, ['from', 'to'], [], l); if (![v.from, v.to].every((c) => typeof c === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c))) fail(`${l} colours are #rgb, #rrggbb or #rrggbbaa`); };
+  STYLE.strokeGradientAlongPath = (v, l) => { if (v !== null) along(v, l); };
+  // Members that are an edit of their own (the native owner refuses them combined with anything else).
+  const ALONE_STYLE = ['brushPreset', 'maskFeather', 'maskMode', 'unmask', 'fillGradient', 'strokeGradientAlongPath'];
+  const restyleStyle = (st, label) => { const keys = Object.keys(st); if (!keys.length || st.fillEnabled === true && !has(st, 'fill') || st.strokeEnabled === true && !has(st, 'stroke') || keys.length > 1 && ALONE_STYLE.some((k) => has(st, k)) || keys.some((k) => k.startsWith('xformAnchor')) && !keys.every((k) => k.startsWith('xformAnchor'))) fail(`${label} is invalid`); keys.forEach((k) => STYLE[k](st[k], `${label}.${k}`)); };
   function opaque(value, label) { if (typeof value !== 'string' || !value.length) fail(`${label} must be a non-empty string`); return value; }
   function frame(value, label) { if (!Number.isSafeInteger(value) || value < 0 || value > MAX_FRAME) fail(`${label} must be a native u32 frame`); return value; }
   function pair(value, label) {
@@ -159,8 +165,24 @@
     // G16 option C: an anchor's stamping seed, a uint32.
     if (has(value, 'strokeSeed') && !(Number.isInteger(value.strokeSeed) && value.strokeSeed >= 0 && value.strokeSeed <= 0xFFFFFFFF && has(value, 'brushTexturePreset'))) fail(`${label}.strokeSeed is invalid`);
   }
+  // #2371 team-review tags as serP writes them: non-empty texts (<= 1024 characters), a ghost flag that is only true, the only action 'delete'.
+  function review(value, label) {
+    exact(value, [], ['ownerId', 'ownerName', 'ownerColor', 'revisionParentId', 'isRevisionGhost', 'revisionAction', 'preRevisionOpacity'], label);
+    if (!Object.keys(value).length) fail(`${label} must be omitted when empty`);
+    ['ownerId', 'ownerName', 'ownerColor', 'revisionParentId'].forEach((k) => { if (has(value, k) && !(typeof value[k] === 'string' && value[k].length && [...value[k]].length <= 1024)) fail(`${label}.${k} must be a non-empty text`); });
+    if (has(value, 'isRevisionGhost') && value.isRevisionGhost !== true) fail(`${label}.isRevisionGhost must be true`);
+    if (has(value, 'revisionAction') && value.revisionAction !== 'delete') fail(`${label}.revisionAction must be 'delete'`);
+    if (has(value, 'preRevisionOpacity')) num(value.preRevisionOpacity, `${label}.preRevisionOpacity`);
+  }
+  // #2371 slice 2: the profile an edit stamps: a non-empty ownerId and an optional non-empty ownerName and ownerColor (<= 1024 characters).
+  function reviewOwner(value, label) {
+    exact(value, ['ownerId'], ['ownerName', 'ownerColor'], label);
+    ['ownerId', 'ownerName', 'ownerColor'].forEach((k) => { if (has(value, k) && !(typeof value[k] === 'string' && value[k].length && [...value[k]].length <= 1024)) fail(`${label}.${k} must be a non-empty text`); });
+  }
   function ext(value, label, hasStroke) {
-    exact(value, [], ['pressure', 'paramShape', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'fillGradient', 'fillTrace', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion', 'brushTexture', 'shadow', 'isFillShape'], label);
+    exact(value, [], ['pressure', 'paramShape', 'boxAngle', 'xformAnchorKey', 'xformAnchorCustom', 'fillGradient', 'fillTrace', 'isMask', 'maskMode', 'maskFeather', 'linkedFillId', 'isLinkedFillCompanion', 'brushTexture', 'shadow', 'isFillShape',
+      'strokeGradientAlongPath', 'review'], label);
+    if (has(value, 'review')) review(value.review, `${label}.review`);
     if (has(value, 'isFillShape') && value.isFillShape !== true) fail(`${label}.isFillShape must be true`);
     if (has(value, 'brushTexture')) brushTexture(value.brushTexture, `${label}.brushTexture`);
     // Shadow Brush (applyShadowBrushTag): channelTag is only ever 'shadow'; the swatch id is non-empty.
@@ -190,6 +212,7 @@
       if(has(t,'gapPx')){num(t.gapPx,label);if(t.gapPx<0)fail(label+' negative fill gap');}
     }
     if (has(value, 'fillGradient')) { gradient(value.fillGradient, label + '.fillGradient'); if (has(value, 'pressure')) fail(label + ' pressure-gradient consumer is unavailable'); }
+    if (has(value, 'strokeGradientAlongPath')) along(value.strokeGradientAlongPath, label + '.strokeGradientAlongPath');
   }
   // The complete `editable-vector-path` record (create and replace carry it; the read path returns it).
   function record(value, create) {
@@ -256,9 +279,11 @@
     'object.vector.delete': [VECTOR, ['stableTarget']],
     'object.vector.mask.edit': [VECTOR, ['stableTarget', 'maskEdit']],
     'object.vector.batch': [VECTOR, ['ops']],
+    'object.vector.recolour': [VECTOR, ['recolour']], // #2372: one colour replaced on every stored frame of the listed layers
     'object.parametric.set': [PARAMETRIC, ['stableTarget', 'paramShape']],
     'object.parametric.translate': [PARAMETRIC, ['stableTarget', 'delta']],
     'object.parametric.scale': [PARAMETRIC, ['stableTarget', 'scale', 'anchor']],
+    'object.parametric.convert': [PARAMETRIC, ['stableTarget']], // #2372 Rendre dynamique: the engine fixes the ellipse intent and stamps the box
     'object.path.effects.set': [EFFECTS, ['layerUid', 'stack']],
   };
   function member(command, key, payloadValue) {
@@ -273,6 +298,14 @@
         entry.target.frameScope.kind !== first.frameScope.kind || entry.target.frameScope.frame !== first.frameScope.frame)) fail(`${label} must share one layer and frame`);
     }
     else if (key === 'stableTarget') target(payloadValue, label, false);
+    else if (key === 'recolour') {
+      // #2372: one context (the scene root or the held component), 1..64 distinct layers and two #rrggbb[aa] colours.
+      exact(payloadValue, ['contextId', 'layerUids', 'from', 'to'], [], label);
+      if (payloadValue.contextId !== 'scene-root' && !heldContext(payloadValue.contextId)) fail(`${label}.contextId is not admitted`);
+      const ids = payloadValue.layerUids;
+      if (!Array.isArray(ids) || ids.length < 1 || ids.length > 64 || new Set(ids).size !== ids.length) fail(`${label}.layerUids must name 1 to 64 distinct layers`);
+      ids.forEach((id, at) => opaque(id, `${label}.layerUids[${at}]`)); HEX(payloadValue.from, `${label}.from`); HEX(payloadValue.to, `${label}.to`);
+    }
     else if (key === 'ops') {
       // #2361/#2362: 1..64 ordered create/replace/delete steps (and #2372 `order` steps: Bring to front / Send to back by `placement` front or back) on the layers of one context (#2372: a Select may span layers; a trimEnds batch is one layer), one revision and one undo entry.
       if (!Array.isArray(payloadValue) || payloadValue.length < 1 || payloadValue.length > 64) fail(`${label} must hold 1 to 64 steps`);
@@ -326,62 +359,23 @@
     // G15: the two creates take an optional placement (absent = front; behind = under the layer's artwork) and an optional trimEnds limit (the baseline trimStrokeEndsMax; finite, above zero).
     const trimClipOk = (v) => { const c = v.trimClip, p = plain(c) ? c.mirrors : null, u = Array.isArray(p) ? [].concat(...p.map((q) => (Array.isArray(q) && q.length === 2 ? q : [null]))) : []; return has(v, 'trimEnds') && plain(c) && Object.keys(c).every((k) => k === 'axis' || k === 'mirrors') && Array.isArray(c.axis) && c.axis.length === 4 && c.axis.every((n) => typeof n === 'number' && Number.isFinite(n)) && Array.isArray(p) && p.length >= 1 && p.length <= 32 && u.every((n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32) && new Set(u).size === u.length; }; // #2361 trimClip (a mirror's stop-at-axis clip after the trim): the axis [x1, y1, x2, y2] and 1..32 [drawn, mirror] record indices, each used once; needs trimEnds.
     const creates = value.command === 'object.vector.create' || value.command === 'object.vector.createMany';
-    exact(value, ['command', ...entry[1]], creates ? ['placement', 'trimEnds', 'trimClip', 'keyframe'] : value.command === 'object.vector.batch' ? ['keyframe', 'trimEnds', 'trimClip', 'skipUnavailable'] : [], operation);
+    exact(value, ['command', ...entry[1]], creates ? ['placement', 'trimEnds', 'trimClip', 'keyframe'] : value.command === 'object.vector.batch' ? ['keyframe', 'trimEnds', 'trimClip', 'skipUnavailable', 'owner', 'ownerRule'] : [], operation);
     if (has(value, 'placement')) oneOf(value.placement, ['front', 'behind'], `${value.command}.placement`);
     if (has(value, 'trimEnds') && !(typeof value.trimEnds === 'number' && Number.isFinite(value.trimEnds) && value.trimEnds > 0)) fail(`${value.command}.trimEnds is invalid`);
     if (has(value, 'trimClip') && !trimClipOk(value)) fail(`${value.command}.trimClip is invalid`); // A batch trims only when every step creates (the drawn stroke, its copies and its multi-frame stamps share one cut), below.
     if (has(value, 'trimEnds') && value.command === 'object.vector.batch' && Array.isArray(value.ops) && value.ops.some((op) => !plain(op) || (op.op !== 'create' && op.op !== 'copy'))) fail('object.vector.batch.trimEnds needs create steps only'); if (has(value, 'trimEnds') && value.command === 'object.vector.batch' && Array.isArray(value.ops) && new Set(value.ops.filter((op) => op.record && op.record.target).map((op) => op.record.target.layerUid)).size > 1) fail('object.vector.batch.trimEnds stays on one layer');
     // keyframe: 'copy' keys a held cell with what it showed (the Labs creators' ensureKeyframe()); absent is Draw's empty key.
     if (has(value, 'keyframe') && value.keyframe !== 'copy') fail(`${value.command} keyframe must be 'copy'`); if (has(value, 'skipUnavailable') && typeof value.skipUnavailable !== 'boolean') fail(`${value.command} skipUnavailable must be a boolean`); // #2372: a batch is atomic unless this opts in
+    // #2371 slice 2: a batch names the current profile (owner) and how its written records take it (ownerRule), both or neither.
+    if (has(value, 'owner') !== has(value, 'ownerRule')) fail(`${value.command} owner and ownerRule go together`);
+    if (has(value, 'owner')) { reviewOwner(value.owner, `${value.command}.owner`); oneOf(value.ownerRule, ['stamp', 'reclaim'], `${value.command}.ownerRule`); }
     entry[1].forEach((key) => member(value.command, key, value[key]));
     // A replace names an existing record; a record of a reference scope is readable storage, never a drawing edit target.
     if (value.command === 'object.vector.replace' && value.record.target.frameScope.kind !== 'authored') fail('a replace targets an authored frame');
   }
-  function result(operation, value) {
-    if (!OPS.has(operation)) fail('native vector operation is not declared');
-    const edit = operation === VECTOR;
-    const many = edit && plain(value) && (value.operation === 'createMany' || value.operation === 'batch');
-    exact(value, edit ? ['applied', 'historyEntriesAdded', 'operation', 'strokeId'].concat(many ? ['strokeIds'] : []) : ['applied', 'historyEntriesAdded'], value.operation === 'batch' ? ['skippedSteps'] : [], 'vector edit result');
-    if (typeof value.applied !== 'boolean' || value.historyEntriesAdded !== (value.applied ? 1 : 0)) fail('invalid vector edit disposition');
-    if (edit) { oneOf(value.operation, ['create', 'createMany', 'replace', 'delete', 'mask.edit', 'batch'], 'result.operation'); opaque(value.strokeId, 'result.strokeId'); }
-    if (many) {
-      if (!Array.isArray(value.strokeIds) || value.strokeIds.length < (value.operation === 'batch' ? 1 : 2)) fail('result.strokeIds must list every created stroke');
-      value.strokeIds.forEach((id, at) => opaque(id, `result.strokeIds[${at}]`)); if (has(value, 'skippedSteps') && !(Number.isSafeInteger(value.skippedSteps) && value.skippedSteps >= 1 && value.skippedSteps < value.strokeIds.length)) fail('result.skippedSteps must count some, not all, steps');
-    }
-  }
-  function correlate(request, response) {
-    // Native refusals report the actual owner; no successful or unrelated reply gains this exception.
-    if (OPS.has(request.operation) && response.ok === false && response.error && response.error.code === 'wrong_instance') return;
-    if (response.instanceId !== request.instanceId) fail('vector response owner mismatch');
-    const replaced = response.ok === false && response.error && response.error.code === 'wrong_document';
-    if (response.documentId !== request.documentId && !replaced) fail('vector response document mismatch');
-    if (!response.ok) return;
-    if (response.contentRevision !== request.expectedRevision + (response.result.applied ? 1 : 0)) fail('vector receipt revision mismatch');
-    if (request.operation !== VECTOR) return;
-    const command = request.payload.command, ran = command.slice('object.vector.'.length);
-    if (response.result.operation !== ran) fail('vector receipt operation mismatch');
-    const stroke = response.result.strokeId;
-    // A create reports the id the owner allocated; replace and delete report the stable target they named.
-    const allocation = 'native-stroke:' + (request.expectedRevision + 1) + ':';
-    const allocated = (id) => typeof id === 'string' && id.startsWith(allocation) && /^(0|[1-9][0-9]*)$/.test(id.slice(allocation.length));
-    if (command === 'object.vector.batch') {
-      // One id per step, in order: allocated for a create, the named target for a replace or delete.
-      const ids = response.result.strokeIds, ops = request.payload.ops; if (has(response.result, 'skippedSteps') && request.payload.skipUnavailable !== true) fail('vector receipt skipped steps of an atomic batch');
-      if (!(ids.length === ops.length && ids[0] === stroke && ops.every((op, at) => (['create', 'copy', 'clone'].includes(op.op) ? allocated(ids[at])
-        : ids[at] === (op.op === 'replace' ? op.record.target.strokeId : op.stableTarget.strokeId))))) fail('vector receipt stroke mismatch');
-      return;
-    }
-    if (command === 'object.vector.createMany') {
-      const ids = response.result.strokeIds;
-      if (!(response.result.applied === true && ids.length === request.payload.records.length && ids[0] === stroke &&
-        ids.every(allocated) && new Set(ids).size === ids.length)) fail('vector receipt stroke mismatch');
-      return;
-    }
-    if (command === 'object.vector.create' ? !(response.result.applied === true && allocated(stroke))
-      : stroke !== (command === 'object.vector.replace' ? request.payload.record.target.strokeId : request.payload.stableTarget.strokeId)) fail('vector receipt stroke mismatch');
-  }
+  const { result, correlate } = Receipt.create({ OPS, VECTOR, exact, plain, oneOf, opaque, fail, has });
   // Authored identities may legitimately start with data: or blob:; the SDK only inspects them as text.
-  const OPAQUE = Object.freeze({ has: (at) => /^payload\.(?:record\.target|records\.[0-9]+\.target|stableTarget|ops\.[0-9]+\.(?:record\.target|stableTarget))\.(?:layerUid|strokeId)$/.test(at) || at === 'payload.layerUid' || at === 'result.strokeId' || /^result\.strokeIds\.[0-9]+$/.test(at) });
+  const OPAQUE = Object.freeze({ has: (at) => /^payload\.(?:record\.target|records\.[0-9]+\.target|stableTarget|ops\.[0-9]+\.(?:record\.target|stableTarget))\.(?:layerUid|strokeId)$/.test(at) || at === 'payload.layerUid' || /^payload\.recolour\.layerUids\.[0-9]+$/.test(at) || at === 'result.strokeId' || /^result\.strokeIds\.[0-9]+$/.test(at) });
   const paths = (operation) => (OPS.has(operation) ? OPAQUE : null);
   const own = Object.freeze({ admitted: (op) => OPS.has(op), requiresRevision: (op) => OPS.has(op), payload, result, correlate, paths });
 
@@ -401,7 +395,7 @@
   const members = (command) => (has(COMMANDS, command) ? COMMANDS[command][1].slice() : null);
   const bytes = (text) => (typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : unescape(encodeURIComponent(text)).length);
   return Object.freeze(Object.assign({
-    compose, record, readRecord, readPaths, target, operationOf, members, bytes, FAMILY, VECTOR, PARAMETRIC, EFFECTS,
+    compose, record, reviewOwner, readRecord, readPaths, target, operationOf, members, bytes, FAMILY, VECTOR, PARAMETRIC, EFFECTS,
     MAX_REQUEST_BYTES, ENGINE_VECTOR_REQUEST_BYTES, requestByteLimit, FX_TYPES, SHAPE_MEMBERS,
     OPERATIONS: Object.freeze([VECTOR, PARAMETRIC, EFFECTS]),
   }, own));

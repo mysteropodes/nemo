@@ -17,7 +17,9 @@
   'use strict';
   var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 64, MAX_BYTES = 60000, busy = new WeakSet();
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
-  function notice(host, text) { if (typeof host.showToast === 'function') try { host.showToast(text); } catch (_) { /* presentation only */ } }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
+  function say(host, s, vars) { var v = s; try { var r = host.SM && typeof host.SM.t === 'function' ? host.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(host, text, vars) { if (typeof host.showToast === 'function') try { host.showToast(say(host, text, vars)); } catch (_) { /* presentation only */ } }
   // The selected native items the rows would reorder (those a presented listing named).
   function picked(host) {
     return (host.selectedPaths || []).filter(function (p) { return p && p.data && p.data.nativeStableTarget && Number.isInteger(p.data.nativeLayerIndex) && p.data.strokeId; });
@@ -42,7 +44,7 @@
   async function send(host, mode, sel) {
     var I = host.NemoSelectCanvasIntent, Labs = host.NemoNativeObjectLabs, route = Labs && typeof Labs.desktop === 'function' ? Labs.desktop(host) : null;
     if (!route || !I) { notice(host, 'Reordering is not available right now.'); return 'refused'; }
-    if (sel.length > MAX_STEPS) { notice(host, 'Too many items to reorder at once (' + MAX_STEPS + ' at most).'); return 'refused'; }
+    if (sel.length > MAX_STEPS) { notice(host, 'Too many items to reorder at once ({max} at most).', { max: MAX_STEPS }); return 'refused'; }
     if (host.NemoNativeSelectionStyle && typeof host.NemoNativeSelectionStyle.flush === 'function') host.NemoNativeSelectionStyle.flush(host);
     var before = I.presentedState(host) || await I.presentedSettled(host), layers = before && await I.reread(host, sel, false);
     var again = I.presentedState(host) || await I.presentedSettled(host);

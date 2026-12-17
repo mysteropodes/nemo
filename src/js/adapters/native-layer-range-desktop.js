@@ -101,21 +101,23 @@
     value.tracks.map(function(track){return [trackIdentity(track),track.items.map(function(k){return k.frame;})];})]);}
   function keyAddress(track,frame){return {target:{kind:'property',target:track.target,property:track.property},frame:frame};}
   function selectedAddresses(value){var keys=[];value.tracks.forEach(function(track){track.items.forEach(function(key){if(key.selected)keys.push(keyAddress(track,key.frame));});});return keys;}
-  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.keySig=null;if(w.box)w.box.remove();}
+  function clearKeys(w){(w.keyNodes||[]).concat(w.spanNodes||[],w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.keyNodes=[];w.spanNodes=[];w.easeNodes=[];w.keySig=null;if(w.box)w.box.remove();}
   function keyRows(root,w,layout){
     if(layout.length&&(!w.ports||typeof w.ports.setKeyTimelineRows!=='function'||w.ports.setKeyTimelineRows(layout,w.info)!==true))throw Error('Native property label rows unavailable');
     if(!layout.length&&w.ports&&typeof w.ports.setKeyTimelineRows==='function')w.ports.setKeyTimelineRows([],w.info);
     w.rows.forEach(function(row,i){var entry=layout.find(function(v){return v.layerUid===w.info.layers[i].layerUid;}),extra=entry?entry.labels.length:0;
-      row.style.height=((1+extra)*22)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'18px':'';}
+      row.style.height=((1+extra)*24)+'px';var bar=row.querySelector('.layer-inout-bar');if(bar){bar.style.bottom=extra?'auto':'2px';bar.style.height=extra?'20px':'';}
     });
   }
+  var MARKER_HEX=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/; // a layer marker's colour (#2354): null when it stored none
   // #2377: the frames a drag may snap to beyond the playhead, work area and composition markers (the baseline snapMotionFrame): every key track in the
   // key read (open drawers and Time Remap lanes), the markers of each layer ('Repère calque'), the keys of each layer's effect stack, the keys of every
   // layer's own property holders (the dragged keys left out) and the BPM beats while the grid is shown.
   function snapLists(range){
     var own=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);},frames=function(k){return !own(range,k)||Array.isArray(range[k])&&range[k].length<=512&&range[k].every(function(f){return Number.isSafeInteger(f)&&f>=0;});};
     return (!own(range,'markers')||Array.isArray(range.markers)&&range.markers.length<=64&&range.markers.every(function(m){return !!m&&typeof m==='object'&&Number.isSafeInteger(m.frame)&&m.frame>=0&&
-      Object.keys(m).every(function(k){return k==='frame'||k==='name';})&&(!own(m,'name')||typeof m.name==='string'&&m.name.length>=1&&m.name.length<=32);}))&&frames('effectKeys')&&frames('keyFrames');
+      Object.keys(m).every(function(k){return k==='frame'||k==='name'||k==='color';})&&(!own(m,'name')||typeof m.name==='string'&&Array.from(m.name).length>=1&&Array.from(m.name).length<=32)&&
+      (!own(m,'color')||m.color===null||typeof m.color==='string'&&MARKER_HEX.test(m.color));}))&&frames('effectKeys')&&frames('keyFrames');
   }
   // The selected property keys of the key read per layer and frame: the keys a drag is moving, which must not be a snap target of themselves.
   function draggedKeys(v){
@@ -143,7 +145,7 @@
     beatCandidates(root).forEach(function(b){extra.push(b);});
     return v||extra.length?{tracks:v?v.tracks:[],extra:extra}:null;
   }
-  function resetKeys(root,w){clearKeys(w);keyRows(root,w,[]);}
+  function resetKeys(root,w){clearKeys(w);keyRows(root,w,[]);if(root.NemoNativeMotionTimelineRows)root.NemoNativeMotionTimelineRows.decorate(root,null);}
   // The key buttons depend on the key frames, selection, lanes and zoom, not on which frame is shown: a playback tick whose projection prints the same
   // signature keeps its buttons (#2371) and only swaps the live value their handlers read.
   function keySignature(root,w,fc,layout,positions){
@@ -151,25 +153,31 @@
   }
   function refreshKeys(root){
     var w=works.get(root);if(!w)return;
+    // #2371: the Curve editor redraws from the same key read once the timeline has repainted its keys.
+    if(root.NemoNativeMotionGraph&&typeof root.NemoNativeMotionGraph.keysChanged==='function')root.NemoNativeMotionGraph.keysChanged(root);
     try{
       var live=w.node&&root.state.appMode==='motion'&&ready(root,session(root),w.info),value=live?keyViews(root,w):null,fc=root.FC;
       if(!value||!Number.isFinite(fc)||fc<=0){resetKeys(root,w);return;}
       var groups=new Map(),layout=[],positions=[];
-      value.tracks.forEach(function(track){
+      var Rows=root.NemoNativeMotionTimelineRows;
+      value.tracks.forEach(function(track){if(Rows&&Rows.collapsed(root,track.target.layerUid))return; // a twirl closed in the timeline hides that layer's rows
         var index=w.info.layers.findIndex(function(l){return l.layerUid===track.target.layerUid;});if(index<0)throw Error('Foreign native key layer');
         var group=groups.get(index)||[];group.push(track);groups.set(index,group);
       });
       groups.forEach(function(tracks,index){
-        if(tracks.length>1)layout.push({layerUid:w.info.layers[index].layerUid,labels:tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;})});
-        tracks.forEach(function(track,lane){track.items.forEach(function(key){
+        // Cyrill 2026-12-16: a property key never sits on the layer row itself; every open track is its own labelled row under it, even alone,
+        // after the open layer's links and Transform lines (native-motion-timeline-rows.js headLines).
+        var head=Rows&&typeof Rows.headLines==='function'?Rows.headLines(root):[];
+        if(tracks.length)layout.push({layerUid:w.info.layers[index].layerUid,labels:head.concat(tracks.map(function(t){return (t.target.strokeId===undefined?'':t.target.strokeId+' · ')+t.property;}))});
+        tracks.forEach(function(track,lane){lane+=head.length;track.items.forEach(function(key){
           // Preflight ALL coordinates in ALL tracks before publishing labels or nodes.
-          var left=(key.frame+0.5)*fc-4.5,top=(tracks.length>1?(lane+1)*22:0)+6;
+          var left=(key.frame+0.5)*fc-4.5,top=(lane+1)*24+7;
           if(!Number.isFinite(left)||!Number.isFinite(top))throw Error('Native key coordinate overflow');
           positions.push({track:track,key:key,index:index,left:left,top:top});
         });});
       });
       var signature=keySignature(root,w,fc,layout,positions);
-      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;return;}
+      if(w.keySig===signature&&w.keyNodes.every(function(n){return !!n.parentNode;})){w.keyValue=value;easeBoxes(root,w,value,fc);return;}
       resetKeys(root,w);keyRows(root,w,layout);w.keyValue=value;
       // #2377: the duration blocks and connector bars behind the keys, tinted like the keys (baseline motion.js trackRowHtml).
       if(root.NemoNativeMotionKeySpans){
@@ -202,7 +210,7 @@
         row.appendChild(node);w.keyNodes.push(node);
       });
       w.keySig=signature;
-      boxUpdate(root,w);
+      boxUpdate(root,w);easeBoxes(root,w,value,fc);
     }catch(_){clearKeys(w);try{keyRows(root,w,[]);}catch(_){}notice(root,'Native key timeline coordinates are unavailable.');}
   }
   // A press on a connector selects its two end keys (baseline: "le trait est une cible") and moves the playhead to the first of them.
@@ -245,6 +253,9 @@
       tracks:function(){try{var v=keyViews(root,w);return v&&v.tracks;}catch(_){return null;}},onEnd:function(){w.keyDrag=null;}});
   }
   // #2377: the selection box over keys on 2+ property rows. It reads the key buttons; every gesture ends in one native warp or shift.
+  // Ease-influence boxes beside the selected key (baseline buildKeyEaseBox): checked on every key refresh, since a curve change keeps the signature.
+  function easeBoxes(root,w,value,fc){if(root.NemoNativeMotionTimelineRows)root.NemoNativeMotionTimelineRows.decorate(root,value);var E=root.NemoNativeMotionKeyEaseBox,edit=editRoute(root,w);if(!E||typeof edit!=='function'){(w.easeNodes||[]).forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n);});w.easeNodes=[];return;}
+    w.easeNodes=E.draw({doc:root.document,nodes:w.keyNodes||[],tracks:value.tracks,identity:trackIdentity,fc:fc,edit:function(action){var again=function(){refreshKeys(root);};return Promise.resolve(edit(action)).then(again,again);}},w.easeNodes);}
   function boxUpdate(root,w){
     if(!root.NemoNativeMotionKeyBox||!w.ports||typeof w.ports.editSelectedKeys!=='function')return;
     if(!w.box)w.box=root.NemoNativeMotionKeyBox.attach({doc:root.document,host:root,
@@ -401,12 +412,31 @@
     menu.open(root,event,{info:info,li:li,uid:info.layers[li].layerUid,selection:selection,rows:rows,setSelection:function(values){
       w.ports.barUi.setBarSelection(values.map(function(v){return {li:info.layers.findIndex(function(l){return l.layerUid===v.layerUid;}),part:v.part};}));}});
   }
+  // Animation 2D: a right-click on the row (bar or not) is the baseline frame-cell menu (origin/main timeline.js #frame-grid contextmenu): the
+  // pressed cell is selected unless it already is, the layer activated, the playhead moved, then native-layer-range-menu.js cellItems opens.
+  function cellMenu(root,event,li,row){
+    var menu=root.NemoNativeLayerRangeMenu,w=works.get(root),info=w&&w.info,box=row&&typeof row.getBoundingClientRect==='function'?row.getBoundingClientRect():null,controller=null,sel=root._sel;
+    try{controller=root.NemoNativeFrameEditDesktop.install(root);}catch(_){}
+    if(!menu||typeof menu.openCells!=='function'||!controller||!w||w.rows[li]!==row||!info||!info.layers[li]||!box||!Number.isFinite(box.left)||!Number.isFinite(event.clientX)||
+       !Number.isFinite(root.FC)||root.FC<=0||w.down||w.marquee||w.capture||!sel||!Array.isArray(sel.frames)){notice(root,'Native frame editing is unavailable.');return;}
+    var frame=Math.max(0,Math.min(info.totalFrames-1,Math.floor((event.clientX-box.left)/root.FC)));
+    if(!sel.frames.some(function(c){return !!c&&c.layer===li&&c.frame===frame;})){
+      if(typeof root.selClear==='function')root.selClear();else sel.frames=[];
+      if(typeof root.selAdd==='function')root.selAdd(li,frame);else root._sel.frames.push({layer:li,frame:frame});
+      if(typeof root.selApplyCSS==='function')root.selApplyCSS();
+    }
+    if(li!==root.state.activeLayerIdx&&w.ports&&typeof w.ports.selectLayer==='function')w.ports.selectLayer(li,false,info.layers[li].layerUid,info);
+    if(typeof root.goToFrame==='function'){var jump=root.goToFrame(frame);if(jump&&typeof jump.catch==='function')jump.catch(function(){notice(root,'The playhead could not move to this frame.');});}
+    var keys=(row.nativeCells||[]).reduce(function(out,c,i){var k=String(c&&c.className||'').split(' ');if(k.indexOf('kf-full')>=0||k.indexOf('kf-empty')>=0)out.push(i);return out;},[]);
+    menu.openCells(root,event,{li:li,frame:frame,keys:keys,controller:controller});
+  }
   function buildBar(root,row,li){var w=works.get(root);if(!w||w.rows[li]!==row)return true;
-    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');
+    var bar=root.document.createElement('div');bar.className='layer-inout-bar';bar.setAttribute('aria-disabled','true');var named=w.info&&w.info.layers[li];if(named)bar.dataset.name=named.name===undefined?named.layerUid:String(named.name);
     ['in','out'].forEach(function(part){var handle=root.document.createElement('div');handle.className='layer-inout-handle '+(part==='in'?'left':'right');
       handle.addEventListener('mousedown',function(event){w.ports.barUi.onDown(li,row,part,event,handle);});bar.appendChild(handle);});
     bar.addEventListener('mousedown',function(event){if(event.target===bar)w.ports.barUi.onDown(li,row,'both',event);});
-    bar.addEventListener('contextmenu',function(event){event.preventDefault();event.stopPropagation();barMenu(root,event,li,row);});
+    bar.addEventListener('contextmenu',function(event){event.preventDefault();event.stopPropagation();if(root.state.appMode==='motion')barMenu(root,event,li,row);else cellMenu(root,event,li,row);});
+    row.addEventListener('contextmenu',function(event){if(event.target!==row||root.state.appMode==='motion')return;event.preventDefault();event.stopPropagation();cellMenu(root,event,li,row);});
     row.appendChild(bar);row.addEventListener('mousedown',function(event){if(event.target===row){event.preventDefault();event.stopPropagation();if((event.button===undefined||event.button===0)&&cellMode(root,'both',event))cellPress(root,li,row,event);else startMarquee(root,event);}});paint(root,row,li);return true;
   }
   function owns(root,grid,noticeNode){var w=works.get(root);return !!w&&w.grid===grid&&w.node&&w.node.parentNode===grid&&grid.children.length===2&&grid.children[0]===noticeNode&&grid.children[1]===w.node;}
@@ -422,7 +452,8 @@
     // reset every bar and re-read every range, which is the timeline flicker. Only a row whose range never arrived asks again.
     if(w.node&&w.node.parentNode===grid&&same(w.info,info)&&w.rows.length===info.layers.length){
       w.ports=ports;w.barUiReady=barUiReady;
-      if(w.frame!==frame){w.frame=frame;if(s&&typeof s.readLayerRange==='function')w.rows.forEach(function(row,li){if(!row.nativeRange&&row.rangeAsked!==frame)askRange(root,s,w,row,li,info,frame,w.node);});}
+      // A row with no range is asked again at a new frame, or at the same frame once its last read was dropped (rangeAsked cleared below).
+      w.frame=frame;if(s&&typeof s.readLayerRange==='function')w.rows.forEach(function(row,li){if(!row.nativeRange&&row.rangeAsked!==frame)askRange(root,s,w,row,li,info,frame,w.node);});
       refreshKeys(root);sceneCells(root,w,s);return;}
     var ownPending=w.capture&&owner(w.capture.info,info)&&info.contentRevision===w.capture.info.contentRevision+1&&!w.down;
     if(!ownPending)cancel(root);
@@ -430,7 +461,7 @@
     clearKeys(w);if(w.node&&w.node.parentNode)w.node.parentNode.removeChild(w.node);
     var node=root.document.createElement('div');node.className='native-layer-range-rows';w.node=node;
     w.rows=info.layers.map(function(layer,li){var row=root.document.createElement('div');row.className='frow native-layer-range-row';row.dataset.layer=String(li);row.dataset.layerUid=layer.layerUid;
-      row.style.position='relative';row.style.height='22px';row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
+      row.style.position='relative';row.style.height='24px';if(typeof layer.color==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(layer.color)&&typeof row.style.setProperty==='function')row.style.setProperty('--layer-color',layer.color);row.style.width=(info.totalFrames*root.FC)+'px';row.hidden=!!(root.state.hideShy&&layer.shy)||!!(root.NemoNativeLayerListPresenter&&root.NemoNativeLayerListPresenter.hiddenByFolder(info,layer));
       return row;});
     w.rows.forEach(function(row,li){node.appendChild(row);if(w.barUiReady)w.ports.barUi.buildBar(row,li);});grid.appendChild(node);refreshKeys(root);sceneCells(root,w,s);
     if(!s||typeof s.readLayerRange!=='function')return;
@@ -438,9 +469,17 @@
   }
   // The rows' frame cells (key dot, held span, tween mark), as the baseline grid shows them: native-component-grid.js paintScene, display only.
   function sceneCells(root,w,s){try{if(root.NemoNativeComponentGrid&&typeof root.NemoNativeComponentGrid.paintScene==='function')root.NemoNativeComponentGrid.paintScene(root,w,s);}catch(error){if(root.console)root.console.warn('Nemo native scene cells failed',error);}}
-  function askRange(root,s,w,row,li,info,frame,node){
+  function askRange(root,s,w,row,li,info,frame,node,tries){
     var ticket=w.serial;row.rangeAsked=frame;
+    function live(){return ticket===w.serial&&w.rows[li]===row&&row.parentNode===node;}
+    // A read that lands while the presentation is not ready (the repaint after a Motion layer selection) or that fails left the row
+    // blank, its bar and markers gone until a full rebuild (a mode switch). It is asked again: by the next repaint, and after a short wait.
+    function dropped(){
+      if(!live()||row.nativeRange)return;row.rangeAsked=null;var next=(tries||0)+1;
+      if(next<=8&&typeof root.setTimeout==='function')root.setTimeout(function(){if(live()&&!row.nativeRange&&row.rangeAsked===null)askRange(root,s,w,row,li,info,root.state.currentFrame,node,next);},250);
+    }
     Promise.resolve(s.readLayerRange(info.layers[li].layerUid,frame,info)).then(function(result){
+      if(live()&&!ready(root,s,info)){dropped();return;}
       if(ticket!==w.serial||w.rows[li]!==row||row.parentNode!==node||!ready(root,s,info)||!result||result.kind!=='layerRange'||
         result.instanceId!==info.instanceId||result.documentId!==info.documentId||result.atRevision!==info.contentRevision||result.documentSnapshotId!==info.documentSnapshotId||
         result.contextId!=='scene-root'||result.layerUid!==info.layers[li].layerUid||result.frame!==frame)return;
@@ -448,7 +487,12 @@
       if(!range||!Object.keys(range).every(function(k){return fields.includes(k)||k==='markers'||k==='effectKeys'||k==='keyFrames';})||!fields.every(function(k){return Object.prototype.hasOwnProperty.call(range,k);})||!snapLists(range)||
         !fields.slice(0,4).every(function(k){return Number.isFinite(range[k]);})||typeof range.hasCustomRange!=='boolean'||typeof range.hasTimeLink!=='boolean')return;
       row.nativeRange=freeze({pin:Object.assign({},info),range:JSON.parse(JSON.stringify(range))});paint(root,row,li);
-    }).catch(function(){});
+      if(range.markers)layerMarkers(root);
+    }).catch(dropped);
   }
-  return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});
+  // The layer markers of a row ride the range read (range.markers): the ordinary marker strip (src/js/markers.js) draws them once it arrives.
+  function layerMarkers(root){try{if(root.SMMarkers&&typeof root.SMMarkers.render==='function')root.SMMarkers.render();}catch(_){/* presentation only */}}
+  // #2371: the property key tracks the timeline draws (the Time Remap lanes left out), current, or null; read by the Curve editor.
+  function keyTracks(root){var w=works.get(root);try{return w&&w.node&&w.node.parentNode&&root.state.appMode==='motion'&&ready(root,session(root),w.info)?propertyViews(root,w):null;}catch(_){return null;}}
+  return Object.freeze({active:active,mount:mount,refreshKeys:refreshKeys,keyTracks:keyTracks,retire:retire,owns:owns,buildBar:buildBar,paint:paint,down:down,startMarquee:startMarquee,isGestureCurrent:isGestureCurrent});
 }));

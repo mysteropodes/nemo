@@ -394,3 +394,124 @@ fn a_v1_closed_solid_fill_writes_as_its_fill_only_vector_record() {
     assert_eq!(legacy, export(&with_closed_fill(case, false)).unwrap());
     assert_ne!(legacy, export(case).unwrap(), "the fill really reaches the Lottie");
 }
+
+#[test]
+fn a_path_with_several_subpaths_writes_one_sh_per_subpath() {
+    // `lottieBuild` never refuses a stroke: a drawn path of two closed subpaths (a ring) is one `sh` per subpath in the
+    // stroke's one group, under the one fill (nonzero, as the compositor fills); lines and quadratics are exact cubics.
+    use super::shapes::{path_items, shape_value};
+    use kurbo::{BezPath, Point};
+    let mut ring = BezPath::new();
+    ring.move_to((0.0, 0.0));
+    ring.line_to((30.0, 0.0));
+    ring.quad_to((30.0, 30.0), (0.0, 30.0));
+    ring.close_path();
+    ring.move_to((10.0, 10.0));
+    ring.curve_to((12.0, 10.0), (20.0, 18.0), (20.0, 20.0));
+    ring.line_to((10.0, 20.0));
+    ring.close_path();
+    let shapes = shape_value(&ring, None).unwrap();
+    assert_eq!(shapes.len(), 2);
+    assert_eq!(shapes[0]["v"], json!([[0.0, 0.0], [30.0, 0.0], [0.0, 30.0]]));
+    assert_eq!(shapes[0]["c"], json!(true));
+    // The quadratic's control (30, 30) is the cubic's 2/3 points: (30, 20) after (30, 0), (20, 30) before (0, 30).
+    assert_eq!(shapes[0]["o"][1], json!([0.0, 20.0]));
+    assert_eq!(shapes[0]["i"][2], json!([20.0, 0.0]));
+    assert_eq!(shapes[1]["v"], json!([[10.0, 10.0], [20.0, 20.0], [10.0, 20.0]]));
+    assert_eq!((shapes[1]["o"][0].clone(), shapes[1]["i"][1].clone()), (json!([2.0, 0.0]), json!([0.0, -2.0])));
+    // A run whose frames hold two subpaths then one keys an empty path in the second `sh` on the later frame.
+    let one = shape_value(&BezPath::from_vec(ring.elements()[..4].to_vec()), None).unwrap();
+    let items = path_items(&[&shapes, &one], 5);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[1]["ks"]["k"][0]["s"][0], shapes[1]);
+    assert_eq!(items[1]["ks"]["k"][1]["t"], json!(6));
+    assert_eq!(items[1]["ks"]["k"][1]["s"][0], json!({"i": [], "o": [], "v": [], "c": false}));
+    // A single anchor, or an empty path, is still written (the baseline keys whatever segments a dict holds).
+    let mut dot = BezPath::new();
+    dot.move_to(Point::new(4.0, 5.0));
+    assert_eq!(shape_value(&dot, None).unwrap()[0]["v"], json!([[4.0, 5.0]]));
+    assert_eq!(path_items(&[&shape_value(&BezPath::new(), None).unwrap()], 0).len(), 1);
+}
+
+#[test]
+fn a_dab_no_closed_contour_admits_writes_its_drawn_segments_rounded() {
+    // `serP` stores every dab as its segments through `_r3`; a dab outside `ClosedCubicPath`'s 2..=256 anchors
+    // (here one anchor) is still that dict, read from the path the compositor draws.
+    use super::shapes::dab_shape;
+    use crate::object_render_scene::render_vector_path::build_path;
+    use crate::render_geometry::CubicSegment;
+    let one = [CubicSegment { point: [1.00049, 2.0], handle_in: [0.0, -1.23456], handle_out: [0.0, 1.0] }];
+    let path = build_path(&one, true);
+    let shape = dab_shape(None, &path, true, None).unwrap();
+    assert_eq!(shape.len(), 1);
+    assert_eq!(shape[0]["v"], json!([[1.0, 2.0]]));
+    assert_eq!(shape[0]["i"], json!([[0.0, -1.235]]));
+    assert_eq!(shape[0]["c"], json!(true));
+}
+
+#[test]
+fn a_record_of_another_family_is_skipped_not_refused() {
+    // The baseline stores no such dict, so nothing is written for it and the frame still exports.
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let history = owner(&oracle["cases"][0]["document"]);
+    let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
+    let painted = plan(&snapshot, 0);
+    let mut record = painted.packet().source_objects()[0].clone();
+    // The writer's own record reading, at the scope it is written in.
+    use super::shapes::*;
+    use super::*;
+    let path = BezPath::from_svg("M0 0 L10 0 L10 10 Z").unwrap();
+    type Written = Result<Option<Shown>, LottieExportError>;
+    let written = |record: &crate::object_document::ObjectRecord| -> Written {
+        shown_of!(record, &path, 0, None, false)
+    };
+    assert!(written(&record).unwrap().is_some(), "the vector record itself is written");
+    record.family = "some-later-family".into();
+    assert!(written(&record).unwrap().is_none());
+    record.family = LEGACY_FAMILY.into();
+    record.fill = crate::object_document::Presence::Missing;
+    assert!(written(&record).unwrap().is_none(), "a legacy record with no fill to write");
+}
+
+#[test]
+fn a_glyph_writes_its_dict_opacity_even_on_a_fully_transparent_layer() {
+    use super::shapes::glyph_opacity;
+    // The host factor is divided out as before; at zero (or unreadable) only the stage factors remain to write.
+    assert_eq!(glyph_opacity(0.25, 0.5, Some(0.5)), 0.5);
+    assert_eq!(glyph_opacity(0.0, 0.75, Some(0.0)), 0.75);
+    assert_eq!(glyph_opacity(0.0, 0.75, None), 0.75);
+    assert_eq!(glyph_opacity(0.0, 0.0, Some(0.0)), 0.0, "an animator that hides the glyph still drops it");
+}
+
+#[test]
+#[cfg(feature = "font_asset_admission")]
+fn text_on_a_fully_transparent_layer_writes_at_its_glyph_opacity() {
+    // The glyph dict never holds its layer's opacity, so a layer at 0 writes the same text as a layer at 100.
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let with_text = with_text_block(&oracle["cases"][0]);
+    let mut hidden = with_text.clone();
+    hidden["document"]["propertyHolders"] = json!([{"target":{"contextId":"scene-root","layerUid":"L0"},
+        "properties":[{"property":"opacity","static":[0]}]}]);
+    assert_eq!(export(&hidden).unwrap(), export(&with_text).unwrap());
+}
+
+/// Better than base, Cyrill 2026-12-15: a slit hole of an outlined record writes its two loops (no slit) under `st` and `fl`.
+#[test]
+fn an_outlined_record_with_a_slit_hole_writes_its_loops_not_the_slit() {
+    use super::{shapes::*, *};
+    use crate::{object_render_scene::render_vector_path::build_path, render_geometry::CubicSegment};
+    let oracle: Value = serde_json::from_str(ORACLE).unwrap();
+    let history = owner(&oracle["cases"][0]["document"]);
+    let mut record = plan(&history.acquire_snapshot(history.content_revision()).unwrap(), 0).packet().source_objects()[0].clone();
+    let paint = record.solid_fill().cloned();
+    let body = record.vector.value_mut().expect("a vector record");
+    (body.stroke, body.has_real_stroke) = (crate::object_document::Presence::Present(paint), true);
+    let at = |&(x, y): &(f64, f64)| CubicSegment { point: [x, y], handle_in: [0.0; 2], handle_out: [0.0; 2] };
+    let ring = [(0., 0.), (40., 40.), (40., 60.), (60., 60.), (60., 40.), (40., 40.), (0., 0.), (100., 0.), (100., 100.), (0., 100.)];
+    let path = build_path(&ring.iter().map(at).collect::<Vec<_>>(), true);
+    let written = || -> Result<Option<Shown>, LottieExportError> { shown_of!(&record, &path, 0, None, false) };
+    let shown = written().unwrap().expect("written");
+    assert!(shown.stroke.is_some());
+    let loops: Vec<&Value> = shown.shape.iter().map(|s| &s["v"]).collect();
+    assert_eq!(loops, [&json!([[40., 40.], [40., 60.], [60., 60.], [60., 40.]]), &json!([[0., 0.], [100., 0.], [100., 100.], [0., 100.]])]);
+}

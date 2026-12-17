@@ -112,6 +112,7 @@ fn a_vector_record_carries_every_stored_style_member() {
                 miter_limit: Some(2.5),
                 dash: Some(vec![4.0, 3.0]),
             },
+            along: None,
         })
     );
 }

@@ -47,17 +47,22 @@
       // `options.inherit === true` is Motion's held-frame rule (Animation 2D keys the held cell with a copy; Motion edits the key it inherits): no copy key is sent and each step
       // that names a presented record is addressed to the cell that record lives in (its stable target's frame), so the shared key is edited in place.
       batchStrokes: (layerUid, frame, steps, options) => {
+        // #2372: while a selection spanning several keys is live, a batch whose steps do not each name their cell is refused (native-ghost-select.js).
+        const Ghost = host && host.NemoNativeGhostSelect, spans = Ghost && typeof Ghost.refuses === 'function' ? Ghost.refuses(host, steps) : null;
+        if (spans) return Promise.resolve(spans);
         const Vector = vectorRoute();
         if (!Vector) return Promise.resolve(Object.freeze({ status: 'unavailable', reason: 'no_vector_route' }));
         const held = heldContext(), skip = options && options.skipUnavailable === true ? { skipUnavailable: true } : {};
         const inherit = !!options && options.inherit === true, key = inherit ? {} : { keyframe: 'copy' };
+        // #2371 slice 2: `options.owner` ('stamp' | 'reclaim') asks the vector client to send the current profile with the batch.
+        const owner = options && (options.owner === 'stamp' || options.owner === 'reclaim') ? { owner: options.owner } : {};
         const sent = inherit ? steps.map((step) => {
           const named = step.order || step.reshape || step.clone || step.restyle, at = named && named.stableTarget && named.stableTarget.frameScope && named.stableTarget.frameScope.frame;
           return Number.isInteger(at) ? Object.assign({}, step, { frame: at }) : step;
         }) : steps;
-        if (held === 'scene-root') return Vector.create(session).batchStrokes(layerUid, frame, sent, Object.assign(key, skip));
+        if (held === 'scene-root') return Vector.create(session).batchStrokes(layerUid, frame, sent, Object.assign(key, skip, owner));
         if (!options || options.select !== true) return Promise.resolve(Object.freeze({ status: 'unavailable', reason: 'component_labs_unavailable' }));
-        return Vector.create(session, () => held).batchStrokes(layerUid, frame, sent, Object.assign(key, skip));
+        return Vector.create(session, () => held).batchStrokes(layerUid, frame, sent, Object.assign(key, skip, owner));
       },
       createStroke: (layerUid, frame, dict, opacity) => {
         const Vector = vectorRoute();

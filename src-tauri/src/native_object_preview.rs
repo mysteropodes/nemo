@@ -18,11 +18,12 @@ use native_engine::{
     object_render_scene::{
         prepare_object_navigated_viewport_composition,
         prepare_scheduled_object_composition_from_witness, ObjectCompositionWitness,
+        ViewportReviewRequest,
     },
     resource_leases::WorkId,
     scheduler::{
-        EvaluationKey, FrameScheduler, ObjectSchedulePins, ObjectScheduleScope, OutputSpec,
-        ScheduledFrame,
+        EvaluationKey, FrameScheduler, ObjectSchedulePins, ObjectScheduleScope, OutputScale,
+        OutputSpec, ScheduledFrame,
     },
 };
 use std::collections::BTreeSet;
@@ -241,6 +242,8 @@ impl NativeObjectHost {
             None,
             false,
             &[],
+            None,
+            OutputScale::ONE,
             &mut (),
         )
     }
@@ -255,6 +258,8 @@ impl NativeObjectHost {
         current_outline: Option<f64>,
         hide_shadow_guides: bool,
         solo_layers: &[String],
+        review: Option<(&ViewportReviewRequest, f64)>,
+        supersample: OutputScale, // `ViewportMapping::supersample_scale`; ONE keeps the document size
         observer: &mut dyn crate::native_dispatch::ObjectPreviewObserver,
     ) -> Result<ObjectPresentedFrame, String> {
         let mut prepared = self
@@ -267,6 +272,7 @@ impl NativeObjectHost {
         prepared.outline_scale = current_outline; // #2372, likewise
         prepared.hide_shadow_guides = hide_shadow_guides; // #2373, likewise
         prepared.solo_layers = solo_layers.to_vec(); // #2371, likewise
+        prepared.review = review.map(|(review, scale)| (review.clone(), scale)); // #2371 Review view, likewise
         self.preview.presented_mesh_view = None;
         self.preview.presented_vectors = None;
         if self.released.is_some() || self.preview.released || self.preview.blocked.is_some() {
@@ -291,12 +297,16 @@ impl NativeObjectHost {
         // Cancel a different source or viewport identity before brush retirement.
         // The same immutable admission and navigation may retain deferred work.
         let quality = prepared.quality();
+        // The pending work may hold the scaled spec of this same output; the exact key check below settles it.
+        let supersampled =
+            (supersample != OutputScale::ONE).then(|| prepared.output.scaled_export(supersample, false)).flatten();
         if self.preview.pending.as_ref().is_some_and(|work| {
             let key = work.key();
             key.document_snapshot_id() != prepared.snapshot.snapshot_id()
                 || key.context_id() != expected.context_id
                 || key.frame() != expected.frame
-                || key.output_spec() != &prepared.output
+                || (key.output_spec() != &prepared.output
+                    && Some(key.output_spec()) != supersampled.as_ref())
                 || key.quality() != quality.as_str()
                 || self.preview.pending_filter != Some(display_filter)
         }) {
@@ -345,6 +355,8 @@ impl NativeObjectHost {
                     view == ObjectPreviewView::StoredCamera,
                     navigation.zoom(),
                     navigation.pan(),
+                    // #2371: the view-only canvas rotation, never a document or export input.
+                    navigation.rotation(),
                 )
                 .map_err(|e| format!("preview reference: {e:?}"))
             },
@@ -366,7 +378,7 @@ impl NativeObjectHost {
         // #2358 GHOST-UNDER: onion / Ghost All composed UNDER the live frame (preview witness only, never an export).
         let (composition, ghost_receipt) = prepare::attach_ghosts(composition, ghosts.as_ref(), &snapshot, expected.frame)?;
         // #2373 checker / #2372 outline: view-only aids of this viewport witness (never the retained hit-test source).
-        let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers)?;
+        let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers, review)?;
         let key = if media.draws_video(expected.frame) {
             EvaluationKey::new(
                 key.document_snapshot_id(),
@@ -379,6 +391,12 @@ impl NativeObjectHost {
             .map_err(|e| e.to_string())?
         } else {
             key
+        };
+        // Scaled preview: the canvas-space witness (checker, outline, brushes, reference, hit-test source all above)
+        // is painted under one uniform scale into a surface-sized target, layered scene effects too.
+        let key = match supersampled.filter(|_| composition.composes_scaled_output()) {
+            Some(output) => key.with_output_spec(output).map_err(|e| e.to_string())?,
+            None => key,
         };
         if self
             .preview

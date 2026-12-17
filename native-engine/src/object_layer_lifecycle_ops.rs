@@ -230,6 +230,7 @@ pub(crate) enum LayerLifecycleKind {
     FollowPath,
     FolderReparent,
     RangeArrange,
+    Marker,
 }
 
 /// A detached candidate sealed to the snapshot it was planned from. Only this

@@ -331,7 +331,7 @@
            the old plain-text #zoom-ind readout entirely — this pill IS the
            zoom indicator now, just an editable one. -->
       <div id="canvas-zoom-pills">
-        <div class="zoom-pill" id="canvas-fit-btn">Fit <span class="zoom-caret">▾</span></div>
+        <div class="zoom-pill" id="canvas-fit-btn"><span data-i18n="Fit">Fit</span> <span class="zoom-caret">▾</span></div>
         <div class="zoom-pill"><input type="number" id="zoom-scrub" class="scrub" value="100" min="5" max="800" data-step="5">%</div>
       </div>
     </div>
@@ -2363,6 +2363,7 @@
 <script src="js/adapters/font-assets.js"></script>
 <script src="js/adapters/native-font-contract.js"></script>
 <script src="js/adapters/native-font-resources.js"></script>
+<script src="js/adapters/native-tween-arcs-contract.js"></script>
 <script src="js/adapters/native-object-rig-contract.js"></script>
 <script src="js/adapters/native-object-rig-seam.js"></script>
 <script src="js/adapters/native-object-component-contract.js"></script>
@@ -2385,8 +2386,10 @@
 <script src="js/adapters/native-object-raster-asset.js"></script>
 <script src="js/adapters/native-video-asset.js"></script>
 <script src="js/adapters/native-object-text-layout.js"></script>
+<script src="js/adapters/native-object-vector-receipt.js"></script>
 <script src="js/adapters/native-object-vector-contract.js"></script>
 <script src="js/adapters/native-object-vector-stroke.js"></script>
+<script src="js/adapters/native-review-owner.js"></script>
 <script src="js/adapters/native-object-vector-command.js"></script>
 <script src="js/adapters/native-object-vector.js"></script>
 <script src="js/vector-text-bridge.js"></script>
@@ -2402,6 +2405,7 @@
 <script src="js/adapters/native-main-rive-export.js"></script>
 <script src="js/adapters/native-camera-contract.js"></script>
 <script src="js/adapters/native-main-ae-camera-export.js"></script>
+<script src="js/adapters/native-project-camera-ui.js"></script>
 <script src="js/export.js"></script>
 <script src="js/render-manager.js"></script>
 <script src="js/rive-export.js"></script>
@@ -2459,6 +2463,9 @@
 <script src="js/timeline.js"></script>
 <script src="js/adapters/i18n-native.js"></script>
 <script src="js/adapters/i18n-native-ui.js"></script>
+<script src="js/adapters/i18n-native-text.js"></script>
+<script src="js/adapters/i18n-native-select.js"></script>
+<script src="js/adapters/i18n-native-labels.js"></script>
 <script src="js/adapters/i18n-runtime.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/adapters/native-flip-preview.js"></script>
@@ -2522,6 +2529,8 @@
 <script src="js/shapes-panel.js"></script>
 <script src="js/text-animator.js"></script>
 <script src="js/motion-graph.js"></script>
+<script src="js/adapters/native-motion-graph-model.js"></script>
+<script src="js/adapters/native-motion-graph.js"></script>
 <script src="js/nemo-panel.js"></script>
 <script src="js/nemo-script.js"></script>
 <script src="js/nemo-plugin.js"></script>
@@ -2543,6 +2552,7 @@
 <script src="js/storyboard.js"></script>
 <script src="js/palette-panel.js"></script>
 <script src="js/color-manager.js"></script>
+<script src="js/domain/effects/effect-defaults.js"></script>
 <script src="js/effects-panel.js"></script>
 <script src="js/adapters/shader-effect-catalog.js"></script>
 <script src="js/shader-effects-library.js"></script>
@@ -2560,6 +2570,7 @@
 <script src="js/adapters/native-object-recovery-cleanup.js"></script>
 <script src="js/adapters/native-object-project-close.js"></script>
 <script src="js/adapters/native-legacy-import.js"></script>
+<script src="js/adapters/native-object-version-history.js"></script>
 <script src="js/adapters/project-dirty-baseline.js"></script>
 <script src="js/adapters/project-native-version-restore.js"></script>
 <script src="js/adapters/native-opacity-project-entry.js"></script>
@@ -2568,6 +2579,8 @@
 <script src="js/project.js"></script>
 <script src="js/adapters/project-close-shortcut.js"></script>
 <script src="js/adapters/project-save-shortcut.js"></script>
+<script src="js/adapters/canvas-focus-release.js"></script>
+<script src="js/adapters/edit-menu-history.js"></script>
 <script src="js/adapters/feedback-local.js"></script>
 <script src="js/adapters/feedback-remote.js"></script>
 <script src="js/feedback-bridge.js"></script>
@@ -2575,6 +2588,7 @@
 <script src="js/adapters/updater-platform.js"></script>
 <script src="js/updater-bridge.js"></script>
 <script src="js/application/kitsu-native-structure.js"></script>
+<script src="js/application/kitsu-native-publish.js"></script>
 <script src="js/adapters/kitsu-service.js"></script>
 <script src="js/kitsu.js"></script>
 <script src="js/images.js"></script>
@@ -2614,6 +2628,7 @@
 <script src="js/adapters/select-canvas-intent.js"></script>
 <script src="js/adapters/native-select-overlay.js"></script>
 <script src="js/adapters/native-view-aids-ui.js"></script>
+<script src="js/adapters/native-review-view.js"></script>
 <script src="js/adapters/native-select-gesture.js"></script>
 <script src="js/adapters/native-select-alt-duplicate.js"></script>
 <script src="js/adapters/native-selection-steps.js"></script>
@@ -2626,6 +2641,7 @@
 <script src="js/adapters/native-selection-transform.js"></script>
 <script src="js/adapters/native-selection-align.js"></script>
 <script src="js/adapters/native-selection-delete.js"></script>
+<script src="js/adapters/native-ghost-select.js"></script>
 <script src="js/select-bridge.js"></script>
 <script src="js/adapters/native-subselect-ui.js"></script>
 <script src="js/adapters/native-presentation-wait.js"></script>
@@ -2712,6 +2728,7 @@
 <script src="js/adapters/native-object-rig.js"></script>
 <script src="js/adapters/native-object-tween.js"></script>
 <script src="js/adapters/native-object-tween-ui.js"></script>
+<script src="js/adapters/native-tween-arcs.js"></script>
 <script src="js/adapters/native-object-component-intent.js"></script>
 <script src="js/adapters/native-object-component.js"></script>
 <script src="js/adapters/native-object-duplicator.js"></script>
@@ -2752,6 +2769,7 @@
 <script src="js/adapters/application-mcp.js"></script>
 <script src="js/adapters/native-time-remap-ui.js"></script>
 <script src="js/adapters/native-time-remap-keys.js"></script>
+<script src="js/adapters/native-media-legacy-gate.js"></script>
 <script src="js/adapters/native-reproduction.js"></script>
 <script src="js/adapters/native-diagnostics-query.js"></script>
 <script src="js/adapters/tutorial-native-placement.js"></script>
@@ -2764,12 +2782,16 @@
 <!-- Native frame selection binds on ordinary Open, after parser-loaded adapters exist. -->
 <script src="js/adapters/native-frame-cell-selection.js"></script>
 <script src="js/application/script-native-groups.js"></script>
+<script src="js/application/script-native-compositing.js"></script>
+<script src="js/application/script-native-links.js"></script>
+<script src="js/application/script-native-rows.js"></script>
 <script src="js/application/script-native-writes.js"></script>
 <script src="js/application/script-native-drain.js"></script>
 <script src="js/application/script-native-reads.js"></script>
 <script src="js/application/script-native-run.js"></script>
 <script src="js/application/script-native-api.js"></script>
 <script src="js/application/script-native-plugin.js"></script>
+<script src="js/application/script-native-open.js"></script>
 <script src="js/application/presenter-seam.js"></script>
 <script src="js/application/app-menu-targets.js"></script>
 <script src="js/application/shortcut-targets.js"></script>
@@ -2783,6 +2805,8 @@
 <script src="js/adapters/native-select-menu.js"></script>
 <script src="js/adapters/native-layer-range-menu.js"></script>
 <script src="js/adapters/native-motion-key-spans.js"></script>
+<script src="js/adapters/native-motion-key-ease-box.js"></script>
+<script src="js/adapters/native-motion-timeline-rows.js"></script>
 <script src="js/adapters/native-motion-connector-drag.js"></script>
 <script src="js/adapters/native-component-layer-edit.js"></script>
 <script src="js/adapters/native-component-range-edit.js"></script>

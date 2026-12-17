@@ -13,7 +13,9 @@
   'use strict';
   var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 64, MAX_BYTES = 60000, busy = new WeakSet();
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
-  function notice(root, text) { if (typeof root.showToast === 'function') try { root.showToast(text); } catch (_) { /* presentation only */ } }
+  // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
+  function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
+  function notice(root, text, vars) { if (typeof root.showToast === 'function') try { root.showToast(say(root, text, vars)); } catch (_) { /* presentation only */ } }
   // The selected native strokes the key would delete: null when the key is not Select's to take (another selection kind owns it).
   function picked(root) {
     var st = root.state, I = root.NemoSelectCanvasIntent;
@@ -35,7 +37,8 @@
   async function remove(root, sel) {
     var I = root.NemoSelectCanvasIntent, Labs = root.NemoNativeObjectLabs, route = Labs && Labs.desktop(root);
     if (root.NemoNativeSelectionStyle && typeof root.NemoNativeSelectionStyle.flush === 'function') root.NemoNativeSelectionStyle.flush(root);
-    if (sel.length > MAX_STEPS / 2) { notice(root, 'Too many items to delete at once (' + MAX_STEPS / 2 + ' at most).'); return 'refused'; }
+    var G = root.NemoNativeGhostSelect; if (G && G.holds(root, sel)) return G.remove(root, sel); // #2372: a selection spanning keys is deleted key by key in one batch
+    if (sel.length > MAX_STEPS / 2) { notice(root, 'Too many items to delete at once ({max} at most).', { max: MAX_STEPS / 2 }); return 'refused'; }
     if (!route || sel.some(function (p) { return !Number.isInteger(p.data.nativeLayerIndex); })) { notice(root, 'Deleting is not available right now.'); return 'refused'; }
     var before = I.presentedState(root) || await I.presentedSettled(root), layers = before && await I.reread(root, sel, false), again = I.presentedState(root) || await I.presentedSettled(root);
     if (!layers || !layers.complete || !again || !samePin(again.pin, before.pin)) { notice(root, 'The document changed — nothing was deleted.'); return 'stale'; }

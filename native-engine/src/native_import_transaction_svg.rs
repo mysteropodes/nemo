@@ -14,7 +14,7 @@
 //! - numbers are spelled as `JSON.stringify` spells them: an integral value is an integer.
 //! The kernel's `LeafStyle` carries only fill, stroke, width and opacity, so cap, join, miter limit
 //! and dashes come from the adapter as [`StrokeExtras`] (one per exploded path, in plan order).
-//! Owner tags (`ownerId`...) are a team-review feature and have no native record.
+//! Owner tags (`ownerId`...) are stored natively (`vectorExt.review`, #2371) but an import stamps none yet.
 
 use crate::history::object_history::object_shot_kernels::native_import_svg_explode::plan::SvgImportPlan;
 use crate::history::object_history::object_shot_kernels::native_import_svg_explode::{

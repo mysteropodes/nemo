@@ -3,7 +3,7 @@
 //! each candidate reports. Expected values are derived by hand from the base
 //! document in `object_layer_lifecycle.rs`.
 use super::object_layer_lifecycle_tests::{
-    apply, base, delete, duplicate, owner_of, rename, reorder, selection, topology, value,
+    apply, base, delete, duplicate, owner_of, rename, reorder, selection, send, timing, topology, value,
 };
 use serde_json::{json, Value};
 
@@ -149,4 +149,31 @@ fn version_one_documents_have_no_order_plan_and_follow_the_same_content_rules() 
     assert_eq!(copied["layers"][2], json!(["native-layer:2:0", "A copy"]));
     assert_eq!(copied["holders"][3], json!(["native-layer:2:0", null]));
     assert_eq!(copied["order"], Value::Null);
+}
+
+/// `base(2)` plus a declared component `comp-x` whose order context stacks its own layer `inner`.
+fn with_component() -> Value {
+    let mut document = base(2);
+    document["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+        "components":[{"symbolId":"comp-x","totalFrames":8,"layers":[{"layerUid":"inner","timing":timing()}],"objects":[]}],
+        "instances":[]}});
+    document["compositionOrder"]["contexts"].as_array_mut().unwrap().push(
+        json!({"contextId":"comp-x","layers":[{"layerUid":"inner","naturalPosition":0,"order":{}}],"scopes":[]}));
+    document
+}
+
+/// A scene layer reorder, duplicate or create skips a declared component's order context (its stack is the component's own
+/// layers, which never list a scene layer): each applies as one revision and leaves that context exactly as it was.
+#[test]
+fn scene_layer_edits_leave_a_declared_components_order_context_alone() {
+    let own = with_component()["compositionOrder"]["contexts"][2].clone();
+    let pick = selection("L0", &["L0"], None);
+    let create = json!({"command":"object.layer.create","name":"N"});
+    for (op, payload) in [("reorder", reorder(&["L0"], 2.0, pick)), ("duplicate", duplicate("L1")), ("create", create)] {
+        let mut owner = owner_of(&with_component());
+        let reply = send(&mut owner, op, op, &payload);
+        assert_eq!(reply["ok"], true, "{op}: {reply}");
+        assert_eq!(value(&owner)["compositionOrder"]["contexts"][2], own, "{op}");
+        assert_eq!(owner.history_depths(), (1, 0), "{op}");
+    }
 }

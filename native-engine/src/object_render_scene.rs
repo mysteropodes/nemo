@@ -31,7 +31,7 @@ mod reference;
 pub(crate) mod viewport_checker;
 pub use viewport_checker::{
     outline::viewport_outline_quality_suffix, shadow::viewport_shadow_guides_quality_suffix,
-    solo::viewport_solo_quality_suffix,
+    solo::viewport_solo_quality_suffix, review::{viewport_review_quality_suffix, ReviewView, ViewportReviewRequest},
     viewport_checker_quality_suffix,
 };
 // #2358 GHOST-UNDER: onion / Ghost All frames composed under the live frame of a viewport witness.
@@ -143,7 +143,7 @@ pub struct ObjectCompositionWitness {
     /// Viewport-only transparency checker painted under the artwork (#2373); never present on an export witness.
     viewport_checker: Option<viewport_checker::ViewportChecker>,
     viewport_outline: Option<f64>, // #2372 outline stroke width, viewport only
-    viewport_hides_shadow: bool,   // #2373 Shadow guides hidden, viewport only
+    viewport_filter: viewport_checker::review::ViewportFilter, // #2373 Shadow guides hidden, #2371 Review view; viewport only
     /// Joined layer/effect plan of this witness' packet (L08-K); `None` keeps the flat fast path.
     scene_effects: Option<Arc<SceneEffectPlan>>,
     /// Decoded video frames of the plan's video slots (T12); `None` while undecoded.
@@ -174,7 +174,7 @@ pub fn prepare_object_composition(
         viewport_quality: None,
         viewport_checker: None,
         viewport_outline: None,
-        viewport_hides_shadow: false,
+        viewport_filter: Default::default(),
         camera,
         resources: None,
         scene_effects: None,

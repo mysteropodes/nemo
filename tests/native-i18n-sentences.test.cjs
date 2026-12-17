@@ -5,7 +5,7 @@
 // their English text are untouched.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const SRC=path.join(__dirname,'..','src','js');
-const Native=require('../src/js/adapters/i18n-native.js'),Runtime=require('../src/js/adapters/i18n-runtime.js');
+const Native=require('../src/js/adapters/i18n-native.js'),Select=require('../src/js/adapters/i18n-native-select.js'),Runtime=require('../src/js/adapters/i18n-runtime.js');
 function baseTables(){
   let captured=null;const sandbox={window:{NemoI18nRuntime:{install(_,I){captured=I;}}},document:{},localStorage:{}};
   vm.runInNewContext(fs.readFileSync(path.join(SRC,'i18n.js'),'utf8'),sandbox);return captured;
@@ -31,7 +31,8 @@ test('every literal sentence a native adapter toasts is translated in fr, ja and
   const all=sentences();assert.ok(all.length>=120,'the scan still finds the adapters’ sentences ('+all.length+')');
   assert.deepEqual(Object.keys(Native),['en','fr','ja','es']);
   for(const lang of ['fr','ja','es']){
-    const missing=all.filter(s=>typeof Native[lang][s]!=='string'||!Native[lang][s]);
+    // A sentence is translated by i18n-native.js or by the batch-4 file (i18n-native-select.js).
+    const missing=all.filter(s=>!(typeof Native[lang][s]==='string'&&Native[lang][s])&&!(typeof Select[lang][s]==='string'&&Select[lang][s]));
     assert.deepEqual(missing,[],lang+' lacks '+missing.length+' native sentence(s)');
     assert.deepEqual(Object.keys(Native[lang]).sort(),Object.keys(Native.fr).sort(),'the three translated locales list the same sentences');
   }
@@ -74,5 +75,5 @@ test('the toast sink translates a listed sentence and shows every other text exa
 });
 test('index.html loads the native rows (and their i18n-native-ui.js companion) before the runtime, and the runtime right before i18n.js',()=>{
   const html=fs.readFileSync(path.join(SRC,'..','index.html'),'utf8');
-  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-native-ui\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
+  assert.match(html,/<script src="js\/adapters\/i18n-native\.js"><\/script>\n<script src="js\/adapters\/i18n-native-ui\.js"><\/script>\n<script src="js\/adapters\/i18n-native-text\.js"><\/script>\n<script src="js\/adapters\/i18n-native-select\.js"><\/script>\n<script src="js\/adapters\/i18n-native-labels\.js"><\/script>\n<script src="js\/adapters\/i18n-runtime\.js"><\/script>\n<script src="js\/i18n\.js"><\/script>/);
 });

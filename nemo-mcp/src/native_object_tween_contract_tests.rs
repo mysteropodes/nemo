@@ -1,7 +1,16 @@
-//! D20-D22 (#2358): the four tween commands are admitted exactly as the native planner reads them.
-use super::tests::{envelope, P, TWEEN};
+//! D20-D22 (#2358): the five tween commands are admitted exactly as the native planner reads them.
+use super::tests::{envelope, P};
 use super::*;
 use serde_json::{json, Value};
+
+/// The five tween commands share the rig table; their own shapes are pinned here.
+pub(super) const TWEEN: [&str; 5] = [
+    "tween.generate",
+    "tween.regenerate",
+    "tween.split",
+    "tween.reassign",
+    "tween.arc",
+];
 
 fn options() -> Value {
     json!({"resamplePoints":50,"step":1,"skipManual":true,"easing":[{"x":0,"y":0},{"x":0.5,"y":0.2,"tx":1,"ty":0},{"x":1,"y":1}]})
@@ -14,6 +23,10 @@ fn valid(suffix: &str) -> Value {
     match suffix {
         "tween.generate" | "tween.regenerate" => {
             json!({"command":format!("object.{suffix}"),"layerUid":"layer-1","options":options(),"selection":[1,6]})
+        }
+        "tween.arc" => {
+            json!({"command":"object.tween.arc","layerUid":"layer-1","options":options(),"selection":[1],
+                "arc":{"from":0,"to":4,"matchIndex":-1,"which":"out","offset":[12.5,-3]}})
         }
         "tween.split" => {
             json!({"command":"object.tween.split","layerUid":"layer-1","frame":2,"options":options()})
@@ -86,6 +99,7 @@ fn a_flawed_member_is_refused_for_every_command() {
         |at: &str, bad: Value| ("tween.regenerate", set(valid("tween.regenerate"), at, bad));
     let split = |at: &str, bad: Value| ("tween.split", set(valid("tween.split"), at, bad));
     let reassign = |at: &str, bad: Value| ("tween.reassign", set(valid("tween.reassign"), at, bad));
+    let arc = |at: &str, bad: Value| ("tween.arc", set(valid("tween.arc"), at, bad));
     let long = "x".repeat(256);
     let cases = vec![
         generate("/layerUid", json!("")),
@@ -135,6 +149,17 @@ fn a_flawed_member_is_refused_for_every_command() {
         reassign("/span/extra", json!(1)),
         reassign("/frame", json!(1)),
         reassign("/starts", json!([0])),
+        arc("/arc", json!(null)),
+        arc("/arc/which", json!("both")),
+        arc("/arc/matchIndex", json!(4097)),
+        arc("/arc/matchIndex", json!(0.5)),
+        arc("/arc/offset", json!(Value::Null)),
+        arc("/arc/offset", json!([1])),
+        arc("/arc/offset", json!([1, 1e10])),
+        arc("/arc/offset", json!(["1", 2])),
+        arc("/arc/from", json!(-1)),
+        arc("/arc/extra", json!(1)),
+        arc("/span", span()),
     ];
     for (suffix, payload) in cases {
         assert!(
@@ -199,10 +224,45 @@ fn the_budget_is_sixty_four_kib_for_the_four_commands_and_unchanged_elsewhere() 
 }
 
 #[test]
+fn an_arc_clears_one_handle_with_a_null_offset_and_needs_its_arc_member() {
+    let arc = format!("{P}tween.arc");
+    let mut clear = valid("tween.arc");
+    clear["arc"]["offset"] = Value::Null;
+    assert!(request(&arc, &clear));
+    assert!(!request(&arc, &json!({"command":"object.tween.arc","layerUid":"l"})));
+    assert!(!request(&arc, &valid("tween.regenerate")));
+    assert!(!request(&format!("{P}tween.regenerate"), &valid("tween.arc")));
+}
+
+#[test]
 fn a_missing_revision_is_refused_before_dispatch() {
     for suffix in TWEEN {
         let mut request = envelope(&format!("{P}{suffix}"), valid(suffix));
         request.expected_revision = None;
         assert!(request.validate().is_err(), "{suffix}");
     }
+}
+
+#[test]
+fn the_arc_read_result_answers_its_own_pins_with_closed_pairs() {
+    let payload = json!({"atRevision":3,"documentSnapshotId":"s3","contextId":"scene-root","layerUid":"l","frame":2,"strokeIds":["a"],"cursor":0});
+    let item = json!({"matchIndex":-1,"aStrokeId":"a","bStrokeId":"b","a":[0,0],"b":[9,0],"out":[3,0],"in":[6,0]});
+    let page = json!({"atRevision":3,"documentSnapshotId":"s3","from":0,"to":4,"total":5,"items":[item],"nextCursor":4});
+    assert!(arcs_result(&payload, &page));
+    let none = json!({"atRevision":3,"documentSnapshotId":"s3","from":null,"to":null,"total":0,"items":[],"nextCursor":null});
+    assert!(arcs_result(&payload, &none));
+    for (at, bad) in [
+        ("/atRevision", json!(4)),
+        ("/documentSnapshotId", json!("s4")),
+        ("/to", json!(0)),
+        ("/nextCursor", json!(0)),
+        ("/items", json!(vec![item.clone(); 5])),
+        ("/items/0/out", json!([1])),
+        ("/items/0/matchIndex", json!(5000)),
+        ("/items/0/extra", json!(1)),
+        ("/extra", json!(1)),
+    ] {
+        assert!(!arcs_result(&payload, &set(page.clone(), at, bad.clone())), "{at}: {bad}");
+    }
+    assert!(!arcs_result(&payload, &set(none, "/total", json!(1))));
 }

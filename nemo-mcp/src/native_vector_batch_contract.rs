@@ -82,14 +82,30 @@ fn hex(v: &Value) -> bool {
 /// [1, 1000], a `dashOffset`, a `paintOrder`, a `strokeStyle`, a `brushPreset` key and a `maskFeather` in [0, 500]; a preset or a feather
 /// stands alone. `maskMode` (add, subtract, intersect) and `unmask` (only `true`) are mask edits of their own and stand alone too, and so is
 /// `fillGradient` (#2372): a stored two-stop gradient whose stop colours are `#rrggbb[aa]`, or `null` for the flat fill.
+/// #2372: a stroke gradient along the path, `{from, to}`, each a `#rgb`, `#rrggbb` or `#rrggbbaa` colour (the baseline's `cssColorToRgba`);
+/// a restyle member and a stored record extension alike.
+pub(crate) fn along(value: &Value) -> bool {
+    let colour = |c: &Value| {
+        c.as_str()
+            .and_then(|c| c.strip_prefix('#'))
+            .is_some_and(|d| [3, 6, 8].contains(&d.len()) && d.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    exact(value, &["from", "to"], &[]).is_some() && colour(&value["from"]) && colour(&value["to"])
+}
+
 fn style(v: &Value) -> bool {
     let one_of = |k: &str, set: &[&str]| v.get(k).is_none_or(|s| s.as_str().is_some_and(|s| set.contains(&s)));
     let range = |k: &str, lo: f64, hi: f64| v.get(k).is_none_or(|n| n.as_f64().is_some_and(|n| (lo..=hi).contains(&n)));
     let flag = |k: &str| v.get(k).is_none_or(Value::is_boolean);
-    let alone = ["brushPreset", "maskFeather", "maskMode", "unmask", "fillGradient"].iter().filter(|k| v.get(**k).is_some()).count();
+    // `strokeGradientAlongPath` (#2372): `{from, to}` or `null` to remove it, an edit of its own.
+    let alone = ["brushPreset", "maskFeather", "maskMode", "unmask", "fillGradient", "strokeGradientAlongPath"]
+        .iter()
+        .filter(|k| v.get(**k).is_some())
+        .count();
     // The Select pivot (#2372): `xformAnchorKey` and/or `xformAnchorCustom` (null clears), an edit of its own that combines with no other member.
     let pivot = ["xformAnchorKey", "xformAnchorCustom"].iter().filter(|k| v.get(**k).is_some()).count();
-    exact(v, &[], &["fill", "stroke", "width", "opacity", "fillEnabled", "strokeEnabled", "cap", "join", "miter", "dashOffset", "paintOrder", "strokeStyle", "brushPreset", "maskFeather", "maskMode", "unmask", "fillGradient", "xformAnchorKey", "xformAnchorCustom"]).is_some_and(|o| !o.is_empty() && (alone == 0 || o.len() == 1) && (pivot == 0 || pivot == o.len()))
+    exact(v, &[], &["fill", "stroke", "width", "opacity", "fillEnabled", "strokeEnabled", "cap", "join", "miter", "dashOffset", "paintOrder", "strokeStyle", "brushPreset", "maskFeather", "maskMode", "unmask", "fillGradient", "xformAnchorKey", "xformAnchorCustom",
+        "strokeGradientAlongPath"]).is_some_and(|o| !o.is_empty() && (alone == 0 || o.len() == 1) && (pivot == 0 || pivot == o.len()))
         && v.get("fill").is_none_or(hex)
         && v.get("stroke").is_none_or(hex)
         && v.get("width").is_none_or(|w| w.as_f64().is_some_and(|w| w > 0.0 && w <= 10_000.0))
@@ -110,6 +126,7 @@ fn style(v: &Value) -> bool {
         && v.get("unmask").is_none_or(|u| u == true)
         && v.get("xformAnchorKey").is_none_or(|k| k.is_null() || k.as_str().is_some_and(|k| ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"].contains(&k)))
         && v.get("xformAnchorCustom").is_none_or(|p| p.is_null() || p.as_array().is_some_and(|p| p.len() == 2 && p.iter().all(|n| n.as_f64().is_some_and(|n| n.is_finite() && n.abs() <= 1.0e7))))
+        && v.get("strokeGradientAlongPath").is_none_or(|a| a.is_null() || along(a))
         && v.get("fillGradient").is_none_or(|g| g.is_null() || (gradient(g) && g["stops"].as_array().is_some_and(|s| s.iter().all(|s| s["color"].as_str().is_some_and(|c| [7, 9].contains(&c.len()))))))
 }
 
@@ -135,8 +152,12 @@ fn targets(ops: &[Value]) -> Option<Vec<&Value>> {
 }
 
 pub(super) fn request(payload: &Value) -> bool {
-    exact(payload, &["command", "ops"], &["keyframe", "trimEnds", "trimClip", "skipUnavailable"]).is_some()
+    exact(payload, &["command", "ops"], &["keyframe", "trimEnds", "trimClip", "skipUnavailable", "owner", "ownerRule"]).is_some()
         && trim_clip(payload)
+        // #2371 slice 2: the current profile and how the written records take it ('stamp' or 'reclaim'), both or neither.
+        && payload.get("owner").is_some() == payload.get("ownerRule").is_some()
+        && payload.get("owner").is_none_or(super::review_owner)
+        && payload.get("ownerRule").is_none_or(|r| r == "stamp" || r == "reclaim")
         && payload.get("keyframe").is_none_or(|k| k == "copy")
         && payload.get("skipUnavailable").is_none_or(Value::is_boolean)
         // A batch trims only when every step creates: the drawn stroke, its copies and its multi-frame stamps.
@@ -175,6 +196,31 @@ pub(super) fn result(payload: &Value, value: &Value) -> bool {
             Some("delete") => *id == op["stableTarget"]["strokeId"],
             _ => false,
         })
+}
+
+/// `object.vector.recolour` (#2372 PAL-REPLACE across frames): `recolour` {contextId, layerUids (1..64 distinct), from, to} replaces
+/// one `#rrggbb[aa]` colour on every stored frame of the listed layers of one context as one revision and one undo entry.
+pub(super) fn recolour_request(payload: &Value) -> bool {
+    let body = &payload["recolour"];
+    exact(payload, &["command", "recolour"], &[]).is_some()
+        && exact(body, &["contextId", "layerUids", "from", "to"], &[]).is_some()
+        && body["contextId"].as_str().is_some_and(|c| !c.is_empty())
+        && hex(&body["from"])
+        && hex(&body["to"])
+        && body["layerUids"].as_array().is_some_and(|uids| {
+            (1..=MAX_OPS).contains(&uids.len())
+                && uids.iter().enumerate().all(|(at, uid)| uid.as_str().is_some_and(|u| !u.is_empty()) && !uids[..at].contains(uid))
+        })
+}
+
+/// Its receipt names the first listed layer and counts the colours it replaced (`recoloured`); nothing replaced is no revision.
+pub(super) fn recolour_result(payload: &Value, value: &Value) -> bool {
+    exact(value, &["applied", "historyEntriesAdded", "operation", "strokeId", "recoloured"], &[]).is_some()
+        && value["applied"].is_boolean()
+        && value["historyEntriesAdded"].as_u64() == Some(u64::from(value["applied"] == true))
+        && value["operation"] == "recolour"
+        && value["strokeId"] == payload["recolour"]["layerUids"][0]
+        && value["recoloured"].as_u64().is_some_and(|n| (n > 0) == (value["applied"] == true))
 }
 
 #[cfg(test)]

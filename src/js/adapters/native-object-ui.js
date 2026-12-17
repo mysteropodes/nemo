@@ -72,11 +72,11 @@
     }
     view.rows.forEach(function(row,i){
       var lines=labels.get(info.layers[i].layerUid)||[],pick=row.children[0],name=info.layers[i].name===undefined?info.layers[i].layerUid:info.layers[i].name;
-      row.style.height=((1+lines.length)*22)+'px';row.style.alignItems=lines.length?'flex-start':'';
+      row.style.height=((1+lines.length)*24)+'px';row.style.alignItems=lines.length?'flex-start':'';
       pick.style.height=lines.length?'100%':'';pick.style.alignSelf=lines.length?'stretch':'';
       pick.style.paddingTop=lines.length?'0':'';pick.style.paddingBottom=lines.length?'0':'';
       if(!lines.length){pick.textContent=name;return;}
-      var spans=[name].concat(lines).map(function(text){var span=createNativeObjectUiText(root,'span',text);Object.assign(span.style,{display:'block',height:'22px',lineHeight:'22px',textAlign:'left'});return span;});
+      var spans=[name].concat(lines).map(function(text){var span=createNativeObjectUiText(root,'span',text);Object.assign(span.style,{display:'block',height:'24px',lineHeight:'24px',textAlign:'left'});return span;});
       pick.replaceChildren.apply(pick,spans);
     });
     return true;
@@ -128,13 +128,13 @@
     if(!prior.settings){
       var box=createNativeObjectUiText(root,'div','');box.id='native-project-settings';
       prior.settings={box:box,moves:[],pin:null,bg:null};prior.section.appendChild(box);
-      [['p-cw','W','fieldW'],['p-ch','H','fieldH'],['btn-dims-lock',''],['proj-fps','FPS'],['p-cbg','BG'],['btn-rulers','',null,true]].forEach(function(entry){
+      [['p-cw','W','fieldW'],['p-ch','H','fieldH'],['btn-dims-lock',''],['proj-fps','FPS'],['p-cbg','BG'],['btn-clip','',null,true],['btn-safety','',null,true],['btn-rulers','',null,true],['btn-alphabg','',null,true]].forEach(function(entry){
         var node=root.document.getElementById(entry[0]);if(!node||!node.parentNode)return;
         var parent=node.parentNode,marker=root.document.createComment('native settings position'),row=createNativeObjectUiText(root,'div','');row.className='pr';
         var caption=entry[2]?label(root,'span',entry[2],entry[1]):createNativeObjectUiText(root,'span',entry[1]);caption.className='pl';row.appendChild(caption);
         var saved={node:node,parent:parent,marker:marker,hidden:node.hidden,display:node.style.display,pointer:node.style.pointerEvents,events:[],gesture:null};
         parent.insertBefore(marker,node);row.appendChild(node);node.hidden=false;node.style.display='';box.appendChild(row);prior.settings.moves.push(saved);
-        if(entry[3])return; // View-only (rulersOn is a session flag the native guide bars read; never saved): moved as is, no edit guard (#2378).
+        if(entry[3])return; // View-only (rulers, clip, safety, transparency: session flags the native overlays/preview read; never saved): moved as is, no edit guard (#2378).
         function observe(event,sourceEvent){
           try{var diagnostic=root.NemoNativeObjectProjectDesktop;if(diagnostic&&diagnostic.settingsDiagnostic){
             var session=ports.currentSession();diagnostic.settingsDiagnostic(root,event,Object.assign({},session&&session.info(),{

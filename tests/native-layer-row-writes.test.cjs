@@ -97,3 +97,18 @@ test('two writes issued together run one after the other, each against the revis
   assert.deepEqual([x.ok, y.ok], [true, true]);
   assert.deepEqual(s.requests.map((q) => q.expectedRevision), [7, 8]);
 });
+
+test('#2354: a layer marker is ONE layer.marker.add; a stale layer or a malformed frame or name is refused before sending', async () => {
+  const { s, w } = make();
+  const r = await w.addMarker('b', 5, 'Hit');
+  assert.deepEqual([r.ok, r.applied], [true, true]);
+  await w.addMarker('b', 0, '');
+  assert.deepEqual(s.requests.map((q) => [q.operation, q.payload]), [
+    ['command.document.object.layer.marker.add', { command: 'object.layer.marker.add', layerUid: 'b', frame: 5, name: 'Hit' }],
+    ['command.document.object.layer.marker.add', { command: 'object.layer.marker.add', layerUid: 'b', frame: 0 }]]);
+  assert.deepEqual(s.markers.b, [{ frame: 5, name: 'Hit' }, { frame: 0, name: '' }]);
+  assert.equal(s.state.contentRevision, 9, 'one revision each');
+  assert.equal((await w.addMarker('ghost', 1, 'x')).code, 'stale_selection');
+  for (const [frame, name] of [[-1, 'x'], [1.5, 'x'], [Number.NaN, 'x'], [2, 3]]) assert.equal((await w.addMarker('a', frame, name)).code, 'invalid_request');
+  assert.equal(s.requests.length, 2);
+});

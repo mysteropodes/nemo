@@ -61,6 +61,23 @@
   // A sentence is its own SM.t key (i18n-native.js); `fallback` is the English of an i18n.js key (btnCancel).
   function word(s,fallback){try{var sm=typeof globalThis==='object'&&globalThis.SM,v=sm&&typeof sm.t==='function'?sm.t(s):null;return typeof v==='string'&&v&&v!==s?v:(fallback||s);}catch(_){return fallback||s;}}
   function mode(w,on){w.enabled=on;if(w.button){w.button.textContent=word(on?'Done selecting':'Select frames');w.button.setAttribute('aria-pressed',String(on));}}
+  // The strip and its button are built once and reused across frame ticks (mount's frameOnly path), so a language switch would leave every
+  // label in the language it was built in. SM.afterI18n is the runtime's refresh list; the same words are rewritten there.
+  function relabel(root,w){
+    if(works.get(root)!==w||!w.button)return;
+    w.button.textContent=word(w.enabled?'Done selecting':'Select frames');
+    w.button.title=word('Select frame cells for the selected layer bounds; normal ruler clicks move the playhead');
+    cycle(root,w);paintSelection(root,w);
+  }
+  function watchLanguage(root,w){
+    var list=typeof SM==='object'&&SM?SM.afterI18n:null;
+    if(!Array.isArray(list))return;
+    w.language=function(){relabel(root,w);};list.push(w.language);
+  }
+  function unwatchLanguage(w){
+    var list=typeof SM==='object'&&SM?SM.afterI18n:null,at=Array.isArray(list)&&w.language?list.indexOf(w.language):-1;
+    if(at>=0)list.splice(at,1);w.language=null;
+  }
   function dismiss(root,w){var d=w.dialog;if(!d)return;w.dialog=null;d.done=true;
     if(d.overlay.parentNode)d.overlay.parentNode.removeChild(d.overlay);cycle(root,w);}
   function cancel(root,exit){var w=works.get(root);if(!w)return;if(w.gate)w.gate.cancel();w.capture=null;if(exit)mode(w,false);
@@ -69,7 +86,7 @@
     if(w.timer!==null){(root.clearTimeout||clearTimeout)(w.timer);w.timer=null;}
     if(w.node){status(w,'');paint(root,w);}}
   function retire(root){var w=works.get(root);if(!w)return;cancel(root,true);
-    w.listeners.forEach(function(v){v[0].removeEventListener(v[1],v[2],v[3]);});works.delete(root);}
+    w.listeners.forEach(function(v){v[0].removeEventListener(v[1],v[2],v[3]);});unwatchLanguage(w);works.delete(root);}
   function interval(c){return {from:Math.min(c.start,c.end),to:Math.max(c.start,c.end)};}
   function selected(root,w){
     var cells=root._sel&&root._sel.frames;
@@ -184,6 +201,7 @@
       w={capture:null,timer:null,listeners:[],enabled:false};works.set(root,w);
       function listen(target,name,callback,capture){target.addEventListener(name,callback,capture);w.listeners.push([target,name,callback,capture]);}
       w.gate=gesture(root,w);
+      watchLanguage(root,w);
       listen(root.document,'mousemove',function(e){if(w.gate.waiting())w.gate.handle('move',e);else move(root,w,e);});
       listen(root.document,'mouseup',function(e){if(w.gate.waiting())w.gate.handle('up',e);else up(root,w,e);});
       listen(root.document,'keydown',function(e){if(e.key==='Escape'&&(w.capture||w.enabled||w.dialog)){e.preventDefault();e.stopPropagation();cancel(root,true);}},true);

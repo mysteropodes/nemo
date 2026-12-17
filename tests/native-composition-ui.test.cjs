@@ -33,7 +33,7 @@ function fixture() {
     getElementById:id=>elements[id]||body.querySelector('#'+id),
     createElement:tag=>{const el=node(tag);el.ownerDocument=document;created.push(el);return el;},
     createDocumentFragment:()=>node('fragment'),querySelector:()=>null,
-    querySelectorAll:selector=>selector==='.tl-marker'?elements['bars-row'].children.filter(x=>x.className.startsWith('tl-marker')):[]});
+    querySelectorAll:selector=>selector==='.tl-marker'?elements['bars-row'].children.filter(x=>x.className.startsWith('tl-marker')).concat(elements['frame-grid'].querySelectorAll('.tl-marker')):[]});
   body.parentNode=document;
   const persisted=Object.freeze([{frame:39,name:'legacy'}]),layerMarkers=Object.freeze([{frame:20}]);
   const state={markers:persisted,layers:[{markers:layerMarkers}],totalFrames:40,currentFrame:3,fps:24};
@@ -146,6 +146,18 @@ test('ordinary add key and BPM buttons submit native intents and display confirm
   assert.equal(h.root.SMBpm.framesPerBeat(),60/137.5*24);h.unchanged();
 });
 
+test('a component marker-strip origin is accepted for the project BPM only, never for a scene marker edit',async()=>{
+  const h=fixture();await h.ready();const shown=h.controller.read();
+  // Intents built in the page realm, as the browser controls build them (the contract admits only that realm's plain objects).
+  const Page=Object.getPrototypeOf(shown).constructor,intent=x=>Page.assign(new Page(),x);
+  const origin={info:shown.info,context:'comp-a',composition:{...shown.composition,markers:[{ordinal:1,frame:0}]}};
+  for(const action of [{kind:'removeMarker',ordinal:1},{kind:'updateMarker',ordinal:1,name:'x'},{kind:'clearMarkers'}])
+    assert.equal((await h.controller.edit(intent(action),origin)).status,'unavailable',action.kind);
+  assert.equal(h.edits().length,0,'no component-ordinal marker intent reaches the scene markers');
+  assert.equal((await h.controller.edit(intent({kind:'setBpm',bpm:100,bpmShow:true}),origin)).status,'applied-presented');
+  assert.deepEqual(h.edits().map(q=>q.payload.action.kind),['setBpm']);
+});
+
 test('native drag changes only temporary DOM and commits exactly one captured ordinal edit',async()=>{
   const h=fixture();await h.ready();const marker=h.marker(),before=h.root.SMMarkers.compMarkers();
   marker.fire('mousedown',{clientX:10});h.document.fire('mousemove',{clientX:40});
@@ -172,6 +184,27 @@ test('ordinary rename/remove and ruler clear retain native history ownership',as
   assert.deepEqual(h.edits()[1].payload.action,{kind:'removeMarker',ordinal:1});
   h.elements['bars-row'].fire('contextmenu');h.menus[1].find(x=>x.label==='Supprimer tous les repères').action();await h.settled();
   assert.deepEqual(h.edits()[2].payload.action,{kind:'clearMarkers'});assert.equal(h.root.SMMarkers.compMarkers().length,0);h.unchanged();
+});
+
+test('native layer markers of the pinned range read are drawn on their own row; no legacy ld.markers and no layer-marker writer',async()=>{
+  const h=fixture();await h.ready();
+  const row=h.document.createElement('div');row.className='frow native-layer-range-row';row.dataset={layer:'0',layerUid:'drawing'};
+  h.elements['frame-grid'].appendChild(row);
+  // Each marker keeps the colour it was stored with (the baseline m.color): a printed colour as is, an absent one is the layer's label
+  // at the read's pin (the read leaves out the colour layer.marker.add stores), and null (none stored) is DEFAULT_COLOR.
+  row.nativeRange={pin:{...h.fullInfo(),layers:[{layerUid:'drawing',visible:true,color:'#ff0000'}]},
+    range:{rawInPoint:0,rawOutPoint:39,inPoint:0,outPoint:39,hasCustomRange:false,hasTimeLink:false,
+      markers:[{frame:5,name:'Hit',color:'#00ff0080'},{frame:12},{frame:20,color:'#36f'},{frame:30,color:null},{frame:45,color:'#123456'}]}};
+  const drawn=()=>row.children.filter(x=>x.className==='tl-marker tl-marker-layer');
+  h.root.SMMarkers.render();h.root.SMMarkers.render();
+  assert.deepEqual(drawn().map(x=>x.style.left),['50px','120px','200px','300px']);
+  assert.deepEqual(drawn().map(x=>x.style['--marker-color']),['#00ff0080','#ff0000','#36f','#e8b64c']);
+  assert.equal(drawn()[0].textContent,'Hit');assert.equal(drawn()[1].textContent,'');
+  drawn()[0].fire('contextmenu');const menu=h.menus.at(-1);
+  menu.find(x=>x.label==='Aller à ce repère').action();assert.deepEqual(h.jumps,[5]);
+  menu.find(x=>x.label==='Supprimer le repère').action();drawn()[0].fire('dblclick');await h.settled();
+  assert.deepEqual(h.notices,['Native markers are unavailable.','Native markers are unavailable.']);
+  assert.equal(h.edits().length,0);h.unchanged();
 });
 
 test('unavailable, replaced prompt, and changed subscription never use a legacy writer',async()=>{
@@ -304,14 +337,14 @@ test('native BPM form exposes two focused text stages without window prompt or b
   assert.equal(h.document.getElementById('bpm-settings-confirm').type,'submit');
   assert.equal(h.document.getElementById('bpm-settings-cancel').type,'button');
   assert.equal(h.document.getElementById('bpm-settings-close').type,'button');
-  assert.equal(first.label.textContent,'Tempo en BPM (0 pour masquer la grille)');assert.equal(first.input.value,'120');
+  assert.equal(first.label.textContent,'Tempo in BPM (0 hides the grid)');assert.equal(first.input.value,'120');
   assert.equal(first.input.type,'text');assert.equal(first.input.inputMode,'decimal');
   assert.strictEqual(h.document.activeElement,first.input);assert.equal(first.input.selectCalls,1);
   first.input.value='137.5';first.input.fire('blur');assert.equal(h.edits().length,0);
   assert.strictEqual(bpmDialog(h).overlay,first.overlay);assert.equal(first.input.value,'137.5');
   submitBpm(h,'137.5');const second=bpmDialog(h);
   assert.strictEqual(second.overlay,first.overlay);assert.strictEqual(second.input,first.input);
-  assert.equal(second.label.textContent,'Décalage du premier temps, en frames');assert.equal(second.input.value,'0');
+  assert.equal(second.label.textContent,'First beat offset, in frames');assert.equal(second.input.value,'0');
   assert.strictEqual(h.document.activeElement,second.input);assert.equal(second.input.selectCalls,2);assert.equal(h.edits().length,0);
   submitBpm(h,'4');first.form.fire('submit');await h.settled();
   assert.equal(h.document.getElementById('bpm-settings-dialog'),null);assert.equal(h.promptCalls.length,0);
@@ -334,7 +367,7 @@ test('both native BPM stages cancel through Cancel, close, Escape or overlay wit
 test('native BPM retains invalid tempo hide and original fractional offset parsing',async()=>{
   for(const tempo of ['0','-2','not a number','']){
     const h=fixture();await h.ready();h.elements['btn-bpm'].fire('contextmenu');const view=submitBpm(h,tempo);
-    assert.equal(view.label.textContent,'Tempo en BPM (0 pour masquer la grille)');
+    assert.equal(view.label.textContent,'Tempo in BPM (0 hides the grid)');
     assert.equal(h.document.getElementById('bpm-settings-dialog'),null);await h.settled();
     assert.equal(h.edits().length,1);assert.deepEqual(h.edits()[0].payload.action,{kind:'setBpm',bpmShow:false});
     assert.equal(h.promptCalls.length,0);h.unchanged();
@@ -386,8 +419,8 @@ test('browser BPM retains synchronous prompt values and both cancellation points
     const h=fixture();await h.ready();delete h.root.__TAURI__;h.prompts.push(...values);
     h.elements['btn-bpm'].fire('contextmenu');await h.settled();
     assert.equal(h.promptCalls.length,values.length);assert.equal(h.dialogsCreated(),0);assert.equal(h.edits().length,0);
-    assert.equal(h.promptCalls[0][0],'Tempo en BPM (0 pour masquer la grille)');assert.equal(h.promptCalls[0][1],'120');
-    if(values.length===2){assert.equal(h.promptCalls[1][0],'Décalage du premier temps, en frames');assert.equal(h.promptCalls[1][1],'0');}
+    assert.equal(h.promptCalls[0][0],'Tempo in BPM (0 hides the grid)');assert.equal(h.promptCalls[0][1],'120');
+    if(values.length===2){assert.equal(h.promptCalls[1][0],'First beat offset, in frames');assert.equal(h.promptCalls[1][1],'0');}
     const accepted=values[1]==='4';assert.equal(h.state.bpm,accepted?137.5:120);assert.equal(h.state.bpmOffset,accepted?4:0);
     assert.equal(h.state.bpmShow,accepted?true:undefined);assert.equal(h.state.markers[0].name,'legacy');
   }

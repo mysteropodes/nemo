@@ -13,6 +13,7 @@
 // bug (CLAUDE.md §1) simply doesn't apply here — nothing else consumes them.
 (function () {
   var DEFAULT_COLOR = '#e8b64c';
+  var MARKER_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
   function native() { return !!(window.__TAURI__ && window.__TAURI__.core); }
   // Inside an entered component the markers are the component's own (sym.markers); the scene keeps the composition controller.
   function owner() { var s = window.NemoNativeComponentState; return s && s.active() ? s : window.NemoNativeCompositionController; }
@@ -57,8 +58,23 @@
     refresh();
     return m;
   }
+  // Native: ONE object.layer.marker.add through the layer-row writes of the pinned project (the owner clamps the frame, keeps one
+  // marker per frame and colours it); the row repaints from the range read once the edit reconciles. No bound row = unavailable.
+  function nativeAddLayerMarker(li, frame, name) {
+    // With a component entered, li indexes the component's own rows, not the root layers the write addresses: refuse.
+    var cc = window.NemoNativeComponentContext, inside = false;
+    try { inside = !!(cc && cc.presented(window)); } catch (_) { inside = true; }
+    if (inside) { unavailable(); return; }
+    var ui = window.NemoNativeLayerRowUi, held = ui && typeof ui.native === 'function' ? ui.native(window) : null;
+    var info = held && held.session.isActive() ? held.session.info() : null, layer = info && info.layers && info.layers[li];
+    if (!layer) { unavailable(); return; }
+    var at = frame == null ? state.currentFrame : frame;
+    held.writes.addMarker(layer.layerUid, at, name || '').then(function (r) {
+      if (r && r.ok === false) unavailable();
+    }).catch(unavailable);
+  }
   function addLayerMarker(li, frame, name) {
-    if (native()) { unavailable(); return null; }
+    if (native()) { nativeAddLayerMarker(li, frame, name); return null; }
     var ld = state.layers[li]; if (!ld) return null;
     var list = layerMarkers(ld);
     frame = Math.max(0, Math.min(state.totalFrames - 1, frame == null ? state.currentFrame : frame));
@@ -70,7 +86,7 @@
     return m;
   }
   function removeMarker(list, m, origin) {
-    if (native()) { var index = ordinal(m, origin); if (index) intent({ kind: 'removeMarker', ordinal: index }, origin); return; }
+    if (native()) { var index = ordinal(m, origin); if (index) intent({ kind: 'removeMarker', ordinal: index }, origin); else unavailable(); return; }
     var i = list.indexOf(m);
     if (i < 0) return;
     if (window.pushUndo) pushUndo();
@@ -132,13 +148,33 @@
 
     // Layer markers ride their own row in the grid, so they scroll with it
     // and land exactly on the layer they annotate.
-    if (native()) return;
+    if (native()) { nativeLayerMarkers(inRange); return; }
     state.layers.forEach(function (ld, li) {
       if (!ld.markers || !ld.markers.length) return;
       var row = document.querySelector('#frame-grid .frow[data-layer="' + li + '"]');
       if (!row) return;
       if (getComputedStyle(row).position === 'static') row.style.position = 'relative';
       ld.markers.filter(inRange).forEach(function (m) { row.appendChild(buildEl(m, ld.markers, li)); });
+    });
+  }
+
+  // Native layer markers: the pinned range read of each native bar row (native-layer-range-desktop.js `row.nativeRange`,
+  // `range.markers` = {frame, name?, color?}) on that same row, as the baseline draws ld.markers, each in its stored colour. The
+  // read leaves out the colour layer.marker.add stores (the layer's label, or DEFAULT_COLOR), so an absent colour is the label of
+  // the pin the read was taken at; a relabel since or an imported colour is printed, and null (none stored) is DEFAULT_COLOR.
+  function nativeLayerMarkers(inRange) {
+    var grid = document.getElementById('frame-grid');
+    if (!grid || typeof grid.querySelectorAll !== 'function') return;
+    Array.prototype.slice.call(grid.querySelectorAll('.native-layer-range-row')).forEach(function (row) {
+      var v = row.nativeRange, range = v && v.range, li = Number(row.dataset && row.dataset.layer);
+      if (!range || !Array.isArray(range.markers) || !range.markers.length || !Number.isInteger(li)) return;
+      var layer = v.pin && Array.isArray(v.pin.layers) ? v.pin.layers[li] : null;
+      if (!layer || layer.layerUid !== row.dataset.layerUid) return;
+      var label = typeof layer.color === 'string' && MARKER_HEX.test(layer.color) ? layer.color : DEFAULT_COLOR;
+      range.markers.filter(inRange).forEach(function (m) {
+        var color = m.color === undefined ? label : typeof m.color === 'string' && MARKER_HEX.test(m.color) ? m.color : DEFAULT_COLOR;
+        row.appendChild(buildEl({ frame: m.frame, name: m.name || '', color: color }, null, li));
+      });
     });
   }
 

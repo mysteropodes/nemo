@@ -153,6 +153,7 @@ mod vector_ext;
 pub(crate) use vector_ext::{
     BrushTexture, FillTrace, ShadowChannel, StoredGradient, StoredGradientStop, VectorExt,
 };
+pub(crate) use vector_ext::{along_rgba, apply_review_owner_where, first_invalid_tag, OwnerRule, ReviewOwner, StrokeAlong};
 
 // L08-J (#2114): layer compositing fields; transactions are scene_effect_layer_edit.rs / _history.rs.
 #[path = "scene_effect_layer_record.rs"]
@@ -233,6 +234,11 @@ pub struct ObjectDocument {
 mod follow_path;
 #[path = "object_layer_blank.rs"]
 mod layer_blank;
+#[path = "object_shape_names.rs"]
+mod shape_names;
+pub(crate) use shape_names::{
+    shape_text_ok, ShapeNames, ShapeRenameError, MAX_SHAPE_ID_BYTES, MAX_SHAPE_NAME_BYTES,
+};
 pub(crate) use follow_path::FollowPathRecord;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -283,6 +289,9 @@ pub struct ObjectLayer {
     /// Absent: the layer never had a group table. Present: an authored table (possibly empty).
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) groups: Presence<GroupTable>,
+    /// Baseline `ld.shapeNames`: custom element names by stroke id (absent: none was ever named).
+    #[serde(skip_serializing_if = "Presence::missing")]
+    pub(crate) shape_names: Presence<ShapeNames>,
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) blend_mode: Presence<Option<String>>,
     /// Baseline `ld.blendKeys`: the hold-only keys of an animated blend mode, sorted by frame (absent: the static `blendMode`).
@@ -371,6 +380,7 @@ object_deserialize!(ObjectLayer { layer_uid: String, #[serde(default)] name: Pre
     #[serde(default)] path_fx: Presence<Vec<PathFxRecord>>,
     #[serde(default)] widget: Presence<WidgetRecord>,
     #[serde(default)] groups: Presence<GroupTable>,
+    #[serde(default)] shape_names: Presence<ShapeNames>,
     #[serde(default)] blend_mode: Presence<Option<String>>,
     #[serde(default)] blend_keys: Presence<Vec<BlendKey>>, #[serde(default)] matte_mode: Presence<Option<String>>,
     #[serde(default)] matte_source_layer_uid: Presence<String>, #[serde(default)] mattes_more: Presence<Vec<MatteRef>>,

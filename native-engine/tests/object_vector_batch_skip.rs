@@ -94,3 +94,7 @@ fn skip_unavailable_is_a_boolean_batch_member_only() {
     assert_eq!((r["ok"].clone(), r["error"]["code"].clone()), (json!(false), json!("invalid_request")), "{r}");
     assert_eq!(owner.history_depths(), (0, 0));
 }
+
+// #2371 slice 2: the owner a vector batch stamps or reclaims for the current profile.
+#[path = "object_vector_review_stamp.rs"]
+mod review_stamp;

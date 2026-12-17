@@ -17,6 +17,25 @@
   var REFUSED = 'Scripts run on an open native document only.', PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   // Shadowing is hygiene for ordinary scripts, not isolation (see script-native-api.js).
   var SHADOWED = ['state', 'SM', 'SMScript', 'SMMotion', 'NemoNativeObjectProject', 'window', 'globalThis', 'self'];
+  // Every member a script can reach is declared (script-native-api.js wraps each object it hands out); anything else throws rather than
+  // reading undefined. Hygiene like the shadowing above, not isolation.
+  var INERT = { then: 1, toJSON: 1, constructor: 1, valueOf: 1, toString: 1 };
+  function undeclared(label, key) {
+    var e = new Error('nemo: ' + label + String(key) + ' is not part of the native script API'); e.code = 'unavailable'; e.reason = 'undeclared'; return e;
+  }
+  function guard(target, label) {
+    if (typeof Proxy !== 'function') return target;
+    return new Proxy(target, {
+      get: function (t, key, receiver) {
+        if (typeof key === 'symbol' || key in t || INERT[key]) return Reflect.get(t, key, receiver);
+        throw undeclared(label, key);
+      },
+      set: function (t, key, value, receiver) {
+        if (typeof key === 'symbol' || key in t) return Reflect.set(t, key, value, receiver);
+        throw undeclared(label, key);
+      },
+    });
+  }
   function compile() { return Function.apply(null, ['nemo', '__src'].concat(SHADOWED, ['"use strict";\nreturn eval(__src);'])); }
   function compileBody(source) { return Function.apply(null, ['nemo'].concat(SHADOWED, ['"use strict";\n' + source])); }
   function session(root) {
@@ -33,6 +52,31 @@
       return s.readProperty({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view: view });
     };
     if (typeof s.readLayerCells === 'function') reads.cells = function (uid) { return s.readLayerCells(uid, s.info()); };
+    // The layer's resolved range at a frame (view 'range'), and the Motion rows the owner lists for it (property metadata pages).
+    if (typeof s.readLayerRange === 'function') reads.range = function (uid, frame) { return s.readLayerRange(uid, frame, s.info()); };
+    if (typeof s.readPropertyMetadata === 'function') reads.metadata = function (view) {
+      var pin = s.info();
+      return s.readPropertyMetadata({ instanceId: pin.instanceId, documentId: pin.documentId, atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, view: view });
+    };
+    // One page of the stored scene camera keys (the camera panel's keyPage read). Inside an entered component the baseline read that
+    // component's camera instead, so the scene read refuses there.
+    var Cam = root.NemoNativeCameraContract;
+    if (Cam && typeof s.runResourceQuery === 'function' && typeof s.requestId === 'function') reads.camera = function (cursor) {
+      var inside = root.NemoNativeComponentContext, pin = s.info();
+      if (inside && typeof inside.presented === 'function' && inside.presented(root)) {
+        return Promise.reject(Object.assign(new Error('a component is entered'), { code: 'component-entered' }));
+      }
+      return s.runResourceQuery(async function (context) {
+        var request = { apiVersion: 2, requestId: s.requestId('script-camera-keys'), instanceId: pin.instanceId, documentId: pin.documentId, operation: Cam.READ,
+          payload: { atRevision: pin.contentRevision, documentSnapshotId: pin.documentSnapshotId, contextId: 'scene-root', selector: { kind: 'keyPage', cursor: cursor, limit: 16 } } };
+        Cam.payload(request.operation, request.payload);
+        var reply = await context.dispatch(request);
+        if (!reply || reply.apiVersion !== 2) throw Object.assign(new Error('camera keys are uncorrelated'), { code: 'uncorrelated' });
+        Cam.correlate(request, reply);
+        if (!reply.ok) throw Object.assign(new Error('camera keys are unavailable'), { code: reply.error && reply.error.code || 'unavailable' });
+        return reply.result.result;
+      });
+    };
     // The composition controller's presented projection, only while it belongs to the pin the run reads.
     reads.composition = function () {
       var c = root.NemoNativeCompositionController, v = c && c.read(), i = s.info();
@@ -58,14 +102,20 @@
         var same = ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (k) { return before[k] === after[k]; });
         if (same) groups.record(before, { start: before.contentRevision, end: after.contentRevision, steps: after.undoDepth - before.undoDepth });
       } } : undefined;
-    return { info: info, reads: reads, history: history,
+    // The effects panel's own tables (effects-panel.js SMEffectKeys): valid types, creation defaults, parameter keys and the value getter.
+    var fx = root.SMEffectKeys, effects = fx ? { types: fx.types, defaults: fx.defaults, paramNames: fx.paramNames, valueAt: fx.valueAt } : undefined;
+    return { info: info, reads: reads, history: history, effects: effects,
       write: { visible: entry('toggleLayerVis'), locked: entry('toggleLayerLock'), shy: entry('toggleLayerShy'), solo: toggleSolo },
       ops: root.NemoScriptNativeWrites ? root.NemoScriptNativeWrites.create(root, s) : {},
       goToFrame: function (f) { if (typeof root.goToFrame === 'function') root.goToFrame(f); },
       frame: function () { return root.state && Number.isInteger(root.state.currentFrame) ? root.state.currentFrame : 0; },
       activeIndex: function () { return root.state ? root.state.activeLayerIdx : undefined; },
       selection: function () { return (root._layerSel || []).slice(); },
-      toast: function (m) { if (typeof root.showToast === 'function') root.showToast(m); } };
+      // How many strokes the canvas pick holds (selection.clear confirms it emptied).
+      picked: function () { return (root.selectedPaths || []).length; },
+      toast: function (m) { if (typeof root.showToast === 'function') root.showToast(m); },
+      // The app's own strings (SM.t), for texts the baseline showed translated (the expression error of Layer.expression).
+      translate: function (key) { return typeof sm.t === 'function' ? sm.t(key) : key; } };
   }
   // One evaluation of the script. A quiet pass sends nothing; the real pass commits its queued writes in order.
   function pass(make, ports, source, cache, quiet) {
@@ -112,5 +162,5 @@
   }
   // The ports of the active native session (null without one): the plugin host builds its per-event runs over the same ports a script run uses.
   function portsOf(root) { var s = session(root); return s ? portsFor(root, s) : null; }
-  return Object.freeze({ owns: owns, runOnDesktop: runOnDesktop, execute: execute, portsOf: portsOf });
+  return Object.freeze({ owns: owns, runOnDesktop: runOnDesktop, execute: execute, portsOf: portsOf, guard: guard });
 }));

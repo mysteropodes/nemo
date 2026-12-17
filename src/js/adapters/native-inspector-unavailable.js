@@ -1,7 +1,7 @@
 /* Deliberate unavailable state for inspector controls that have no native owner yet (#2372, UNAVAIL-NOTICES). On a native object project the engine owns the
  * document, and these controls of the baseline (1065e9d8) still drive a Paper writer or a JS-only store: "Propagate to all frames" (fill-bridge.js),
- * "Select all keyframes' content" (timeline.js selectGhostAll), the stroke-gradient-along-path row (timeline.js applyStrokeGradAlongToSelection) and the
- * custom shader library (effects-panel.js). None of them is an admitted native feature, so each is shown as unavailable (aria-disabled, a title naming
+ * "Select all keyframes' content" (timeline.js selectGhostAll) and the custom shader library (effects-panel.js). (The stroke-gradient-along-path row
+ * left this table when the engine took it over: #2372 native-stroke-gradient-along.) None of them is an admitted native feature, so each is shown as unavailable (aria-disabled, a title naming
  * why) and, if still activated, says so with ONE stable sentence - before any undo entry, frame save or Paper write, never a dead click.
  * The TABLE is the single declaration, keyed by element id (the custom shader entry is a menu row, keyed by its menu id): the native owner of a capability
  * deletes its row(s) and the control is the baseline one again. #btn-grad-add-stop is deliberately NOT here - it already toasts its own refusal.
@@ -14,20 +14,8 @@
   'use strict';
   function row(reason, what, kind, notice) { return Object.freeze({ reason: reason, kind: kind || 'control', notice: notice || (what + ' not available on this project yet.') }); }
   var PROPAGATE = row('propagate-across-frames', 'Propagating a fill across frames is');
-  var GHOST = row('multi-frame-ghost-selection', 'Selecting the content of several keyframes at once is');
-  var STROKE_GRADIENT = row('stroke-gradient-along-path', 'A gradient along a stroke is');
   var TABLE = Object.freeze({
     'btn-fill-propagate': PROPAGATE,
-    'btn-ghost-select': GHOST,
-    'p-strokegrad-along': STROKE_GRADIENT,
-    'p-strokegrad-from': STROKE_GRADIENT,
-    'p-strokegrad-from-c': STROKE_GRADIENT,
-    'p-strokegrad-to': STROKE_GRADIENT,
-    'p-strokegrad-to-c': STROKE_GRADIENT,
-    // #2371: the Curve editor (motion-graph.js) and the Revision view cycle (timeline.js) read legacy state.layers / a legacy scene filter; their notices are
-    // their own sentences (key ease stays editable through the native property-key presets).
-    'btn-mgraph': row('curve-editor', '', 'control', 'Curve editor is not available on native projects yet; use the key ease presets in the property panel'),
-    'btn-revision-view': row('revision-view', '', 'control', 'Revision view is not available on native projects'),
     'new-custom-shader': row('custom-shader-library', 'The custom shader library is', 'menu')
   });
   var installed = new WeakMap();

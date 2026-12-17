@@ -16,6 +16,7 @@ const NativeOpacityPreviewWorkflow = require('../src/js/application/native-opaci
 const NativeOpacityV1 = require('../src/js/application/native-opacity-v1.js');
 const NativeOpacityOperations = require('../src/js/application/native-opacity-operations.js');
 const NativeOpacityViewport = require('../src/js/application/native-opacity-viewport.js');
+const ScriptNativeOpen = require('../src/js/application/script-native-open.js');
 const NativeLegacySurface = require('../src/js/adapters/native-opacity-legacy-surface.js');
 const NativeMotionSurface = require('../src/js/adapters/native-opacity-motion-surface.js');
 const MotionCanvasIntent = require('../src/js/adapters/motion-canvas-intent.js');
@@ -3306,7 +3307,9 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
       // CS8-SDK (#2354): the real runner is no longer wrapped; on desktop without a native
       // object document it refuses by itself (tests/script-runner-native.test.cjs).
       run() { activity.scriptRuns++; return { ok: false, error: 'Scripts run on an open native document only.', log: [] }; },
-      openFile() { delayedScript = () => { serializedDocument.layers[0].opacity = 77; paperProject.activeLayer.opacity = 0.77; }; },
+      // I33 follow-up: openFile is no longer a legacy writer; the real picker refuses on a native host without the
+      // native script module or an active native document, before any picker or run (tests/script-native-open.test.cjs).
+      openFile() { return ScriptNativeOpen.openFile(desktop, () => { delayedScript = () => { serializedDocument.layers[0].opacity = 77; paperProject.activeLayer.opacity = 0.77; }; }); },
       api() { return { layer() { return { set(_prop, value) {
         serializedDocument.layers[0].opacity = value[0]; paperProject.activeLayer.opacity = value[0] / 100;
       } }; } }; },
@@ -3357,13 +3360,13 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
     showToast(message) { toasts.push(message); },
   };
   desktop.window = desktop;
-  const pluginEntries = { ...desktop.SMPlugin };
+  const pluginEntries = { ...desktop.SMPlugin }, scriptOpenFile = desktop.SMScript.openFile;
   vm.runInNewContext(source, desktop, { filename: 'opacity-bootstrap-desktop.js' });
   assert.deepEqual(events.slice(0, 2), [['create'], ['guard-install']], 'guard installs before any authority activation');
   assert.strictEqual(desktop.SMEngineBridge.nativeEditGuard, desktop.SMNativeEditGuard);
   assert.equal(Object.isFrozen(desktop.NemoNativeOpacityCutover), true);
   assert.deepEqual(Object.keys(desktop.NemoNativeOpacityCutover).sort(), [
-    'blocksLegacy', 'exportLottie', 'exportPng', 'exportRive', 'exportSvg', 'getNativeIdentity', 'historyFromUi', 'identity', 'isActive', 'persistenceJSON',
+    'blocksLegacy', 'exportLottie', 'exportPng', 'exportRive', 'exportSvg', 'getNativeIdentity', 'historyFromUi', 'identity', 'isActive', 'persistenceJSON', 'pngRefusal',
     'prepared', 'presentPreview', 'projectSelection', 'releaseCurrent', 'renderPreview',
   ]);
   assert.equal(desktop.NemoNativeOpacityCutover.exportSvg, undefined, 'older opacity owner does not advertise the object SVG route');
@@ -3409,6 +3412,9 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
   // CS8-SDK (#2354): run is no longer a legacy writer; without a native object document it refuses.
   assert.deepEqual(desktop.SMScript.run('nemo.layer(0).set("opacity", [99])'), { ok: false, error: 'Scripts run on an open native document only.', log: [] });
   assert.equal(desktop.SMScript.openFile(), false);
+  assert.strictEqual(desktop.SMScript.openFile, scriptOpenFile, 'openFile stays unwrapped (I33 follow-up)');
+  assert.deepEqual(toasts.slice(-1), ['Scripts require the native script module (not loaded).'],
+    'it refuses by itself before any picker');
   // CS8-SDK I34: the plugin host is no longer a legacy writer. Its entries stay unwrapped; nemo-plugin.js gates
   // mounting on the native facade and an open native document (tests/plugin-native-entry.test.cjs).
   for (const name of ['openFile', 'loadArchive', 'loadFiles']) assert.strictEqual(desktop.SMPlugin[name], pluginEntries[name], name);
@@ -3417,7 +3423,7 @@ test('N20 bootstrap stays browser-inert and binds only the accepted desktop host
   assert.equal(JSON.stringify(serializedDocument), documentBytes, 'serialized document bytes remain unchanged');
   assert.equal(JSON.stringify(paperProject), paperBytes, 'Paper project bytes remain unchanged');
   assert.equal(delayedScript, null); assert.equal(delayedPlugin, null); assert.equal(delayedArchive, null);
-  assert.deepEqual(deniedEntries, ['script-api', 'script-openFile',
+  assert.deepEqual(deniedEntries, ['script-api',
     'timeline-setSafetyZones', 'motion-setLayerValue']);
 
   // CS4/#2343: the desktop host admits no implicit legacy write in either phase.

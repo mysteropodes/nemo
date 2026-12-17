@@ -102,6 +102,8 @@
   function refresh(root, force) {
     var s = state(root), c = capture(root), paths = root.selectedPaths, ctx = ctxNow(root);
     if (s.sel && (ctx !== s.sel.ctx || s.sel.paths !== paths || s.sel.count !== paths.length)) {
+      // Kept for follow() only when the document revision alone moved under this very selection (an Undo/Redo restore or a commit).
+      s.lost = s.sel.paths === paths && s.sel.count === paths.length && sameScope(s.sel.ctx, ctx) ? s.sel : null;
       s.sel = null; force = true;
       // The context the selection was drawn for ended (frame, layer, tool): an edit of it still waiting in the style panel commits now (RV6-STYLE).
       var style = root.NemoNativeSelectionStyle;
@@ -151,6 +153,8 @@
     if (shown && vertices && typeof vertices.draw === 'function') vertices.draw(root, svg, c, shown);
     var unified = root.NemoNativeMotionUnified; // Motion: the violet path of a multi-element selection
     if (shown && unified && typeof unified.draw === 'function') unified.draw(root, svg, c, shown);
+    var arcs = root.NemoNativeTweenArcs; // #2358: the motion-arc handles of the selected strokes' tween span
+    if (arcs && typeof arcs.draw === 'function') arcs.draw(root, svg, c, shown);
     if (s.prev && s.prev.lasso && s.prev.lasso.length > 1) { // the Alt lasso's freehand path, closed back to its start
       svg.appendChild(node(root, 'polygon', line(root, { points: s.prev.lasso.map(function (q) { return at(c.V, q[0], q[1]).join(','); }).join(' '), fill: 'rgba(74,158,255,0.08)', stroke: BLUE, 'stroke-opacity': '0.9', 'stroke-width': '1' })));
     }
@@ -170,9 +174,27 @@
     s.scheduled = true;
     root.requestAnimationFrame(function () { s.scheduled = false; refresh(root, false); });
   }
+  // The pick context minus the document pins: the tool, mode, frame, layer and entered symbol a selection was made in.
+  function sameScope(a, b) { try { return typeof a === 'string' && typeof b === 'string' && JSON.stringify(JSON.parse(a).slice(0, 5)) === JSON.stringify(JSON.parse(b).slice(0, 5)); } catch (_) { return false; } }
+  // #2372: an Undo/Redo or a History jump restores the document under the held selection. The baseline rebound its selection to the restored
+  // items (restoreLayersSnapshot -> SMSelectBridge.refreshAfterDocumentRestore), so the panels and the box showed the restored state. Here the
+  // selection drawn for this same tool, mode, frame and layer is read again at the new revision: a dynamic shape's panel shows the restored
+  // parameters and its box comes back; a record the move removed leaves the selection, and one the user changed meanwhile stands. Never rejects.
+  async function follow(root) {
+    var s = state(root), held = s.sel || s.lost, paths = root.selectedPaths, I = root.NemoSelectCanvasIntent, fresh = null;
+    s.lost = null;
+    if (!held || !I || typeof I.reread !== 'function' || !Array.isArray(paths) || !paths.length || held.paths !== paths || held.count !== paths.length || !sameScope(held.ctx, ctxNow(root))) return false;
+    try { fresh = await I.reread(root, paths, false); } catch (_) { fresh = null; }
+    if (root.selectedPaths !== paths) return false;
+    root.selectedPaths = fresh && fresh.paths.length ? fresh.paths : [];
+    if (root.state) root.state.selectedStrokeIndices = [];
+    try { show(root); if (typeof root.updateUI === 'function') root.updateUI(); } catch (_) { /* the selection stands; its repaint is a nicety */ }
+    return true;
+  }
   // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing.
   function show(root) {
     var s = state(root), paths = root.selectedPaths, ctx = ctxNow(root);
+    s.lost = null;
     s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx } : null; // kept while the presentation is unreadable; refresh draws it when it is
     s.hov = null;
     if (root.NemoNativeSelectPivot) root.NemoNativeSelectPivot.restore(root); // the picked stroke's remembered pivot comes back
@@ -180,7 +202,10 @@
   }
   // The pick context the drawn selection (box, handles, ring) belongs to, or null when none is drawn for the current selection (#2372).
   function selectionContext(root) { var s = state(root); return s.sel && s.sel.paths === root.selectedPaths && s.sel.count === (root.selectedPaths || []).length ? s.sel.ctx : null; }
-  function clear(root) { var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s); }
+  function clear(root) {
+    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s);
+    s.lost = null; // nothing is left for follow() to bring back
+  }
   // A drag in flight (#2372): `spec` is { paths } (the transformed copies of the selection, drawn with their box and handles)
   // and/or { marquee: [x0, y0, x1, y1] } in world space; null ends it. Nothing here writes the document.
   function preview(root, spec) {
@@ -220,5 +245,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, selectionContext: selectionContext, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, selectionContext: selectionContext, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));

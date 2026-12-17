@@ -8,12 +8,24 @@
   // Inspect each returned receipt once; no later guard reads hostile accessors again.
   function viewMode(read){var mode=read?read():'canvas';if(!['canvas','stored-camera'].includes(mode))throw new Error('Native preview view is unavailable');return mode;}
   function matchesView(value,read){try{return !!value&&!!value.view&&value.view.mode===viewMode(read);}catch(_){return false;}}
+  // `rotation` (#2371) is the baseline view-only canvas rotation in radians, about the artboard centre; optional on the wire and
+  // omitted when zero, so an unrotated navigation keeps its exact {zoom, pan} shape.
   function nav(value){
     if(value===undefined)return {zoom:1,pan:[0,0]};
-    if(!value||Object.keys(value).sort().join(',')!=='pan,zoom'||!Number.isFinite(value.zoom)||value.zoom<=0||!Array.isArray(value.pan)||value.pan.length!==2||!value.pan.every(Number.isFinite))throw new Error('Native viewport navigation is unavailable');
-    return {zoom:value.zoom,pan:value.pan.map(function(n){return n===0?0:n;})};
+    var keys=value&&Object.keys(value).sort().join(','),rotated=keys==='pan,rotation,zoom';
+    if(!value||keys!=='pan,zoom'&&!rotated||!Number.isFinite(value.zoom)||value.zoom<=0||!Array.isArray(value.pan)||value.pan.length!==2||!value.pan.every(Number.isFinite)||rotated&&!Number.isFinite(value.rotation))throw new Error('Native viewport navigation is unavailable');
+    var out={zoom:value.zoom,pan:value.pan.map(function(n){return n===0?0:n;})};
+    if(rotated&&value.rotation!==0)out.rotation=value.rotation;
+    return out;
   }
-  function equalNav(a,b){return a.zoom===b.zoom&&a.pan.every(function(n,i){return n===b.pan[i];});}
+  function equalNav(a,b){return a.zoom===b.zoom&&a.pan.every(function(n,i){return n===b.pan[i];})&&(a.rotation||0)===(b.rotation||0);}
+  // The u-space of a navigation is the world turned by its own rotation about the artboard centre (cx, cy): there the native
+  // matrix is the unrotated zoom/pan form, so pan and zoom keep their previous algebra and the rotation pivot (cx, cy) is fixed.
+  function rotateAbout(m,angle,cx,cy){
+    if(!angle)return m;
+    var c=Math.cos(angle),s=Math.sin(angle),x=m[4]-cx,y=m[5]-cy;
+    return [c*m[0]-s*m[1],s*m[0]+c*m[1],c*m[2]-s*m[3],s*m[2]+c*m[3],c*x-s*y+cx,s*x+c*y+cy];
+  }
   function displayFilter(value){
     if(value===undefined)return 'none';
     if(!['none','values','contrast','dim','mirrored','values-mirrored','contrast-mirrored','dim-mirrored'].includes(value))throw new Error('Native display filter is unavailable');
@@ -44,7 +56,19 @@
     if(selected.hideShadowGuides)request.hideShadowGuides=true;
     // Solo (#2371): the renderer paints only these layers (and the children of a soloed folder layer); a view fact, never a command.
     if(selected.solo&&selected.solo.length)request.soloLayers=selected.solo.slice();
+    // Review view (#2371): the renderer filters and outlines the presented frame for this view and profile; a view fact, never a command.
+    if(selected.review)request.review=reviewSel(selected.review);
   }
+  // The Review view as the closed { view, ownerId? } the request and the receipt both carry; null for none.
+  function reviewSel(value){
+    if(value===undefined||value===null)return null;
+    var keys=Object.keys(value).sort().join(',');
+    if(!['view','ownerId,view'].includes(keys)||!['all','mine','revisions'].includes(value.view)||
+      (value.ownerId!==undefined&&!(typeof value.ownerId==='string'&&value.ownerId.length>0&&Array.from(value.ownerId).length<=1024)))throw new Error('Native review view is unavailable');
+    var out={view:value.view};if(value.ownerId!==undefined)out.ownerId=value.ownerId;
+    return out;
+  }
+  function reviewKey(value){return JSON.stringify(reviewSel(value));}
   // The Solo set as a closed, sorted list of plain ids (the request and the receipt both carry exactly it); [] for none.
   function soloSel(value){
     if(value===undefined||value===null)return [];
@@ -52,7 +76,7 @@
     return Array.from(new Set(value)).sort();
   }
   function soloKey(value){return JSON.stringify(soloSel(value));}
-  function sameView(a,b){return a.mode===b.mode&&equalNav(a.navigation,b.navigation)&&a.displayFilter===b.displayFilter&&!!a.alphaChecker===!!b.alphaChecker&&!!a.currentOutline===!!b.currentOutline&&!!a.hideShadowGuides===!!b.hideShadowGuides&&soloKey(a.solo)===soloKey(b.solo)&&ghostKey(a.ghosts)===ghostKey(b.ghosts);}
+  function sameView(a,b){return a.mode===b.mode&&equalNav(a.navigation,b.navigation)&&a.displayFilter===b.displayFilter&&!!a.alphaChecker===!!b.alphaChecker&&!!a.currentOutline===!!b.currentOutline&&!!a.hideShadowGuides===!!b.hideShadowGuides&&soloKey(a.solo)===soloKey(b.solo)&&reviewKey(a.review)===reviewKey(b.review)&&ghostKey(a.ghosts)===ghostKey(b.ghosts);}
   function projection(value,mode,navigation){
     if(!['canvas','stored-camera'].includes(mode))return null;
     var wanted;try{wanted=nav(navigation);}catch(_){return null;}
@@ -70,10 +94,10 @@
     var result={mode:mode,cameraAvailable:available,documentToComposition:forward,compositionToDocument:inverse};if(navigationValue!==undefined)result.navigation=actual;return result;
   }
   // The existing session owns desired presentation only. No geometry/camera keys live here.
-  function navigation(readMode,observe,readFilter,readGhosts,readChecker,readOutline,readHideShadow,readSolo){
+  function navigation(readMode,observe,readFilter,readGhosts,readChecker,readOutline,readHideShadow,readSolo,readReview){
     var owner=null,mode=null,desired=nav(),gesture=null;
     function observedBegin(kind,code){
-      var tag=kind==='pan'?'pan':kind==='zoom'?'zoom':'other';
+      var tag=['pan','zoom','rotate'].includes(kind)?kind:'other';
       try{if(typeof observe==='function')observe('navigation-begin',tag+':'+code);}catch(_){}
     }
     function identity(info){return JSON.stringify([info.instanceId,info.documentId,info.lifecycleGeneration]);}
@@ -84,17 +108,19 @@
       var outline=false;try{outline=readOutline?readOutline(info)===true:false;}catch(_){outline=false;}
       var hide=false;try{hide=readHideShadow?readHideShadow(info)===true:false;}catch(_){hide=false;}
       var solo=[];try{solo=readSolo?soloSel(readSolo(info)):[];}catch(_){solo=[];}
-      return {mode:mode,navigation:nav(desired),displayFilter:displayFilter(readFilter?readFilter():undefined),ghosts:ghosts,alphaChecker:checker,currentOutline:outline,hideShadowGuides:hide,solo:solo};
+      var review=null;try{review=readReview?reviewSel(readReview(info)):null;}catch(_){review=null;}
+      return {mode:mode,navigation:nav(desired),displayFilter:displayFilter(readFilter?readFilter():undefined),ghosts:ghosts,alphaChecker:checker,currentOutline:outline,hideShadowGuides:hide,solo:solo,review:review};
     }
-    function matches(p,info){try{var value=read(info);return !!p&&!!p.view&&p.view.mode===value.mode&&equalNav(nav(p.view.navigation),value.navigation)&&displayFilter(p.displayFilter)===value.displayFilter&&(p.alphaChecker===true)===value.alphaChecker&&(p.currentOutline===true)===value.currentOutline&&(p.hideShadowGuides===true)===value.hideShadowGuides&&soloKey(p.soloLayers)===soloKey(value.solo)&&ghostKey(p.ghosts&&p.ghosts.selected)===ghostKey(value.ghosts);}catch(_){return false;}}
+    function matches(p,info){try{var value=read(info);return !!p&&!!p.view&&p.view.mode===value.mode&&equalNav(nav(p.view.navigation),value.navigation)&&displayFilter(p.displayFilter)===value.displayFilter&&(p.alphaChecker===true)===value.alphaChecker&&(p.currentOutline===true)===value.currentOutline&&(p.hideShadowGuides===true)===value.hideShadowGuides&&soloKey(p.soloLayers)===soloKey(value.solo)&&reviewKey(p.review)===reviewKey(value.review)&&ghostKey(p.ghosts&&p.ghosts.selected)===ghostKey(value.ghosts);}catch(_){return false;}}
     function begin(p,info,frame,mapping,shownBounds,kind,point){
       var selected=read(info),b=mapping&&mapping.cssBounds;
-      if(!p||p.frame!==frame||p.view.mode!==selected.mode||!b||!shownBounds||!['x','y','width','height'].every(function(k){return Number.isFinite(b[k])&&b[k]===shownBounds[k];})||b.width<=0||b.height<=0||!['pan','zoom'].includes(kind)){
+      if(!p||p.frame!==frame||p.view.mode!==selected.mode||!b||!shownBounds||!['x','y','width','height'].every(function(k){return Number.isFinite(b[k])&&b[k]===shownBounds[k];})||b.width<=0||b.height<=0||!['pan','zoom','rotate'].includes(kind)){
         observedBegin(kind,'view-refused');return null;
       }
       var actual=nav(p.view.navigation),inverse=p.view.compositionToDocument,forward=p.view.documentToComposition;
       if(![inverse,forward].every(function(m){return Array.isArray(m)&&m.length===6&&m.every(Number.isFinite);}))return null;
       var cx=info.canvasW/2,cy=info.canvasH/2,r=actual.zoom/desired.zoom,shift=[desired.pan[0]-actual.pan[0],desired.pan[1]-actual.pan[1]];
+      inverse=rotateAbout(inverse,actual.rotation,cx,cy);
       var m=[inverse[0]*r,inverse[1]*r,inverse[2]*r,inverse[3]*r,
         inverse[4]+(inverse[0]*cx+inverse[2]*cy)*(1-r)+shift[0],inverse[5]+(inverse[1]*cx+inverse[3]*cy)*(1-r)+shift[1]];
       var scale=Math.hypot(forward[0]*b.width/info.canvasW,forward[1]*b.height/info.canvasH)/actual.zoom;
@@ -105,9 +131,14 @@
       if(![point.x,point.y].every(Number.isFinite)){
         observedBegin(kind,'view-refused');return null;
       }
+      // The baseline rotate pivot on screen: the artboard centre, i.e. u-space (cx, cy) under the desired view.
+      var det=m[0]*m[3]-m[1]*m[2],px=cx-m[4],py=cy-m[5],pivot={x:b.x+(m[3]*px-m[2]*py)/det*b.width/info.canvasW,y:b.y+(m[0]*py-m[1]*px)/det*b.height/info.canvasH};
+      if(kind==='rotate'&&![pivot.x,pivot.y].every(Number.isFinite)){
+        observedBegin(kind,'view-refused');return null;
+      }
       gesture={source:[info.instanceId,info.documentId,info.contentRevision,info.documentSnapshotId,info.lifecycleGeneration],frame:frame,mode:mode,
-        kind:kind,bounds:{x:b.x,y:b.y,width:b.width,height:b.height},canvas:[info.canvasW,info.canvasH],inverse:m,start:{x:point.x,y:point.y},base:nav(desired),scale:scale};
-      [gesture.source,gesture.bounds,gesture.canvas,gesture.inverse,gesture.start,gesture.base.pan,gesture.base,gesture].forEach(Object.freeze);
+        kind:kind,bounds:{x:b.x,y:b.y,width:b.width,height:b.height},canvas:[info.canvasW,info.canvasH],inverse:m,start:{x:point.x,y:point.y},pivot:pivot,base:nav(desired),scale:scale};
+      [gesture.source,gesture.bounds,gesture.canvas,gesture.inverse,gesture.start,gesture.pivot,gesture.base.pan,gesture.base,gesture].forEach(Object.freeze);
       observedBegin(kind,'admitted');return gesture;
     }
     function update(token,info,frame,mapping,point,factor,target){
@@ -117,8 +148,14 @@
       var b=token.bounds,m=token.inverse,cx=token.canvas[0]/2,cy=token.canvas[1]/2;
       function world(p){var x=(p.x-b.x)*token.canvas[0]/b.width,y=(p.y-b.y)*token.canvas[1]/b.height;return [m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];}
       point=point||token.start;if(![point.x,point.y].every(Number.isFinite))throw new Error('Native navigation point is unavailable');
-      var z=token.base.zoom,pan=token.base.pan.slice(),anchor=world(token.start),destination=world(point),centre=[m[0]*cx+m[2]*cy+m[4],m[1]*cx+m[3]*cy+m[5]];
-      if(token.kind==='pan'){pan[0]+=anchor[0]-destination[0];pan[1]+=anchor[1]-destination[1];}
+      var z=token.base.zoom,pan=token.base.pan.slice(),rotation=token.base.rotation||0,anchor=world(token.start),destination=world(point),centre=[m[0]*cx+m[2]*cy+m[4],m[1]*cx+m[3]*cy+m[5]];
+      if(token.kind==='rotate'){
+        // Baseline viewtools-bridge.js rotate: start rotation + swept angle about the pivot; `factor===true` is Shift (15 degrees).
+        var q=token.pivot;rotation+=Math.atan2(point.y-q.y,point.x-q.x)-Math.atan2(token.start.y-q.y,token.start.x-q.x);
+        if(factor===true)rotation=Math.round(rotation/(Math.PI/12))*(Math.PI/12);
+        if(!Number.isFinite(rotation))throw new Error('Native navigation rotation is unavailable');
+      }
+      else if(token.kind==='pan'){pan[0]+=anchor[0]-destination[0];pan[1]+=anchor[1]-destination[1];}
       else {
         var absolute=token.scale*z;
         if(target==='fit')absolute=Math.min(b.width*.85/token.canvas[0],b.height*.85/token.canvas[1],3);
@@ -126,11 +163,13 @@
         else if(typeof target==='number')absolute=target;
         else {if(!Number.isFinite(factor)||factor<=0)throw new Error('Native navigation zoom is unavailable');absolute=Math.max(.05,Math.min(20,absolute*factor));}
         var next=absolute/token.scale;
-        if(target==='fit'||target==='reset'){pan=[token.base.pan[0]+cx-centre[0],token.base.pan[1]+cy-centre[1]];}
+        // Baseline fitCanvas/resetView also return the canvas rotation to 0.
+        if(target==='fit'||target==='reset'){pan=[token.base.pan[0]+cx-centre[0],token.base.pan[1]+cy-centre[1]];rotation=0;}
         else {var ratio=z/next;pan[0]+=anchor[0]-(centre[0]+(destination[0]-centre[0])*ratio);pan[1]+=anchor[1]-(centre[1]+(destination[1]-centre[1])*ratio);}
         z=next;
       }
-      desired=nav({zoom:z,pan:pan});return nav(desired);
+      var next={zoom:z,pan:pan};if(rotation)next.rotation=rotation;
+      desired=nav(next);return nav(desired);
     }
     return Object.freeze({read:read,matches:matches,begin:begin,update:update,identity:function(value){return equalNav(value,nav());}});
   }
@@ -189,7 +228,7 @@
       clearWanted: function () { wanted = null; }
     });
   }
-  function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo){
+  function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo,wantedReview){
     if(!ownerMatches)return {failure:'owner'};
     if(!receipt)return {failure:'receipt'};
     var status=receipt.status;
@@ -210,12 +249,15 @@
     if(wantedHideShadow===true?receipt.hideShadowGuides!==true:receipt.hideShadowGuides!==undefined)return {failure:'shadow-guides'};
     // The Solo set (#2371) is echoed only when asked for, and then exactly the sorted set that was sent.
     var solo;try{solo=soloSel(wantedSolo);if(solo.length?soloKey(receipt.soloLayers)!==JSON.stringify(solo):receipt.soloLayers!==undefined)return {failure:'solo-layers'};}catch(_){return {failure:'solo-layers'};}
+    // The Review view (#2371) is echoed only when asked for, and then exactly as it was sent.
+    var review;try{review=reviewSel(wantedReview);if(review?reviewKey(receipt.review)!==JSON.stringify(review):receipt.review!==undefined)return {failure:'review-view'};}catch(_){return {failure:'review-view'};}
     var done={failure:null,status:status,workId:workId,viewGeneration:viewGeneration,view:view,displayFilter:actual};
     if(ghosts)done.ghosts=ghosts;
     if(wantedChecker===true)done.alphaChecker=true;
     if(wantedOutline===true)done.currentOutline=true;
     if(wantedHideShadow===true)done.hideShadowGuides=true;
     if(solo.length)done.soloLayers=solo;
+    if(review)done.review=review;
     return done;
   }
   // What the renderer did with the onion selection: exactly the selection asked for, or nothing at all when none was asked for.
@@ -237,6 +279,7 @@
     if(receipt.currentOutline===true)shown.currentOutline=true;
     if(receipt.hideShadowGuides===true)shown.hideShadowGuides=true;
     if(receipt.soloLayers&&receipt.soloLayers.length)shown.soloLayers=receipt.soloLayers.slice();
+    if(receipt.review)shown.review=Object.assign({},receipt.review);
     return shown;
   }
   function create(subscribe,guard){

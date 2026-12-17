@@ -111,7 +111,8 @@
       ['radialOrient', 'boolean', true], ['pathAlignTangent', 'boolean', true], ['seed', 'seed', true], ['staggerRandom', 'dupStagger', true], ['timeOffset', 'dupTime', true], ['effectorPos', 'effectorPos', true]]],
     // #2256 Q5: the Component Instance panel's closed partial edit of the stored playback record.
     'component.instance.set': ['object.component.instance.set', 'command', [['layerUid', 'id'], ['mode', 'instMode', true], ['singleFrame', 'frame', true],
-      ['placedAt', 'placedAt', true], ['speed', 'speed', true], ['atFrame', 'frame', true]]],
+      ['placedAt', 'placedAt', true], ['speed', 'speed', true], ['atFrame', 'frame', true],
+      ['timeRemap', 'boolean', true]]],
     // D-comp-break-apart: the inverse of convert (the baseline convertComponentToLayer), one instance layer baked back into an ordinary layer.
     'component.breakApart': ['object.component.breakApart', 'command', [['contextId', 'text'], ['layerUid', 'id']]],
     // C-comp-owned-state: the camera keys and markers a declared component owns, one closed edit per request (contextId = the component).

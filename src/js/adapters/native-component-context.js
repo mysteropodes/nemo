@@ -29,7 +29,7 @@
   }
   function intent(host) { try { var c = host.NemoNativeObjectComponent; return c ? c.desktop(host) : null; } catch (_) { return null; } }
   function keyOf(info) { return info ? info.instanceId + '|' + info.documentId : null; }
-  function toast(host, text) { try { if (typeof host.showToast === 'function') host.showToast(text); } catch (_) { /* presentation only */ } }
+  function toast(host, text, vars) { try { if (typeof host.showToast === 'function') { var v = t(host, text, text); Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); host.showToast(v); } } catch (_) { /* presentation only */ } }
   function t(host, key, fallback) { try { var v = host.SM && host.SM.t && host.SM.t(key); return typeof v === 'string' && v ? v : fallback; } catch (_) { return fallback; } }
 
   // The entered context, or null while the scene is presented (or when the project was replaced since it was entered).
@@ -149,7 +149,7 @@
     if (busy.has(host)) return Promise.resolve(false);
     busy.add(host);
     return Promise.resolve().then(work).catch(function (error) {
-      toast(host, 'Native component context: ' + (error && error.message || 'unavailable'));
+      toast(host, 'Native component context: {reason}', { reason: error && error.message || 'unavailable' });
       return false;
     }).then(function (done) {
       busy.delete(host);
@@ -176,7 +176,7 @@
       var action = { kind: 'enter', contextId: contextId, entryFrame: Number.isSafeInteger(entryFrame) ? entryFrame : null };
       if (typeof layerUid === 'string' && layerUid && action.entryFrame === null) action.fromLayerUid = layerUid;
       var res = await transition(c, action, viewNow(host));
-      if (!res.ok) { if (res.code !== 'not_found') toast(host, 'Native component context: ' + (res.reason || res.code)); return false; }
+      if (!res.ok) { if (res.code !== 'not_found') toast(host, 'Native component context: {reason}', { reason: res.reason || res.code }); return false; }
       if (res.outcome === 'refused_nested') { toast(host, t(host, 'toastNestedComponentsUnsupported', 'Close the component first.')); return false; }
       if (res.outcome !== 'entered') return false;
       try { await applyEntered(host, res, saved); } catch (error) {
@@ -196,7 +196,7 @@
       var c = intent(host);
       if (!c || !live(host)) return false;
       var res = await transition(c, { kind: 'exit' }, viewNow(host));
-      if (!res.ok) { toast(host, 'Native component context: ' + (res.reason || res.code)); return false; }
+      if (!res.ok) { toast(host, 'Native component context: {reason}', { reason: res.reason || res.code }); return false; }
       // A component that vanished under the user (deleted by Undo or an agent) answers not_in_context: the scene is shown all the same.
       if (res.outcome !== 'exited' && res.outcome !== 'not_in_context') return false;
       await applyExited(host, res);
@@ -210,7 +210,7 @@
       var c = intent(host), was = live(host);
       if (!c) return false;
       var res = await transition(c, { kind: 'close', contextId: contextId }, viewNow(host));
-      if (!res.ok) { toast(host, 'Native component context: ' + (res.reason || res.code)); return false; }
+      if (!res.ok) { toast(host, 'Native component context: {reason}', { reason: res.reason || res.code }); return false; }
       if (was && res.workspace.activeContextId === null) await applyExited(host, res);
       else if (res.outcome === 'closed') repaint(host);
       return res.outcome === 'closed';
@@ -388,13 +388,13 @@
     var active = ws ? ws.activeContextId : null, tabs = ws ? ws.openTabs : [];
     var held = names.get(host), map = held ? held.map : {};
     bar.innerHTML = '';
-    var scene = node(host, 'div', 'Scene', 'sym-tab' + (active ? '' : ' act'));
+    var scene = node(host, 'div', t(host, 'Scene', 'Scene'), 'sym-tab' + (active ? '' : ' act'));
     scene.addEventListener('click', function () { if (live(host)) exit(host); });
     bar.appendChild(scene);
     tabs.forEach(function (id) {
       var fenced = active === id && !!fault(host);
       var tab = node(host, 'div', '', 'sym-tab' + (active === id ? ' act' : '') + (fenced ? ' unavail' : '')), x = node(host, 'span', '×', 'sym-tab-x');
-      if (fenced) { tab.title = UNAVAILABLE; tab.setAttribute('aria-disabled', 'true'); }
+      if (fenced) { tab.title = t(host, UNAVAILABLE, UNAVAILABLE); tab.setAttribute('aria-disabled', 'true'); }
       tab.appendChild(node(host, 'span', map[id] || id)); tab.appendChild(x);
       tab.addEventListener('click', function (e) { if (e.target !== x) enter(host, id, null); });
       x.addEventListener('click', function (e) { e.stopPropagation(); close(host, id); });

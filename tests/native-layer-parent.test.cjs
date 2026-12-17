@@ -102,14 +102,26 @@ test('the Parent A menu on native: None and each layer are native edits at the p
   const t = timelineHarness();
   let changed = 0;
   const items = t.context.buildParentMenuItems(0, t.state.layers[0], () => { changed += 1; });
-  assert.equal(items[0].label, 'Parent A : Aucun (parentage libre)');
+  // The English UI shows the English label; SM.t gives the French, Japanese and Spanish rows (adapters/i18n-native.js), as for Parent B.
+  assert.equal(items[0].label, 'Parent A: None (free parenting)');
+  const Tables = require('../src/js/adapters/i18n-native.js');
+  for (const [lang, text] of [['fr', 'Parent A : Aucun (parentage libre)'], ['ja', '親 A：なし（自由な親子付け）'], ['es', 'Parent A: ninguno (emparentado libre)']]) {
+    t.context.SM.t = (k) => Tables[lang][k] || k;
+    assert.equal(t.context.buildParentMenuItems(0, t.state.layers[0], () => {})[0].label, text, lang);
+  }
+  t.context.SM.t = (k) => k;
   assert.equal(items[0].disabled, true, 'layer 0 has no parent to clear');
-  const pick = (name) => items.find((item) => item.label && item.label.startsWith('Parent A : ' + name));
+  const pick = (name) => items.find((item) => item.label && item.label.startsWith('Parent A: ' + name));
   assert.equal(pick('B').disabled, true, 'B descends from A');
   assert.match(pick('B').label, /descendant/);
   assert.equal(pick('Folder').disabled, true, 'a folder is never a parent');
+  assert.match(pick('Folder').label, /  \(folder\)$/, 'the folder suffix is English in the English UI');
+  t.context.SM.t = (k) => Tables.fr[k] || k;
+  const fr = t.context.buildParentMenuItems(0, t.state.layers[0], () => {}).map((item) => item.label || '');
+  assert.ok(fr.some((l) => /^Parent A : Folder  \(dossier\)$/.test(l)) && fr.some((l) => /^Parent A : B  \(descendant\)/.test(l)), fr.join(' | '));
+  t.context.SM.t = (k) => k;
   assert.equal(pick('Null').disabled, false);
-  assert.ok(!items.some((item) => item.label === 'Parent A : A'), 'a layer is not listed as its own parent');
+  assert.ok(!items.some((item) => item.label === 'Parent A: A'), 'a layer is not listed as its own parent');
   assert.ok(items.some((item) => /Parent B/.test(item.label || '') && item.disabled === true), 'Parent B reports unavailable');
   pick('Null').action();
   await settle();
@@ -151,7 +163,7 @@ test('the contract admits Link time and Follow path as closed shapes with an exp
   assert.throws(() => { const payload = link({}); delete payload.sourceLayerUid; Contract.payload(TIME, payload); }, /sourceLayerUid/);
   const follow = (edit) => Object.assign({ command: 'object.layer.followPath.set', contextId: 'scene-root', layerUid: 'L', targetLayerUid: 'P' }, edit);
   assert.equal(ok(PATH, follow({})), true);
-  assert.equal(ok(PATH, follow({ targetLayerUid: null })), true, 'Chemin : Aucun');
+  assert.equal(ok(PATH, follow({ targetLayerUid: null })), true, 'Path: None');
   for (const edit of [{ targetLayerUid: '' }, { targetLayerUid: 7 }, { frame: 0 }, { extra: 1 }]) assert.equal(ok(PATH, follow(edit)), false, JSON.stringify(edit));
 });
 
@@ -198,7 +210,7 @@ test('the Link time menu on native: Time: None and each layer are native edits, 
   assert.deepEqual(plain(t.sent[0].payload), { command: 'object.layer.timeLink.set', contextId: 'scene-root', layerUid: 'L-b', sourceLayerUid: 'L-c', frame: 9, mode: 'both' });
   assert.equal(changed, 1);
   assert.deepEqual(t.refreshed, ['refresh']);
-  assert.deepEqual(t.toasts, ['Temps lié à « C »']);
+  assert.deepEqual(t.toasts, ['Time linked to « C »']);
   items[0].action();
   await settle();
   assert.deepEqual(plain(t.sent[1].payload), { command: 'object.layer.timeLink.set', contextId: 'scene-root', layerUid: 'L-b', sourceLayerUid: null, frame: 9 });
@@ -223,7 +235,7 @@ test('a refused Link time or Follow path pick says why and refreshes nothing', a
     assert.deepEqual(t.refreshed, [], code);
   }
   const t = timelineHarness({ refuse: 'invalid_request' });
-  t.context.buildFollowPathMenuItems(0, t.state.layers[0], () => {}).find((item) => item.label === 'Chemin : B').action();
+  t.context.buildFollowPathMenuItems(0, t.state.layers[0], () => {}).find((item) => item.label === 'Path: B').action();
   await settle();
   assert.match(t.toasts[0], /Follow Path refused.*Null or effect/);
 });
@@ -232,14 +244,14 @@ test('the Follow Path menu on native: only a layer that can carry a path is a ta
   const t = timelineHarness();
   let changed = 0;
   const items = t.context.buildFollowPathMenuItems(2, t.state.layers[2], () => { changed += 1; });
-  assert.equal(items[0].label, 'Chemin : Aucun');
+  assert.equal(items[0].label, 'Path: None');
   assert.equal(items[0].disabled, false, 'layer 2 follows A');
-  const pick = (name) => items.slice(1).find((item) => item.label && item.label.startsWith('Chemin : ' + name));
+  const pick = (name) => items.slice(1).find((item) => item.label && item.label.startsWith('Path: ' + name));
   assert.equal(pick('A').disabled, true, 'the stored target');
   assert.equal(pick('Folder').disabled, true);
   assert.equal(pick('Null').disabled, true);
-  assert.match(pick('Null').label, /sans tracé/);
-  assert.ok(!items.some((item) => item.label === 'Chemin : C'), 'a layer is not listed as its own path');
+  assert.match(pick('Null').label, /no path/);
+  assert.ok(!items.some((item) => item.label === 'Path: C'), 'a layer is not listed as its own path');
   pick('B').action();
   await settle();
   assert.deepEqual(plain(t.sent[0].payload), { command: 'object.layer.followPath.set', contextId: 'scene-root', layerUid: 'L-c', targetLayerUid: 'L-b' });

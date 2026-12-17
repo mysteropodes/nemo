@@ -232,7 +232,7 @@ fn every_duplicator_copy_carries_its_sources_item_effect() {
 fn each_duplicator_copy_is_its_own_run_on_its_own_box() {
     let owner = duplicated(Some(invert()));
     let witness = witness_of(&owner);
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let effects = witness.scene_effects().unwrap().clone();
     let PathSelection::Layered(stack) = select_composition_path(&effects, witness.plan()).unwrap()
     else {
@@ -321,7 +321,7 @@ fn a_brush_stroke_stack_rides_its_anchor_contour_and_the_ink_draws_plain_as_in_t
     let mut gpu = gpu();
     let fx = super::docs::brush_with_effects(None, None, Some(invert()));
     let witness = brush_witness(&fx);
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let effects = witness.scene_effects().unwrap().clone();
     let PathSelection::Layered(stack) = select_composition_path(&effects, witness.plan()).unwrap()
     else {

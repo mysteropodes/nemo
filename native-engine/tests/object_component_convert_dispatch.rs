@@ -243,3 +243,81 @@ fn an_effect_layer_and_a_layer_with_items_are_refused_in_typed_receipts_that_pub
 fn owner_for_items() -> NativeObjectHistory {
     owner(&s1_with_animated_item("ly_hand", 3))
 }
+
+/// Converting scene layers in a document whose order plan already stacks a declared component's own layer (`comp-x`,
+/// `inner`): the new instance layer joins the scene's contexts only, and that component's context stays as it was.
+#[test]
+fn a_merge_convert_leaves_a_declared_components_order_context_alone() {
+    let mut doc = s2_document();
+    doc["componentTables"] = json!({"components":{"format":"nemo.native-component-set","formatVersion":1,
+        "components":[{"symbolId":"comp-x","totalFrames":24,"layers":[{"layerUid":"inner"}],"objects":[]}],"instances":[]}});
+    let own = json!({"contextId":"comp-x","layers":[{"layerUid":"inner","naturalPosition":0,"order":{}}],"scopes":[]});
+    doc["compositionOrder"]["contexts"].as_array_mut().unwrap().push(own.clone());
+    let mut merged = owner(&doc);
+    let reply = send(&mut merged, "many", CONVERT, convert(&["ly_a", "ly_b"]));
+    assert_eq!(reply["ok"], true, "{reply}");
+    let contexts = value(&merged)["compositionOrder"]["contexts"].clone();
+    assert_eq!(contexts.as_array().unwrap().iter().find(|c| c["contextId"] == "comp-x"), Some(&own));
+}
+
+const VECTOR: &str = "command.document.object.vector.edit";
+
+/// A vector create (an open two-anchor line) on `layer` of `context` at frame 0; stroke "" is the create sentinel.
+fn draw_in(context: &str, layer: &str, placement: &str) -> Value {
+    let point = |x: i32, y: i32| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
+    let record = json!({"schemaVersion":1,"family":"editable-vector-path",
+        "target":{"contextId":context,"frameScope":{"kind":"authored","frame":0},"layerUid":layer,"strokeId":""},
+        "geometry":{"kind":"cubic-path","closed":false,"coordinateSpace":"document-world","handleSpace":"relative",
+            "segments":[point(0, 0), point(10, 5)]},
+        "fill":null,"vector":{"stroke":{"kind":"solid","r":0,"g":0,"b":0,"a":1},"hasRealStroke":true,
+            "strokeWidth":2,"strokeCap":"butt","strokeJoin":"miter","opacity":1}});
+    json!({"command":"object.vector.create","record":record,"placement":placement})
+}
+fn component_order(state: &Value, symbol: &str) -> Option<Value> {
+    let contexts = state["compositionOrder"]["contexts"].as_array().unwrap();
+    contexts.iter().find(|c| c["contextId"] == symbol).cloned()
+}
+/// Convert the strokes-only layer `ly_a`; returns the component's symbol and inner layer.
+fn convert_strokes_only(owner: &mut NativeObjectHistory) -> (String, String) {
+    assert_eq!(send(owner, "convert", CONVERT, convert(&["ly_a"]))["ok"], true);
+    let state = value(owner);
+    let component = &state["componentTables"]["components"]["components"][0];
+    let symbol = component["symbolId"].as_str().unwrap().to_owned();
+    assert_eq!(component_order(&state, &symbol), None, "only moved images or text declare an order context");
+    (symbol, component["layers"][0]["layerUid"].as_str().unwrap().to_owned())
+}
+
+/// Mac report: a layer holding only strokes converts to a component the order plan leaves implicit (natural order),
+/// and every draw inside it was refused `not_found`. A front draw keeps natural order; a behind draw needs an
+/// explicit order, which the component then declares.
+#[test]
+fn drawing_inside_a_component_converted_from_a_strokes_only_layer_is_applied() {
+    let mut owner = owner(&document(&[layer("ly_a", "A", &[(0, "a1"), (0, "a2")])], json!({})));
+    let (symbol, inner) = convert_strokes_only(&mut owner);
+    let front = send(&mut owner, "front", VECTOR, draw_in(&symbol, &inner, "front"));
+    assert_eq!(front["ok"], true, "{front}");
+    assert_eq!(component_order(&value(&owner), &symbol), None, "a front draw is still natural order");
+    let behind = send(&mut owner, "behind", VECTOR, draw_in(&symbol, &inner, "behind"));
+    assert_eq!(behind["ok"], true, "{behind}");
+    let state = value(&owner);
+    let order = component_order(&state, &symbol).expect("a behind draw declares an explicit order");
+    let elements = order["scopes"][0]["elements"].as_array().unwrap();
+    let bottom = elements.iter().find(|e| e["naturalPosition"] == 0).unwrap();
+    assert_eq!((elements.len(), &bottom["strokeId"]), (4, &behind["result"]["strokeId"]));
+    assert_eq!(state["componentTables"]["components"]["components"][0]["objects"].as_array().unwrap().len(), 4);
+}
+
+/// The same component saved and reopened: drawing inside it applies, and undo restores the reopened document.
+#[test]
+fn drawing_inside_a_saved_strokes_only_component_is_applied_and_undoes_exactly() {
+    let mut converted = owner(&document(&[layer("ly_a", "A", &[(0, "a1")])], json!({})));
+    let (symbol, inner) = convert_strokes_only(&mut converted);
+    let saved = value(&converted);
+    let mut reopened = owner(&saved);
+    let reply = send(&mut reopened, "draw", VECTOR, draw_in(&symbol, &inner, "front"));
+    assert_eq!(reply["ok"], true, "{reply}");
+    let objects = &value(&reopened)["componentTables"]["components"]["components"][0]["objects"];
+    assert_eq!(objects.as_array().unwrap().len(), 2);
+    reopened.undo(reopened.content_revision()).unwrap();
+    assert_eq!(value(&reopened), saved);
+}

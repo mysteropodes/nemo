@@ -18,6 +18,7 @@
   const same = (a, b) => !!a && !!b && PINS.every((key) => a[key] === b[key]);
   const toast = (host, message) => { if (typeof host.showToast === 'function') host.showToast(message); };
   const tr = (host, key, fallback) => { const value = host.SM && typeof host.SM.t === 'function' ? host.SM.t(key) : null; return typeof value === 'string' && value && value !== key ? value : fallback; };
+  const say = (host, sentence) => tr(host, sentence, sentence); // an English sentence that is its own i18n-native key (i18n-native-labels.js)
   const REFUSALS = {
     not_found: 'The layer is no longer in the project.',
     unavailable: 'Layer bar edit refused: an edge cannot be moved exactly (an expression-driven or fractional offset).',
@@ -58,7 +59,7 @@
       const doc = host.document, box = doc.createElement('div'), label = doc.createElement('span'), input = doc.createElement('input');
       const ok = doc.createElement('button'), cancel = doc.createElement('button');
       box.className = 'ctx-menu native-range-step'; box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.display = 'flex'; box.style.gap = '6px'; box.style.alignItems = 'center';
-      label.textContent = 'Décalage entre calques (frames)';
+      label.textContent = tr(host, 'promptStaggerOffsetFrames', 'Offset between layers (frames)');
       input.type = 'number'; input.className = 'pi scrub'; input.value = '2'; input.step = '1'; input.dataset.step = '1'; input.style.width = '56px';
       input.setAttribute('aria-label', label.textContent);
       ok.type = 'button'; ok.className = 'pbtn'; ok.textContent = 'OK'; cancel.type = 'button'; cancel.className = 'pbtn'; cancel.textContent = tr(host, 'btnCancel', 'Cancel');
@@ -103,9 +104,9 @@
       if (uids.length < 2) { toast(host, tr(host, 'toastSelectAtLeast2Layers', 'Select at least 2 layers')); return Promise.resolve(false); }
       return send(host, view, action, uids, step);
     };
-    const menu = [{ label: 'Réinitialiser (pleine durée)', action: () => { send(host, view, 'reset', [view.uid]); } }];
+    const menu = [{ label: say(host, 'Reset (full duration)'), action: () => { send(host, view, 'reset', [view.uid]); } }];
     if (adapter && typeof view.send !== 'function') {
-      menu.push({ label: 'Parent in Time — lier le temps à…', action: () => {
+      menu.push({ label: tr(host, 'ctxParentInTimeLinkTimeEllipsis', 'Parent in Time — link time to…'), action: () => {
         host.showContextMenu(x + 8, y + 8, parent.timeLinkMenuItems(host, adapter, view.li, () => refresh(host)));
       } });
     }
@@ -119,15 +120,15 @@
     }
     if (uids.length >= 2) {
       menu.push({ sep: true });
-      menu.push({ label: 'Aligner à gauche (in)', action: () => { batch('alignLeft'); } });
-      menu.push({ label: 'Aligner au centre', action: () => { batch('alignCenter'); } });
-      menu.push({ label: 'Aligner à droite (out)', action: () => { batch('alignRight'); } });
-      menu.push({ label: 'Distribuer uniformément', action: () => { batch('distribute'); } });
-      menu.push({ label: 'Échelonner (stagger)…', action: () => { askStep(host, x, y).then((step) => { if (step !== null) batch('stagger', step); }); } });
-      menu.push({ label: 'Inverser l’ordre (flip)', action: () => { batch('flip'); } });
-      menu.push({ label: 'Sélectionner 1 sur 2', action: () => { selectEveryNth(host, view, 2); } });
+      menu.push({ label: say(host, 'Align left (in)'), action: () => { batch('alignLeft'); } });
+      menu.push({ label: say(host, 'Align center'), action: () => { batch('alignCenter'); } });
+      menu.push({ label: say(host, 'Align right (out)'), action: () => { batch('alignRight'); } });
+      menu.push({ label: tr(host, 'ctxDistributeEvenly', 'Distribute evenly'), action: () => { batch('distribute'); } });
+      menu.push({ label: say(host, 'Stagger…'), action: () => { askStep(host, x, y).then((step) => { if (step !== null) batch('stagger', step); }); } });
+      menu.push({ label: tr(host, 'ctxFlipOrder', 'Flip order'), action: () => { batch('flip'); } });
+      menu.push({ label: tr(host, 'ctxSelectEvery2nd', 'Select every other one'), action: () => { selectEveryNth(host, view, 2); } });
     }
-    if (uids.length >= 1) menu.push({ label: 'Inverser la sélection', action: () => { invertSelection(view); } });
+    if (uids.length >= 1) menu.push({ label: tr(host, 'ctxInvertSelection', 'Invert the selection'), action: () => { invertSelection(view); } });
     return menu;
   }
   // `view` is built by the bar owner (native-layer-range-desktop.js): { info, li, uid, selection: [{layerUid, part}], rows: [{layerUid, hidden, rawIn}], setSelection }.
@@ -136,5 +137,48 @@
     host.showContextMenu(event.clientX, event.clientY, items(host, view, event.clientX, event.clientY));
     return true;
   }
-  return Object.freeze({ open, items });
+  // Animation 2D: the baseline frame-cell menu (origin/main timeline.js, #frame-grid contextmenu), same entries in the same order. Each write is
+  // ONE action of the native frame edit controller (native-frame-edit-desktop.js), which reports its own refusal; the entry with no native owner
+  // (fill propagation) is listed and says why when chosen. `view`: { li, frame, keys: [key frames of the row], controller }.
+  const PROPAGATE = 'Propagating a fill across frames is not available on this project yet.';
+  function cellItems(host, view) {
+    const li = view.li, fi = view.frame, keys = view.keys || [], clip = host._sel && host._sel.clipboard;
+    const run = (action) => () => { Promise.resolve(view.controller.run(action)).catch(() => toast(host, 'Native frame editing is unavailable.')); };
+    const hint = (name, fallback) => (typeof host.shortcutHint === 'function' ? host.shortcutHint(name, fallback) : fallback);
+    // Baseline tweenPairForCell: the consecutive key pair the cell lies in (bounds included).
+    let pair = null;
+    for (let i = 0; i < keys.length - 1 && !pair; i += 1) if (fi >= keys[i] && fi <= keys[i + 1]) pair = { a: keys[i], b: keys[i + 1] };
+    const tween = pair ? [
+      { label: tr(host, 'ctxEditTweenCurve', 'Edit this tween’s curve'), action: () => {
+        if (typeof host.openTweenCurveInset === 'function') host.openTweenCurveInset(li, pair.a, pair.b); else toast(host, 'Native frame editing is unavailable.');
+      } },
+      { label: say(host, 'Delete the tween'), action: run({ kind: 'removeTween', layer: li, from: pair.a, to: pair.b }) }, { sep: true }] : [];
+    const unavailable = (host.NemoNativeInspectorUnavailable && host.NemoNativeInspectorUnavailable.noticeFor('btn-fill-propagate')) || PROPAGATE;
+    return tween.concat([
+      { label: tr(host, 'btnCopy', 'Copy'), shortcut: '⌘C', action: run({ kind: 'copyFrames' }) },
+      { label: tr(host, 'ctxCut', 'Cut'), shortcut: '⌘X', action: run({ kind: 'cutFrames' }) },
+      { label: tr(host, 'ctxPaste', 'Paste'), shortcut: '⌘V', disabled: !(clip && clip.length), action: run({ kind: 'pasteFrames' }) },
+      { label: tr(host, 'ctxDuplicateSelection', 'Duplicate the selection'), action: run({ kind: 'duplicateSelection' }) },
+      { sep: true },
+      { label: tr(host, 'ctxInsertFrame', 'Insert a frame'), shortcut: hint('cmdInsertFrame', 'F5'), action: run({ kind: 'insertFrame' }) },
+      { label: tr(host, 'ctxInsertKeyframe', 'Insert a keyframe'), shortcut: hint('cmdInsertKey', 'F6'), action: run({ kind: 'insertKey' }) },
+      { label: tr(host, 'ctxInsertBlankKeyframe', 'Insert a blank keyframe'), shortcut: hint('cmdInsertBlankKey', 'F7'), action: run({ kind: 'insertBlankKey' }) },
+      { label: tr(host, 'ctxConvertToKeyframes', 'Convert to keyframes'), action: run({ kind: 'convertToKeyframes' }) },
+      { label: tr(host, 'ctxClearKeyframe', 'Clear the keyframe'), action: run({ kind: 'clearKey' }) },
+      { sep: true },
+      { label: tr(host, 'ctxRegenerateTween', 'Generate / redo the tween'), shortcut: 'T', action: () => {
+        if (host.NemoNativeTweenUI) host.NemoNativeTweenUI.entry(host); else toast(host, 'Native frame editing is unavailable.');
+      } },
+      { sep: true },
+      { label: say(host, 'Propagate this fill → all frames'), unavailable, action: () => { toast(host, unavailable); } },
+      { sep: true },
+      { label: tr(host, 'ctxRemoveFrames', 'Delete the frames'), action: run({ kind: 'removeFrameSpan' }) },
+    ]);
+  }
+  function openCells(host, event, view) {
+    if (typeof host.showContextMenu !== 'function') return false;
+    host.showContextMenu(event.clientX, event.clientY, cellItems(host, view));
+    return true;
+  }
+  return Object.freeze({ open, items, cellItems, openCells });
 }));

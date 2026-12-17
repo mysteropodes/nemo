@@ -1,7 +1,7 @@
 'use strict';
 // #2376 G26: the Elements (shape tree) panel on a native object project. The rows are the native hit-test listing of the active layer at the playhead
 // (groups from groupPath, items in paint order, front first); Select / Select members drive the SAME select-canvas-intent path a Select-tool click
-// does; Ungroup and group Rename are the native group commands, one request each; a plain shape (no native name) reports unavailable; the panel
+// does; Ungroup, group Rename and shape Rename (#2372) are the native commands, one request each; a renamed shape is labelled by its listed name; the panel
 // follows the project revision and a scrub reads once per settled frame. The legacy renderer (shapes-panel.js) yields and writes nothing.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -62,7 +62,8 @@ function harness(options) {
   const verdicts = o.verdicts || {};
   const intent = { rename: async (i) => { calls.push(['rename', JSON.parse(JSON.stringify(i))]); return verdicts.rename || { ok: true, applied: true }; },
     ungroup: async (i) => { calls.push(['ungroup', JSON.parse(JSON.stringify(i))]); return verdicts.ungroup || { ok: true, applied: true }; },
-    setMode: async (i) => { calls.push(['setMode', JSON.parse(JSON.stringify(i))]); return verdicts.setMode || { ok: true, applied: true }; } };
+    setMode: async (i) => { calls.push(['setMode', JSON.parse(JSON.stringify(i))]); return verdicts.setMode || { ok: true, applied: true }; },
+    renameShape: async (i) => { calls.push(['renameShape', JSON.parse(JSON.stringify(i))]); return verdicts.renameShape || { ok: true, applied: true }; } };
   const win = { document: doc, state, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, selectedPaths: [], ICO_GROUP: '<svg id="g"/>', ICO_IMAGE: '<svg id="i"/>',
     ICO_COMBINE_NONE: '<svg id="none"/>', ICO_COMBINE_UNITE: '<svg id="unite"/>', ICO_COMBINE_EXCLUDE: '<svg id="exclude"/>',
     icoCombineSubtract: (uid) => '<svg id="subtract-' + uid + '"/>', icoCombineIntersect: (uid) => '<svg id="intersect-' + uid + '"/>',
@@ -98,6 +99,12 @@ test('the listing becomes the baseline tree: groups at their first member, neste
   assert.equal(tree.flat.length, 5, 'a linked fill is no row of its own');
   assert.equal(tree[0].label, 'Image 5');
   assert.equal(Model.signature(tree), Model.signature(Model.build(ITEMS().map(({ segments, ...i }) => i), labels)));
+  // #2372: a listed custom name (baseline elementLabel over ld.shapeNames) replaces the automatic label, keeps the draw numbers of the others,
+  // and changes the signature so a rename repaints.
+  const renamed = ITEMS().map(({ segments, ...i }) => (i.stableTarget.strokeId === 'v1' ? { ...i, shapeName: 'Eye' } : i));
+  const named = Model.build(renamed, labels);
+  assert.deepEqual(named[2].children[1].children.map((r) => [r.strokeId, r.label, r.named]), [['v2', 'Shape 2', false], ['v1', 'Eye', true]]);
+  assert.notEqual(Model.signature(named), Model.signature(tree));
 });
 
 test('the panel lists exactly the native read: header, rows in order, baseline classes, only the open groups expanded', async () => {
@@ -199,13 +206,43 @@ test('a refused edit is a notice and a resolved status, never a throw or a legac
   assert.match(h.toasts.at(-1), /could not be renamed/);
 });
 
-test('Rename on a plain shape reports unavailable: no input, no request, no legacy shapeNames write', async () => {
+test('Rename on a shape is shape.rename with the trimmed name (double-click and menu); a blank and Escape send nothing, as the baseline commitShapeRename', async () => {
   const h = await shown(harness());
-  row(h, sid('v4')).fire('dblclick');
-  assert.equal(row(h, sid('v4')).querySelector('.lnm').children.length, 0, 'no inline input opens');
-  row(h, sid('v4')).fire('contextmenu'); h.win.menu.find((m) => m.label === 'Rename').action();
-  assert.equal(h.toasts.length, 2); assert.match(h.toasts[0], /not available on a native project/);
-  assert.equal(h.calls.length, 0); assert.equal(h.state.layers[0].shapeNames, undefined);
+  const open = (how) => { const r = row(h, sid('v4')); if (how === 'menu') { r.fire('contextmenu'); h.win.menu.find((m) => m.label === 'Rename').action(); } else r.fire('dblclick'); return r.querySelector('.lnm').children[0]; };
+  const typed = (how, value, key) => { const input = open(how); assert.equal(input.value, 'Shape 4', 'the input opens on the shown label'); input.value = value; input.fire('keydown', { key }); };
+  typed('dblclick', '  Eye  ', 'Enter'); await settle();
+  assert.deepEqual(h.calls, [['renameShape', { layerUid: 'L', contextId: 'scene-root', strokeId: 'v4', name: 'Eye' }]]);
+  typed('menu', 'Nose', 'Enter'); await settle();
+  assert.deepEqual(h.calls[1], ['renameShape', { layerUid: 'L', contextId: 'scene-root', strokeId: 'v4', name: 'Nose' }], 'the Rename menu item edits the same way');
+  typed('dblclick', '   ', 'Enter'); typed('dblclick', 'Nope', 'Escape'); await settle();
+  assert.equal(h.calls.length, 2, 'a blank name cancels and Escape cancels');
+  assert.equal(h.updates.length, 2, 'the host repaints after each applied rename');
+  assert.equal(h.state.layers[0].shapeNames, undefined, 'nothing is written to the legacy projection');
+});
+
+test('a renamed shape is labelled by its listed name; confirming that name again sends nothing, a refusal is a notice', async () => {
+  const h = harness({ verdicts: { renameShape: { ok: false, code: 'unavailable' } } });
+  h.set(ITEMS().map((i) => (i.stableTarget.strokeId === 'v4' ? { ...i, shapeName: 'Left eye' } : i)));
+  await shown(h);
+  assert.deepEqual(h.names(), ['Image 5', 'Left eye', 'Body']);
+  const r = row(h, sid('v4')); r.fire('dblclick'); const input = r.querySelector('.lnm').children[0];
+  assert.equal(input.value, 'Left eye'); input.fire('keydown', { key: 'Enter' }); await settle();
+  assert.equal(h.calls.length, 0, 'the stored name unchanged sends nothing');
+  const again = row(h, sid('v4')); again.fire('dblclick'); const second = again.querySelector('.lnm').children[0]; second.value = 'Right eye'; second.fire('keydown', { key: 'Enter' }); await settle();
+  assert.equal(h.calls.length, 1); assert.match(h.toasts.at(-1), /shape could not be renamed/); assert.equal(h.updates.length, 0);
+});
+
+test('the real group intent builds the exact shape.rename request the native contract admits', async () => {
+  const sent = [];
+  const ports = { pin: () => ({ instanceId: 'i', documentId: 'd', contentRevision: 7 }), requestId: (l) => l + '-1', declared: (op) => Contract.admitted(op),
+    submit: async (request) => { sent.push(request); return { apiVersion: 2, requestId: request.requestId, ok: true, contentRevision: 8, result: { applied: true, historyEntriesAdded: 1 } }; } };
+  const intent = GroupIntent.createGroupIntent(ports);
+  const h = harness();
+  const panel = Shape.create(h.win, { canvas: () => Intent, intent: () => intent });
+  panel.mount(h.container); await settle();
+  row(h, sid('v4')).fire('dblclick'); const input = row(h, sid('v4')).querySelector('.lnm').children[0]; input.value = 'Eye'; input.fire('keydown', { key: 'Enter' }); await settle();
+  assert.deepEqual(sent.map((r) => [r.operation, r.requestId, r.expectedRevision, r.payload]), [
+    ['command.document.object.shape.rename', 'shape-rename-1', 7, { command: 'object.shape.rename', layerUid: 'L', contextId: 'scene-root', strokeId: 'v4', name: 'Eye' }]]);
 });
 
 test('the panel follows the project revision: a new pin reads the layer again and repaints the changed tree', async () => {

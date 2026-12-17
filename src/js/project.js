@@ -66,14 +66,14 @@
 
   function updateCurrentLabel(){
     var el=document.getElementById('proj-current');if(!el)return;
-    el.textContent=currentPath?(currentName+' — '+currentPath):(currentName+' (not saved)');
+    el.textContent=currentPath?(currentName+' — '+currentPath):(currentName+' '+SM.t('(not saved)'));
     el.title=currentPath||'';
   }
   // Used by the burger menu (timeline.js initAppMenu) now that the old
   // right-panel "Projet" section (and its #proj-current row) is gone —
   // same text updateCurrentLabel used to write there.
   function getCurrentLabel(){
-    return currentPath?(currentName+' — '+currentPath):(currentName+' (not saved)');
+    return currentPath?(currentName+' — '+currentPath):(currentName+' '+SM.t('(not saved)'));
   }
 
 
@@ -289,11 +289,11 @@
 
   function relTime(ts){
     var s=Math.max(0,Math.round((Date.now()-ts)/1000));
-    if(s<60)return 'il y a '+s+'s';
+    if(s<60)return SM.t('{n}s ago').replace('{n}',s);
     var m=Math.round(s/60);
-    if(m<60)return 'il y a '+m+' min';
+    if(m<60)return SM.t('{n} min ago').replace('{n}',m);
     var h=Math.round(m/60);
-    return 'il y a '+h+'h'+(m%60?Math.round(m%60)+'min':'');
+    return (m%60?SM.t('{h}h{m}min ago').replace('{m}',Math.round(m%60)):SM.t('{h}h ago')).replace('{h}',h);
   }
   var historyUi=null;
   function openHistoryModal(){
@@ -593,7 +593,7 @@
   var tabAddGeneration=0,tabAdmissionMessage=null,nativeNewReturn=null;
   function tabAddNotice(message){
     if(!tabAdmissionMessage){var bar=document.getElementById('project-tabs-bar');tabAdmissionMessage=document.createElement('div');tabAdmissionMessage.setAttribute('role','alert');
-      Object.assign(tabAdmissionMessage.style,{marginLeft:'auto',minWidth:'0',maxWidth:'60%',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:'#ffb5a8',fontSize:'12px'});bar.appendChild(tabAdmissionMessage);}tabAdmissionMessage.textContent=message;tabAdmissionMessage.style.display=message?'block':'none';return false;}
+      Object.assign(tabAdmissionMessage.style,{marginLeft:'auto',minWidth:'0',maxWidth:'60%',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:'#ffb5a8',fontSize:'12px'});bar.appendChild(tabAdmissionMessage);}tabAdmissionMessage.textContent=message?SM.t(message):message;tabAdmissionMessage.style.display=message?'block':'none';return false;}
   function addTab(){
     if(nativeSavedUI&&nativeSavedUI.nativeObject){
       if(!nativeNewAllowed())

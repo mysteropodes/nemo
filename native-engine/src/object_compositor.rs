@@ -2,7 +2,7 @@
 use crate::compositor::object_target::ObjectTarget;
 use crate::compositor::scene_effect_gpu_blend::GpuLayerStack;
 use crate::compositor::scene_effect_scene_join_stack::{select_composition_path, PathSelection};
-use crate::compositor::{align_to, Compositor, CompositorError};
+use crate::compositor::{Compositor, CompositorError};
 use crate::object_render_scene::object_scene_style_emit::{prepare_item, PreparedItem};
 use crate::object_render_scene::{
     LiveObjectComposition, ObjectCompositionWitness, ObjectPaintCommand, ScheduledObjectComposition,
@@ -17,61 +17,11 @@ mod raster;
 #[path = "object_layered_content.rs"]
 pub(in crate::compositor) mod layered;
 
-const MAX_DIMENSION: u32 = 4096;
-const MAX_PIXELS: u64 = 16_777_216;
-const MAX_BYTES: u64 = 64 * 1024 * 1024;
-
-/// Explicit white compatibility or background from the immutable project witness.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct ObjectOutputSpec {
-    width: u32,
-    height: u32,
-    project_background: bool,
-}
-
-impl ObjectOutputSpec {
-    pub(crate) fn new(width: u32, height: u32, mode: &str) -> Result<Self, CompositorError> {
-        let project_background = match mode {
-            "white-srgb-normal-rgba8-area" => false,
-            "project-srgb-normal-rgba8-area" => true,
-            _ => return Err(CompositorError::new("unsupported object output mode")),
-        };
-        output_budget(width, height, MAX_DIMENSION)?;
-        Ok(Self {
-            width,
-            height,
-            project_background,
-        })
-    }
-}
-
-/// Check both the GPU target and padded readback BEFORE either allocation.
-fn output_budget(width: u32, height: u32, device_max: u32) -> Result<(), CompositorError> {
-    let dimension = MAX_DIMENSION.min(device_max);
-    if width == 0 || height == 0 || width > dimension || height > dimension {
-        return Err(CompositorError::new(
-            "object output dimensions exceed budget",
-        ));
-    }
-    let pixels = u64::from(width)
-        .checked_mul(u64::from(height))
-        .ok_or_else(|| CompositorError::new("object output pixel count overflow"))?;
-    let row = width
-        .checked_mul(4)
-        .ok_or_else(|| CompositorError::new("object output row overflow"))?;
-    let padded = align_to(row, wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let raw = pixels.checked_mul(4);
-    let aligned = u64::from(padded).checked_mul(u64::from(height));
-    if pixels > MAX_PIXELS
-        || raw.is_none_or(|n| n > MAX_BYTES)
-        || aligned.is_none_or(|n| n > MAX_BYTES)
-    {
-        return Err(CompositorError::new(
-            "object RGBA allocation exceeds budget",
-        ));
-    }
-    Ok(())
-}
+// #2375: the output contract (size budget, background, export scale) lives beside the compositor that obeys it.
+#[path = "object_output_spec.rs"]
+mod output_spec;
+use output_spec::output_budget;
+pub(crate) use output_spec::ObjectOutputSpec;
 
 /// Typed style of one command, converted to Vello values but not drawn: paint channels, stroke style
 /// and gradient preparation all fail here, before any target allocation or scene replacement.
@@ -89,6 +39,15 @@ fn check_flat_masks(witness: &ObjectCompositionWitness) -> Result<(), Compositor
         ));
     }
     Ok(())
+}
+
+impl ObjectCompositionWitness {
+    /// Whether `compose_scheduled_object` can paint this witness at a scaled output: the flat path and the layered
+    /// stack both honour one. A witness whose composition path is unavailable keeps 1x (it is refused either way).
+    pub fn composes_scaled_output(&self) -> bool {
+        self.scene_effects()
+            .is_none_or(|effects| select_composition_path(effects, self.plan()).is_ok())
+    }
 }
 
 impl Compositor {
@@ -149,8 +108,7 @@ impl Compositor {
     ) -> Result<ScheduledObjectCompositionResult, CompositorError> {
         let prepared = live.prepared();
         check_live(live, prepared)?;
-        let (width, height) = prepared.dimensions();
-        let output = ObjectOutputSpec::new(width, height, "project-srgb-normal-rgba8-area")?;
+        let output = ObjectOutputSpec::scheduled(prepared)?;
         // L08-K: a witness that carries its joined scene-effect plan paints through the layered entry when that
         // plan is layered; an incomplete plan is refused here, a flat plan and a witness with no plan keep the
         // accepted fast path unchanged.
@@ -189,8 +147,7 @@ impl Compositor {
     ) -> Result<ScheduledObjectCompositionResult, CompositorError> {
         let prepared = live.prepared();
         check_live(live, prepared)?;
-        let (width, height) = prepared.dimensions();
-        let output = ObjectOutputSpec::new(width, height, "project-srgb-normal-rgba8-area")?;
+        let output = ObjectOutputSpec::scheduled(prepared)?;
         Ok(ScheduledObjectCompositionResult {
             pixels: self.compose_object_layered(prepared.composition(), output, stack)?,
             prepared: prepared.clone(),
@@ -223,16 +180,13 @@ impl Compositor {
                 "layer stack does not cover the composition plan",
             ));
         }
-        let context = layered::LayerContext::new(prepared)?;
+        // Every pass is painted under the output scale; effect radii follow it (baseline `effect_zoom`), the mask feather does not.
+        let context = layered::LayerContext::new(prepared, output.scale())?;
         // All layered/style admission above must precede retiring
         // a prior native image that could fill Vello's private atlas.
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         self.retire_object_reference_for(plan, (output.width, output.height))?;
-        let background = if output.project_background {
-            prepared.canvas_background_rgba8()
-        } else {
-            [255; 4]
-        };
+        let background = output.background_rgba8(|| prepared.canvas_background_rgba8());
         let target = self
             .compose_layered_stack_in(
                 Some(&context),
@@ -296,6 +250,7 @@ impl Compositor {
             self.last_reference_image = None;
         }
         self.scene.reset();
+        prepared.paint_viewport_pasteboard(&mut self.scene); // around the artboard, which follows the view
         prepared.paint_viewport_checker(&mut self.scene); // #2373: only a viewport witness has one; BEHIND reference and artwork
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         if let Some((image, transform, opacity)) = prepared.reference_image() {
@@ -311,16 +266,13 @@ impl Compositor {
             let brush = vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
             self.scene.draw_image(&brush, transform);
         }
-        self.emit_object_paint_sequence(prepared)?;
-        let background = if output.project_background {
-            Color::new(
-                prepared
-                    .canvas_background_rgba8()
-                    .map(|channel| f32::from(channel) / 255.),
-            )
-        } else {
-            Color::WHITE
-        };
+        self.emit_object_paint_sequence(prepared, output.downscale())?;
+        output.scale_scene(&mut self.scene);
+        let background = Color::new(
+            output
+                .background_rgba8(|| prepared.canvas_background_rgba8())
+                .map(|channel| f32::from(channel) / 255.),
+        );
         let mut target = self.make_object_target(output.width, output.height)?;
         // Pinned Vello0.9 fine shader writes straight RGBA (rgba_sep). Keep
         // readback unchanged: a second unpremultiplication would corrupt alpha.
@@ -486,6 +438,10 @@ mod object_group_combine_render;
 #[cfg(test)]
 #[path = "../tests/object_group_combine_export.rs"]
 mod object_group_combine_export;
+// #2371: every export leaves the team-review ghosts out.
+#[cfg(test)]
+#[path = "../tests/object_export_review_ghost.rs"]
+mod object_export_review_ghost;
 #[cfg(test)]
 #[path = "../tests/object_compositor.rs"]
 mod tests;

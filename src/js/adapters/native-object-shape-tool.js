@@ -3,7 +3,7 @@
 (function(root,factory){var node=typeof module==='object'&&module.exports;
   var api=factory(node?require('./native-object-draw-paint.js'):root.NemoNativeDrawPaint,node?require('./native-object-draw-symmetry.js'):root.NemoNativeDrawSymmetry,
     node?require('./native-object-draw-bitmap.js'):root.NemoNativeDrawBitmap,
-    node?require('./native-object-draw-resize.js'):root.NemoNativeDrawResize,node?require('./native-layer-motion-pose.js'):root.NemoNativeLayerMotionPose||{needs:function(l){return !!l&&l.hasMotion===true;},read:function(){return Promise.reject(new Error('Motion'));},localize:function(t,e){return {t:t,end:e};},message:'The layer\u2019s Motion transform could not be read \u2014 nothing was drawn.'},node?require('./native-object-perspective-snap.js'):root.NemoNativePerspectiveSnap||{line:function(p,s,e){return e;},pull:function(p,s,w){return w;}},node?require('./native-object-pen-continue.js'):root.NemoNativePenContinue||{begin:function(){return null;},commit:function(){return Promise.resolve({status:'unavailable'});}});
+    node?require('./native-object-draw-resize.js'):root.NemoNativeDrawResize,node?require('./native-layer-motion-pose.js'):root.NemoNativeLayerMotionPose||{needs:function(l){return !!l&&(l.hasMotion===true||!!l.parentLayerUid);},read:function(){return Promise.reject(new Error('Motion'));},localize:function(t,e){return {t:t,end:e};},message:'The layer\u2019s Motion transform could not be read \u2014 nothing was drawn.'},node?require('./native-object-perspective-snap.js'):root.NemoNativePerspectiveSnap||{line:function(p,s,e){return e;},pull:function(p,s,w){return w;}},node?require('./native-object-pen-continue.js'):root.NemoNativePenContinue||{begin:function(){return null;},commit:function(){return Promise.resolve({status:'unavailable'});}});
   if(node)module.exports=api;else root.NemoNativeObjectShapeTool=api;
 }(typeof globalThis==='object'?globalThis:this,function(Paint,Symmetry,Bitmap,Resize,Pose,Snap,Cont){
   'use strict';
@@ -79,7 +79,7 @@
       // The baseline draws on the ACTIVE layer; a canvas click on empty stage leaves _layerSel=[]. Only other/several layers are ambiguous.
       if(!Number.isSafeInteger(index)||!row||!Array.isArray(selected)||selected.length>1||selected.length===1&&selected[0]!==index)fail('Select one native Drawing layer.');
       var layer=(root.NemoNativeComponentContext&&root.NemoNativeComponentContext.layerRows(root)||info.layers).filter(function(l){return l.layerUid===row.layerUid;});
-      if(layer.length!==1||layer[0].locked===true||layer[0].visible===false||layer[0].parentLayerUid||layer[0].threeD===true||row.threeD)fail('The selected native layer is unavailable for this gesture.');
+      if(layer.length!==1||layer[0].locked===true||layer[0].visible===false||layer[0].threeD===true||row.threeD)fail('The selected native layer is unavailable for this gesture.');
       moving=Pose.needs(layer[0]);return row.layerUid;
     }
     function capture(e){
@@ -146,9 +146,9 @@
       if(ports.freehand&&dict&&!dict.isFillShape&&!dict.isVectorBrush&&dict.segments&&dict.segments.length<2)return Promise.resolve({status:'cancelled'}); // tap: a one-anchor Path draws nothing
       // Labs predictive stroke (draw-bridge.js onStrokeCommitted @1065e9d8) reshapes a freehand stroke before it is committed.
       if(ports.freehand&&root.SMLabs&&typeof root.SMLabs.predictStrokeDict==='function')dict=root.SMLabs.predictStrokeDict(dict)||dict;
-      // Mask mode (tools.js tagOwner @1065e9d8, on every Draw/Pen/shape commit): the shape becomes a mask of the layer
-      // with the chosen combine mode; its symmetry copies and multi-frame stamps carry the same tags. tagOwner tags the committed path only, so a pressure ribbon's linked fill stays an ordinary fill.
-      if(root.state.maskMode)dict=Object.assign({},dict,{isMask:true,maskMode:root.state.maskModeType||'add'});
+      // tagOwner (tools.js @1065e9d8, on every Draw/Pen/shape commit): Mask mode makes the shape a mask of the layer and (#2371) the profile
+      // owns it; its symmetry copies, multi-frame stamps and a bitmap anchor carry the same tags, a Fill Brush shape is owned natively. tagOwner tags the committed path only, so a pressure ribbon's linked fill stays an ordinary fill.
+      dict=Paint.tagOwner(root,dict);
       // No second queue: only add a current-intent check to the real Project resource action. While that action runs, its own pending count hides presentation.
       var wrap=function(route){return function(action){return s[route](function(ctx){
         if(!current(t,false,ctx))throw Object.assign(new Error('Native shape intent changed'),{code:'unavailable',reason:'intent_changed'});

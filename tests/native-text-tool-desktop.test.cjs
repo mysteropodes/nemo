@@ -64,7 +64,7 @@ async function fixture(selectionIntent=false,desktopModule=Desktop,options={}){
 
  const logs={legacy:0,zoom:0,selected:0};let intent;zoom.addEventListener('pointerdown',()=>logs.zoom++);canvas.addEventListener('pointerdown',()=>logs.legacy++);
  doc.getElementById('text-apply').addEventListener('click',()=>logs.legacy++);
- root.NemoNativePresentationWait=require('../src/js/adapters/native-presentation-wait.js');root.setTimeout=fn=>setImmediate(fn);
+ root.NemoNativePresentationWait=require('../src/js/adapters/native-presentation-wait.js');root.setTimeout=fn=>setImmediate(fn);root.SM=options.sm;
  root.NemoNativeTextToolDesktop=desktopModule;root.NemoNativeOpacityCutover={blocksLegacy:()=>true};root.NemoSelectCanvasIntent={create(){if(!selectionIntent)throw new Error('Text reached generic native selection route');intent=require('../src/js/adapters/select-canvas-intent.js').create({context:()=> 'stable',probe:()=>Object.freeze({mode:'clear'}),select:()=>logs.selected++});return intent;}};
  const binding=desktopModule.mount(root,container,{currentSession:()=>f.session,fontResources:()=>({list:async()=>options.fontRows||[{assetId:'document font / 雪',name:'Imported',available:true}]})});await turn();
  const script=fs.readFileSync(path.join(__dirname,'../src/js/select-bridge.js'),'utf8');
@@ -707,4 +707,15 @@ test('#2267 inside an entered component the Text tool places text in THAT compon
   h.root.NemoNativeComponentContext = { contextId: () => 'comp-a', layerRows: () => [{ layerUid: 'inner', locked: true }], frameBound: () => 6, selectLayer: () => true };
   await h.click(100, 110);
   assert.equal(h.binding.core.snapshot().draft, null);
+});
+
+test('batch 3: the panel labels and the notify message follow SM.t, and stay English without a table',async()=>{
+ const Rows=require('../src/js/adapters/i18n-native-text.js');
+ const french=await fixture(false,Desktop,{sm:{t:key=>Rows.fr[key]||key}}),plain=await fixture();
+ const section=f=>f.get('native-text-controls').children;
+ // Mounting refreshes once: the status line then holds notify()'s message for an empty frame.
+ assert.equal(section(french)[1].textContent,'Aucun texte à cette image. Utilisez l’outil Texte pour en placer.');
+ assert.equal(section(plain)[1].textContent,'No authored text at this frame. Use the Text tool to place text.');
+ assert.deepEqual([3,4,5].map(i=>section(french)[i].textContent),['Actualiser le texte','Précédent','Suivant']);
+ assert.deepEqual([3,4,5].map(i=>section(plain)[i].textContent),['Refresh text','Previous','Next']);
 });

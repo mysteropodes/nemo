@@ -1,4 +1,4 @@
-/* Tween commands (D20-D22, #2358): generate, regenerate, split and reassign through their native operations
+/* Tween commands (D20-D22, #2358): generate, regenerate, split, reassign and the motion-arc handle edit through their native operations
  * (`command.document.object.tween.*`, one sealed owner transaction and one history entry each). The engine reads the layer cells
  * itself, so a request carries the layer, the scope (start keys or selected frames), the panel options and, for reassign, the
  * span. A thin client of the native project session: no tween mirror, no Paper writer and no fallback; the legacy
@@ -62,6 +62,9 @@
       regenerate: scoped(Contract.TWEEN_REGENERATE, 'regenerate'),
       split: (layerUid, frame, options) => send(Contract.TWEEN_SPLIT, 'split', layerUid, { frame, options }),
       reassign: (layerUid, span, options) => send(Contract.TWEEN_REASSIGN, 'reassign', layerUid, { span, options }),
+      // One motion-arc handle {from, to, matchIndex, which, offset | null}, then the regenerate of `scope` as one command (#2358).
+      arc: (layerUid, scope, options, arc) =>
+        send(Contract.TWEEN_ARC, 'arc', layerUid, Object.assign({}, scope && { starts: scope.starts, selection: scope.selection }, { options, arc })),
     });
   }
   // The entered component the workspace controller holds, with its layer rows; null at the scene root.

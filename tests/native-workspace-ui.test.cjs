@@ -331,3 +331,46 @@ test('queue-pending: a queue that never frees gives one notice and no write', as
   f.hide(true); f.resize('layer'); await ticks(40);
   assert.equal(f.edits().length, 0); assert.equal(f.notices.length, 1);
 });
+// A window resize presents one more native frame (native-opacity-legacy-surface onWindowResize → renderPreview): the queue hides
+// the presentation while it runs, then the presented port re-enters the controller. Applying a stored record fires that resize itself.
+function presentsOnResize(f) {
+  const seen = { previews: 0 };
+  f.events.addEventListener('resize', () => {
+    if (++seen.previews > 200) return; f.hide(true);
+    setImmediate(() => { f.hide(false); f.controller.presented(); });
+  });
+  return seen;
+}
+test('collapse of a new project: applying the stored record does not refuse itself, and no present loop follows', async () => {
+  const f = await fixture(undefined, false, false, true), seen = presentsOnResize(f);
+  f.elements['props-panel-collapse-btn'].fire('click'); await f.settled(); await ticks(30);
+  assert.equal(f.metadata().propsPanelCollapsed, true); assert.deepEqual(f.notices, [], 'a confirmed edit is not "unconfirmed"');
+  assert.equal(f.elements['props-panel'].classList.contains('collapsed'), true);
+  const after = seen.previews; await ticks(30); assert.equal(seen.previews, after, 'presentations settle: no resize/present loop');
+  assert.ok(f.session.readPresentedObjectSession(), 'the canvas is presented (not busy) again');
+  f.elements['props-panel-collapse-btn'].fire('click'); await f.settled(); await ticks(30);
+  assert.equal(f.metadata().propsPanelCollapsed, false); assert.deepEqual(f.notices, [], 'the reopen is admitted too');
+});
+test('a project opened with a stored workspace applies it once instead of re-applying on every presentation', async () => {
+  const f = await fixture({ layerPanelWidth: '145px' }, false, false, true), seen = presentsOnResize(f);
+  f.controller.willProject(f.fullInfo()); f.controller.presented(); await f.settled(); await ticks(30);
+  const after = seen.previews; await ticks(30); assert.equal(seen.previews, after); assert.ok(after < 5, 'previews: ' + after);
+  f.resize('layer'); await f.settled(); await ticks(10); assert.equal(f.edits().length, 1); assert.deepEqual(f.notices, []);
+});
+// The desktop presented port fires after EVERY queue drain, the workspace read's own drain included (native-object-project-desktop.js).
+test('a refused workspace change and a workspace read that keeps failing are not retried on every queue drain', async () => {
+  const f = await fixture(undefined, false, false, true), reads = () => f.calls.filter(q => q.operation === C.READ).length;
+  let drains = 0; f.session.runResourceQuery = fn => f.session.runResourceCommand(fn).finally(() => { if (++drains < 300) setImmediate(() => f.controller.presented()); });
+  f.refuse(); f.resize('layer'); await f.settled(); f.controller.presented(); await ticks(40);
+  assert.equal(f.edits().length, 1); assert.equal(f.checkpoints(), 0); assert.equal(f.notices.length, 1);
+  const n = reads(); await ticks(40); assert.equal(reads(), n, 'no read/drain loop after the refusal'); assert.ok(n <= 3, 'reads: ' + n);
+  assert.ok(f.session.readPresentedObjectSession(), 'the canvas is presented (not busy)');
+});
+test('a layer-column resize of a new project: same settle, no self-refusal and no present loop', async () => {
+  const f = await fixture(undefined, false, false, true), seen = presentsOnResize(f);
+  f.resize('layer'); await f.settled(); await ticks(30);
+  assert.equal(f.elements['layer-panel'].style.width, f.metadata().layerPanelWidth); assert.deepEqual(f.notices, []);
+  const after = seen.previews; await ticks(30); assert.equal(seen.previews, after, 'presentations settle');
+  assert.ok(f.session.readPresentedObjectSession(), 'the canvas is presented (not busy) again');
+  f.resize('timeline'); await f.settled(); await ticks(10); assert.equal(f.edits().length, 2); assert.deepEqual(f.notices, []);
+});

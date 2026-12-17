@@ -94,3 +94,57 @@ test('Motion: the bar body keeps its range drag and its plain click; no playhead
   press(h.bar(0), 100); h.move(130); h.up(130); await h.settle();
   assert.equal(h.commands().length, 1); assert.deepEqual(h.commands()[0].q.payload.samples, [3]); assert.equal(b.jumps.length, 0); assert.equal(b.root.state.currentFrame, 2);
 });
+
+// Mac trial of abad5e0b: in Animation 2D a right-click on an empty cell showed no menu and on a key it said "Native range menus are unavailable".
+// The baseline right-click on a frame cell (origin/main timeline.js, #frame-grid contextmenu) selects the cell, activates the layer, moves the
+// playhead and lists the cell menu; every write there runs ONE native frame edit action (the controller is spied: its intents are tested elsewhere).
+const CELL_MENU = ['Copy', 'Cut', 'Paste', 'Duplicate the selection', '-', 'Insert a frame', 'Insert a keyframe', 'Insert a blank keyframe',
+  'Convert to keyframes', 'Clear the keyframe', '-', 'Generate / redo the tween', '-', 'Propagate this fill → all frames', '-', 'Delete the frames'];
+const labels = (menu) => menu.items.map((i) => (i.sep ? '-' : i.label));
+async function cellBench(mode) {
+  const b = await bench(mode), runs = [];
+  b.root.NemoNativeFrameEditDesktop = { install: () => ({ run: (action) => { runs.push(action); return Promise.resolve({ status: 'applied-presented' }); }, isPending: () => false }) };
+  return Object.assign(b, { runs, menu: (node, x) => node.fire('contextmenu', { clientX: x, clientY: 40, button: 2 }) });
+}
+test('Animation 2D: a right-click on the bar or on an empty part of the row lists the baseline cell menu and moves to that cell', async () => {
+  for (const target of ['bar', 'row']) {
+    const b = await cellBench('anim2d'), h = b.h, node = target === 'bar' ? h.bar(0) : h.rows()[0];
+    await b.menu(node, 95); await b.settle(); // (95 - 20) / FC 10 -> frame 7
+    assert.equal(b.root.menus.length, 1, target); assert.deepEqual(labels(b.root.menus[0]), CELL_MENU, target);
+    assert.deepEqual(b.root._sel.frames, [{ layer: 0, frame: 7 }]); assert.equal(b.root.state.currentFrame, 7);
+    assert.equal(b.root.menus[0].items[2].disabled, true, 'Paste needs a frame clipboard');
+    assert.equal(h.commands().length, 0); assert.equal(h.legacy(), 0); assert.deepEqual(b.root.notices, []); assert.deepEqual(b.runs, [], 'opening writes nothing');
+  }
+});
+test('Animation 2D: every cell menu entry runs its native frame action; fill propagation says why it is unavailable', async () => {
+  const b = await cellBench('anim2d');
+  let tween = 0; b.root.NemoNativeTweenUI = { entry: (host) => { assert.equal(host, b.root); tween++; } };
+  await b.menu(b.h.bar(0), 55); await b.settle();
+  const items = b.root.menus[0].items.filter((i) => !i.sep);
+  for (const item of items) if (!item.disabled) item.action();
+  await b.settle();
+  assert.deepEqual(b.runs.map((a) => a.kind), ['copyFrames', 'cutFrames', 'duplicateSelection', 'insertFrame', 'insertKey', 'insertBlankKey', 'convertToKeyframes', 'clearKey', 'removeFrameSpan']);
+  assert.equal(tween, 1);
+  assert.deepEqual(b.root.notices, ['Propagating a fill across frames is not available on this project yet.']);
+  assert.equal(b.h.legacy(), 0);
+});
+test('Animation 2D: inside a key pair the menu opens with the tween entries; a selected cell keeps the selection; another row is activated', async () => {
+  const b = await cellBench('anim2d'), row = b.h.rows()[1];
+  row.nativeCells = Array.from({ length: 12 }, (_, i) => ({ className: i === 2 ? 'fc kf-full' : i === 8 ? 'fc kf-empty' : 'fc' }));
+  b.root._sel.frames = [{ layer: 1, frame: 4 }, { layer: 1, frame: 5 }];
+  await b.menu(row, 75); await b.settle(); // frame 5
+  assert.deepEqual(b.root._sel.frames, [{ layer: 1, frame: 4 }, { layer: 1, frame: 5 }]); assert.equal(b.root.state.activeLayerIdx, 1);
+  const menu = b.root.menus[0];
+  assert.deepEqual(labels(menu).slice(0, 3), ['Edit this tween’s curve', 'Delete the tween', '-']); assert.deepEqual(labels(menu).slice(3), CELL_MENU);
+  let inset = null; b.root.openTweenCurveInset = (...args) => { inset = args; };
+  menu.items[0].action(); menu.items[1].action(); await b.settle();
+  assert.deepEqual(inset, [1, 2, 8]); assert.deepEqual(b.runs, [{ kind: 'removeTween', layer: 1, from: 2, to: 8 }]);
+  await b.menu(row, 115); await b.settle(); // frame 9: after the last key
+  assert.deepEqual(labels(b.root.menus[1]), CELL_MENU);
+});
+test('Motion: the bar keeps its range menu and the row outside it opens nothing', async () => {
+  const b = await cellBench('motion');
+  await b.menu(b.h.rows()[0], 95); assert.equal(b.root.menus.length, 0);
+  await b.menu(b.h.bar(0), 95); assert.equal(b.root.menus.length, 1); assert.equal(b.root.menus[0].items[0].label, 'Reset (full duration)');
+  assert.deepEqual(b.root._sel.frames, []); assert.deepEqual(b.runs, []);
+});

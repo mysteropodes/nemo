@@ -48,7 +48,7 @@
       if (!el) return null;
       var r = el.getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0) || !(shown.pin.canvasW > 0) || !(shown.pin.canvasH > 0)) return null;
-      return { pin: shown.pin, bounds: { left: r.left, top: r.top, width: r.width, height: r.height },
+      return { pin: shown.pin, canvas: el, bounds: { left: r.left, top: r.top, width: r.width, height: r.height },
         V: M.transform({ presentation: shown.presentation }, false) };
     } catch (_) { return null; }
   }
@@ -91,9 +91,14 @@
     if (!force && sig === s.sig && (s.under || s.over)) return;
     drop(s); s.sig = sig;
     if (f.clip) {
-      var under = surface(root, c, '10');
+      // Baseline: the clip bands are scene items right above the artwork, under every piece of canvas chrome (the Labs floating
+      // tool bar, zoom pills, frame info). A stacking layer of its own (appended to body, z 10) hid the part of that chrome lying
+      // outside the page; seated right after the canvas with no z-index, the chrome that follows the canvas paints over it again.
+      var under = surface(root, c, 'auto'), canvas = c.canvas, host = canvas && canvas.parentNode;
       under.appendChild(clip(root, c));
-      root.document.body.appendChild(under); s.under = under;
+      if (host && typeof host.insertBefore === 'function') host.insertBefore(under, canvas.nextSibling || null);
+      else root.document.body.appendChild(under);
+      s.under = under;
     }
     if (f.safety) {
       var over = surface(root, c, '21');
@@ -151,5 +156,11 @@
     else refresh(root, true);
     return true;
   }
-  return Object.freeze({ toggle: toggle, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({
+    toggle: toggle,
+    notify: notify,
+    refresh: function (root) { refresh(root, false); },
+    // #2371: the Review view cycle (native-review-view.js) asks for its next preview the same way.
+    presentAgain: presentAgain
+  });
 }));

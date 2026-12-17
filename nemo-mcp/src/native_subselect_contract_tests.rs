@@ -262,12 +262,24 @@ fn a_hit_test_listing_and_geometry_carry_bounds_and_role_without_preview() {
         item["items"][0]["groupPath"] = bad.clone();
         assert!(!public_read(&q, &item), "groupPath {bad} is refused");
     }
+    // #2372: a renamed element lists its custom name: one to 256 bytes, no control character.
+    for good in [json!("Eye"), json!("n".repeat(256)), json!("\u{e9}t\u{e9}")] {
+        let mut item = r.clone();
+        item["items"][0]["shapeName"] = good.clone();
+        assert!(public_read(&q, &item), "shapeName {good} is legal in a hit-test listing");
+    }
+    for bad in [json!(""), json!("n".repeat(257)), json!("a\nb"), json!(3), json!(null), json!(["Eye"])] {
+        let mut item = r.clone();
+        item["items"][0]["shapeName"] = bad.clone();
+        assert!(!public_read(&q, &item), "shapeName {bad} is refused");
+    }
     // #2372 SEL-STYLE: the style a panel shows is optional, with hex colours, a positive width and an opacity in 0..1.
     for good in [json!({"fill":"#ff000080","stroke":"#00ff00","width":6.0,"opacity":0.5}), json!({"opacity":0}), json!({"fill":"#112233"}),
         json!({"cap":"square","join":"bevel","miter":4.0,"dashOffset":-2.5,"paintOrder":"strokeFirst"}),
         json!({"maskMode":"subtract","maskFeather":12.5}), json!({"maskMode":"add","maskFeather":0}),
         json!({"strokeStyle":"dotted","brushPreset":"chalk-round"}), json!({"strokeStyle":"solid"}),
-        json!({"fill":"#ff0000","fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff80"}]}})] {
+        json!({"fill":"#ff0000","fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff80"}]}}),
+        json!({"stroke":"#000000","strokeGradientAlongPath":{"from":"#ff0000","to":"#00f"}})] {
         let mut item = r.clone();
         item["items"][0]["style"] = good.clone();
         assert!(public_read(&q, &item), "style {good} is legal in a hit-test listing");
@@ -279,7 +291,8 @@ fn a_hit_test_listing_and_geometry_carry_bounds_and_role_without_preview() {
         json!({"fillGradient":null}), json!({"fillGradient":{}}),
         json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"#ff0000"}]}}),
         json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff"}]}}),
-        json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"red"},{"offset":1,"color":"#0000ff"}]}})] {
+        json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10,5],"stops":[{"offset":0,"color":"red"},{"offset":1,"color":"#0000ff"}]}}),
+        json!({"strokeGradientAlongPath":null}), json!({"strokeGradientAlongPath":{"from":"#ff0000"}}), json!({"strokeGradientAlongPath":{"from":"#ff0000","to":"blue"}})] {
         let mut item = r.clone();
         item["items"][0]["style"] = bad.clone();
         assert!(!public_read(&q, &item), "style {bad} is refused");

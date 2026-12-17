@@ -38,7 +38,8 @@ impl<P: SurfacePort> DesktopViewportHost<P> {
 mod actual_owner {
     use crate::compositor::{
         object_test_owner, object_test_plan as plan, object_test_selector as selector,
-        schedule_test_object as schedule, Compositor, ScheduledObjectCompositionResult,
+        schedule_scaled_test_object as schedule_scaled, schedule_test_object as schedule,
+        Compositor, ScheduledObjectCompositionResult,
     };
     use crate::desktop_viewport::{
         AcquiredSurfaceFrame, CssBounds, DeferredAction, DesktopViewportHost, FatalAction,
@@ -50,7 +51,7 @@ mod actual_owner {
     };
     use crate::render_scene::ScheduledFrameIdentity;
     use crate::revision::ObjectSnapshot;
-    use crate::scheduler::FrameScheduler;
+    use crate::scheduler::{FrameScheduler, OutputScale};
     use std::collections::VecDeque;
 
     fn snapshot(instance: &str) -> ObjectSnapshot {
@@ -313,6 +314,9 @@ mod actual_owner {
         scheduler.succeed(next.work_id()).unwrap();
         assert_eq!(scheduler.lease_counters().live(), 0);
     }
+
+    // Preview scale tests (Retina and 1x screens), in this owner's scope (its port and scheduling fixtures).
+    include!("object_desktop_viewport_scale.rs");
 
     #[test]
     fn gpu_foreign_work_gpu_and_extent_never_invoke_surface_and_receipts_keep_provenance() {

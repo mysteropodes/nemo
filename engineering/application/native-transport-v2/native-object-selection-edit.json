@@ -794,6 +794,12 @@
           "fillGradient": {
             "$ref": "#/$defs/ObjectVectorFillGradient"
           },
+          "strokeGradientAlongPath": {
+            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+          },
+          "review": {
+            "$ref": "#/$defs/ObjectVectorReview"
+          },
           "fillTrace": {
             "$ref": "#/$defs/ObjectFillTrace"
           },

@@ -183,6 +183,10 @@
               "minimum": 0,
               "maximum": 4294967295
             }
+          },
+          "owner": {
+            "$ref": "#/$defs/ObjectReviewOwner",
+            "description": "Optional (#2371 slice 2): the current profile, stamped on the committed shape, its symmetry copies and stamps (tagOwner)."
           }
         }
       }

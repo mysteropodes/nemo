@@ -9,6 +9,7 @@ require('../scripts/nemo/family-acceptance.test.cjs');
 require('../scripts/nemo/inventory-check.test.cjs');
 require('../scripts/nemo/legacy-surface-ids.test.cjs');
 require('../scripts/nemo/parity-matrix.test.cjs');
+require('../scripts/nemo/parity-owners.test.cjs');
 require('../scripts/nemo/refresh-app-pins.test.cjs');
 
 // Guard: no scripts/nemo/*.test.cjs may sit outside every npm test entry again.

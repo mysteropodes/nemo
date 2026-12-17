@@ -184,8 +184,8 @@ test('the export request carries the same set (the baseline export honours layer
 test('the session wiring reads the set from the solo module, never from a legacy layer flag', () => {
   const dir = path.join(__dirname, '..', 'src', 'js', 'adapters'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   assert.match(read('native-object-project-desktop.js'), /soloLayers:function\(info\)\{var solo=root\.NemoNativeLayerSolo;return solo&&typeof solo\.read==='function'\?solo\.read\(root,info\):\[\];\}/);
-  assert.match(read('native-object-project.js'), /ports\.hideShadowGuides,ports\.soloLayers\)/);
-  assert.match(read('native-object-project.js'), /selected\.hideShadowGuides,selected\.solo\)/);
+  assert.match(read('native-object-project.js'), /ports\.hideShadowGuides,ports\.soloLayers,ports\.review\)/);
+  assert.match(read('native-object-project.js'), /selected\.hideShadowGuides,selected\.solo,selected\.review\)/);
   assert.match(read('native-object-project.js'), /frameRequest:frameRequest,soloLayers:ports\.soloLayers,/);
   assert.match(read('native-object-ui.js'), /soloCell:root\.NemoNativeLayerSolo\?/);
   assert.doesNotMatch(read('native-layer-solo.js'), /toggleLayerSolo\s*\(|\.solo\s*=/);

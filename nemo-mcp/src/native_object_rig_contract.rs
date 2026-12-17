@@ -28,6 +28,7 @@ const SPEC: &str = r####"{
 "tween.regenerate": {"command":"object.tween.regenerate","result":"command","node":{"t":"oneOf","cases":[{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}},{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"starts":{"t":"arr","of":{"t":"int","min":0,"max":4294967295},"min":0,"max":4096}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}},{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"selection":{"t":"arr","of":{"t":"int","min":0,"max":4294967295},"min":0,"max":4096}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}}]}},
 "tween.split": {"command":"object.tween.split","result":"command","node":{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}}},
 "tween.reassign": {"command":"object.tween.reassign","result":"command","node":{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"span":{"t":"obj","req":{"from":{"t":"int","min":0,"max":4294967295},"to":{"t":"int","min":0,"max":4294967295},"overrides":{"t":"arr","min":0,"max":128,"of":{"t":"obj","req":{"bId":{"t":"str","min":1,"max":255}},"opt":{"aId":{"t":"str","min":1,"max":255},"aIds":{"t":"arr","of":{"t":"str","min":1,"max":255},"min":1,"max":128}},"xor":["aId","aIds"]}}},"opt":{"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256},"manualStrokes":{"t":"arr","of":{"t":"str","min":1,"max":255},"min":0,"max":128}}}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}}},
+"tween.arc": {"command":"object.tween.arc","result":"command","node":{"t":"oneOf","cases":[{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"arc":{"t":"obj","req":{"from":{"t":"int","min":0,"max":4294967295},"to":{"t":"int","min":0,"max":4294967295},"matchIndex":{"t":"int","min":-4096,"max":4096},"which":{"t":"enum","v":["out","in"]},"offset":{"t":"oneOf","cases":[{"t":"pair","abs":1000000000},{"t":"null"}]}}}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}},{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"starts":{"t":"arr","of":{"t":"int","min":0,"max":4294967295},"min":0,"max":4096},"arc":{"t":"obj","req":{"from":{"t":"int","min":0,"max":4294967295},"to":{"t":"int","min":0,"max":4294967295},"matchIndex":{"t":"int","min":-4096,"max":4096},"which":{"t":"enum","v":["out","in"]},"offset":{"t":"oneOf","cases":[{"t":"pair","abs":1000000000},{"t":"null"}]}}}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}},{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":255},"selection":{"t":"arr","of":{"t":"int","min":0,"max":4294967295},"min":0,"max":4096},"arc":{"t":"obj","req":{"from":{"t":"int","min":0,"max":4294967295},"to":{"t":"int","min":0,"max":4294967295},"matchIndex":{"t":"int","min":-4096,"max":4096},"which":{"t":"enum","v":["out","in"]},"offset":{"t":"oneOf","cases":[{"t":"pair","abs":1000000000},{"t":"null"}]}}}},"opt":{"contextId":{"t":"str","min":1,"max":128},"options":{"t":"obj","req":{"resamplePoints":{"t":"int","min":2,"max":256},"step":{"t":"int","min":1,"max":999},"skipManual":{"t":"bool"},"easing":{"t":"arr","of":{"t":"obj","req":{"x":{"t":"num","min":0,"max":1},"y":{"t":"num"}},"opt":{"tx":{"t":"num"},"ty":{"t":"num"}}},"min":0,"max":256}}}}}]}},
 "property.preset.apply": {"command":"object.property.preset.apply","result":"command","node":{"t":"obj","req":{"target":{"t":"obj","req":{"contextId":{"t":"str","min":1,"max":256},"layerUid":{"t":"str","min":1,"max":256}}},"properties":{"t":"arr","min":1,"max":5,"of":{"t":"obj","req":{"property":{"t":"enum","v":["position","anchor","rotation","scale","opacity"]},"keys":{"t":"arr","min":0,"max":512,"of":{"t":"obj","req":{"frame":{"t":"num","abs":1000000000},"v":{"t":"arr","min":1,"max":4,"of":{"t":"num","abs":1000000000}}},"opt":{"hold":{"t":"bool"},"lockTo":{"t":"enum","v":["in","out","layer"]},"curvePoints":{"t":"arr","min":0,"max":64,"of":{"t":"obj","req":{"x":{"t":"num","abs":1000000000},"y":{"t":"num","abs":1000000000}},"opt":{"tx":{"t":"num","abs":1000000000},"ty":{"t":"num","abs":1000000000}}}},"hIn":{"t":"arr","min":2,"max":2,"of":{"t":"num","abs":1000000000}},"hOut":{"t":"arr","min":2,"max":2,"of":{"t":"num","abs":1000000000}}}}}},"opt":{"static":{"t":"arr","min":1,"max":4,"of":{"t":"num","abs":1000000000}}}}}}}},
 "property.keys.paste": {"command":"object.property.keys.paste","result":"command","node":{"t":"obj","req":{"frame":{"t":"num","min":0,"max":1000000000},"tracks":{"t":"arr","min":1,"max":128,"of":{"t":"obj","req":{"target":{"t":"obj","req":{"contextId":{"t":"str","min":1,"max":256},"layerUid":{"t":"str","min":1,"max":256}},"opt":{"strokeId":{"t":"str","min":1,"max":256}}},"property":{"t":"str","min":1,"max":256},"keys":{"t":"arr","min":1,"max":512,"of":{"t":"obj","req":{"dt":{"t":"num","min":0,"max":1000000000},"v":{"t":"arr","min":1,"max":4,"of":{"t":"num","abs":1000000000}}},"opt":{"hold":{"t":"bool"},"curvePoints":{"t":"arr","min":0,"max":64,"of":{"t":"obj","req":{"x":{"t":"num","abs":1000000000},"y":{"t":"num","abs":1000000000}},"opt":{"tx":{"t":"num","abs":1000000000},"ty":{"t":"num","abs":1000000000}}}}}}}}}}}}},
 "property.batch": {"command":"object.property.batch","result":"command","node":{"t":"obj","req":{"edits":{"t":"arr","min":1,"max":64,"of":{"t":"obj","req":{"target":{"t":"obj","req":{"contextId":{"t":"str","min":1,"max":256},"layerUid":{"t":"str","min":1,"max":256}},"opt":{"strokeId":{"t":"str","min":1,"max":256}}},"property":{"t":"str","min":1,"max":256},"action":{"t":"union","by":"kind","cases":{"setValue":{"req":{"frame":{"t":"num","abs":1000000000},"values":{"t":"arr","min":1,"max":4,"of":{"t":"num","abs":1000000000}}}},"setKey":{"req":{"frame":{"t":"num","abs":1000000000},"values":{"t":"arr","min":1,"max":4,"of":{"t":"num","abs":1000000000}}}}}}}}}}}},
@@ -38,10 +39,11 @@ const SPEC: &str = r####"{
 "layer.color.set": {"command":"object.layer.color.set","result":"command","node":{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":128},"color":{"t":"str","min":7,"max":7}},"opt":{"selected":{"t":"arr","min":0,"max":128,"of":{"t":"str","min":1,"max":128}}}}},
 "layer.kind.create": {"command":"object.layer.kind.create","result":"created","node":{"t":"obj","req":{"kind":{"t":"enum","v":["null","effect","guide","folder","effector"]},"name":{"t":"str","min":0,"max":256},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"pos":{"t":"pair","abs":1000000000},"children":{"t":"arr","min":0,"max":128,"of":{"t":"str","min":1,"max":128}},"target":{"t":"str","min":1,"max":128}}}},
 "layer.folder.reparent": {"command":"object.layer.folder.reparent","result":"command","node":{"t":"obj","req":{"layerUids":{"t":"arr","min":1,"max":128,"of":{"t":"str","min":1,"max":128}},"folderUid":{"t":"oneOf","cases":[{"t":"str","min":1,"max":128},{"t":"null"}]},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"reorder":{"t":"obj","req":{"gap":{"t":"num","abs":1000000000},"selection":{"t":"obj","req":{"active":{"t":"str","min":1,"max":128},"selected":{"t":"arr","min":0,"max":128,"of":{"t":"str","min":1,"max":128}}},"opt":{"anchor":{"t":"oneOf","cases":[{"t":"str","min":1,"max":128},{"t":"null"}]}}}}}}}},
-"layer.range.arrange": {"command":"object.layer.range.arrange","result":"command","node":{"t":"obj","req":{"contextId":{"t":"str","min":1,"max":256},"layerUids":{"t":"arr","min":1,"max":128,"of":{"t":"str","min":1,"max":128}},"action":{"t":"enum","v":["reset","alignLeft","alignCenter","alignRight","distribute","flip","stagger"]},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"step":{"t":"int","min":-1000000000,"max":1000000000}}}}
+"layer.range.arrange": {"command":"object.layer.range.arrange","result":"command","node":{"t":"obj","req":{"contextId":{"t":"str","min":1,"max":256},"layerUids":{"t":"arr","min":1,"max":128,"of":{"t":"str","min":1,"max":128}},"action":{"t":"enum","v":["reset","alignLeft","alignCenter","alignRight","distribute","flip","stagger"]},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"step":{"t":"int","min":-1000000000,"max":1000000000}}}},
+"layer.marker.add": {"command":"object.layer.marker.add","result":"command","node":{"t":"obj","req":{"layerUid":{"t":"str","min":1,"max":128},"frame":{"t":"int","min":0,"max":4294967295}},"opt":{"name":{"t":"str","min":0,"max":1024}}}}
 }"####;
 
-const DECLARED: [&str; 29] = [
+const DECLARED: [&str; 31] = [
     "image.mesh.edit",
     "widget.create",
     "widget.write",
@@ -60,6 +62,7 @@ const DECLARED: [&str; 29] = [
     "tween.regenerate",
     "tween.split",
     "tween.reassign",
+    "tween.arc",
     "property.preset.apply",
     "property.keys.paste",
     "property.batch",
@@ -71,6 +74,7 @@ const DECLARED: [&str; 29] = [
     "layer.kind.create",
     "layer.folder.reparent",
     "layer.range.arrange",
+    "layer.marker.add",
 ];
 fn parse_table(source: &str) -> Map<String, Value> {
     match serde_json::from_str::<Value>(source) {
@@ -306,6 +310,56 @@ pub(super) fn result(operation: &str, value: &Value) -> bool {
             (applied, history),
             (Some(true), Some(1)) | (Some(false), Some(0))
         )
+}
+
+/// #2358: the motion-arc read (`query.document.object.tween.arcs`) answers at its own pins, at most four pairs a page.
+pub(crate) const ARCS_READ: &str = "query.document.object.tween.arcs";
+
+fn arc_point(value: &Value) -> bool {
+    value.as_array().is_some_and(|p| {
+        p.len() == 2 && p.iter().all(|v| v.as_f64().is_some_and(f64::is_finite))
+    })
+}
+
+fn arc_item(item: &Value) -> bool {
+    let Some(members) = item.as_object() else {
+        return false;
+    };
+    let keys = ["matchIndex", "aStrokeId", "bStrokeId", "a", "b", "out", "in"];
+    members.len() == keys.len()
+        && keys.iter().all(|key| members.contains_key(*key))
+        && members["matchIndex"].as_i64().is_some_and(|i| i.abs() <= 4096)
+        && ["aStrokeId", "bStrokeId"].iter().all(|k| members[*k].is_string())
+        && ["a", "b", "out", "in"].iter().all(|k| arc_point(&members[*k]))
+}
+
+/// The page answers the request's own pins; no span means no pairs; a cursor only moves forward.
+pub(crate) fn arcs_result(payload: &Value, result: &Value) -> bool {
+    let Some(members) = result.as_object() else {
+        return false;
+    };
+    let keys = ["atRevision", "documentSnapshotId", "from", "to", "total", "items", "nextCursor"];
+    if members.len() != keys.len() || !keys.iter().all(|key| members.contains_key(*key)) {
+        return false;
+    }
+    let items = members["items"].as_array();
+    let total = members["total"].as_u64();
+    let cursor = payload["cursor"].as_u64().unwrap_or(0);
+    let pinned = members["atRevision"] == payload["atRevision"]
+        && members["documentSnapshotId"] == payload["documentSnapshotId"];
+    let span = match (members["from"].as_u64(), members["to"].as_u64()) {
+        (Some(from), Some(to)) => from < to && to <= u64::from(u32::MAX),
+        _ => members["from"].is_null() && members["to"].is_null() && total == Some(0),
+    };
+    let next = match members["nextCursor"].as_u64() {
+        Some(next) => next > cursor && total.is_some_and(|t| next < t),
+        None => members["nextCursor"].is_null(),
+    };
+    pinned
+        && span
+        && next
+        && total.is_some()
+        && items.is_some_and(|list| list.len() <= 4 && list.iter().all(arc_item))
 }
 
 /// The receipt advances the revision exactly when it applied one edit.

@@ -294,6 +294,10 @@ pub(super) fn restyle(
     if raster.is_none() && text.is_none() {
         return Ok(None);
     }
+    // #2372: an image or a text block has no stroke a gradient along the path could follow.
+    if style.along.is_some() {
+        return Err(DispatchErrorCode::Unavailable);
+    }
     check_target(document, target)?;
     check_layer(document, target)?;
     let mut landing = target.clone();

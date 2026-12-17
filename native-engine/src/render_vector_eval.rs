@@ -492,8 +492,9 @@ pub(crate) fn evaluate_record(
 #[path = "render_vector_eval_pose.rs"]
 mod pose;
 pub(crate) use pose::{
-    common_layer_motion_target, evaluate_record_rest_with_pose, evaluate_record_with_pose,
-    has_unjoined_parent_blend, plain_empty_layer, three_d_joins_batch,
+    common_layer_motion_target, common_layer_motion_target_at, evaluate_record_rest_with_pose,
+    evaluate_record_with_pose,
+    has_unjoined_parent_blend, parent_blend_holder, plain_empty_layer, three_d_joins_batch,
 };
 
 #[cfg(test)]

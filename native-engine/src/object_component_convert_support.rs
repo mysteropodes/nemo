@@ -125,6 +125,8 @@ pub(crate) enum SetupError {
     StateTargetMissing(&'static str),
     /// A component playback setting outside its closed set (a mode label, a non-positive speed, a frame outside the document).
     PlaybackInvalid,
+    /// #2354: a Time Remap enable whose in and out points cannot be resolved exactly; the text names it.
+    RemapUnavailable(&'static str),
     IdUnavailable,
     RevisionOutOfRange,
     TooMany,
@@ -331,14 +333,15 @@ pub(crate) fn mint_symbol_id(document: &ObjectDocument, next: u64) -> Result<Str
 }
 
 /// Append a layer on top of the stack and give it the next natural slot in every
-/// order-plan context, exactly as layer-create does.
+/// order-plan context but a declared component's (`declared_component_ids`), exactly as layer-create does.
 pub(crate) fn append_layer(
     document: &mut ObjectDocument,
     layer: ObjectLayer,
 ) -> Result<(), SetupError> {
     let slot = u32::try_from(document.layers.len()).map_err(|_| SetupError::TooMany)?;
+    let components = document.declared_component_ids();
     if let Presence::Present(plan) = &mut document.composition_order {
-        for context in &mut plan.contexts {
+        for context in plan.contexts.iter_mut().filter(|context| !components.contains(&context.context_id)) {
             context.layers.push(OrderLayer {
                 layer_uid: layer.layer_uid.clone(),
                 natural_position: slot,

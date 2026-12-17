@@ -2925,9 +2925,10 @@ body.mode-motion .layer-inout-bar .layer-inout-handle{width:4px;border-radius:2p
 :where(:not(.native-object-layer)>button:not([class]):not([id])+button:not([class]):not([id])){margin-left:4px;}
 /* Native layer rows (native-layer-list-presenter.js) ARE the baseline .lrow: its height (34px, Motion 22px), hover, .act/.sel
    highlight, folder indent and .lnm name text apply as they are. Only what a <button> name and the fixed DOM order need is added here.
-   The adapters write a 22px inline height on both panels (Motion's row rhythm); outside Motion the baseline 34px wins on BOTH, so
-   a list row and its frame-grid row keep the same ordinate (CLAUDE.md section 11). */
+   The adapters write a 24px inline height on both panels (Motion's row rhythm, Cyrill's mockup); outside Motion the baseline 34px wins
+   on BOTH, so a list row and its frame-grid row keep the same ordinate (CLAUDE.md section 11). */
 .native-object-layer{min-width:0;overflow:hidden;}
+body.mode-motion #layer-list .native-object-layer.lrow{height:24px;} /* before the key-row adapter writes its inline height */
 body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-layer-range-row.frow{height:34px!important;}
 .native-object-layer>button{flex:none;}
 .native-object-layer>button.lnm{flex:1 1 0;min-width:0;height:100%;margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
@@ -2946,24 +2947,24 @@ body:not(.mode-motion) .native-object-layer.lrow,body:not(.mode-motion) .native-
 /* The shy mark is not a row column in the baseline: it is the row's context-menu entry (native-layer-row-ui.js) plus the #btn-shy
    switch. The control stays in the DOM (fourth child) and is not drawn. */
 .native-object-layer>button[data-policy-flag="shy"]{display:none;}
-/* Motion (owner request 2026-12-10, After Effects-like): the same controls in four groups with a thin divider between them and
-   fixed widths, so columns line up down the list: [dot eye lock S] | [arrow kind name badges] | [3D duplicator] | [parent]. */
-body.mode-motion .native-object-layer>.layer-color-dot{order:-9;}
-body.mode-motion .native-object-layer>button:not(.lnm){order:-8;}
-body.mode-motion .native-object-layer>.solo-btn{order:-7;}
-body.mode-motion .native-object-layer>.larrow,body.mode-motion .native-object-layer>.larrow-spacer{order:-6;}
-body.mode-motion .native-object-layer>.lkind{order:-5;}
-body.mode-motion .native-object-layer>button.lnm{order:-4;}
-body.mode-motion .native-object-layer>.native-layer-rename{order:-4!important;} /* the rename field takes the name's place (it carries an inline order 0) */
-body.mode-motion .native-object-layer>.comp-badge{order:-3;}
-body.mode-motion .native-object-layer>.motion-col-3d,body.mode-motion .native-object-layer>.motion-col-duplicator{order:-2;}
-body.mode-motion .native-object-layer>.lparent{order:-1;flex:0 1 84px;width:84px;margin-left:0;} /* fixed while the panel has room; it gives way before the switches are pushed out */
-body.mode-motion .native-object-layer>.solo-btn,body.mode-motion .native-object-layer:not(:has(>.solo-btn))>button[data-policy-flag="locked"],
+/* Motion (owner request 2026-12-10, After Effects-like; order revised to Cyrill's mockup 2026-12-16): the same controls in groups
+   with a thin divider between them and fixed widths, so columns line up down the list and under the column header:
+   [eye lock S] [dot number] | [arrow kind name badges] | [3D duplicator] | [parent]. */
+body.mode-motion .native-object-layer>button:not(.lnm){order:-9;}
+body.mode-motion .native-object-layer>.solo-btn{order:-8;}
+body.mode-motion .native-object-layer>.layer-color-dot{order:-7;}
+body.mode-motion .native-object-layer::before{order:-6;content:attr(data-layer-number);flex:none;width:14px;text-align:right;font-size:10px;font-variant-numeric:tabular-nums;color:var(--text-dark);box-sizing:content-box;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+body.mode-motion .native-object-layer>.larrow,body.mode-motion .native-object-layer>.larrow-spacer{order:-5;}
+body.mode-motion .native-object-layer>.lkind{order:-4;}
+body.mode-motion .native-object-layer>button.lnm{order:-3;}
+body.mode-motion .native-object-layer>.native-layer-rename{order:-3!important;} /* the rename field takes the name's place (it carries an inline order 0) */
+body.mode-motion .native-object-layer>.comp-badge{order:-2;}
+body.mode-motion .native-object-layer>.motion-col-3d,body.mode-motion .native-object-layer>.motion-col-duplicator{order:-1;}
+body.mode-motion .native-object-layer>.lparent{order:0;flex:0 1 84px;width:84px;margin-left:0;} /* fixed while the panel has room; it gives way before the switches are pushed out */
 body.mode-motion .native-object-layer>.motion-col-duplicator{box-sizing:content-box;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);border-radius:0;background-clip:content-box;}
 body.mode-motion .native-object-layer>.motion-col-3d{box-sizing:content-box;padding-left:5px;margin-left:2px;border-left:1px solid var(--border2);border-radius:0;background-clip:content-box;}
 /* A folder child indents its name group, not its switches: the first group stays one column down the list. */
-body.mode-motion .native-object-layer.in-folder{padding-left:6px;}
-body.mode-motion .native-object-layer.in-folder>.solo-btn,body.mode-motion .native-object-layer.in-folder:not(:has(>.solo-btn))>button[data-policy-flag="locked"]{margin-right:18px;}
+body.mode-motion .native-object-layer.in-folder::before{margin-right:18px;}
 /* Native frame grid and ruler (UI conformance batch B, 2026-12-10). Every selector is native-scoped: the baseline grid is untouched.
    The one-line timing text is read by assistive technology only. In the layout it sat above the first grid row, which put every
    grid row below its layer-list row (CLAUDE.md section 11: neither panel reserves a height the other does not). */
@@ -2987,6 +2988,9 @@ body:not(.mode-motion) .native-layer-range-row>.layer-inout-bar>*{opacity:0;}
 #native-object-inspector .psec{margin:8px 0 0;padding:0;background:none;border-radius:0;box-shadow:none;}
 #native-object-inspector>.pr,#native-project-settings>.pr{padding:2px 14px;}
 #native-project-settings>.pr>.pl:empty{display:none;} /* the proportion lock and the rulers are icon buttons with no caption, as in the baseline */
+/* The BG swatch wrapper borrows .color-well (the toolbar well, absolutely placed in its .cw-slot); in the settings row it has no slot,
+   so it flows inline at the baseline #p-cbg size instead of landing at the top-left of #top-area over the Select tool button. */
+#native-project-background{position:relative;inset:auto;flex:none;width:22px;height:22px;border-radius:5px;}
 /* #2371: display-only decorations of a native layer row (baseline .lico/.lkind/.comp-badge rules apply). */
 .native-object-layer>[data-native-layer-decor]{flex:none;}
 /* Parity: the eye and the padlock of a native layer row are the baseline .lico icons (timeline.js ICO_EYE / ICO_EYE_CLOSED / ICO_LOCK / ICO_UNLOCK,
@@ -3011,3 +3015,122 @@ body.mode-motion .native-object-layer>button:first-of-type~button:not([data-poli
 
 /* #2372 UNAVAIL-NOTICES: a control with no native owner on a native object project (adapters/native-inspector-unavailable.js) stays listed but reads as unavailable. */
 [data-native-unavailable="1"] { opacity: .45; cursor: not-allowed; }
+
+/* Motion timeline skin (2026-12-16, Cyrill's validated mockup
+   engineering/design/motion-timeline/maquette.html, PR 1 of the timeline
+   rework): visual only, no markup or gesture change. Layer rows read like
+   After Effects: a lighter layer row over the darker grid, a hairline between
+   every row, and on the selected layer the name and every icon turn white
+   (type icon drawn thicker). In/out handles become the bar's own edges, full
+   height, outlined until the bar is selected; keys are filled diamonds. */
+body.mode-motion #layer-list .lrow.native-object-layer:not(.sel):not(.act),body.mode-motion #frame-grid .frow.native-layer-range-row:not(.act){box-shadow:inset 0 -1px 0 rgba(255,255,255,.045);}
+body.mode-motion #layer-list .lrow.native-object-layer,body.mode-motion #frame-grid .frow.native-layer-range-row{border-bottom:0;background-color:#222128;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel,body.mode-motion #layer-list .lrow.native-object-layer.act{background-color:#2b3150;box-shadow:inset 3px 0 0 #4E6FF2,inset 0 -1px 0 rgba(255,255,255,.045);}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lnm,
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lico:not(.on):not(.layer-color-dot),
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lkind,
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lparent{color:#fff;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lico.off{opacity:.7;}
+body.mode-motion #layer-list .lrow.native-object-layer.sel .lkind svg{stroke-width:3.2;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle{top:-1px;bottom:-1px;width:6px;background:transparent;border:1.5px solid rgba(255,255,255,.78);box-sizing:border-box;box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.left{left:-1px;border-radius:6px 1px 1px 6px;border-right-width:1px;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.right{right:-1px;border-radius:1px 6px 6px 1px;border-left-width:1px;}
+body.mode-motion #frame-grid .layer-inout-handle:hover,body.mode-motion #frame-grid .layer-inout-handle.hot{background:rgba(255,255,255,.35);box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar.sel .layer-inout-handle{background:rgba(255,255,255,.85);border-color:#fff;box-shadow:none;}
+body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.sel,body.mode-motion #frame-grid .layer-inout-bar .layer-inout-handle.sel.hot{background:#fff;border-color:#fff;box-shadow:0 0 0 2px rgba(74,158,255,.62);}
+body.mode-motion #frame-grid .motion-key:not(.sel):not(.cur):not(.tinted){background:#c8c8d4;border-color:#c8c8d4;}
+/* Wider Motion layer panel by default (mockup: 390px) so names are not cut to
+   "L…" once the switch, 3D and parent columns are shown; still resizable,
+   and a width the user dragged (workspace record) still wins. */
+body.mode-motion #layer-panel{width:390px;}
+/* Mockup conformance (2026-12-16, PR after the ease boxes): the column header under the #layer-hdr buttons, the layer number,
+   and bars filled with the layer's colour (30 %, 55 % when selected) with its name inside. A layer with no colour keeps a grey bar.
+   The bar of the layer whose keys are open shows no name (mockup: none on the selected layer). Its width and gaps follow the Motion row (.lrow: 6px padding, 3px gap). */
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr){flex-direction:column;align-items:stretch;justify-content:center;padding:0;position:relative;container-type:inline-size;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#layer-ctrls{padding:0 6px;}
+/* Mac run 6/7: the legacy Motion header tools (#motion-header-tools: context label + filter button, motion.js) also live in #layer-hdr.
+   In the column layout they became a third row, and the column header was squeezed to 0 px. They sit on the buttons' row instead. */
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>.native-layer-colhdr,body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#layer-ctrls{flex:none;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#motion-header-tools{position:absolute;top:2px;right:6px;height:22px;margin:0;}
+body.mode-motion #layer-hdr:has(>.native-layer-colhdr)>#motion-header-tools #motion-filter-trigger{width:22px;height:22px;}
+@container (max-width:300px){#motion-header-tools #motion-context-label{display:none;}} /* a narrow panel keeps the buttons clear: only the filter button stays */
+.native-layer-colhdr{display:none;}
+body.mode-motion .native-layer-colhdr{display:flex;align-items:center;gap:3px;height:16px;padding:0 6px;font-size:9.5px;color:var(--text-dark);white-space:nowrap;overflow:hidden;cursor:default;user-select:none;}
+.native-layer-colhdr>span{flex:none;display:flex;align-items:center;justify-content:center;}
+.native-layer-colhdr>.colhdr-eye,.native-layer-colhdr>.colhdr-lock{width:16px;height:16px;}
+.native-layer-colhdr>.colhdr-eye::before,.native-layer-colhdr>.colhdr-lock::before{content:'';width:12px;height:12px;background:currentColor;-webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat;}
+.native-layer-colhdr>.colhdr-eye{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22 fill=%22%23000%22/%3E%3C/svg%3E");}
+.native-layer-colhdr>.colhdr-lock{--ico:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect x=%225%22 y=%2211%22 width=%2214%22 height=%229%22 rx=%221.8%22 fill=%22%23000%22/%3E%3Cpath d=%22M8 11V8a4 4 0 018 0v3%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");}
+.native-layer-colhdr>.colhdr-solo{width:22px;}
+.native-layer-colhdr>.colhdr-dot{width:16px;}
+.native-layer-colhdr>.colhdr-num{width:14px;justify-content:flex-end;padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-name{flex:1 1 0;min-width:0;justify-content:flex-start;padding-left:4px;}
+.native-layer-colhdr>.colhdr-col3d,.native-layer-colhdr>.colhdr-coldup{width:22px;height:16px;opacity:.7;}
+.native-layer-colhdr>.colhdr-col3d{padding-left:5px;margin-left:2px;border-left:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-coldup{padding-right:5px;margin-right:2px;border-right:1px solid var(--border2);}
+.native-layer-colhdr>.colhdr-col3d svg,.native-layer-colhdr>.colhdr-coldup svg{width:12px;height:12px;}
+.native-layer-colhdr>.colhdr-parent{flex:0 1 84px;width:84px;justify-content:flex-start;padding-left:4px;}
+#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compact"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="animation"] .native-layer-colhdr>.colhdr-coldup,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-col3d,#layer-panel[data-motion-columns="compositing"] .native-layer-colhdr>.colhdr-coldup{display:none;} /* the rows hide those columns in these presets (above) */
+#layer-panel:not(:has(#layer-list>.native-object-layer)) .native-layer-colhdr{display:none!important;} /* no native rows (document closed, legacy list) */
+body.mode-motion #frame-grid .native-layer-range-row .layer-inout-bar{background:rgba(255,255,255,.07);border-color:transparent;border-radius:6px;}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar{background:color-mix(in srgb,var(--layer-color) 30%,transparent);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel{background:color-mix(in srgb,var(--layer-color) 55%,transparent);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar .layer-inout-handle{border-color:var(--layer-color);}
+body.mode-motion #frame-grid .native-layer-range-row[style*="--layer-color"] .layer-inout-bar.sel .layer-inout-handle{background:var(--layer-color);border-color:var(--layer-color);}
+body.mode-motion #frame-grid .layer-inout-bar[data-name]::after{content:attr(data-name);position:absolute;left:11px;right:8px;top:0;bottom:0;display:flex;align-items:center;font-size:10.5px;color:var(--text);white-space:nowrap;overflow:hidden;pointer-events:none;}
+body.mode-motion #frame-grid .layer-inout-bar.sel::after{content:none;} /* mockup: no name on the selected layer's bar */
+/* Native ease boxes (adapters/native-motion-key-ease-box.js): siblings of the key button in its row, placed from the key's own
+   left/top, revealed while the key or the box is hovered (mockup: "en roll over quand keyframe select"). */
+#frame-grid .motion-key-ease-box{top:auto;right:auto;}
+#frame-grid .motion-key-ease-box.in{transform:translate(calc(-100% - 2.5px),-3.5px);}
+#frame-grid .motion-key-ease-box.out{transform:translate(11.5px,-3.5px);}
+#frame-grid .motion-key:hover+.motion-key-ease-box,#frame-grid .motion-key:hover+.motion-key-ease-box+.motion-key-ease-box{opacity:1;}
+/* Property key rows under a layer (Cyrill 2026-12-16: a property key never sits on the layer row): the name button stacks the
+   layer name and one 24px line per open key track (native-object-ui.js setKeyTimelineRows). The property lines read as sub-rows. */
+body.mode-motion #layer-list .native-object-layer>button.lnm>span+span{padding-left:16px;color:var(--text-dim);text-transform:capitalize;font-size:10px;}
+/* Motion property rows in the timeline (native-motion-timeline-rows.js, Cyrill's mockup): the twirl on each layer row, and on each
+   property row under it: previous key / add-remove key / next key, the property name, and its value (drag to change, click to type). */
+.native-object-layer>.ltwirl{display:none;}
+body.mode-motion .native-object-layer>.ltwirl{display:flex;order:-5;flex:none;width:12px;height:16px;align-items:center;justify-content:center;color:var(--text-dim);}
+body.mode-motion .native-object-layer>.ltwirl::before{content:'';width:8px;height:8px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22%3E%3Cpath d=%22M3 1.5 7.5 5 3 8.5z%22 fill=%22%23000%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 10%22%3E%3Cpath d=%22M3 1.5 7.5 5 3 8.5z%22 fill=%22%23000%22/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .12s;}
+body.mode-motion .native-object-layer>.ltwirl.open::before{transform:rotate(90deg);}
+body.mode-motion .native-object-layer>.ltwirl:hover{color:var(--text);}
+body.mode-motion #layer-list .native-object-layer>button.lnm:has(.tl-prop){overflow:visible;}
+body.mode-motion #layer-list .native-object-layer>button.lnm>span:has(>.tl-prop){position:relative;}
+body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{position:absolute;top:0;display:flex;align-items:center;height:24px;text-transform:none;}
+.tl-prop .tl-nav{position:absolute;left:var(--tl-nav-x,6px);}
+.tl-prop .tl-name{position:absolute;left:var(--tl-name-x,60px);width:calc(var(--tl-value-x,200px) - var(--tl-name-x,60px) - 6px);}
+.tl-prop .tl-values{position:absolute;left:var(--tl-value-x,200px);}
+.tl-prop .tl-nav{display:inline-flex;gap:1px;align-items:center;font-size:8px;color:var(--text-dark);}
+.tl-prop .tl-nav>span{width:11px;text-align:center;cursor:pointer;}
+.tl-prop .tl-nav>span:hover:not(.disabled){color:var(--text);}
+.tl-prop .tl-nav>span.disabled{opacity:.35;cursor:default;}
+.tl-prop .tl-key{font-size:10px;}
+.tl-prop .tl-key:not(.on){color:var(--text-dark);}
+.tl-prop .tl-key.on{color:var(--text);-webkit-text-stroke:0;}
+.tl-prop .tl-key.on:not(.here){color:transparent;-webkit-text-stroke:1px var(--text);}
+.tl-prop .tl-key.here{color:#f2b33d;}
+.tl-prop .tl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim);}
+.tl-prop .tl-values{display:inline-flex;gap:6px;flex:none;}
+.tl-prop .tl-value{color:#6f8cff;cursor:ew-resize;font-variant-numeric:tabular-nums;}
+.tl-prop .tl-value:hover{text-decoration:underline dotted;}
+/* Mockup colours (Cyrill 2026-12-16 18:28 "pas pareil que notre maquette"): layer rows raised (#222128), property rows sunken
+   (#141317) on both sides with a separator on every row; a thin blue line between keys instead of the teal bar and block. */
+body.mode-motion #layer-list .native-object-layer>button.lnm>span>.tl-prop{background:#141317;box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}
+body.mode-motion #frame-grid .native-layer-range-row{background-image:repeating-linear-gradient(to bottom,transparent 0 23px,rgba(255,255,255,.045) 23px 24px),linear-gradient(to bottom,#222128 0 24px,#141317 24px);}
+.tl-prop .tl-clock{position:absolute;left:var(--tl-clock-x,40px);width:11px;height:11px;box-sizing:border-box;border:1.4px solid var(--text-dark);border-radius:50%;cursor:pointer;}
+.tl-prop .tl-clock.on{border-color:#7EA0FA;}
+.tl-prop .tl-clock.on::after{content:'';position:absolute;left:3.6px;top:1px;width:1.4px;height:4px;background:#7EA0FA;}
+.tl-prop .tl-clock:hover{border-color:var(--text);}
+body.mode-motion #frame-grid .native-key-durblock{display:none;}
+body.mode-motion #frame-grid .native-key-connect,body.mode-motion #frame-grid .native-key-connect.tinted{background:linear-gradient(transparent calc(50% - 1px),#3F6BF5 calc(50% - 1px),#3F6BF5 calc(50% + 1px),transparent calc(50% + 1px));opacity:.6;filter:none;border-radius:0;}
+body.mode-motion #frame-grid .native-key-connect:hover{opacity:.9;}
+body.mode-motion #frame-grid .native-key-connect.sel{background:linear-gradient(transparent calc(50% - 2px),#7EA0FA calc(50% - 2px),#7EA0FA calc(50% + 2px),transparent calc(50% + 2px));opacity:1;filter:none;}
+body.mode-motion #frame-grid .frow.folder-drop-target{background-image:none;} /* the drop tint stays visible over the row gradient */
+/* The open layer's links line (Parent, Matte, Path chips) and its Transform group line, above the property rows (Cyrill's mockup:
+   .row.lk2 .chip and .row.gr.ae). Dashed and dim when unset, filled with the linked layer's name when set. */
+.tl-prop.tl-head .tl-chips{position:absolute;left:var(--tl-clock-x,40px);right:6px;display:flex;align-items:center;gap:4px;overflow:hidden;}
+.tl-prop .tl-chip{display:inline-flex;align-items:center;height:16px;max-width:120px;padding:0 7px;border-radius:8px;border:1px dashed var(--border2);color:var(--text-dark);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;}
+.tl-prop .tl-chip:hover{border-color:var(--accent-hover);color:var(--text);}
+.tl-prop .tl-chip.on{border-style:solid;border-color:transparent;background:var(--accent-dim);color:var(--accent-hover);}
+.tl-prop.tl-group .tl-name{left:var(--tl-clock-x,40px);color:var(--text-dim);font-size:10.5px;}

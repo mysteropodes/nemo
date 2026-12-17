@@ -6,12 +6,17 @@ const OP_TWEEN_GENERATE: &str = "command.document.object.tween.generate";
 const OP_TWEEN_REGENERATE: &str = "command.document.object.tween.regenerate";
 const OP_TWEEN_SPLIT: &str = "command.document.object.tween.split";
 const OP_TWEEN_REASSIGN: &str = "command.document.object.tween.reassign";
+const OP_TWEEN_ARC: &str = "command.document.object.tween.arc";
 pub(crate) const FAMILY: CommandFamily = CommandFamily {
     name: "tween",
     owns: |op| {
         matches!(
             op,
-            OP_TWEEN_GENERATE | OP_TWEEN_REGENERATE | OP_TWEEN_SPLIT | OP_TWEEN_REASSIGN
+            OP_TWEEN_GENERATE
+                | OP_TWEEN_REGENERATE
+                | OP_TWEEN_SPLIT
+                | OP_TWEEN_REASSIGN
+                | OP_TWEEN_ARC
         )
     },
     refusal: "Native tween request refused.",

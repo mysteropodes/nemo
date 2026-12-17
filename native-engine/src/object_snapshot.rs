@@ -32,6 +32,7 @@ pub(crate) mod object_image_mesh_edit_read;
 #[path = "object_parametric_edit_read.rs"]
 #[allow(dead_code)]
 pub(crate) mod object_parametric_edit_read;
+#[cfg(feature = "evaluation")]
 #[path = "object_subselect_read.rs"]
 mod subselect_read;
 #[path = "object_subselect_view.rs"]
@@ -73,6 +74,7 @@ mod text_read;
 ))]
 #[path = "../tests/object_text_read.rs"]
 mod text_read_tests;
+#[cfg(feature = "evaluation")]
 #[path = "object_timing_snapshot.rs"]
 mod timing;
 // #2256: the read-only component model (contexts, layers, instances) over the context resolver.
@@ -103,6 +105,7 @@ mod rig_preview;
 #[path = "object_rig_placement.rs"]
 mod rig_placement;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "evaluation")]
 pub use timing::LayerTimingReadResponse;
 const MAX_MESSAGE_BYTES: usize = 4096;
 enum ReadAdmission {
@@ -282,6 +285,7 @@ impl ObjectSnapshot {
             ReadAdmission::Refused(response) => return Ok(response),
         };
         let failure = |code, message| Ok(self.read_failure(&request, code, message));
+        #[cfg(feature = "evaluation")]
         if request.operation == "query.document.object" && request.payload.get("subselect").is_some() {
             return self.dispatch_subselect_read(&request);
         }
@@ -298,6 +302,7 @@ impl ObjectSnapshot {
         if request.operation == "query.document.object.serialize" {
             return self.serialize_response(&request);
         }
+        #[cfg(feature = "evaluation")]
         if request.operation == "query.document.object.layer.timing" {
             return self.dispatch_layer_timing(&request);
         }

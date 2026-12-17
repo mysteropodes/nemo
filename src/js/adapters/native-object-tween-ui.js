@@ -5,8 +5,8 @@
  * generateTweens. Every entry returns null when the host is not in native mode (the baseline path then runs) and otherwise a
  * Promise of a typed result, never a rejection: {status: applied | unchanged | unavailable | refused | unconfirmed, code?, receipt?}.
  * The Reassign flow takes its key span from the native cells read and its clicked identities from the native hit-test listing
- * (reassignSpan, pickStroke), never from frames[] or Paper items. Motion-arc drags and the D23/D24 reads have no native
- * operation and stay typed-unavailable. */
+ * (reassignSpan, pickStroke), never from frames[] or Paper items. A completed motion-arc drag (native-tween-arcs.js) is one
+ * native arc command through arc(); onion / Ghost All and Flip preview have their own native adapters. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -15,7 +15,7 @@
   'use strict';
   const unavailable = (code) => Object.freeze({ status: 'unavailable', code });
   const CODES = Object.freeze({ session: 'tween_session_unavailable', declaration: 'tween_declaration_missing', layer: 'tween_layer_unresolved',
-    arc: 'tween_motion_arc_unavailable', easing: 'tween_easing_invalid', span: 'tween_span_unavailable', selection: 'tween_selection_pending',
+    easing: 'tween_easing_invalid', span: 'tween_span_unavailable', selection: 'tween_selection_pending',
     cells: 'tween_cells_unavailable', noKey: 'tween_no_key_before', noNext: 'tween_no_next_key', presentation: 'tween_presentation_unavailable' });
 
   function nativeMode(host) {
@@ -39,7 +39,6 @@
     if (result.status === 'applied' || result.status === 'unchanged') return result;
     toast(host, result.status === 'unconfirmed' ? 'Native tween was not confirmed. Wait for synchronization.'
       : result.status === 'refused' ? 'Native tween was refused' + (result.reason ? ' (' + result.reason + ').' : '.')
-      : result.code === CODES.arc ? 'Motion-arc tweens are unavailable in the native document.'
       : result.code === CODES.selection ? 'Finish or cancel the frame selection first.'
       : result.code === CODES.noKey ? t(host, 'toastPlayheadOnKeyframeHint', 'Put the playhead on or after a keyframe.')
       : result.code === CODES.noNext ? t(host, 'toastNoNextKeyframeToReassign', 'No next keyframe to reassign to.')
@@ -116,23 +115,40 @@
   }
   const frames = (list) => Array.from(new Set(list.filter((f) => Number.isSafeInteger(f) && f >= 0))).sort((a, b) => a - b);
 
+  // The scope the baseline generateTweens(undefined, ...) reads: the selected frames of layer `index`, else every span.
+  function frameScope(host, index) {
+    const selected = frames(((host._sel && host._sel.frames) || []).filter((s) => s && s.layer === index).map((s) => s.frame));
+    return selected.length ? { selection: selected } : {};
+  }
   // generateTweens(explicitRestrictTo, skipUndo): the whole layer, the selected frames' own spans, or an explicit start-key map.
-  function generate(host, restrictTo, skipUndo) {
+  // skipUndo only told the baseline its caller had snapshotted already; every native command is its own history entry.
+  function generate(host, restrictTo) {
     if (!nativeMode(host)) return null;
-    // A motion-arc drag regenerates with its own undo snapshot; arcs are not a native document member.
-    if (skipUndo === true) return Promise.resolve(notice(host, unavailable(CODES.arc)));
     return run(host, (commands) => {
       const index = host.state.activeLayerIdx, uid = layerOf(host, commands, index), options = panelOptions(host);
       if (!uid) return unavailable(CODES.layer);
       if (!options) return unavailable(CODES.easing);
       if (!commands.declared('command.document.object.tween.generate')) return unavailable(CODES.declaration);
-      const selected = frames(((host._sel && host._sel.frames) || []).filter((s) => s && s.layer === index).map((s) => s.frame));
       if (restrictTo) {
         const starts = frames(Object.keys(restrictTo).filter((k) => restrictTo[k]).map(Number));
         return () => commands.regenerate(uid, { starts }, options);
       }
-      return () => commands.generate(uid, selected.length ? { selection: selected } : {}, options);
+      return () => commands.generate(uid, frameScope(host, index), options);
     });
+  }
+  // A completed motion-arc drag (baseline select-bridge onUp: setArcHandle then generateTweens(undefined, true)): the handle
+  // write and the regenerate of the same scope travel as ONE native command, so the drag is one undo entry.
+  // edit: {layer: index, from, to, matchIndex, which: 'out' | 'in', offset: [dx, dy] | null}.
+  function arc(host, edit) {
+    if (!nativeMode(host)) return null;
+    return run(host, (commands) => {
+      const uid = layerOf(host, commands, edit.layer), options = panelOptions(host);
+      if (!uid) return unavailable(CODES.layer);
+      if (!options) return unavailable(CODES.easing);
+      if (!commands.declared('command.document.object.tween.arc')) return unavailable(CODES.declaration);
+      const body = { from: edit.from, to: edit.to, matchIndex: edit.matchIndex, which: edit.which, offset: edit.offset };
+      return () => commands.arc(uid, frameScope(host, edit.layer), options, body);
+    }, edit.layer);
   }
 
   // reassign: the span's overrides (UI buffer, already updated by the flow) and its own curve. A native document projects no
@@ -257,5 +273,5 @@
     host.state[field] = n;
     return true;
   }
-  return Object.freeze({ active: nativeMode, generate, entry, setPanel, reassign, pairCurve, reassignSpan, pickStroke, startReassign, reassignClick, afterPicks, split, harmonize, CODES });
+  return Object.freeze({ active: nativeMode, generate, arc, entry, setPanel, reassign, pairCurve, reassignSpan, pickStroke, startReassign, reassignClick, afterPicks, split, harmonize, CODES });
 }));

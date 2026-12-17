@@ -126,7 +126,7 @@
       if(code==='owner-unavailable')return code;
       if(typeof code!=='string')return 'unknown';
       var navigation=code.split(':');
-      return navigation.length===2&&['pan','zoom','other'].includes(navigation[0])&&
+      return navigation.length===2&&['pan','zoom','rotate','other'].includes(navigation[0])&&
         ['view-refused','admitted'].includes(navigation[1])?code:'unknown';
     }
     if(event==='navigation-update')return ['view-updated','rejected'].includes(code)?code:'unknown';
@@ -202,9 +202,12 @@
     var button = root.document.getElementById('btn-camera');
     if (!button) return false;
     var shown = session && session.readPresentedObjectSession(), presentation = shown && shown.presentation;
-    button.hidden = !(presentation && presentation.view && presentation.view.cameraAvailable === true);
-    button.title = root.SM.t('titleCameraViewLockHint');
+    // A presented project without a usable camera keeps the button: it creates the camera layer (native-project-camera-ui.js).
+    var available = !!(presentation && presentation.view && presentation.view.cameraAvailable === true), Camera = root.NemoNativeProjectCameraUI;
+    button.hidden = !(available || Camera && presentation && presentation.view);
+    button.title = root.SM.t(available || !Camera ? 'titleCameraViewLockHint' : 'btnCameraLayerTitle');
     button.setAttribute('aria-pressed', String(root.state.cameraView === true));
+    if (Camera) Camera.renderPanel(root);
     return true;
   }
   function bindCameraUI(root, legacy) {
@@ -215,6 +218,7 @@
       if (nativeCameraUI(root, session)) {
         var shown = session && session.readPresentedObjectSession(), presentation = shown && shown.presentation;
         if (!presentation || !presentation.view || presentation.view.cameraAvailable !== true) {
+          if (presentation && root.NemoNativeProjectCameraUI && presentation.view) return root.NemoNativeProjectCameraUI.createLayer(root);
           openDiagnostic(root,'camera-control','native-refused');return;
         }
         // Capture the existing assignment value without another state read.
@@ -238,6 +242,7 @@
     var addKey = document.getElementById('btn-cam-addkey');
     if (addKey) addKey.addEventListener('click', function () {
       if (!nativeCameraUI(root, cameraSession(root))) legacy.addKey();
+      else if (root.NemoNativeProjectCameraUI) root.NemoNativeProjectCameraUI.toggleKey(root);
     });
     var editEase = document.getElementById('btn-cam-ease-edit');
     if (editEase) editEase.addEventListener('click', function () {
@@ -296,6 +301,8 @@
       hideShadowGuides:function(){return !!(root.state&&root.state.showShadowGuides===false);},
       // Layer Solo (#2371): the soloed layer uids of this lifecycle, a view fact the renderer reads and the export honours (as the baseline).
       soloLayers:function(info){var solo=root.NemoNativeLayerSolo;return solo&&typeof solo.read==='function'?solo.read(root,info):[];},
+      // Review view (#2371): the view and the current profile id, a view fact the renderer filters and outlines with (never an export).
+      review:function(){var R=root.NemoNativeReviewView;return R&&typeof R.request==='function'?R.request(root):null;},
       displayFilter:function(){var labs=root.SMLabs,color=labs&&typeof labs.getViewFilter==='function'?labs.getViewFilter():'none';
         return labs&&typeof labs.isMirrored==='function'&&labs.isMirrored()?(color==='none'?'mirrored':color+'-mirrored'):color;},
       subscribeWindowOcclusion:root.__TAURI__.event&&typeof root.__TAURI__.event.listen==='function'?async function(hint,cancel){
@@ -388,6 +395,8 @@
       },
       changed:function(info,lease){if(root.NemoNativeObjectProjectFile&&root.NemoNativeObjectProjectFile.hasProjection(root))return publishRevision(info,lease);
         else{if(root.SMReference)root.SMReference.refreshNative();if(root.SMProject)root.SMProject.refreshActiveTabDirtyDot();}},
+      // #2372: after a confirmed Undo/Redo or History jump the held Select selection is read again at the restored revision (its panel values, its box).
+      historyMoved:function(){var O=root.NemoNativeSelectOverlay;if(O&&typeof O.follow==='function')Promise.resolve(O.follow(root)).catch(function(){});},
       notice:function(message){if(root.showToast)root.showToast(message);},historyGroups:root.NemoScriptNativeGroups?root.NemoScriptNativeGroups.shared:null,
       failed:function(){if(root.showToast)root.showToast('Native project state is unconfirmed. Reopen Nemo before continuing.');}});
   }

@@ -16,7 +16,7 @@ use crate::object_snapshot::{ObjectSnapshot, ReadAdmission, MAX_MESSAGE_BYTES};
 use crate::request_receipts::{DispatchErrorCode, OpacityRequest, ResponseEnvelope};
 use serde_json::{json, Map, Value};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "evaluation"))]
 #[path = "../tests/object_workspace_context.rs"]
 mod tests;
 

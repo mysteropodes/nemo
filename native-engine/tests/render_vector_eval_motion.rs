@@ -281,7 +281,7 @@ fn parent_pivot_input_keeps_true_evaluated_geometry_before_layer_position() {
 }
 
 #[test]
-fn top_level_v2_parent_storage_is_preserved_but_visible_vector_parenting_never_paints_raw() {
+fn top_level_v2_parent_storage_is_preserved_and_an_empty_hidden_parent_only_poses() {
     let mut v = original_initial();
     let mut parent = v["layers"][0].clone();
     parent["layerUid"] = json!("parent");
@@ -296,10 +296,10 @@ fn top_level_v2_parent_storage_is_preserved_but_visible_vector_parenting_never_p
     let s = snap(&v);
     let stored = encode_storage_project(s.document()).unwrap();
     assert_eq!(decode_storage_project(&stored).unwrap(), *s.document());
-    assert_eq!(
-        prepare_object_exposure_frame(&s, &pins(&s, 0)).unwrap_err(),
-        ObjectFrameError::Unavailable
-    );
+    // An empty drawing parent (hidden or not) contributes only its Motion, as a Null does (baseline legacyParentChainMats):
+    // with none, the child is drawn where it is stored instead of leaving the frame unavailable.
+    let packet = prepare_object_exposure_frame(&s, &pins(&s, 0)).unwrap();
+    assert_eq!(packet.records().count(), 1);
     // The SAME original content port used by v1 and component-symbol admission
     // still refuses parents; only the explicit top-level ordered scene opts in.
     assert!(crate::object_codec::validate_content(
@@ -398,6 +398,7 @@ fn a_dynamic_shapes_element_lists_its_parametric_rows_by_kind() {
 /// Frozen baseline order at 1065e9d8: stored 20..40 x 60..80 rectangle,
 /// vtx0 [-10, 10] expands the box to 10..40 x 60..90 BEFORE a 5px TL rebuild.
 /// In particular rebuilt anchor 0 is [15,60], never the old order's [15,70].
+#[cfg(all(feature = "application", feature = "project_media_codec"))]
 #[test]
 fn vertex_before_parametric_rebuild_reaches_rest_duplicator_and_paged_hit_geometry() {
     use crate::evaluation::object_vector_kernels::render_vector_eval::{evaluate_vector_rest, duplicator_geometry, painted_record};

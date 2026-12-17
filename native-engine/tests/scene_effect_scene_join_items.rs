@@ -222,7 +222,7 @@ fn at_frame(doc: &Value, frame: u32) -> (bool, Vec<u8>) {
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let plan = plan_at(&snapshot, frame);
     let mut gpu = gpu();
-    let viewport = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, frame), None, false, 1., [0., 0.]).unwrap();
+    let viewport = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, frame), None, false, 1., [0., 0.], 0.).unwrap();
     let export = prepare_object_composition(&plan, &pins_at(&snapshot, frame)).unwrap();
     let (layered, image) = bytes_of(&mut gpu, &viewport);
     let (export_layered, exported) = bytes_of(&mut gpu, &export);
@@ -335,7 +335,7 @@ fn the_item_box_handed_to_an_effect_is_that_items_own_device_box() {
     ])]));
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let witness = prepare_object_composition(&plan_at(&snapshot, 0), &pins_at(&snapshot, 0)).unwrap();
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let entries = context.layer_entries(0);
     assert_eq!(entries.len(), 2);
     assert_eq!(context.entry_bbox(&entries[0], DIMS), (10., 10., 30., 30.));
@@ -363,7 +363,7 @@ fn consecutive_plain_items_form_one_run_and_an_effected_item_is_its_own() {
     ])]));
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let witness = prepare_object_composition(&plan_at(&snapshot, 0), &pins_at(&snapshot, 0)).unwrap();
-    let context = LayerContext::new(&witness).unwrap();
+    let context = LayerContext::new(&witness, 1.).unwrap();
     let effects = witness.scene_effects().unwrap().clone();
     let PathSelection::Layered(stack) = select_composition_path(&effects, witness.plan()).unwrap() else {
         panic!("an item stack selects the layer stack");
@@ -427,7 +427,7 @@ fn effect_radii_follow_the_navigation_zoom_and_an_export_stays_at_document_pixel
     let snapshot = history.acquire_snapshot(history.content_revision()).unwrap();
     let plan = plan_at(&snapshot, 0);
     let mut gpu = gpu();
-    let zoomed = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, 0), None, false, 2., [0., 0.]).unwrap();
+    let zoomed = prepare_object_navigated_viewport_composition(&plan, &pins_at(&snapshot, 0), None, false, 2., [0., 0.], 0.).unwrap();
     let (_, image) = bytes_of(&mut gpu, &zoomed);
     for (x, d) in [(39usize, -0.5f64), (40, 0.5), (44, 4.5), (36, -3.5), (50, 10.5)] {
         let red = (255. * (1. - phi(d / 6.))).round() as u8;

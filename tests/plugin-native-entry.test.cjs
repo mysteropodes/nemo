@@ -64,13 +64,15 @@ function desktop({documentOpen=true,facade=true,tauri=true,cutover=true}={}){
   return {ctx,dom,sent,toasts,legacy,denied,wrapped,entries,info};
 }
 
-test('the real wrap list leaves the plugin entry points to the plugin host; the script file entry stays refused',()=>{
+test('the real wrap list leaves the plugin entry points to the plugin host; the legacy script builder stays refused',()=>{
   const d=desktop();
   for(const name of ['openFile','loadArchive','loadFiles']){
     assert.ok(!d.wrapped.includes('plugin-'+name),name+' is not a legacy writer');
     assert.strictEqual(d.ctx.SMPlugin[name],d.entries[name]);
   }
-  assert.ok(d.wrapped.includes('script-openFile'));assert.equal(d.ctx.SMScript.openFile(),false);assert.deepEqual(d.denied,['script-openFile']);
+  // The I33 follow-up takes SMScript.openFile off the list too (tests/script-native-open.test.cjs); SMScript.api stays refused.
+  assert.ok(!d.wrapped.includes('script-openFile'));assert.ok(d.wrapped.includes('script-api'));
+  assert.equal(d.ctx.SMScript.api(),false);assert.deepEqual(d.denied,['script-api']);assert.deepEqual(d.legacy,[]);
 });
 
 test('on an open native document loadFiles and loadArchive mount the panel and its writes drain through the native entries (I34)',async()=>{
@@ -116,8 +118,8 @@ test('a host with no native model (the browser build) mounts as before and keeps
 test('a plugin calling a member with no native operation gets a typed unavailable for that member; the panel keeps working',async()=>{
   const d=desktop();d.ctx.SMPlugin.loadFiles(PACKAGE);
   const nemo=d.ctx.SMPlugin.hostApi('fixture',()=>d.ctx.SMScript.api());
-  assert.throws(()=>nemo.addPivot('x'),e=>e.code==='unavailable'&&e.row==='sdk:nemo-script.addPivot'&&e.reason==='no-native-pivot');
-  assert.throws(()=>nemo.layer('A').blendMode,e=>e.code==='unavailable'&&e.reason==='no-native-blend-matte');
+  assert.throws(()=>nemo.layer('A').mergeWith([nemo.layer('B')]),e=>e.code==='unavailable'&&e.row==='sdk:nemo-script.Layer.mergeWith'&&e.reason==='no-native-layer-merge');
+  assert.throws(()=>nemo.layer('A').motionBlur,e=>e.code==='unavailable'&&e.reason==='no-native-motion-blur');
   await turn();
   assert.deepEqual(d.sent,[]);assert.deepEqual(d.legacy,[],'no fallback to the legacy builder');
   nemo.layer('B').name='Still works';await turn();

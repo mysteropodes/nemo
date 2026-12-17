@@ -42,16 +42,16 @@ function harness(items, options = {}) {
     requestAnimationFrame: (fn) => frames.push(fn),
     NemoNativeObjectProject: { desktop: () => session, selectLayerUI: () => true },
     NemoNativeViewportUnderlay: { canvasMapping: { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0] } },
-    NemoNativeObjectLabs: { desktop: () => ({ batchStrokes: async (layerUid, frame, steps) => {
+    NemoNativeObjectLabs: { desktop: () => ({ batchStrokes: async (layerUid, frame, steps, batchOptions) => {
       if (steps.every((s) => s.restyle)) { // a pivot write (A-select-skew-anchor-lasso): the engine stores the members on the listed record
-        batches.push({ layerUid, frame, steps });
+        batches.push({ layerUid, frame, steps, options: batchOptions });
         steps.forEach((s) => { const it = store.find((i) => i.stableTarget.strokeId === s.restyle.stableTarget.strokeId), st = s.restyle.style;
           for (const k of ['xformAnchorKey', 'xformAnchorCustom']) if (k in st) { if (st[k] === null) delete it[k]; else it[k] = st[k]; } });
         pin = { ...pin, contentRevision: pin.contentRevision + 1, documentSnapshotId: 's' + (pin.contentRevision + 1) };
         return { status: 'applied' };
       }
       steps.forEach((s) => { const it = store.find((i) => i.stableTarget.strokeId === s.reshape.stableTarget.strokeId); s.before = it.segments.map((q) => q.point); });
-      batches.push({ layerUid, frame, steps });
+      batches.push({ layerUid, frame, steps, options: batchOptions });
       if (options.refuse) return { status: 'invalid', reason: 'refused' };
       steps.forEach((s) => { const it = store.find((i) => i.stableTarget.strokeId === s.reshape.stableTarget.strokeId);
         if (s.reshape.geometry) it.segments = s.reshape.geometry.segments.map((q) => ({ point: [q.point.x, q.point.y], handleIn: [0, 0], handleOut: [0, 0] }));
@@ -991,4 +991,16 @@ test('the Select menu ends with "Centrer le point d\'ancrage", which puts the pi
   await h.select(170, 170); await h.select(35, 35);
   assert.equal(h.root.state.xformAnchorCustom, null, 'and the remembered pivot of that stroke is the centre too');
   assert.deepEqual(h.batches, []);
+});
+
+test('#2371: releasing a move, a scale or a rotate drag asks native to take over what another profile owns', async () => {
+  // select-bridge.js:2525/2609/2866 call forkIfForeignOwner (tools.js:2042-2066) on a canvas move, scale or rotate; with no
+  // team folder it reclaims the stroke for the current profile. The batch names the rule; the engine reads the profile.
+  const drags = [[[35, 35], [65, 50]], [[120, 120], [170, 170]], [[100, 70], [70, 100]]];
+  for (const [from, to] of drags) {
+    const h = harness([BIG]); await h.select(35, 35);
+    h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); await h.release(to[0], to[1]); await settle();
+    assert.equal(h.batches.length, 1, String(from));
+    assert.equal(h.batches[0].options.owner, 'reclaim', String(from));
+  }
 });

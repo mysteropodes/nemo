@@ -4,7 +4,7 @@ use crate::object_codec::{decode_storage_project, encode_storage_project};
 use crate::object_document::ObjectDocument;
 use crate::request_receipts::OpacityRequest;
 use serde_json::{json, Value};
-fn fixture_cases() -> Vec<Value> {
+pub(super) fn fixture_cases() -> Vec<Value> {
     serde_json::from_str::<Value>(include_str!("fixtures/tween-baseline/oracle.json")).unwrap()
         ["cases"]
         .as_array()
@@ -116,7 +116,7 @@ fn record(s: &Value, frame: usize) -> Value {
     }
     record
 }
-fn document(frames: &Value, v2: bool) -> ObjectDocument {
+pub(super) fn document(frames: &Value, v2: bool) -> ObjectDocument {
     let frames = frames.as_array().unwrap();
     let mut objects = vec![];
     let mut scopes = vec![];
@@ -159,22 +159,22 @@ fn document(frames: &Value, v2: bool) -> ObjectDocument {
     }
     serde_json::from_value(value).unwrap()
 }
-fn head(o: &NativeObjectHistory) -> ObjectDocument {
+pub(super) fn head(o: &NativeObjectHistory) -> ObjectDocument {
     o.acquire_snapshot(o.content_revision())
         .unwrap()
         .document()
         .clone()
 }
-fn bytes(o: &NativeObjectHistory) -> Vec<u8> {
+pub(super) fn bytes(o: &NativeObjectHistory) -> Vec<u8> {
     encode_storage_project(&head(o)).unwrap()
 }
-fn request(o: &NativeObjectHistory, id: &str, op: &str, payload: Value) -> OpacityRequest {
+pub(super) fn request(o: &NativeObjectHistory, id: &str, op: &str, payload: Value) -> OpacityRequest {
     serde_json::from_value(json!({"apiVersion":2,"requestId":id,"instanceId":o.instance_id(),"documentId":o.document_id(),"expectedRevision":o.content_revision(),"operation":format!("command.document.object.{op}"),"payload":payload})).unwrap()
 }
-fn dispatch(o: &mut NativeObjectHistory, q: &OpacityRequest) -> Value {
+pub(super) fn dispatch(o: &mut NativeObjectHistory, q: &OpacityRequest) -> Value {
     serde_json::to_value(o.try_dispatch_object_command(q).unwrap().unwrap()).unwrap()
 }
-fn numeric(actual: &Value, expected: &Value, path: &str) {
+pub(super) fn numeric(actual: &Value, expected: &Value, path: &str) {
     numeric_within(actual, expected, path, 1e-8);
 }
 fn numeric_within(actual: &Value, expected: &Value, path: &str, tolerance: f64) {
@@ -198,7 +198,7 @@ fn numeric_within(actual: &Value, expected: &Value, path: &str, tolerance: f64) 
         _ => assert_eq!(actual, expected, "{path}"),
     }
 }
-fn assert_frames(doc: &ObjectDocument, expected: &Value, name: &str) {
+pub(super) fn assert_frames(doc: &ObjectDocument, expected: &Value, name: &str) {
     assert_frames_within(doc, expected, name, 1e-8);
 }
 fn assert_frames_within(doc: &ObjectDocument, expected: &Value, name: &str, tolerance: f64) {

@@ -22,14 +22,14 @@ const both = (...lis) => lis.map((li) => ({ li, part: 'both' }));
 test('right-click on a bar lists the baseline items: reset and Parent in Time, plus the batch items only for two or more bars', async () => {
   const h = await harness();
   const single = await open(h);
-  assert.deepEqual(labels(single), ['Réinitialiser (pleine durée)', 'Parent in Time — lier le temps à…']);
+  assert.deepEqual(labels(single), ['Reset (full duration)', 'Parent in Time — link time to…']);
   assert.equal(single.x, 40);
   assert.equal(h.root.notices.length, 0, 'no more "range menus are unavailable" toast');
   h.setBars(both(0));
-  assert.deepEqual(labels(await open(h)), ['Réinitialiser (pleine durée)', 'Parent in Time — lier le temps à…', 'Inverser la sélection']);
+  assert.deepEqual(labels(await open(h)), ['Reset (full duration)', 'Parent in Time — link time to…', 'Invert the selection']);
   h.setBars(both(0, 1));
-  assert.deepEqual(labels(await open(h)), ['Réinitialiser (pleine durée)', 'Parent in Time — lier le temps à…', '-', 'Aligner à gauche (in)', 'Aligner au centre', 'Aligner à droite (out)',
-    'Distribuer uniformément', 'Échelonner (stagger)…', 'Inverser l’ordre (flip)', 'Sélectionner 1 sur 2', 'Inverser la sélection']);
+  assert.deepEqual(labels(await open(h)), ['Reset (full duration)', 'Parent in Time — link time to…', '-', 'Align left (in)', 'Align center', 'Align right (out)',
+    'Distribute evenly', 'Stagger…', 'Flip order', 'Select every other one', 'Invert the selection']);
   assert.equal(h.legacy(), 0);
   assert.equal(sent(h).length, 0, 'opening a menu writes nothing');
 });
@@ -38,7 +38,7 @@ test('Reset is one native command for the right-clicked layer only, whatever els
   const h = await harness();
   h.setBars(both(0, 1));
   const menu = await open(h, 1);
-  item(menu, 'Réinitialiser (pleine durée)').action();
+  item(menu, 'Reset (full duration)').action();
   await h.settle();
   const requests = sent(h);
   assert.equal(requests.length, 1);
@@ -49,8 +49,8 @@ test('Reset is one native command for the right-clicked layer only, whatever els
 });
 
 test('each batch item sends the selected layers in selection order as one command', async () => {
-  const cases = [['Aligner à gauche (in)', 'alignLeft'], ['Aligner au centre', 'alignCenter'], ['Aligner à droite (out)', 'alignRight'],
-    ['Distribuer uniformément', 'distribute'], ['Inverser l’ordre (flip)', 'flip']];
+  const cases = [['Align left (in)', 'alignLeft'], ['Align center', 'alignCenter'], ['Align right (out)', 'alignRight'],
+    ['Distribute evenly', 'distribute'], ['Flip order', 'flip']];
   for (const [label, action] of cases) {
     const h = await harness();
     h.setBars([{ li: 1, part: 'both' }, { li: 0, part: 'in' }]);
@@ -67,7 +67,7 @@ test('each batch item sends the selected layers in selection order as one comman
 test('Stagger asks for the offset in an inline field, since window.prompt is ignored by the desktop webview, and a zero or blank offset sends nothing', async () => {
   const h = await harness();
   h.setBars(both(0, 1));
-  item(await open(h), 'Échelonner (stagger)…').action();
+  item(await open(h), 'Stagger…').action();
   const box = h.doc.body.children.find((node) => node.className.includes('native-range-step'));
   assert.ok(box, 'an inline field opens at the menu position');
   assert.deepEqual([box.style.left, box.style.top], ['40px', '60px']);
@@ -81,7 +81,7 @@ test('Stagger asks for the offset in an inline field, since window.prompt is ign
   assert.deepEqual(plain(sent(h).map((q) => q.payload)), [{ command: 'object.layer.range.arrange', contextId: 'scene-root', layerUids: ['alpha', 'beta'], action: 'stagger', step: -3, frame: 2 }]);
   const zero = await harness();
   zero.setBars(both(0, 1));
-  item(await open(zero), 'Échelonner (stagger)…').action();
+  item(await open(zero), 'Stagger…').action();
   const field = zero.doc.body.children.find((node) => node.className.includes('native-range-step'));
   field.children[1].value = '0';
   field.children[2].fire('click');
@@ -93,14 +93,14 @@ test('Stagger asks for the offset in an inline field, since window.prompt is ign
 test('Sélectionner 1 sur 2 and Inverser la sélection only change the bar selection, never the document', async () => {
   const h = await harness();
   h.setBars([{ li: 1, part: 'out' }, { li: 0, part: 'in' }]);
-  item(await open(h), 'Sélectionner 1 sur 2').action();
+  item(await open(h), 'Select every other one').action();
   // both bars read the same raw in point: the stable sort keeps the selection order, so the first stays
   assert.deepEqual(h.root.SMLayerInOut.getBarSelection(), [{ li: 1, part: 'out' }]);
   assert.match(h.root.notices[h.root.notices.length - 1], /^1/);
-  item(await open(h), 'Inverser la sélection').action();
+  item(await open(h), 'Invert the selection').action();
   assert.deepEqual(h.root.SMLayerInOut.getBarSelection(), [{ li: 0, part: 'both' }]);
   h.setBars(both(0, 1));
-  item(await open(h), 'Inverser la sélection').action();
+  item(await open(h), 'Invert the selection').action();
   assert.deepEqual(h.root.SMLayerInOut.getBarSelection(), []);
   assert.equal(sent(h).length, 0);
   assert.equal(h.s.info().contentRevision, 0);
@@ -109,7 +109,7 @@ test('Sélectionner 1 sur 2 and Inverser la sélection only change the bar selec
 test('Parent in Time opens the native Link time picker, whose pick is the existing timeLink.set command', async () => {
   const h = await harness();
   const menu = await open(h, 0);
-  item(menu, 'Parent in Time — lier le temps à…').action();
+  item(menu, 'Parent in Time — link time to…').action();
   const picker = h.root.menus[h.root.menus.length - 1];
   assert.deepEqual([picker.x, picker.y], [48, 68]);
   assert.equal(picker.items[0].label, 'Time: None (unlink, position kept)');
@@ -137,31 +137,31 @@ test('a stale menu, a refusal and an unavailable owner each say so and write not
   const stale = await harness();
   stale.setBars(both(0, 1));
   const menu = await open(stale);
-  item(menu, 'Réinitialiser (pleine durée)').action();
+  item(menu, 'Reset (full duration)').action();
   await stale.settle();
   assert.equal(sent(stale).length, 1);
-  item(menu, 'Aligner au centre').action(); // the menu was built at revision 0, the document is now at 1
+  item(menu, 'Align center').action(); // the menu was built at revision 0, the document is now at 1
   await stale.settle();
   assert.equal(sent(stale).length, 1, 'nothing more is sent from a stale menu');
   assert.match(stale.root.notices[stale.root.notices.length - 1], /unavailable or stale/);
 
   const refused = await harness({ arrangeRefusal: 'unavailable' });
   refused.setBars(both(0, 1));
-  item(await open(refused), 'Distribuer uniformément').action();
+  item(await open(refused), 'Distribute evenly').action();
   await refused.settle();
   assert.equal(sent(refused).length, 1);
   assert.match(refused.root.notices[refused.root.notices.length - 1], /edge cannot be moved exactly/);
   assert.equal(refused.s.info().contentRevision, 0);
 
   const missing = await harness({ arrangeRefusal: 'not_found' });
-  item(await open(missing), 'Réinitialiser (pleine durée)').action();
+  item(await open(missing), 'Reset (full duration)').action();
   await missing.settle();
   assert.match(missing.root.notices[missing.root.notices.length - 1], /no longer in the project/);
 
   const single = await harness();
   single.setBars(both(0));
   const one = await open(single);
-  assert.equal(item(one, 'Aligner au centre'), undefined, 'a group action needs a group');
+  assert.equal(item(one, 'Align center'), undefined, 'a group action needs a group');
   const no = await harness();
   no.root.NemoNativeLayerRangeMenu = undefined;
   no.bar(0).fire('contextmenu', { clientX: 1, clientY: 2 });

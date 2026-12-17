@@ -53,6 +53,16 @@ pub(crate) use recovery::{
     nemo_native_object_recovery_write,
 };
 
+#[path = "native_object_version_history.rs"]
+mod version_history;
+#[allow(unused_imports)]
+pub(crate) use version_history::{
+    __cmd__nemo_native_object_history_settle, __cmd__nemo_native_object_history_write,
+    __tauri_command_name_nemo_native_object_history_settle,
+    __tauri_command_name_nemo_native_object_history_write, nemo_native_object_history_settle,
+    nemo_native_object_history_write,
+};
+
 #[cfg(test)]
 #[path = "native_object_save_tests.rs"]
 mod save_tests;
@@ -60,6 +70,10 @@ mod save_tests;
 #[cfg(test)]
 #[path = "native_object_recovery_tests.rs"]
 mod recovery_tests;
+
+#[cfg(test)]
+#[path = "native_object_version_history_tests.rs"]
+mod version_history_tests;
 
 #[cfg(test)]
 #[path = "native_object_v2_persistence_tests.rs"]

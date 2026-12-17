@@ -10,12 +10,13 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -58,6 +59,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     },
@@ -67,12 +76,13 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -115,6 +125,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     }
@@ -156,12 +174,13 @@
      "className": "native-object-layer lrow act sel",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -204,6 +223,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     },
@@ -213,12 +240,13 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -261,6 +289,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     },
@@ -270,12 +306,13 @@
      "className": "native-object-layer lrow sel",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "3",
       "layerUid": "C"
      },
      "children": [
       {
        "tag": "button",
-       "text": "C — Visible",
+       "text": "C",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -317,6 +354,14 @@
        },
        "dataset": {
         "policyFlag": "shy"
+       }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
        }
       }
      ]
@@ -359,12 +404,13 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "1",
       "layerUid": "opaque A:雪"
      },
      "children": [
       {
        "tag": "button",
-       "text": "<b>A</b> — Visible",
+       "text": "<b>A</b>",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -407,6 +453,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     },
@@ -417,12 +471,13 @@
      "hidden": true,
      "style.display": "none",
      "dataset": {
+      "layerNumber": "2",
       "layerUid": "B"
      },
      "children": [
       {
        "tag": "button",
-       "text": "B — Hidden",
+       "text": "B",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -465,6 +520,14 @@
        "dataset": {
         "policyFlag": "shy"
        }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
+       }
       }
      ]
     },
@@ -474,12 +537,13 @@
      "className": "native-object-layer lrow",
      "style.display": "flex",
      "dataset": {
+      "layerNumber": "3",
       "layerUid": "C"
      },
      "children": [
       {
        "tag": "button",
-       "text": "C — Visible",
+       "text": "C",
        "className": "lnm",
        "type": "button",
        "style.flex": "1",
@@ -521,6 +585,14 @@
        },
        "dataset": {
         "policyFlag": "shy"
+       }
+      },
+      {
+       "tag": "div",
+       "text": "",
+       "className": "lico ltwirl",
+       "dataset": {
+        "nativeLayerDecor": "true"
        }
       }
      ]

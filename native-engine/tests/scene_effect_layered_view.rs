@@ -127,7 +127,7 @@ fn plan(s: &ObjectSnapshot) -> crate::object_render_scene::ObjectPaintPlan {
 }
 
 fn viewport(s: &ObjectSnapshot, zoom: f64, pan: [f64; 2]) -> ObjectCompositionWitness {
-    prepare_object_navigated_viewport_composition(&plan(s), &pins(s), None, false, zoom, pan)
+    prepare_object_navigated_viewport_composition(&plan(s), &pins(s), None, false, zoom, pan, 0.)
         .unwrap()
 }
 
@@ -477,3 +477,20 @@ fn the_mask_feather_softens_the_silhouette_edge_symmetrically() {
     assert!(export_layered);
     assert_eq!(export, soft_image, "the export is the viewport image");
 }
+
+/// Retina supersampling: a supersampled viewport schedules a scaled output for a flat AND a layered witness.
+#[test]
+fn flat_and_layered_witnesses_compose_a_scaled_output() {
+    let flat = guided(None).acquire_snapshot(0).unwrap();
+    let layered = guided(Some("multiply")).acquire_snapshot(0).unwrap();
+    assert!(viewport(&flat, 1., [0., 0.]).composes_scaled_output());
+    let witness = viewport(&layered, 1., [0., 0.]);
+    assert!(matches!(
+        select_composition_path(witness.scene_effects().unwrap(), witness.plan()),
+        Ok(PathSelection::Layered(_))
+    ));
+    assert!(witness.composes_scaled_output());
+}
+
+#[path = "scene_effect_layered_view_scale.rs"]
+mod scaled;

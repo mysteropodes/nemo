@@ -199,6 +199,7 @@ impl ObjectCompositionWitness {
                 style: if hit_test { record::style::listed(r) } else { None },
                 param_shape: if hit_test { record::param_shape(r) } else { None },
                 group_path: None,
+                shape_name: None,
                 vertex_offsets,
             });
         }
@@ -211,6 +212,12 @@ impl ObjectCompositionWitness {
         if let Some(table) = hit_test.then(|| packet.source_layers()[index].groups.value()).flatten() {
             for item in &mut items {
                 item.group_path = record::group_path(table, &item.stable_target.stroke_id);
+            }
+        }
+        // #2372: a renamed element lists its custom name (`ld.shapeNames`) for the Elements panel.
+        if let Some(names) = hit_test.then(|| packet.source_layers()[index].shape_names.value()).flatten() {
+            for item in &mut items {
+                item.shape_name = names.get(&item.stable_target.stroke_id).map(str::to_owned);
             }
         }
         if items.len() > 1024 {
@@ -249,6 +256,7 @@ fn mask_item(r: &crate::object_frame_packet::ObjectRecord, matrix: [f64; 6], fea
         style: record::style::mask(r.mask_mode(), feather),
         param_shape: None,
         group_path: None,
+        shape_name: None,
         vertex_offsets: None,
     }
 }
@@ -401,6 +409,7 @@ fn hit_item(
         style: None,
         param_shape: None,
         group_path: None,
+        shape_name: None,
         vertex_offsets: None,
     }
 }

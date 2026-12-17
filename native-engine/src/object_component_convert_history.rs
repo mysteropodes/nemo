@@ -107,6 +107,9 @@ mod dispatch_tests;
 #[path = "../tests/object_component_instance_set_history.rs"]
 mod instance_history_tests;
 #[cfg(test)]
+#[path = "../tests/object_component_instance_remap_history.rs"]
+mod instance_remap_history_tests;
+#[cfg(test)]
 #[path = "../tests/object_duplicator_config_history.rs"]
 mod config_history_tests;
 #[cfg(test)]

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 2,
+  "apiVersion": 2,
+  "id": "native.object-tween-arcs",
+  "version": 1,
+  "status": "active",
+  "availability": {
+    "state": "available",
+    "reason": null
+  },
+  "transportSchema": "../native-transport-v2.schema.json",
+  "documentKinds": ["object"],
+  "purposes": {
+    "query.document.object.tween.arcs": "Read the motion-arc pairs of a tween span."
+  },
+  "operations": [
+    "query.document.object.tween.arcs"
+  ],
+  "input": {
+    "$ref": "../native-transport-v2.schema.json#/$defs/ObjectTweenArcsReadPayload"
+  },
+  "output": {
+    "$ref": "../native-transport-v2.schema.json#/$defs/ObjectTweenArcsReadResult"
+  },
+  "authority": {
+    "document": "native-engine::object_snapshot::ObjectSnapshot",
+    "adapterOwnsWritableMirror": false,
+    "fallback": "none"
+  },
+  "readPolicy": "query.document.object.tween.arcs reads, pinned to (atRevision, documentSnapshotId), the span of a scene-root layer whose two consecutive drawn keys surround frame, and the pairs the generator's own matcher (span settings, overrides and manual strokes included) builds there, kept when the A or B stroke id is one of strokeIds (baseline computeArcMatchState). Each item carries matchIndex (negative for a forced pair), aStrokeId, bStrokeId, the anchors a and b (bounds centre of each endpoint, the baseline buildTP(stroke).bounds.center) and the out and in handle positions (stored offset plus anchor, or the baseline defaults at one and two thirds of a to b). At most 4 items per page; nextCursor names the next index, null at the end; no span answers from, to null and no items. Any other pin is stale_revision; another contextId is unavailable. No mutation or revision.",
+  "resourceBoundary": {
+    "maxRequestBytes": 4096,
+    "maxReadResponseBytes": 4096,
+    "policy": "Bounded original request bytes and complete correlated response; at most 4 pairs per page, an answer over the 4096-byte bound is unavailable."
+  },
+  "commonErrorCodes": [
+    "invalid_request",
+    "wrong_instance",
+    "wrong_document",
+    "stale_revision",
+    "unavailable",
+    "not_found",
+    "cancelled_before_dispatch",
+    "internal"
+  ],
+  "ports": [
+    {
+      "label": "ui",
+      "state": "pending"
+    },
+    {
+      "label": "mcp",
+      "state": "pending"
+    }
+  ],
+  "examples": [
+    {
+      "label": "Motion-arc pairs of the selected stroke at frame 2; replace example pins with the actual discovery snapshot",
+      "request": {
+        "apiVersion": 2,
+        "requestId": "tween-arcs",
+        "instanceId": "tween-arcs-fixture",
+        "documentId": "native-object-document-1",
+        "operation": "query.document.object.tween.arcs",
+        "payload": {
+          "atRevision": 3,
+          "documentSnapshotId": "native-object:native-object-document-1:3",
+          "contextId": "scene-root",
+          "layerUid": "layer-1",
+          "frame": 2,
+          "strokeIds": [
+            "native-stroke:2:0"
+          ],
+          "cursor": 0
+        }
+      },
+      "response": {
+        "apiVersion": 2,
+        "requestId": "tween-arcs",
+        "instanceId": "tween-arcs-fixture",
+        "documentId": "native-object-document-1",
+        "contentRevision": 3,
+        "ok": true,
+        "result": {
+          "atRevision": 3,
+          "documentSnapshotId": "native-object:native-object-document-1:3",
+          "from": 0,
+          "to": 4,
+          "total": 1,
+          "items": [
+            {
+              "matchIndex": 0,
+              "aStrokeId": "native-stroke:2:0",
+              "bStrokeId": "native-stroke:6:0",
+              "a": [
+                100,
+                100
+              ],
+              "b": [
+                400,
+                100
+              ],
+              "out": [
+                200,
+                100
+              ],
+              "in": [
+                300,
+                100
+              ]
+            }
+          ],
+          "nextCursor": null
+        }
+      }
+    }
+  ]
+}

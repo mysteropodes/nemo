@@ -2,6 +2,8 @@
 use crate::compositor::object_compositor::prepare_command;
 use crate::compositor::{Compositor, CompositorError};
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
+use crate::object_render_scene::viewport_checker::review::{draw_review_outlines, outline_of};
+use crate::object_render_scene::viewport_checker::review_ghost::is_review_ghost;
 use crate::object_render_scene::viewport_checker::shadow::is_shadow_guide;
 use crate::object_render_scene::{
     folder_ranks, ordered_entries, ordered_entries_ranked, ObjectCompositionWitness, PaintEntry,
@@ -63,9 +65,11 @@ impl Compositor {
             self.renderer.mark_override_image_dirty(image);
         }
     }
+    /// `downscale`: the output scale when below 1 (a preview composed under the document size), else 1.
     pub(super) fn emit_object_paint_sequence(
         &mut self,
         prepared: &ObjectCompositionWitness,
+        downscale: f64,
     ) -> Result<(), CompositorError> {
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         self.restore_object_images(prepared);
@@ -97,6 +101,10 @@ impl Compositor {
         let outline = prepared.viewport_outline();
         // #2373: the viewport-only hidden Shadow guides (an export witness hides none).
         let hide_shadow = prepared.viewport_hides_shadow_guides();
+        let skip_ghosts = prepared.skips_review_ghosts();
+        // #2371: the viewport-only Review view leaves out what it hides and dashes the corrections over the artwork.
+        let review = prepared.viewport_review();
+        let mut outlines = Vec::new();
         // A folder's children paint at the folder's own place in the stack (see `folder_ranks`).
         let ranks = folder_ranks(prepared.plan().packet());
         let entries: Vec<PaintEntry<'_>> = match &ranks {
@@ -109,8 +117,19 @@ impl Compositor {
             if hide_shadow && is_shadow_guide(&entry) {
                 continue;
             }
-            emit_entry(prepared, entry, scene, outline)?;
+            // #2371: an export leaves the review ghosts out; the viewport draws them.
+            if skip_ghosts && is_review_ghost(&entry) {
+                continue;
+            }
+            if let Some(review) = review {
+                if review.hides(&entry) {
+                    continue;
+                }
+                outlines.extend(outline_of(review, &entry));
+            }
+            emit_entry(prepared, entry, scene, outline, downscale)?;
         }
+        draw_review_outlines(&outlines, scene);
         if let Some(matrix) = camera {
             let (width, height) = clip.expect("camera clip preflighted");
             self.scene.push_clip_layer(
@@ -132,7 +151,9 @@ pub(super) fn emit_entry(
     entry: PaintEntry<'_>,
     scene: &mut vello::Scene,
     outline: Option<f64>,
+    downscale: f64,
 ) -> Result<(), CompositorError> {
+    let _ = downscale; // read only by the media-codec raster arm
     match entry {
         PaintEntry::Contour(command) => {
             paint_item(&prepare_command(command)?, scene, command.path(), outline)
@@ -169,7 +190,7 @@ pub(super) fn emit_entry(
             #[cfg(all(feature = "application", feature = "project_media_codec"))]
             {
                 if !prepared
-                    .replay_raster_mesh(index, scene)
+                    .replay_raster_mesh(index, scene, downscale)
                     .map_err(CompositorError::new)?
                 {
                     let (image, transform, opacity) =

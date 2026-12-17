@@ -2901,7 +2901,7 @@ document.getElementById('p-star-corner').addEventListener('input',function(){com
 // static below), never a Paper rebuild or a history checkpoint a native project refuses.
 function nativeParamOwned(p){var N=window.NemoNativeParametricPanel;return !!N&&N.owns(window,p);}
 function nativeParamChange(field,raw,linked){var p=selectedPaths[0];if(nativeParamOwned(p))window.NemoNativeParametricPanel.edit(window,field,raw,{linked:linked});}
-function nativeParamConvert(p){var N=window.NemoNativeParametricPanel;if(!N||!p.data||!p.data.nativeStableTarget)return false;N.convertUnavailable(window);return true;}
+function nativeParamConvert(p){var N=window.NemoNativeParametricPanel;if(!N||!p.data||!p.data.nativeStableTarget)return false;N.convert(window,p);return true;}
 // Team review Accept/Reject panel — shown when exactly one selected item is
 // either an active (non-ghost) revision (data.revisionParentId) or a
 // delete-revision ghost (data.isRevisionGhost && revisionAction==='delete').
@@ -3143,7 +3143,7 @@ function updatePropsContext(){
     show['rig-opts-sec']=true;
     show['layer-sec']=false; // folded into the layer row's context menu (#172)
     if(window.renderRigModeUI)renderRigModeUI();
-    hdrText=(window.SM&&SM.t?SM.t('toolRig'):'Rig')+' — Options';
+    hdrText=SM.t('{tool} — Options').replace('{tool}',SM.t('Rig'));
   }else if(state.tool==='fsselect'&&_fsSel.length){
     // Multi-select (2026-07): show BOTH sections if the selection mixes
     // fill and stroke picks — no Position/Size (this tool doesn't offer
@@ -3212,7 +3212,7 @@ function updatePropsContext(){
     show['fill-sec']=true;
     show['stroke-sec']=state.tool!=='fillbrush';
     if(TOOL_OPTS_TOOLS.indexOf(state.tool)>=0)show['tool-opts-sec']=true;
-    hdrText=(TOOL_LABELS[state.tool]||state.tool)+' — Options';
+    hdrText=SM.t('{tool} — Options').replace('{tool}',SM.t(TOOL_LABELS[state.tool]||state.tool));
   }else{
     ctx='document';
     show['canvas-sec']=true;
@@ -3801,8 +3801,8 @@ function updateFsSelPanel(){
 // edits get routed back to each proxy's own frame instead of the current one).
 var _ghostProxyActive=false;
 function selectGhostAll(){
-  // #2372 UNAVAIL-NOTICES: multi-frame ghost selection has no native owner - one stable notice, before pushUndo / desP / any Paper write.
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'btn-ghost-select'))return;
+  // #2372: on a native project the selection of every key is native-ghost-select.js's (reads + native batches), before pushUndo / desP / any Paper write.
+  if(window.NemoNativeGhostSelect&&window.NemoNativeGhostSelect.handle(window))return;
   // Used to silently no-op unless Ghost All (btn-ghost-all) had already
   // been turned on first — an invisible prerequisite (the button looked
   // identically clickable either way, `disabled` had no CSS styling of its
@@ -3844,7 +3844,7 @@ function selectGhostAll(){
   showToast(count+SM.t('toastElementsOnSuffix')+frameCount+SM.t('toastKeyframeMoveTogetherSuffix'));
 }
 function clearGhostSelection(){
-  if(!_ghostProxyActive)return;
+  if(!_ghostProxyActive){if(window.NemoNativeGhostSelect)window.NemoNativeGhostSelect.clear(window);return;}
   saveActiveLayerFrame(); // flush any move/scale/rotate on the proxies back to their own frames first
   var layer=userLayers[state.activeLayerIdx];
   if(layer)layer.children.slice().forEach(function(c){if(c.data&&c.data.ghostFrame!==undefined)c.remove();});
@@ -6281,6 +6281,8 @@ function nativeStyleView(p){
   var ribbon=st.role==='ribbon',data=Object.assign({},p.data);
   if(ribbon){data.isVectorBrush=true;data.widthProfile=[{width:st.width||0}];}
   if(st.paintOrder)data.paintOrder=st.paintOrder;
+  // #2372 native-stroke-gradient-along: the listed stroke gradient drives the panel's checkbox and swatches (updateSelPropsPanel reads data).
+  if(st.strokeGradientAlongPath)data.strokeGradientAlongPath=st.strokeGradientAlongPath;
   return {id:p.id,data:data,fillColor:st.fill?new Color(st.fill):null,strokeColor:!ribbon&&st.stroke?new Color(st.stroke):null,strokeWidth:st.width||0,nativeOpacity:st.opacity,
     strokeCap:st.cap,strokeJoin:st.join,miterLimit:st.miter,dashOffset:st.dashOffset,nativeListed:true,strokeStyle:st.strokeStyle,
     brushPreset:st.role==='plain'||st.role==='brush'?st.brushPreset||'none':undefined};
@@ -7076,7 +7078,7 @@ function renderSymbolTabs(){
   var bar=document.getElementById('symbol-tabs');if(!bar)return;
   if(window.NemoNativeComponentContext&&window.NemoNativeComponentContext.renderTabs(window,bar))return; // a native document: the tabs are the native workspace's
   bar.innerHTML='';
-  var scene=document.createElement('div');scene.className='sym-tab'+((state.activeSymbolId||state.activeMontageViewId)?'':' act');scene.textContent='Scene';
+  var scene=document.createElement('div');scene.className='sym-tab'+((state.activeSymbolId||state.activeMontageViewId)?'':' act');scene.textContent=SM.t('Scene');
   scene.addEventListener('click',function(){
     if(state.activeSymbolId)window.SM.exitToScene();
     else if(state.activeMontageViewId)window.SM.exitMontageView();
@@ -9978,9 +9980,15 @@ document.getElementById('pm-stroke-c').addEventListener('input',function(){var v
 // tool's own default when nothing is selected) — this is a per-shape
 // property with no meaningful "future stroke" default the way a flat
 // color has.
-function applyStrokeGradAlongToSelection(mutate,id){
-  // #2372 UNAVAIL-NOTICES: no native record slot for a stroke gradient along the path - notice, no pushUndo / saveActiveLayerFrame.
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,id||'p-strokegrad-along'))return;
+function applyStrokeGradAlongToSelection(mutate,nativeEdit){
+  // #2372 native-stroke-gradient-along: on a native object project the edit is ONE engine restyle of the selection (one revision, one history entry);
+  // no Paper item, pushUndo or frame save is reached. The engine's listing is read back into the panel afterwards.
+  var NS=window.NemoNativeSelectionStyle;
+  if(NS&&typeof NS.native==='function'&&NS.native(window)){
+    // A refused edit (a ribbon, an image) leaves the stored state: the panel is read back either way.
+    NS.apply(window,nativeEdit).then(function(){updateUI();});
+    return;
+  }
   if(!selectedPaths.length)return;
   pushUndo();
   selectedPaths.forEach(function(p){mutate(p);});
@@ -9989,34 +9997,31 @@ function applyStrokeGradAlongToSelection(mutate,id){
 }
 document.getElementById('p-strokegrad-along').addEventListener('change',function(){
   var on=this.checked;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-along')){this.checked=!on;return;}
+  var fromC=document.getElementById('p-strokegrad-from-c').value;
+  var toC=document.getElementById('p-strokegrad-to-c').value;
   applyStrokeGradAlongToSelection(function(p){
     if(on){
-      var fromC=document.getElementById('p-strokegrad-from-c').value;
-      var toC=document.getElementById('p-strokegrad-to-c').value;
       p.data.strokeGradientAlongPath={from:fromC,to:toC};
     }else{
       delete p.data.strokeGradientAlongPath;
     }
-  },'p-strokegrad-along');
+  },{strokeGradientAlongPath:on?{from:fromC,to:toC}:null});
 });
 document.getElementById('p-strokegrad-from-c').addEventListener('input',function(){
   var v=this.value;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-from-c'))return;
   document.getElementById('p-strokegrad-from').style.background=v;
   applyStrokeGradAlongToSelection(function(p){
     if(!p.data.strokeGradientAlongPath)return;
     p.data.strokeGradientAlongPath.from=v;
-  },'p-strokegrad-from-c');
+  },{strokeAlongFrom:v});
 });
 document.getElementById('p-strokegrad-to-c').addEventListener('input',function(){
   var v=this.value;
-  if(window.NemoNativeInspectorUnavailable&&window.NemoNativeInspectorUnavailable.refuse(window,'p-strokegrad-to-c'))return;
   document.getElementById('p-strokegrad-to').style.background=v;
   applyStrokeGradAlongToSelection(function(p){
     if(!p.data.strokeGradientAlongPath)return;
     p.data.strokeGradientAlongPath.to=v;
-  },'p-strokegrad-to-c');
+  },{strokeAlongTo:v});
 });
 // Figma-style color row (2026-07, "les couleurs ça peut être un système
 // comme [Figma]") — inline eye toggles + editable hex/alpha text fields
@@ -10755,8 +10760,8 @@ document.getElementById('canvas-fit-btn').addEventListener('click',function(e){
   // checkbox item type, so the ON state is a plain checkmark prefix, same
   // convention used elsewhere in this menu system.
   window.showContextMenu(r.left,r.top-98,[
-    {label:'Fit',action:function(){window.SM.fitCanvas();}},
-    {label:'Reset View (100%)',action:function(){window.SM.resetView();}},
+    {label:SM.t('Fit'),action:function(){window.SM.fitCanvas();}},
+    {label:SM.t('Reset View (100%)'),action:function(){window.SM.resetView();}},
     {sep:true},
     {label:(state.rulersOn?'✓ ':'')+(SM&&SM.t?SM.t('rulersMenuLabel'):'Rulers & Guides'),action:function(){
       if(window.SMRulers)SMRulers.toggleOn();
@@ -10909,8 +10914,8 @@ document.getElementById('btn-shadow-guides').addEventListener('click',function()
 var REVISION_VIEW_LABELS={all:'Tout',mine:'Mes traits',revisions:'Corrections'};
 var REVISION_VIEW_ORDER=['all','mine','revisions'];
 document.getElementById('btn-revision-view').addEventListener('click',function(){
-  // #2371: a native object project has no legacy scene filter behind this cycle; the unavailable table says so and nothing changes.
-  if(window.NemoNativeInspectorUnavailable&&NemoNativeInspectorUnavailable.refuse(window,'btn-revision-view'))return;
+  // #2371: on a native object project the view rides the next preview request (viewport only; a refused view goes back).
+  if(window.NemoNativeReviewView&&window.NemoNativeReviewView.toggle(window,this,REVISION_VIEW_LABELS))return;
   var idx=REVISION_VIEW_ORDER.indexOf(state.revisionView);
   state.revisionView=REVISION_VIEW_ORDER[(idx+1)%REVISION_VIEW_ORDER.length];
   this.textContent=REVISION_VIEW_LABELS[state.revisionView];
@@ -11501,7 +11506,17 @@ setInterval(function(){
   // A native OBJECT project has its own Rust-side crash-recovery writer (adapters/native-object-recovery.js, #2360) and
   // no JSON to persist here; this tick only warned every 30 s (Mac trial 7d8d0e32). Native opacity projects still autosave below.
   try{var objectProject=window.NemoNativeObjectProject&&window.NemoNativeObjectProject.desktop(window);
-    if(objectProject&&(typeof objectProject.blocksLegacy==='function'?objectProject.blocksLegacy()===true:typeof objectProject.isActive==='function'&&objectProject.isActive()===true))return {status:'native-recovery'};}catch(_){}
+    if(objectProject&&(typeof objectProject.blocksLegacy==='function'?objectProject.blocksLegacy()===true:typeof objectProject.isActive==='function'&&objectProject.isActive()===true)){
+      // Base v15 version history: the Rust host writes this tick's native snapshot into the same history folder.
+      var versions=window.NemoNativeObjectVersionHistory&&window.NemoNativeObjectVersionHistory.desktop(window);
+      if(versions)versions.snapshot();
+      return {status:'native-recovery'};
+    }
+    // Desktop start screen: neither native session holds a document, so there is nothing to persist. The tick used to
+    // throw and warn every 30 s here (Mac trial abad5e0b); it now skips quietly. Writes nothing either way.
+    var cut=window.NemoNativeOpacityCutover;
+    if('__TAURI__' in window&&objectProject&&typeof objectProject.isActive==='function'&&objectProject.isActive()!==true&&
+      cut&&typeof cut.isActive==='function'&&cut.isActive()!==true)return {status:'no-project'};}catch(_){}
   var json;
   try{
     // Project Save and timed autosave share the same fail-closed desktop admission.

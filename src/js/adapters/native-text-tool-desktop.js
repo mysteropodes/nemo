@@ -39,17 +39,20 @@
     }
     function perspectiveReadChanged(){perspectiveRefreshNeeded=true;flushPerspectiveRefresh();}
     function node(tag,text){var n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+    // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-text.js); without a table or a row it stays English.
+    function say(s,vars){var v=s;try{var r=root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;if(typeof r==='string'&&r)v=r;}catch(_){v=s;}
+      Object.keys(vars||{}).forEach(function(k){v=v.split('{'+k+'}').join(vars[k]);});return v;}
     // The baseline Text panel header (i18n.js hdrText); without a table it stays English.
     function heading(){var v=null;try{v=root.SM&&typeof root.SM.t==='function'?root.SM.t('hdrText'):null;}catch(_){}return typeof v==='string'&&v&&v!=='hdrText'?v:'Text';}
-    var section=node('section'),title=node('div',heading()),status=node('div','Refresh to select native text in the current authored frame.'),select=node('select'),refresh=node('button','Refresh text'),prev=node('button','Previous'),next=node('button','Next'),resolve=node('button','Resolve pending text');
-    section.id='native-text-controls';title.className='phdr';select.setAttribute('aria-label','Native text block');status.setAttribute('role','status');
+    var section=node('section'),title=node('div',heading()),status=node('div',say('Refresh to select native text in the current authored frame.')),select=node('select'),refresh=node('button',say('Refresh text')),prev=node('button',say('Previous')),next=node('button',say('Next')),resolve=node('button',say('Resolve pending text'));
+    section.id='native-text-controls';title.className='phdr';select.setAttribute('aria-label',say('Native text block'));status.setAttribute('role','status');
     [title,status,select,refresh,prev,next,resolve].forEach(function(n){section.appendChild(n);});container.appendChild(section);
     [refresh,prev,next,resolve].forEach(function(n){n.type='button';});resolve.hidden=true;
     var pop=doc.getElementById('text-popover'),input=doc.getElementById('text-input'),font=doc.getElementById('text-font'),apply=doc.getElementById('text-apply'),cancel=doc.getElementById('text-cancel');
     var fields={text:input,size:doc.getElementById('text-size'),font:font,color:doc.getElementById('text-color'),align:doc.getElementById('text-align')};
-    var colorHex=node('input'),colorHexLabel=node('label','Hex'),invalidHex=false,colorParent=fields.color&&fields.color.parentNode,colorParentWrap=colorParent&&colorParent.style.flexWrap;
+    var colorHex=node('input'),colorHexLabel=node('label',say('Hex')),invalidHex=false,colorParent=fields.color&&fields.color.parentNode,colorParentWrap=colorParent&&colorParent.style.flexWrap;
     colorHex.id='native-text-color-hex';colorHex.type='text';colorHex.className='pi';colorHex.maxLength=7;colorHex.placeholder='#rrggbb';colorHex.autocomplete='off';colorHex.spellcheck=false;
-    colorHex.setAttribute('aria-label','Text color hex');colorHex.setAttribute('pattern','#[0-9a-fA-F]{6}');colorHex.setAttribute('aria-invalid','false');
+    colorHex.setAttribute('aria-label',say('Text color hex'));colorHex.setAttribute('pattern','#[0-9a-fA-F]{6}');colorHex.setAttribute('aria-invalid','false');
     Object.assign(colorHex.style,{width:'74px',minWidth:'0',fontFamily:'monospace'});Object.assign(colorHexLabel.style,{display:'inline-flex',alignItems:'center',gap:'4px',flexBasis:'100%'});
     colorHexLabel.appendChild(colorHex);if(pop&&colorParent){colorParent.style.flexWrap='wrap';colorParent.appendChild(colorHexLabel);}
     var savedFonts=font?Array.from(font.children):[],savedFontValue=font&&font.value,events=[];
@@ -57,7 +60,7 @@
     // Non-focusable popover chrome (padding, labels) gives blur relatedTarget=null: track where the last pointerdown landed instead.
     var popDown=false;on(doc,'pointerdown',function(e){popDown=!!(pop&&e.target&&pop.contains(e.target));},true);
     function ownsUI(){return !b.retired&&bindings.get(root)===b;}
-    function notify(message){if(ownsUI())status.textContent=message;}
+    function notify(message){if(ownsUI())status.textContent=say(message);}
     // Baseline look (1065e9d8 text drag rect): dashed orange outline, faint fill; pure presentation, never a document item.
     var guide=null,dragBox=null;
     function removeGuide(){if(guide&&guide.parentNode)guide.parentNode.removeChild(guide);guide=null;}
@@ -103,7 +106,7 @@
       var choices=Item.FONTS.map(function(key){return {name:label(key),title:key,font:{kind:'bundled',fontKey:key}};});
       rows.filter(function(r){return r&&r.available===true&&typeof r.assetId==='string';}).forEach(function(r){choices.push({name:label(r.name),title:r.assetId,font:{kind:'asset',assetId:r.assetId}});});
       var selected=choices.findIndex(function(c){return c.font.kind===wanted.kind&&(c.font.kind==='asset'?c.font.assetId===wanted.assetId:c.font.fontKey===wanted.fontKey);});
-      if(selected<0){choices.push({name:'Unavailable font'+(wanted.fontKey?': '+label(wanted.fontKey):''),title:wanted.assetId||wanted.fontKey,font:wanted,unavailable:true});selected=choices.length-1;}
+      if(selected<0){choices.push({name:wanted.fontKey?say('Unavailable font: {name}',{name:label(wanted.fontKey)}):say('Unavailable font'),title:wanted.assetId||wanted.fontKey,font:wanted,unavailable:true});selected=choices.length-1;}
       fontChoices=choices;font.replaceChildren();choices.forEach(function(c,i){var o=node('option',c.name);o.value=String(i);o.title=c.title||'';o.disabled=!!c.unavailable;font.appendChild(o);});font.value=String(selected);controls();
     }
     function turnedBox(b){ // Doc-unit frame of a turned block: stored width, else a monospace-ish estimate of the longest line.
@@ -134,7 +137,7 @@
       pop.style.display='block';pop.style.left=Math.max(4,Math.min(doc.documentElement.clientWidth-240,left))+'px';pop.style.top=Math.max(4,Math.min(vh-220,top))+'px';
       if(area&&area.parentNode)area.parentNode.removeChild(area);area=null;
       if(isArea||turned){
-        area=node('textarea');area.id='native-text-area-draft';area.setAttribute('aria-label','Text');area.value=d.block.text;
+        area=node('textarea');area.id='native-text-area-draft';area.setAttribute('aria-label',heading());area.value=d.block.text;
         Object.assign(area.style,{position:'fixed',zIndex:'201',left:at.x+'px',top:at.y+'px',width:(wDoc*sx)+'px',height:hPx+'px',boxSizing:'border-box',resize:'none',border:'1px dashed rgba(255,184,108,.9)',background:'rgba(255,184,108,.06)',fontSize:(d.block.size*sy)+'px',color:d.block.color});
         if(m){
           var ky=Math.hypot(sy*m[1],sy*m[3])||1;
@@ -174,7 +177,7 @@
       if(!force&&offset===undefined&&readyPin&&Tool.samePin(readyPin,c.pin)&&page&&page.context.layerUid===c.layerUid&&page.context.frame===c.frame&&page.context.selectionKey===c.selectionKey){controls();return;}
       if(shown&&!Tool.samePin(shown.context.pin,c.pin)&&!modelState.unknown)core.cancel();
       refreshing=true;controls();try{var result=await core.page(offset||0,8);if(!ownsUI())return;page=result;readyPin=result.context.pin;select.replaceChildren();
-        var placeholder=node('option','Select text in this authored frame');placeholder.value='';select.appendChild(placeholder);
+        var placeholder=node('option',say('Select text in this authored frame'));placeholder.value='';select.appendChild(placeholder);
         result.page.items.forEach(function(row,i){var option=node('option',row.target.strokeId);option.value=String(i);select.appendChild(option);});select.value='';
         notify(result.page.items.length?'Select a text block to edit.':'No authored text at this frame. Use the Text tool to place text.');
       }catch(error){readyPin=null;page=null;notify(error.message||'Native text is unavailable.');}finally{refreshing=false;controls();flushPerspectiveRefresh();}};

@@ -4,7 +4,10 @@
  * { ok, applied, pending[, error] }. Each step: re-read the pin (a replaced or closed document stops the drain), resolve its layer by
  * id (through the ids the drain has learned for layers the run created), call ONE native entry, then count the step only when the
  * native read model shows its effect. An entry's own answer is never proof. The first refusal stops the drain; nothing is retried.
- * Errors: document-replaced, layer-gone, write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
+ * Expression, Null (addPivot) and selection steps (script-native-rows.js) go through ops.expression, ops.kind, ops.select and ops.clear;
+ * layer marker and Time Remap steps (script-native-rows.js too) through ops.layerMarker and ops.timeRemap.
+ * Errors: document-replaced, layer-gone, effect-moved, target-changed (a parent, key-lock, time-link or link-offset step whose layer holds
+ * another value or link than the one the script wrote against), write-refused, write-unconfirmed, write-indeterminate (the owner's model moved after a failed answer and
  * does not show the step's effect).
  */
 (function (root, factory) {
@@ -118,8 +121,106 @@
         if (!at) return 'layer-gone';
         return perform(function () { return ops.track({ layerUid: at.row.layerUid, property: it.property, frame: it.frame, preset: it.preset }); }, revised(now));
       },
+      // A blend, matte or effect-stack step: ONE native compositing edit, confirmed by the revision the owner then reports.
+      compositing: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        // An effect step names the effect it was written against: a stack that moved since then is not edited at a stale index.
+        var x = it.edit.expect, st = Array.isArray(at.row.effects) ? at.row.effects : [];
+        if (x && at.row.effectsOversize !== true && (st.length !== x.length || !st[it.edit.at] || st[it.edit.at].type !== x.type)) return 'effect-moved';
+        return perform(function () { return ops.compositing(at.row.layerUid, it.edit); }, revised(now));
+      },
+      // A parent, key-lock or time-link step: the layer must still hold the value the script wrote against, then ONE native edit,
+      // confirmed by the row the owner then shows (and, for a time link whose mode the rows do not carry, by the revision).
+      parent: function (it, now) {
+        var at = locate(now, it.uid), to = it.parent === null ? null : real(it.parent);
+        if (!at || (to !== null && !locate(now, to))) return 'layer-gone';
+        var held = at.row.parentLayerUid || null;
+        if (held === to) return SKIP;
+        if (held !== (it.expect === null ? null : real(it.expect))) return 'target-changed';
+        return perform(function () { return ops.parent(at.row.layerUid, to, it.frame); }, function (after) {
+          var r = locate(after, it.uid);
+          return samePin(after) && r && (r.row.parentLayerUid || null) === to ? undefined : 'write-unconfirmed';
+        });
+      },
+      keyLock: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        var held = at.row.keyLock || null;
+        if (held === it.mode) return SKIP;
+        if (held !== it.expect) return 'target-changed';
+        return perform(function () { return ops.keyLock(at.row.layerUid, it.mode); }, function (after) {
+          var r = locate(after, it.uid);
+          return samePin(after) && r && (r.row.keyLock || null) === it.mode ? undefined : 'write-unconfirmed';
+        });
+      },
+      timeLink: function (it, now) {
+        var at = locate(now, it.uid), to = it.source === null ? null : real(it.source);
+        if (!at || (to !== null && !locate(now, to))) return 'layer-gone';
+        var held = at.row.timeLinkUid || null;
+        if (to === null && held === null) return SKIP;
+        if (held !== (it.expect === null ? null : real(it.expect))) return 'target-changed';
+        var confirm = revised(now);
+        return perform(function () { return ops.timeLink(at.row.layerUid, to, it.mode, it.frame); }, function (after, r) {
+          var row = locate(after, it.uid);
+          return samePin(after) && row && (row.row.timeLinkUid || null) === to ? confirm(after, r) : 'write-unconfirmed';
+        });
+      },
+      // A link offset (linkTime's explicit offsets, an edge assigned on a linked layer): ONE property edit, refused when the layer no
+      // longer follows the source the value was computed against.
+      linkOffset: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        if ((at.row.timeLinkUid || null) !== real(it.source)) return 'target-changed';
+        return perform(function () {
+          return ops.property({ layerUid: at.row.layerUid, property: it.property, frame: it.frame, action: { kind: 'setValue', values: [it.value] } });
+        }, revised(now));
+      },
+      // An expression intent (code, enabled, remove): ONE property edit without a frame, confirmed by the revision.
+      expression: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.expression({ layerUid: at.row.layerUid, property: it.property, action: it.action }); }, revised(now));
+      },
+      // addPivot: ONE layer.kind.create (kind null) that appends exactly one layer and parents the adopted layers to it.
+      kind: function (it, now) {
+        var kids = it.children.map(real);
+        if (kids.some(function (u) { return !locate(now, u); })) return 'layer-gone';
+        return perform(function () { return ops.kind({ name: it.name, children: kids, frame: it.frame }); }, function (after, r) {
+          var why = minted({ uid: it.uid }, now, r, after);
+          if (why) return why;
+          return kids.every(function (u) { var c = locate(after, u); return c && c.row.parentLayerUid === real(it.uid); }) ? undefined : 'write-unconfirmed';
+        });
+      },
+      // A layer row click: no revision; confirmed by the editor's active layer and selection (that layer alone).
+      select: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        function shown() { var sel = ports.selection(); return ports.activeIndex() === at.index && sel.length === 1 && sel[0] === at.index; }
+        if (shown()) return SKIP;
+        return perform(function () { return ops.select(at.row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
+      },
+      // selection.clear: the active row's click at drain time; no revision. Confirmed by that row alone and an empty canvas pick.
+      clear: function (it, now) {
+        var i = ports.activeIndex(), row = Number.isInteger(i) && now.layers[i];
+        if (!row) return 'layer-gone';
+        function shown() { var sel = ports.selection(); return ports.activeIndex() === i && sel.length === 1 && sel[0] === i && (typeof ports.picked !== 'function' || ports.picked() === 0); }
+        return perform(function () { return ops.clear(row.layerUid); }, function (after) { return samePin(after) && shown() ? undefined : 'write-unconfirmed'; });
+      },
       marker: function (it, now) {
         return perform(function () { return ops.marker({ action: it.action, frame: it.frame, name: it.name }); }, revised(now));
+      },
+      // Layer.addMarker: ONE layer.marker.add; a marker already at that frame is the owner's unchanged no-op (skipped, nothing counted).
+      layerMarker: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.layerMarker(at.row.layerUid, it.frame, it.name); }, revised(now));
+      },
+      // Layer.enable/disableTimeRemap: ONE component.instance.set timeRemap; an already remapped (or plain) instance is unchanged.
+      timeRemap: function (it, now) {
+        var at = locate(now, it.uid);
+        if (!at) return 'layer-gone';
+        return perform(function () { return ops.timeRemap(at.row.layerUid, it.on, it.frame); }, revised(now));
       },
     };
     function stop(i, error) { return { ok: false, applied: applied, pending: items.length - i, error: error }; }

@@ -246,3 +246,27 @@ fn the_segment_bound_is_the_storage_admission_bound() {
     assert!(decode_storage_project(build(MAX_SEGMENTS).to_string().as_bytes()).is_ok());
     assert!(decode_storage_project(build(MAX_SEGMENTS + 1).to_string().as_bytes()).is_err());
 }
+
+/// #2371 `BOOL_KEEP_DATA_ALL` (origin/main tools.js:6451): every island keeps the source's owner, never its revision
+/// link or ghost state.
+#[test]
+fn an_island_keeps_the_sources_owner_and_drops_its_revision_tags() {
+    let mut source = vector("L0", "v", 0, &square(0.0, 0.0, 10.0), &VectorSpec::default());
+    source["vectorExt"] = json!({"review": {"ownerId": "u_ana", "ownerName": "Ana", "ownerColor": "#ff8800",
+        "revisionParentId": "st_0", "isRevisionGhost": true, "preRevisionOpacity": 0.5}});
+    let doc = decoded(&document(1, vec![source], None, None));
+    let source = &doc.objects()[0];
+    let style = ResultStyle {
+        source,
+        fill: source.solid_fill().unwrap().clone(),
+        opacity: Number::from(1u64),
+        outline: None,
+        box_angle: None,
+        keep_source_stroke_style: false,
+    };
+    let made = island_record(&style, scope("L0", 0).target("n"), &ring(&rect(0.0, 0.0, 5.0, 5.0)), IslandBuild::Flat).unwrap();
+    assert_eq!(
+        serde_json::to_value(&made).unwrap()["vectorExt"],
+        json!({"review": {"ownerId": "u_ana", "ownerName": "Ana", "ownerColor": "#ff8800"}})
+    );
+}

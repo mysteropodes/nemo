@@ -1,9 +1,10 @@
 /* #2371 U11: the writes of the native layer list rows (inline rename, delete, duplicate, drag reorder, colour label, folder
- * collapse, split into layers) over the pinned native project session. Each method is ONE typed request, so one user gesture is
- * one revision and one history entry: rename / delete / duplicate / reorder go through the layer lifecycle intent, the colour
- * label is the declared layer.color.set, the folder chevron is the compositing edit, and "split into layers" is the declared
- * layer.split. The adapter holds no document state and has no fallback writer: an absent project, route or declaration is a typed
- * refusal, and a layer uid the owner no longer lists is refused as stale before anything is sent. Resolves {ok, applied, ...}. */
+ * collapse, split into layers) over the pinned native project session, and the script's layer marker (#2354). Each method is
+ * ONE typed request, so one user gesture is one revision and one history entry: rename / delete / duplicate / reorder go through
+ * the layer lifecycle intent, the colour label is the declared layer.color.set, the folder chevron is the compositing edit,
+ * "split into layers" is the declared layer.split and the marker is the declared layer.marker.add. The adapter holds no document
+ * state and has no fallback writer: an absent project, route or declaration is a typed refusal, and a layer uid the owner no
+ * longer lists is refused as stale before anything is sent. Resolves {ok, applied, ...}. */
 (function (root, factory) {
   const commonjs = typeof module === 'object' && module.exports;
   // The lifecycle intent is a sibling adapter: it is taken from the page globals (tests install it there), never imported.
@@ -107,6 +108,15 @@
         const body = { command: 'object.layer.folder.reparent', layerUids: layerUids.slice(), folderUid: null, frame };
         if (selection) body.reorder = { gap, selection: sel(selection) };
         return guarded(() => commands.execute(Contract.FOLDER_REPARENT, () => body).then(applied));
+      },
+      // #2354: a layer marker (the baseline addLayerMarker), ONE layer.marker.add: the owner clamps the frame into the composition, keeps
+      // one marker per frame (a marker already there is an unchanged no-op) and colours it with the layer's label.
+      addMarker(layerUid, frame, name) {
+        if (!has(layerUid)) return Promise.resolve(gone([layerUid]));
+        if (!Number.isSafeInteger(frame) || frame < 0 || typeof name !== 'string') return Promise.resolve(refused('invalid_request'));
+        const body = { command: 'object.layer.marker.add', layerUid, frame };
+        if (name) body.name = name;
+        return guarded(() => commands.execute(Contract.MARKER_ADD, () => body).then(applied));
       },
       // "Split into layers": one layer per shape of the playhead frame, named with the locale's shape and stroke words.
       split(layerUid, frame) {

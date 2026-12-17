@@ -135,6 +135,14 @@ pub(crate) fn trim_clip(payload: &Value) -> bool {
         && used.iter().collect::<std::collections::HashSet<_>>().len() == used.len()
 }
 
+/// #2371 slice 2: the current profile an edit stamps (`owner` of a vector batch and of a Fill Brush commit): a non-empty
+/// `ownerId` and an optional non-empty `ownerName` and `ownerColor`, each at most 1024 characters.
+pub(crate) fn review_owner(value: &Value) -> bool {
+    let text = |v: &Value| v.as_str().is_some_and(|s| !s.is_empty() && s.chars().count() <= 1024);
+    exact(value, &["ownerId"], &["ownerName", "ownerColor"])
+        .is_some_and(|o| text(&o["ownerId"]) && ["ownerName", "ownerColor"].iter().all(|k| o.get(*k).is_none_or(text)))
+}
+
 pub(crate) fn request(operation: &str, payload: &Value) -> bool {
     let Some(command) = payload["command"].as_str() else {
         return false;
@@ -178,6 +186,7 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
                 })
         }
         (VECTOR, "object.vector.batch") => batch::request(payload),
+        (VECTOR, "object.vector.recolour") => batch::recolour_request(payload),
         (VECTOR, "object.vector.replace") => {
             named(&["record"])
                 && record_shape(&payload["record"], false)
@@ -206,6 +215,10 @@ pub(crate) fn request(operation: &str, payload: &Value) -> bool {
                 && target(&payload["stableTarget"], false)
                 && pair(&payload["scale"])
                 && pair(&payload["anchor"])
+        }
+        // #2372 "Rendre dynamique": the engine fixes the ellipse intent and stamps the box, so only the target travels.
+        (PARAMETRIC, "object.parametric.convert") => {
+            named(&["stableTarget"]) && target(&payload["stableTarget"], false)
         }
         (EFFECTS, "object.path.effects.set") => {
             named(&["layerUid", "stack"])
@@ -236,6 +249,9 @@ pub(crate) fn result(operation: &str, payload: &Value, value: &Value) -> bool {
             };
             if ran == "batch" {
                 return batch::result(payload, value);
+            }
+            if ran == "recolour" {
+                return batch::recolour_result(payload, value);
             }
             let Some(stroke) = value["strokeId"].as_str() else {
                 return false;

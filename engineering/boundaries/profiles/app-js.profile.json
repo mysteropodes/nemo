@@ -294,6 +294,9 @@
       "dir": "src/js/adapters",
       "files": [
         "i18n-native-ui.js",
+        "i18n-native-text.js",
+        "i18n-native-select.js",
+        "i18n-native-labels.js",
         "i18n-native.js",
         "i18n-runtime.js"
       ],
@@ -696,6 +699,30 @@
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "project-save-shortcut.js"
+      ]
+    },
+    {
+      "id": "app.canvas.focus.release.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "canvas-focus-release.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "canvas-focus-release.js"
+      ]
+    },
+    {
+      "id": "app.edit.menu.history.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "edit-menu-history.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "edit-menu-history.js"
       ]
     },
     {
@@ -2026,20 +2053,28 @@
       "dir": "src/js/application",
       "files": [
         "script-native-api.js",
+        "script-native-compositing.js",
         "script-native-drain.js",
         "script-native-groups.js",
+        "script-native-links.js",
+        "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [
         "script-native-api.js",
+        "script-native-compositing.js",
         "script-native-drain.js",
         "script-native-groups.js",
+        "script-native-links.js",
+        "script-native-open.js",
         "script-native-plugin.js",
         "script-native-reads.js",
+        "script-native-rows.js",
         "script-native-run.js",
         "script-native-writes.js"
       ]
@@ -2049,11 +2084,13 @@
       "layer": "application",
       "dir": "src/js/application",
       "files": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ],
       "sizeProfile": "Domain/application",
       "publicApi": [
-        "kitsu-native-structure.js"
+        "kitsu-native-structure.js",
+        "kitsu-native-publish.js"
       ]
     },
     {
@@ -2246,6 +2283,18 @@
       "sizeProfile": "Domain kernel",
       "publicApi": [
         "expression-time.js"
+      ]
+    },
+    {
+      "id": "app.effect.defaults.domain",
+      "layer": "domain",
+      "dir": "src/js/domain/effects",
+      "files": [
+        "effect-defaults.js"
+      ],
+      "sizeProfile": "Domain kernel",
+      "publicApi": [
+        "effect-defaults.js"
       ]
     },
     {
@@ -2792,6 +2841,18 @@
       ]
     },
     {
+      "id": "app.native.media.legacy-gate.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-media-legacy-gate.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-media-legacy-gate.js"
+      ]
+    },
+    {
       "id": "app.native.import.video.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
@@ -2928,13 +2989,15 @@
       "files": [
         "native-object-recovery.js",
         "native-object-recovery-resume.js",
-        "native-object-recovery-cleanup.js"
+        "native-object-recovery-cleanup.js",
+        "native-object-version-history.js"
       ],
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-object-recovery.js",
         "native-object-recovery-resume.js",
-        "native-object-recovery-cleanup.js"
+        "native-object-recovery-cleanup.js",
+        "native-object-version-history.js"
       ]
     },
     {
@@ -2969,6 +3032,7 @@
         "native-shape-tree-ui.js",
         "native-new-return-pin.js",
         "native-selection-delete.js",
+        "native-ghost-select.js",
         "native-layer-list-presenter.js",
         "native-object-ui.js",
         "native-layer-range-desktop.js",
@@ -3215,6 +3279,18 @@
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-main-ae-camera-export.js"
+      ]
+    },
+    {
+      "id": "app.native.project.camera.ui.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-project-camera-ui.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-project-camera-ui.js"
       ]
     },
     {
@@ -3592,6 +3668,18 @@
       ]
     },
     {
+      "id": "app.native.object.tween.arcs.contract",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-tween-arcs-contract.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-tween-arcs-contract.js"
+      ]
+    },
+    {
       "id": "app.native.object.history.ui.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
@@ -3772,6 +3860,43 @@
       ]
     },
     {
+      "id": "app.native.motion-key-ease-box.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-key-ease-box.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-key-ease-box.js"
+      ]
+    },
+    {
+      "id": "app.native.motion-timeline-rows.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-timeline-rows.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-timeline-rows.js"
+      ]
+    },
+    {
+      "id": "app.native.motion-graph.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-motion-graph-model.js",
+        "native-motion-graph.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-motion-graph.js"
+      ]
+    },
+    {
       "id": "app.native.motion-connector-drag.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
@@ -3832,6 +3957,18 @@
       ]
     },
     {
+      "id": "app.native.object.tween.arcs",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-tween-arcs.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-tween-arcs.js"
+      ]
+    },
+    {
       "id": "app.native.object.item.contract",
       "layer": "domain",
       "dir": "src/js/adapters",
@@ -3880,6 +4017,18 @@
       ]
     },
     {
+      "id": "app.native.object.vector.receipt",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-object-vector-receipt.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-object-vector-receipt.js"
+      ]
+    },
+    {
       "id": "app.native.object.vector.contract",
       "layer": "domain",
       "dir": "src/js/adapters",
@@ -3913,6 +4062,30 @@
       "sizeProfile": "Domain/application",
       "publicApi": [
         "native-object-vector-command.js"
+      ]
+    },
+    {
+      "id": "app.native.review.owner",
+      "layer": "domain",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-review-owner.js"
+      ],
+      "sizeProfile": "Domain/application",
+      "publicApi": [
+        "native-review-owner.js"
+      ]
+    },
+    {
+      "id": "app.native.review.view",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-review-view.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-review-view.js"
       ]
     },
     {

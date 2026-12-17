@@ -105,7 +105,7 @@ test('the click menu lists Parent A at native names, folders and descendants dis
   assert.equal(h.menus.length, 1);
   assert.deepEqual([h.menus[0].x, h.menus[0].y], [10, 31]);
   const items = h.menus[0].items;
-  const entry = (name) => items.find((i) => i.label && i.label.startsWith('Parent A : ' + name));
+  const entry = (name) => items.find((i) => i.label && i.label.startsWith('Parent A: ' + name));
   assert.equal(entry('Beta').disabled, true, 'Beta descends from Alpha');
   assert.equal(entry('Folder').disabled, true);
   assert.equal(entry('Gamma').disabled, false);
@@ -167,7 +167,7 @@ test('right-clicking a native row offers Link time and Follow path; each pick is
   assert.deepEqual([h.menus[0].x, h.menus[0].y], [58, 68]);
   const [time, follow] = h.menus[0].items;
   assert.equal(time.label, 'Parent in Time — lier le temps à…');
-  assert.equal(follow.label, 'Chemin (Follow Path)…');
+  assert.equal(follow.label, 'Path (Follow Path)…');
   time.action();
   assert.equal(h.menus.length, 2);
   const links = h.menus[1].items;
@@ -178,9 +178,9 @@ test('right-clicking a native row offers Link time and Follow path; each pick is
   follow.action();
   const paths = h.menus[2].items;
   assert.equal(paths[0].disabled, false, 'Gamma follows Alpha');
-  assert.equal(paths.find((i) => i.label === 'Chemin : Alpha').disabled, true, 'the stored target');
-  assert.equal(paths.find((i) => /Chemin : Folder/.test(i.label)).disabled, true, 'a folder carries no path');
-  paths.find((i) => i.label === 'Chemin : Beta').action();
+  assert.equal(paths.find((i) => i.label === 'Path: Alpha').disabled, true, 'the stored target');
+  assert.equal(paths.find((i) => /Path: Folder/.test(i.label)).disabled, true, 'a folder carries no path');
+  paths.find((i) => i.label === 'Path: Beta').action();
   await settle();
   assert.deepEqual(plain(h.sent[1].payload), { command: 'object.layer.followPath.set', contextId: 'scene-root', layerUid: 'L-c', targetLayerUid: 'L-b' });
   assert.equal(h.sent.length, 2);

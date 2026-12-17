@@ -221,8 +221,8 @@ fn retained_slot_refuses_missing_wrong_instance_and_reentry_without_invoking_cal
     );
 }
 
-// Exercise the final production TextureBlitter transfer on the compositor's
-// sole device/queue. No AppKit window, monitor profile or replacement shader.
+// Exercise a 1:1 TextureBlitter transfer on the compositor's sole device/queue (production copies
+// through DisplayFilterBlitter with linear sampling, identical at 1:1). No AppKit window or shader.
 #[cfg(target_os = "macos")]
 fn read_encoded_rgba8(
     gpu: &Compositor,

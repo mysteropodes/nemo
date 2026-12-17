@@ -1,5 +1,5 @@
 //! G16 (#2361): serP's brush-texture members on a vector record's `vectorExt.brushTexture`, and its Shadow Brush
-//! channel members on `vectorExt.shadow`.
+//! channel members on `vectorExt.shadow`, and (#2371) its team-review tags on `vectorExt.review`.
 use crate::native_contract::exact;
 use serde_json::Value;
 
@@ -34,4 +34,25 @@ pub(super) fn shadow(value: &Value) -> bool {
                 .get("shadowSwatchId")
                 .is_none_or(|v| v.as_str().is_some_and(|s| !s.is_empty() && s.len() <= 256))
     })
+}
+
+/// #2371 team-review tags as the baseline serP writes them: non-empty texts of at most 1024 characters, a ghost flag that
+/// is only `true`, the only revision action `delete` and a finite pre-revision opacity.
+pub(super) fn review(value: &Value) -> bool {
+    let keys = ["ownerId", "ownerName", "ownerColor", "revisionParentId", "isRevisionGhost", "revisionAction", "preRevisionOpacity"];
+    exact(value, &[], &keys).is_some_and(|o| {
+        let text = |k: &str| o.get(k).is_none_or(|v| v.as_str().is_some_and(|s| !s.is_empty() && s.chars().count() <= 1024));
+        !o.is_empty()
+            && ["ownerId", "ownerName", "ownerColor", "revisionParentId"].into_iter().all(text)
+            && o.get("isRevisionGhost").is_none_or(|v| v == &Value::Bool(true))
+            && o.get("revisionAction").is_none_or(|v| v == "delete")
+            && o.get("preRevisionOpacity").is_none_or(crate::native_contract::vector::finite)
+    })
+}
+
+/// The tag members of one `vectorExt` object: brush texture, shadow channel and review tags, each when present.
+pub(super) fn tags(object: &serde_json::Map<String, Value>) -> bool {
+    object.get("brushTexture").is_none_or(brush_texture)
+        && object.get("shadow").is_none_or(shadow)
+        && object.get("review").is_none_or(review)
 }

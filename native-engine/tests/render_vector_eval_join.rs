@@ -341,7 +341,7 @@ fn pressure_motion_keyed_frames_and_idle_source_remain_independent() {
     assert_eq!(evaluate_vector(&pressure_motion_snapshot(&doc),0,0).unwrap(),got,"empty track is not authored size");
 }
 
-#[cfg(feature="compositor")]
+#[cfg(all(feature = "compositor", feature = "application", feature = "project_media_codec"))]
 #[test]
 fn pressure_motion_scene_export_inputs_hit_contours_and_empty_neighbors_agree() {
     use crate::object_frame_packet::prepare_object_exposure_frame;

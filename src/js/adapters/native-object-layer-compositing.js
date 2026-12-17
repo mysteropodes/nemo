@@ -18,6 +18,16 @@
   // The read model lists a stack only up to the request bound (engine EFFECTS_ROW_BYTES = 4096); an edit may leave behind at most
   // LIMIT - 256 encoded bytes (the request envelope is <= ~215), so an accepted edit can never make its own stack unreadable.
   const MAX_STACK_BYTES = LIMIT - 256;
+  // The contract's bound on a static parameter value (num abs 1e9); exported with the others so a caller can refuse before queuing.
+  const LIMITS = Object.freeze({ MAX_EFFECTS, MAX_KEY_BYTES, MAX_STACK_BYTES, PARAM_ABS: 1000000000 });
+  // Why a resulting stack cannot be stored, or null: the ONE measure of the bounds below, shared with the native script API.
+  // With `at`, the key tracks of that effect are measured first (the order the edits below refuse in).
+  function stackFault(next, at) {
+    if (Array.isArray(next) && Number.isInteger(at) && next[at] && next[at].keys && JSON.stringify(next[at].keys).length > MAX_KEY_BYTES) return 'effect_keys_bytes';
+    if (!Array.isArray(next) || next.length > MAX_EFFECTS) return 'effects_bound';
+    if (JSON.stringify(next).length > MAX_STACK_BYTES) return 'effects_bytes';
+    return null;
+  }
   const BLEND = Object.freeze(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight', 'softLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity']);
   const MATTE = Object.freeze(['none', 'alpha', 'alphaInverted', 'luma', 'lumaInverted']);
   const fault = (code, message, extra) => Command.fault(code, message, extra);
@@ -63,8 +73,9 @@
         const stack = stackOfRow(row);
         if (!stack) throw fault('unavailable', 'This effect stack is too large to edit natively', { reason: 'effects_oversize' });
         const next = mutate(stack);
-        if (!Array.isArray(next) || next.length > MAX_EFFECTS) throw fault('invalid_request', 'The effect stack is outside the native bound', { reason: 'effects_bound' });
-        if (JSON.stringify(next).length > MAX_STACK_BYTES) throw fault('invalid_request', 'The effect stack would be too large to store and list', { reason: 'effects_bytes' });
+        const why = stackFault(next);
+        if (why === 'effects_bound') throw fault('invalid_request', 'The effect stack is outside the native bound', { reason: why });
+        if (why) throw fault('invalid_request', 'The effect stack would be too large to store and list', { reason: why });
         return { effects: next };
       });
     }
@@ -153,7 +164,7 @@
       editEffect(index, at, change) {
         return stackEdit(index, (stack) => { if (!stack[at]) throw fault('not_found', 'No such effect', { reason: 'effect_missing' }); change(stack[at]);
           // The contract bounds one effect's key tracks (2048 bytes): refused here by name, never as an anonymous transport refusal.
-          if (stack[at].keys && JSON.stringify(stack[at].keys).length > MAX_KEY_BYTES) throw fault('invalid_request', 'The effect key tracks would be too large to store', { reason: 'effect_keys_bytes' });
+          if (stackFault(stack, at) === 'effect_keys_bytes') throw fault('invalid_request', 'The effect key tracks would be too large to store', { reason: 'effect_keys_bytes' });
           return stack; });
       },
       setEffects(index, stack) { return stackEdit(index, () => copy(stack)); },
@@ -257,5 +268,5 @@
     panels.set(host, api);
     return api;
   }
-  return Object.freeze({ create, desktop, panel, BLEND, MATTE });
+  return Object.freeze({ create, desktop, panel, BLEND, MATTE, LIMITS, stackFault });
 }));

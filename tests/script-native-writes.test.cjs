@@ -90,7 +90,7 @@ test('property and track edits are the session writers with the presented pin an
   assert.deepEqual(await bad.property({layerUid:'a',property:'opacity',frame:0,action:{kind:'setValue',values:[1]}}),{ok:false,code:'malformed-receipt'});
   const refused=Writes.create({},{...session,editProperty:()=>Promise.reject(new Error('Native property edit intent is stale'))});
   assert.match((await refused.property({layerUid:'a',property:'opacity',frame:0,action:{kind:'setValue',values:[1]}})).message,/stale/);
-  assert.deepEqual(Object.keys(Writes.create({},{...session,editPropertyTrack:undefined})).sort(),['property'],'a session without the track writer offers no track entry');
+  assert.deepEqual(Object.keys(Writes.create({},{...session,editPropertyTrack:undefined})).sort(),['expression','property'],'a session without the track writer offers no track entry');
 });
 
 test('markers go through the composition controller: add by frame, remove by the ordinal the presented projection lists',async()=>{

@@ -1,5 +1,5 @@
 //! Group edits are single transactions in the existing object history (G24,
-//! L02-G): one successful group / ungroup / combine / mode / rename / exit is one undo
+//! L02-G): one successful group / ungroup / combine / mode / rename / exit / shape rename is one undo
 //! entry and one monotonic revision; an edit that changes nothing leaves
 //! presence, bytes, undo and redo untouched. A removed or dissolved member
 //! group is part of the SAME edit (the plan dissolves groups below two
@@ -15,6 +15,7 @@ const OP_GROUP_COMBINE: &str = "command.document.object.group.combine";
 const OP_GROUP_MODE: &str = "command.document.object.group.mode.set";
 const OP_GROUP_RENAME: &str = "command.document.object.group.rename";
 const OP_GROUP_EXIT: &str = "command.document.object.group.member.remove";
+const OP_SHAPE_RENAME: &str = "command.document.object.shape.rename";
 
 impl NativeObjectHistory {
     pub(crate) fn prepare_group_create_json(
@@ -53,6 +54,12 @@ impl NativeObjectHistory {
     ) -> Result<PreparedGroupEdit, DispatchErrorCode> {
         self.owner.prepare_group_exit_json(bytes)
     }
+    pub(crate) fn prepare_shape_rename_json(
+        &self,
+        bytes: &[u8],
+    ) -> Result<PreparedGroupEdit, DispatchErrorCode> {
+        self.owner.prepare_shape_rename_json(bytes)
+    }
     pub(crate) fn commit_group_edit(
         &mut self,
         candidate: PreparedGroupEdit,
@@ -78,6 +85,7 @@ impl NativeObjectHistory {
                 | OP_GROUP_MODE
                 | OP_GROUP_RENAME
                 | OP_GROUP_EXIT
+                | OP_SHAPE_RENAME
         )
     }
     /// Prepare and commit one group edit for the dispatcher, which has already
@@ -101,6 +109,7 @@ impl NativeObjectHistory {
             OP_GROUP_MODE => self.prepare_group_mode_json(&bytes),
             OP_GROUP_RENAME => self.prepare_group_rename_json(&bytes),
             OP_GROUP_EXIT => self.prepare_group_exit_json(&bytes),
+            OP_SHAPE_RENAME => self.prepare_shape_rename_json(&bytes),
             _ => Err(DispatchErrorCode::InvalidRequest),
         };
         let candidate =

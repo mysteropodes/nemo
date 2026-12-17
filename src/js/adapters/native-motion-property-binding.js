@@ -15,6 +15,9 @@
   function key(t){return JSON.stringify([t.contextId,t.layerUid,t.strokeId===undefined?null:t.strokeId]);}
   // The entered component the workspace controller holds (its id, frame count and rows), or null at the scene root.
   function heldContext(root){try{var c=root.NemoNativeComponentContext,p=c&&typeof c.presented==='function'?c.presented(root):null,rows=p&&c.layers(root);return rows?{contextId:p.contextId,totalFrames:p.totalFrames,rows:rows}:null;}catch(_){return null;}}
+  // The layers opened with their twirl in the timeline (native-motion-timeline-rows.js) that this layer table holds, in table order.
+  function openedLayers(root,info){var R=root.NemoNativeMotionTimelineRows,table=info.layers.map(function(l){return l.layerUid;}),uids=R&&typeof R.openLayers==='function'?R.openLayers(root,table):[];
+    return Array.isArray(uids)&&uids.length?table.filter(function(uid){return uids.indexOf(uid)>=0;}):[];}
   function create(root,ui,reader,options){
     options=options||{};
     if(!root||!root.state||!root.document||!ui||typeof ui.currentSession!=='function'||typeof ui.projectionReady!=='function'||typeof reader!=='function'||!options.container)throw new TypeError('Native Motion binding ports are unavailable');
@@ -36,11 +39,11 @@
       var override=null;if(options.readTargetSelection){var raw=options.readTargetSelection(identity);if(!raw||!Array.isArray(raw.selected))return invalidate();
         override={primary:raw.primary==null?null:View.normalizeTarget(raw.primary),selected:raw.selected.map(function(t){var v=View.normalizeTarget(t);if(!v)throw new Error('Invalid native UI target');return v;})};if(raw.primary!=null&&!override.primary)return invalidate();}
       var explicit=options.readContextId?options.readContextId(info,presented):held?held.contextId:null;if(options.readContextId&&(typeof explicit!=='string'||!explicit))return invalidate();
-      var transport=options.readTransportGeneration?options.readTransportGeneration():null;
-      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport]);
+      var transport=options.readTransportGeneration?options.readTransportGeneration():null,opened=openedLayers(root,info);
+      var signature=JSON.stringify([pins.map(function(k){return identity[k];}),indices,active,root.state.activeSymbolId,override,explicit,transport,override?null:opened]);
       if(lastSession!==session||lastSignature!==signature){generation++;lastSession=session;lastSignature=signature;}
       var context={pin:identity,presented:presented,frame:root.state.currentFrame,viewGeneration:generation},token=View.captureContext(context);if(!token)return invalidate();
-      return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,uiSignature:signature});
+      return Object.freeze({session:session,info:info,identity:identity,context:context,token:token,indices:indices,active:active,override:override,explicit:explicit,opened:opened,uiSignature:signature});
     }catch(_){return invalidate();}}
     function sameBase(before,after){return !!after&&!retired&&before.session===after.session&&same(before.identity,after.identity)&&before.context.frame===after.context.frame&&View.isCurrentContext(before.token,after.context);}
     function cacheMatches(base){return contextCache&&contextCache.session===base.session&&same(contextCache.identity,base.identity)&&(contextCache.available||contextCache.baseGeneration===base.context.viewGeneration);}
@@ -51,7 +54,12 @@
       else{selected=base.indices.map(function(i){return Object.freeze({contextId:contextId,layerUid:base.info.layers[i].layerUid});});primary=base.info.layers.length?Object.freeze({contextId:contextId,layerUid:base.info.layers[base.active].layerUid}):null;}
       var seen=new Set();if(primary&&primary.contextId!==contextId)return null;
       for(var t of selected){if(t.contextId!==contextId||seen.has(key(t)))return null;seen.add(key(t));}
-      return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),primary:primary});
+      // Layers opened with their timeline twirl (Cyrill 2026-12-16: several open, independent of the selection) are LISTED by the
+      // panel after the selection, never selected: selection-driven gestures keep reading `selected`.
+      var listed=selected.slice(),opened=[];if(!base.override){
+        if(base.opened.length&&!listed.length&&primary)listed.push(primary);
+        base.opened.forEach(function(uid){if(!listed.some(function(t){return t.layerUid===uid;})){var t=Object.freeze({contextId:contextId,layerUid:uid});listed.push(t);opened.push(uid);}});}
+      return Object.freeze({session:base.session,info:base.info,identity:base.identity,context:base.context,token:base.token,contextId:contextId,selected:Object.freeze(selected),listed:Object.freeze(listed),opened:Object.freeze(opened),primary:primary});
     }
     function clearWait(){if(waiting){waiting.button.removeEventListener('click',cancel);if(waiting.node.parentNode===options.container)options.container.removeChild(waiting.node);waiting=null;}}
     // The baseline Cancel button's SM.t string (i18n.js btnCancel); without a table it stays English.
@@ -78,7 +86,8 @@
     }
     function readContext(lease){var v=scope(lease);return v?v.context:null;}
     function readSelection(lease){var v=scope(lease);return v?v.primary:null;}
-    function readSelections(lease){var v=scope(lease);return v?v.selected:null;}
+    function readSelections(lease){var v=scope(lease);return v?v.listed:null;}
+    function readOpenedLayers(){var v=scope();return v?v.opened:[];}
     function readContextId(lease){var v=scope(lease);return v?v.contextId:null;}
     async function query(selector){var before=scope();if(!before||!selector||selector.instanceId!==before.identity.instanceId||selector.documentId!==before.identity.documentId||selector.atRevision!==before.identity.contentRevision||selector.documentSnapshotId!==before.identity.documentSnapshotId)throw new Error('Native metadata read unavailable');
       var value=await reader(selector),after=scope();if(!after||before.session!==after.session||!same(before.identity,after.identity)||before.context.viewGeneration!==after.context.viewGeneration||before.context.frame!==after.context.frame)throw new Error('Native metadata read became stale');return value;}
@@ -165,7 +174,7 @@
         var controls=ctl&&typeof ctl.build==='function'?ctl.build(root,{readContext:readContext,query:query,editProperty:editProperty},target):null;
         return ctl&&typeof ctl.compose==='function'?ctl.compose(root,link,controls):link;},
       pathOpened:function(t){var V=root.NemoNativeMotionVertices;if(V&&typeof V.open==='function')V.open(root,t);},
-      selectTarget:selectTarget,labelTarget:labelTarget,labelProperty:options.labelProperty,dimLabels:options.dimLabels,readPreference:options.readPreference,writePreference:options.writePreference});
+      selectTarget:selectTarget,readOpenedLayers:readOpenedLayers,labelTarget:labelTarget,labelProperty:options.labelProperty,dimLabels:options.dimLabels,readPreference:options.readPreference,writePreference:options.writePreference});
     async function update(force){var ticket=++updateSerial,base=baseScope();if(base&&!base.explicit&&!cacheMatches(base)&&uniqueContextAllowed())showWait('Loading properties…',true);
       if(base)await resolveContext(base,!!force);if(retired||ticket!==updateSerial||options.isCurrent&&options.isCurrent()!==true)return false;clearWait();return caller.update(force);}
     function cancel(){var wasPending=!!pending;updateSerial++;resolveSerial++;pending=null;clearWait();var stopped=caller.cancel();if(wasPending&&!retired)showWait('Property read cancelled.',false);return wasPending||stopped;}
@@ -176,7 +185,7 @@
     var actionScopes=new WeakMap();
     function captureShortcutScope(){var value=baseScope();if(!value)return null;var token=Object.freeze({});actionScopes.set(token,{session:value.session,signature:value.uiSignature,identity:value.identity,frame:value.context.frame});return token;}
     function isShortcutScopeCurrent(token){var before=token&&actionScopes.get(token),after=baseScope();return !!before&&!!after&&before.session===after.session&&before.signature===after.uiSignature&&same(before.identity,after.identity)&&before.frame===after.context.frame;}
-    return Object.freeze({readKeyTimelines:function(){return scope()?caller.readKeyTimelines():null;},readKeyTimeline:function(){return scope()?caller.readKeyTimeline():null;},captureSelectedKeys:function(){return scope()?caller.captureSelectedKeys():null;},update:update,shortcut:shortcut,editKeys:editKeys,captureShortcutScope:captureShortcutScope,isShortcutScopeCurrent:isShortcutScopeCurrent,isMounted:caller.isMounted,setFilter:function(mode){return caller.setFilter(mode);},cancel:cancel,dispose:dispose,readContext:readContext,readSelection:readSelection,readSelections:readSelections,readContextId:readContextId,query:query,selectTarget:selectTarget});
+    return Object.freeze({readKeyTimelines:function(){return scope()?caller.readKeyTimelines():null;},readKeyTimeline:function(){return scope()?caller.readKeyTimeline():null;},captureSelectedKeys:function(){return scope()?caller.captureSelectedKeys():null;},update:update,shortcut:shortcut,editKeys:editKeys,captureShortcutScope:captureShortcutScope,isShortcutScopeCurrent:isShortcutScopeCurrent,isMounted:caller.isMounted,setFilter:function(mode){return caller.setFilter(mode);},cancel:cancel,dispose:dispose,readContext:readContext,readSelection:readSelection,readSelections:readSelections,readOpenedLayers:readOpenedLayers,readContextId:readContextId,query:query,selectTarget:selectTarget});
   }
   var owners=new WeakMap();
   var revealKeys=['p','a','r','s','t','u','e','m'];
@@ -218,7 +227,10 @@
   // One ordinary inspector binding per installed Motion renderer. Ports and
   // final presentation remain owned by Project; this object owns UI disposal.
   function createOrdinary(root,options){
-    options=options||{};var active=null,retired=false,keyTimelineListener=null,notifyingTimeline=false;
+    options=options||{};
+    // The context the ordinary inspector edits: the entered component, else the scene. A project that declares a component lists both
+    // contexts in its targets read, so no unique one can be inferred there; the baseline inspector always showed the active layer's.
+    function sceneOrHeld(){var c=root.NemoNativeComponentContext,held=c&&typeof c.presented==='function'?c.presented(root):null;return held&&typeof held.contextId==='string'&&held.contextId||'scene-root';}var active=null,retired=false,keyTimelineListener=null,notifyingTimeline=false;
     function keyTimelineChanged(reason){
       if(notifyingTimeline)return;notifyingTimeline=true;
       try{[keyTimelineListener,options.keyTimelineChanged].forEach(function(fn){try{if(typeof fn==='function')fn(reason);}catch(_){}});}finally{notifyingTimeline=false;}
@@ -230,7 +242,7 @@
       if(!ports||typeof ports.readPropertyMetadata!=='function'||!container||!header){retire();return false;}
       if(active&&(active.ports!==ports||active.container!==container||active.header!==header||!active.binding.isMounted()))retire();
       if(!active){
-        var binding=create(root,ports,function(selector){return ports.readPropertyMetadata(selector);},Object.assign({},options,{container:container,readTransportGeneration:ports.readTransportGeneration,keyTimelineChanged:keyTimelineChanged,isCurrent:isCurrent}));
+        var binding=create(root,ports,function(selector){return ports.readPropertyMetadata(selector);},Object.assign({},options,{container:container,readContextId:options.readContextId||sceneOrHeld,readTransportGeneration:ports.readTransportGeneration,keyTimelineChanged:keyTimelineChanged,isCurrent:isCurrent}));
         var menu=function(event){event.preventDefault();event.stopPropagation();var scope=binding.captureShortcutScope();if(active&&active.binding===binding&&scope&&options.openFilterMenu)options.openFilterMenu(event,function(mode){if(active&&active.binding===binding&&binding.isShortcutScopeCurrent(scope))return binding.setFilter(mode);return false;});};
         header.addEventListener('contextmenu',menu);
         var keyboard=installForBinding(root.document,root,ports,binding,{acceptsTarget:options.acceptsTarget,modalOpen:options.modalOpen,unavailable:unavailable});

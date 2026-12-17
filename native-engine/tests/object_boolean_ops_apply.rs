@@ -287,8 +287,10 @@ fn intersect_of_overlapping_squares_leaves_the_overlap_with_the_style_id() {
         .all(|p| p[0] > 49.999 && p[0] < 100.001 && p[1] > 49.999 && p[1] < 100.001));
 }
 
+/// Better than base, Cyrill 2026-12-15: the result keeps the style source's outline; the baseline (`booleanOp`,
+/// tools.js:6010) cleared it, which this test pinned until then.
 #[test]
-fn a_vector_style_source_keeps_family_opacity_and_box_angle_and_drops_the_outline() {
+fn a_vector_style_source_keeps_family_opacity_box_angle_and_its_outline_on_every_island() {
     let styled = VectorSpec {
         stroke: Some([0.0, 0.2, 0.4, 1.0]),
         opacity: 0.5,
@@ -325,8 +327,12 @@ fn a_vector_style_source_keeps_family_opacity_and_box_angle_and_drops_the_outlin
     for record in &records {
         assert_eq!(record["family"], "editable-vector-path");
         assert_eq!(record["fill"], paint([0.9, 0.1, 0.1, 1.0]));
-        assert_eq!(record["vector"]["stroke"], Value::Null);
-        assert_eq!(record["vector"]["hasRealStroke"], false);
+        assert_eq!(record["vector"]["stroke"], paint([0.0, 0.2, 0.4, 1.0]));
+        assert_eq!(record["vector"]["hasRealStroke"], true);
+        assert_eq!(
+            (&record["vector"]["strokeWidth"], &record["vector"]["strokeCap"], &record["vector"]["strokeJoin"]),
+            (&json!(4.0), &json!("round"), &json!("round"))
+        );
         assert_eq!(record["vector"]["opacity"], 0.5);
         assert_eq!(record["vectorExt"], json!({"boxAngle":12.0}));
     }
@@ -440,4 +446,33 @@ fn a_corner_subtract_from_a_rectangle_keeps_the_exact_straight_polygon() {
         .iter()
         .all(|s| s["handleIn"] == json!({"x":0.0,"y":0.0})
             && s["handleOut"] == json!({"x":0.0,"y":0.0})));
+}
+
+/// Better than base, Cyrill 2026-12-15: a Subtract that cuts a hole and a Unite of two outlined rectangles keep the
+/// style source's (the LAST operand's) whole outline: colour, width, cap, join, miter limit, dash and paint order.
+#[test]
+fn subtract_and_unite_of_outlined_rectangles_keep_the_style_sources_outline() {
+    let outlined = |fill, stroke| VectorSpec { fill: Some(fill), stroke: Some(stroke), width: 3.0, ..VectorSpec::default() };
+    let mut dashed = vector("L0", "b", 0, &rect(40.0, 40.0, 20.0, 20.0), &outlined(BLUE, [0.0, 0.6, 0.0, 1.0]));
+    for (key, value) in [("miterLimit", json!(6.0)), ("dashArray", json!([5.0, 3.0])), ("dashOffset", json!(1.0)),
+        ("paintOrder", json!("strokeFirst"))] {
+        dashed["vector"][key] = value;
+    }
+    for (mode, b_at) in [("subtract", 40.0), ("unite", 80.0)] {
+        let mut b = dashed.clone();
+        if mode == "unite" {
+            b["geometry"] = vector("L0", "b", 0, &rect(b_at, 40.0, 40.0, 20.0), &VectorSpec::default())["geometry"].clone();
+        }
+        let a = vector("L0", "a", 0, &rect(0.0, 0.0, 100.0, 100.0), &outlined(RED, [0.0, 0.0, 0.0, 1.0]));
+        let mut owner = owner_of(&document(1, vec![a, b], None, None));
+        apply(&mut owner, "apply", &op_payload(mode, "L0", 0, &["a", "b"])).unwrap();
+        let records = frame_records(&state(&owner), "L0", 0);
+        assert_eq!(ids_of(&records), ["b"], "{mode}");
+        let v = &records[0]["vector"];
+        assert_eq!(records[0]["fill"], paint(BLUE), "{mode}");
+        assert_eq!((&v["stroke"], &v["hasRealStroke"]), (&paint([0.0, 0.6, 0.0, 1.0]), &json!(true)), "{mode}");
+        assert_eq!((&v["strokeWidth"], &v["strokeCap"], &v["strokeJoin"]), (&json!(3.0), &json!("round"), &json!("round")));
+        assert_eq!((&v["miterLimit"], &v["dashArray"], &v["dashOffset"]), (&json!(6.0), &json!([5.0, 3.0]), &json!(1.0)));
+        assert_eq!(v["paintOrder"], "strokeFirst", "{mode}");
+    }
 }

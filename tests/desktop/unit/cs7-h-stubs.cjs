@@ -209,7 +209,7 @@ function layerRowNodes(styling, shift = 0) {
   const at = (x, y, w, h) => (styling.noFrames ? {} : { frame: { x: x + shift, y, w, h } });
   for (const [uid, name, y] of rows) {
     const pickH = styling.tall ? 44 : 30;
-    nodes.push({ role: 'AXButton', labels: [name + ' (' + uid + ')', name + ' — Visible'], identifiers: { resolved: '' }, ...at(30, y, 200, pickH) },
+    nodes.push({ role: 'AXButton', labels: [name + ' (' + uid + ')', name], identifiers: { resolved: '' }, ...at(30, y, 200, pickH) },
       { role: 'AXButton', labels: ['Hide ' + name + ' (' + uid + ')'], identifiers: { resolved: '' }, ...at(236, y + 2, 30, 24) });
     if (!styling.lost) nodes.push({ role: 'AXButton', labels: ['Lock ' + name], identifiers: { resolved: '' }, ...at(270, y + 2, 30, 24) },
       { role: 'AXButton', labels: ['Mark shy ' + name], identifiers: { resolved: '' }, ...at(304, y + 2, 60, 24) });

@@ -252,7 +252,13 @@ impl Compositor {
                         passes += 1;
                     }
                     EffectPass::Blur { radius_px } => {
-                        kernels.blur(from, *radius_px, size, pool.view(Role::BlurScratch), to);
+                        kernels.blur(
+                            from,
+                            *radius_px * stack.radius_scale(),
+                            size,
+                            pool.view(Role::BlurScratch),
+                            to,
+                        );
                         passes += 2;
                     }
                     EffectPass::Glow {
@@ -262,7 +268,7 @@ impl Compositor {
                         let blurred = pool.view(Role::BlurResult);
                         kernels.blur(
                             from,
-                            *radius_px,
+                            *radius_px * stack.radius_scale(),
                             size,
                             pool.view(Role::BlurScratch),
                             blurred,
@@ -291,7 +297,7 @@ impl Compositor {
                         kernels.simple_fx(from, &fx_payload(extract, size, &frame), bloom);
                         kernels.blur(
                             bloom,
-                            *radius_px,
+                            *radius_px * stack.radius_scale(),
                             size,
                             pool.view(Role::BlurScratch),
                             blurred,

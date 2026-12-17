@@ -23,13 +23,14 @@ use crate::object_document::object_group_kernels::object_boolean_topology::{
     FillFacts, MergeDecision,
 };
 use crate::object_document::object_group_kernels::object_fill_trace_ops::native;
+use crate::object_document::object_group_kernels::object_fill_trace_ops::document::{child_of, Child};
 use crate::object_document::object_group_kernels::object_fill_trace_ops::native_merge::{
     polygons, NativeProbe, NativeUnion,
 };
 use crate::object_document::object_group_kernels::object_fill_trace_ops::UnionProvider;
 use crate::object_document::{
-    FillTrace, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, Presence, SolidFill,
-    VectorBody, VectorExt, VECTOR_FAMILY,
+    FillTrace, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, OwnerRule, Presence, ReviewOwner,
+    SolidFill, VectorBody, VectorExt, VECTOR_FAMILY,
 };
 use serde_json::Number;
 
@@ -94,9 +95,14 @@ fn shape_record(scope: &Scope, id: &str, outline: &[RingSeg], paint: &SolidFill,
         }),
     }
 }
-fn records<'a>(document: &'a ObjectDocument, scope: &Scope, ids: &[String]) -> Result<Vec<&'a ObjectRecord>, PlanError> {
+/// The cell's stack as vector records; a raster item or text block of the same cell (a mixed layer) is `None`: the baseline
+/// merge target and same-colour merge only look at paths (`applyFillBrushPlacement`, `fillMergeSameColor`).
+fn records<'a>(document: &'a ObjectDocument, scope: &Scope, ids: &[String]) -> Result<Vec<Option<&'a ObjectRecord>>, PlanError> {
     ids.iter()
-        .map(|id| find_record(document, scope, id).map(|i| &document.objects[i]).ok_or(PlanError::FillUnavailable))
+        .map(|id| match child_of(document, scope, id)? {
+            Child::Record(r) => Ok(Some(r)),
+            Child::Item(_) => Ok(None),
+        })
         .collect()
 }
 fn has_paint(r: &ObjectRecord) -> bool {
@@ -124,6 +130,7 @@ pub(crate) fn plan_brush(
     opacity: f64,
     placement: Placement,
     mask: Option<&str>,
+    owner: Option<&ReviewOwner>,
     copies: &[[f64; 6]],
     revision: u64,
 ) -> Result<(BooleanPlan, String), PlanError> {
@@ -135,22 +142,22 @@ pub(crate) fn plan_brush(
     let shown = records(document, scope, &ids)?;
     let new_bounds = native::bounds(outline);
     let target = match placement {
-        Placement::Merge => shown
-            .iter()
-            .rposition(|r| has_paint(r) && intersects(&native::bounds(&native::ring(r)), &new_bounds)),
+        Placement::Merge => shown.iter().rposition(|r| {
+            r.is_some_and(|r| has_paint(r) && intersects(&native::bounds(&native::ring(r)), &new_bounds))
+        }),
         _ => None,
     };
-    let (work, current) = match target {
-        Some(at) => {
+    let (work, current) = match target.and_then(|at| shown[at].map(|r| (at, r))) {
+        Some((at, target)) => {
             // applyFillBrushPlacement: target.unite(path), both removed, the islands at the target's place in the new
             // paint and opacity, the first keeping the target's identity and data.
-            let united = fold_multi(BoolOp::Unite, &[polygons(&native::ring(shown[at])), polygons(outline)])
+            let united = fold_multi(BoolOp::Unite, &[polygons(&native::ring(target)), polygons(outline)])
                 .map_err(|_| PlanError::FillUnavailable)?;
             let islands = flatten_polygons(&united, false).map_err(|_| PlanError::FillUnavailable)?;
             if islands.is_empty() {
                 return Err(PlanError::FillUnavailable);
             }
-            let source = without_trace(shown[at]);
+            let source = without_trace(target);
             let style = ResultStyle {
                 source: &source,
                 fill: paint.clone(),
@@ -187,6 +194,13 @@ pub(crate) fn plan_brush(
         ext.is_mask = Presence::Present(Some(true));
         ext.mask_mode = Presence::Present(Some(mode.to_string()));
         record.vector_ext = Presence::Present(ext);
+    }
+    // #2371: tagOwner (draw-bridge.js:1048) stamps only the path the merge hands back, islands[0] of
+    // applyFillBrushPlacement (tools.js:5296-5297); the other islands keep the target's data. The symmetry copies and
+    // the Labs stamps are copies of this tagged path, so they carry the profile too.
+    if let Some(owner) = owner {
+        let at = find_record(&plan.document, scope, &shown).ok_or(PlanError::FillUnavailable)?;
+        plan.document.objects[at].apply_review_owner(owner, OwnerRule::Stamp);
     }
     append_copies(&mut plan.document, scope, &shown, copies, revision)?;
     let after = stack_of(&plan.document, scope);
@@ -261,11 +275,14 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
     let ids = stack_of(&work, scope);
     let at = ids.iter().position(|id| id == current).ok_or(PlanError::FillUnavailable)?;
     let shown = records(&work, scope, &ids)?;
-    let rings: Vec<Vec<RingSeg>> = shown.iter().map(|r| native::ring(r)).collect();
+    let rings: Vec<Vec<RingSeg>> = shown.iter().map(|r| r.map_or_else(Vec::new, native::ring)).collect();
     let ext = |r: &ObjectRecord| r.vector_ext.value().cloned().unwrap_or_default();
     let facts: Vec<FillFacts> = shown
         .iter()
         .map(|r| {
+            let Some(r) = r else {
+                return FillFacts::default();
+            };
             let e = ext(r);
             FillFacts {
                 is_path: true,
@@ -279,6 +296,7 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
                     .value()
                     .is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true)),
                 is_fill_shape: e.is_fill_shape.value() == Some(&true),
+                is_revision_ghost: r.is_revision_ghost(),
                 stroke_id: Some(r.target.stroke_id.clone()),
                 fill_walls: e.fill_trace.value().and_then(|t| t.walls.value()).cloned(),
                 ..FillFacts::default()
@@ -319,8 +337,10 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
             // The participants' seeds, walls and widest gap go onto every part (mergedSeeds, mergedWallIds, gap or 24).
             let participants = std::iter::once(at).chain(absorbed.iter().copied());
             let (mut seeds, mut walls, mut gap) = (Vec::new(), Vec::<String>::new(), 0.0f64);
+            // Every participant is a path (merge_candidates admits no item), so each `shown` entry here is a record.
+            let path = |k: usize| shown[k].ok_or(PlanError::FillUnavailable);
             for k in participants {
-                if let Some(t) = shown[k].vector_ext.value().and_then(|e| e.fill_trace.value()) {
+                if let Some(t) = path(k)?.vector_ext.value().and_then(|e| e.fill_trace.value()) {
                     seeds.extend(t.points());
                     for id in t.walls.value().into_iter().flatten() {
                         if !walls.contains(id) {
@@ -330,7 +350,7 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
                     gap = gap.max(t.gap_px.value().and_then(Number::as_f64).unwrap_or(0.0));
                 }
             }
-            let mut source = without_trace(shown[at]);
+            let mut source = without_trace(path(at)?);
             if !seeds.is_empty() {
                 let tags = FillTrace {
                     seed: Presence::Missing,
@@ -349,8 +369,8 @@ fn same_colour_merge(work: ObjectDocument, scope: &Scope, current: &str, revisio
             let below = absorbed.iter().copied().chain(std::iter::once(at)).filter(|&i| i < top).count();
             let style = ResultStyle {
                 source: &source,
-                fill: shown[at].solid_fill().cloned().ok_or(PlanError::FillUnavailable)?,
-                opacity: opacity_of(shown[at]),
+                fill: path(at)?.solid_fill().cloned().ok_or(PlanError::FillUnavailable)?,
+                opacity: opacity_of(path(at)?),
                 outline: None,
                 box_angle: source.vector_ext.value().and_then(|e| e.box_angle.value()).cloned(),
                 keep_source_stroke_style: false,

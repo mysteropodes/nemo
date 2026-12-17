@@ -226,3 +226,7 @@ fn the_helper_documents_admit_with_and_without_a_table_in_both_versions() {
         );
     }
 }
+
+/// #2372: the element-name table and its rename command.
+#[path = "object_shape_rename.rs"]
+mod shape_rename;

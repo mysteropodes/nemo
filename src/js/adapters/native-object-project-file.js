@@ -9,7 +9,7 @@
   var settingsKeys=['canvasW','canvasH','fps','totalFrames','canvasBg','waIn','waOut'];
   function has(value,key){return Object.prototype.hasOwnProperty.call(value,key);}
   // A user-visible sentence is its own SM.t key (i18n-native-ui.js); `fallback` is the English of an i18n.js key. No table: English.
-  function say(root,s,fallback){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}return typeof v==='string'&&v&&v!==s?v:(fallback||s);}
+  function say(root,s,fallback,vars){var v=null;try{v=root&&root.SM&&typeof root.SM.t==='function'?root.SM.t(s):null;}catch(_){v=null;}var out=typeof v==='string'&&v&&v!==s?v:(fallback||s);return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);}
   // Parent links are opaque native UIDs. Missing and null both project as no parent.
   function parentValue(layer){return has(layer,'parentLayerUid')?layer.parentLayerUid:null;}
   function validParent(layer){return !has(layer,'parentLayerUid')||layer.parentLayerUid===null||
@@ -149,6 +149,7 @@
       try{if(ports.discardRecovery)Promise.resolve(ports.discardRecovery(documentId,extra?[extra]:[])).catch(function(){});}catch(_){}
     }
     async function openPath(path){return enter(path,null);}
+    async function openVersion(path){return enter(path,null,undefined,undefined,null,true);}
     async function newProject(config,isCurrent,onCreationFailure){
       if(!config||typeof config!=='object')return false;
       var frames=config.totalFrames,framed=Object.prototype.hasOwnProperty.call(config,'totalFrames');
@@ -158,7 +159,8 @@
     }
     // recovered (#2360 R3): {slotKey, confirmed?, refused?}. The project is Untitled and dirty, never a recents entry, and a
     // not-dispatched refusal is recorded for openRecovered() instead of toasting, so it can try the older generation first.
-    async function enter(path,config,isCurrent,onCreationFailure,recovered){
+    // version: a Version history restore (base restoreVersion) keeps the project's file and name, opens dirty, and was already confirmed.
+    async function enter(path,config,isCurrent,onCreationFailure,recovered,version){
       if(saving||opening)return false;
       opening=true;
       diagnostic(config?'file-new-started':'file-open-started');
@@ -174,16 +176,16 @@
             return !current||current()===true;},
           confirm:async function(previous){
             replaced=previous||null;
-            if(!previous||baseline===previous.documentDigest||recovered&&recovered.confirmed)return true;
+            if(!previous||baseline===previous.documentDigest||version||recovered&&recovered.confirmed)return true;
             var yes=!!(ports.confirmReplace&&await ports.confirmReplace(creating));
             if(yes&&recovered)recovered.confirmed=true;return yes;},
           occlude:ports.occlude,reveal:ports.reveal?async function(current){revealing=true;await ports.reveal(current);}:undefined,restore:ports.restore,
           commit:function(current,receipt){
             // A baseline project arrives converted: a new unsaved document whose first Save goes through Save As.
-            var legacy=!creating&&!recovered&&ports.legacyReport?ports.legacyReport(receipt):null;
-            if((recovered?ports.created('Untitled',current):creating?ports.created(config.name||'Untitled',current):legacy?ports.legacyOpened(path,current,legacy):ports.opened(path,current))!==true)
+            var legacy=!creating&&!recovered&&!version&&ports.legacyReport?ports.legacyReport(receipt):null;
+            if((version?ports.versionOpened(current):recovered?ports.created('Untitled',current):creating?ports.created(config.name||'Untitled',current):legacy?ports.legacyOpened(path,current,legacy):ports.opened(path,current))!==true)
               throw new Error('Native project UI publication failed');
-            baseline=creating||recovered||legacy?null:current.documentDigest;baselines=new Map([[current.documentId,baseline]]);initials.set(current.documentId,current.documentDigest);
+            baseline=creating||recovered||legacy||version?null:current.documentDigest;baselines=new Map([[current.documentId,baseline]]);initials.set(current.documentId,current.documentDigest);
             if(recovered)recoveredSlots.set(current.documentId,recovered.slotKey);ports.repaint();
           }
         });
@@ -292,11 +294,13 @@
         if(mode&&mode.replace===true&&typeof destination==='string'&&destination)options.replace=true;
         var ticket=saved.begin({saveRequestId:options.requestId,serializerRequestId:options.pinRequestId}),serialization;
         options.isCurrent=function(){return saved.isCurrent(ticket);};
-        var written=await workflow.run({readPresentedObjectSession:presentedForSave,
+        // The refusal that ended the presented-session wait, so the notice can tell a stopped session from a busy one.
+        var refusal=null;
+        var written=await workflow.run({readPresentedObjectSession:function(){return presentedForSave(function(code){refusal=code;});},
           acquirePin:async function(request){serialization=await session.acquirePin(request);return serialization;},
           pickDestination:pick,savePinned:session.savePinned},options);
         var result=await saved.acknowledge(ticket,{written:written,serialization:serialization},options);
-        ports.notice(result,written);
+        ports.notice(result,written,null,{refusal:refusal,active:session.isActive(),replace:options.replace===true});
         if(result.acknowledged&&session.info())discardRecovery(session.info().documentId);
         return written&&written.reason&&!result.acknowledged?Object.assign({},result,{reason:written.reason}):result;
       }catch(error){ports.notice({status:'refused'},null,error);return {status:'refused',reason:error&&error.message||'save-failed'};}
@@ -310,7 +314,7 @@
         // The slot a resumed session replaces: sent as `supersedes` with its first own write (#2360 R3).
         supersedes:info&&recoveredSlots.get(info.documentId)||null};
     }
-    return Object.freeze({openPath:openPath,openRecovered:openRecovered,newProject:newProject,activateProject:activateProject,closeProject:closeProject,saveAs:saveAs,recoveryPin:recoveryPin,
+    return Object.freeze({openPath:openPath,openVersion:openVersion,openRecovered:openRecovered,newProject:newProject,activateProject:activateProject,closeProject:closeProject,saveAs:saveAs,recoveryPin:recoveryPin,
       canOpen:function(){return !saving&&!opening&&(!session.blocksLegacy()||session.isActive());},
       isDirty:function(){var info=session.info();return !session.isActive()&&session.blocksLegacy()||!baseline||!info||info.documentDigest!==baseline;}});
   }
@@ -373,8 +377,9 @@
           root.requestAnimationFrame(function(){root.requestAnimationFrame(finish);});});
         diagnostic('file-stage','layout-settled');
       },
-      opened:function(path,info){if(commit(path,info)!==true)return false;ports.opened();ports.notice('Opened: '+ports.read().name);return true;},
+      opened:function(path,info){if(commit(path,info)!==true)return false;ports.opened();ports.notice(say(root,'Opened: {name}',null,{name:ports.read().name}));return true;},
       created:function(name){ports.commit(null,name);ports.opened();return true;},
+      versionOpened:function(){var current=ports.read();ports.commit(current.path,current.name);ports.opened();return true;},
       legacyReport:function(receipt){var L=root.NemoNativeLegacyImport;return L?L.reportOf(receipt):null;},
       legacyOpened:function(path,info,report){
         var name=root.SMProjectDocument.baseName(path);
@@ -386,18 +391,24 @@
       commit:commit,repaint:ports.repaint,discardRecovery:ports.recoveryDiscard,
       pick:function(){
         var current=session.info(),source=current&&legacySources.get(current.documentId);
-        return Promise.resolve(root.__TAURI__.dialog.save({title:'Save Project As',defaultPath:ports.read().name+'-copy.json',filters:[{name:'Nemo Project',extensions:['json']}]})).then(function(chosen){
+        return Promise.resolve(root.__TAURI__.dialog.save({title:say(root,'Save Project As'),defaultPath:ports.read().name+'-copy.json',filters:[{name:'Nemo Project',extensions:['json']}]})).then(function(chosen){
           if(chosen&&source&&root.NemoNativeLegacyImport.samePath(source,chosen)){ports.notice('The original file is never overwritten. Choose another name.');return null;}
           return chosen;});},
-      notice:function(result,written,error){
-        ports.notice(result.acknowledged?'Saved: '+ports.read().name:error?'Save failed: '+(error.message||error):
-          written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':'Save cancelled or unavailable. Choose a new file path.');
+      notice:function(result,written,error,context){
+        var status=written&&written.status,c=context||{};
+        // As in the base app: a picker the user closed is silent, and an in-place Save says "Saved".
+        if(!result.acknowledged&&!error&&written&&written.reason==='picker-cancelled')return;
+        ports.notice(result.acknowledged?(c.replace?say(root,'Saved'):say(root,'Saved: {name}',null,{name:ports.read().name})):error?say(root,'Save failed: {error}',null,{error:error.message||error}):
+          say(root,written&&written.receipt&&written.receipt.published?'File written; current saved status was not confirmed.':
+            c.active===false||c.refusal==='inactive'?'This project cannot be saved: its native session stopped after an error. Close the project and reopen its last saved file.':
+            status==='stale-before-dispatch'||status==='cancelled'?'Save cancelled: the project changed during the save. Try again.':
+            status==='unavailable'?'Save unavailable: the project is still updating. Try again in a moment.':'Save cancelled or unavailable. Choose a new file path.'));
       },
-      refused:function(error){ports.notice('Could not open native project: '+(error.message||error));},
-      closeFailed:function(error){ports.notice('Could not close the project: '+(error.message||error));},
-      failed:function(error){ports.show();ports.notice('Could not open native project: '+(error.message||error));}
+      refused:function(error){ports.notice(say(root,'Could not open native project: {error}',null,{error:error.message||error}));},
+      closeFailed:function(error){ports.notice(say(root,'Could not close the project: {error}',null,{error:error.message||error}));},
+      failed:function(error){ports.show();ports.notice(say(root,'Could not open native project: {error}',null,{error:error.message||error}));}
     },root.NemoNativeObjectSaveAsWorkflow,root.NemoNativeObjectSavedAcknowledgement);
-    return Object.freeze({isActive:session.blocksLegacy,recoveryPin:ui.recoveryPin,canOpen:ui.canOpen,isDirty:ui.isDirty,saveAs:ui.saveAs,openPath:ui.openPath,openRecovered:ui.openRecovered,newProject:ui.newProject,activateProject:ui.activateProject,closeProject:ui.closeProject});
+    return Object.freeze({isActive:session.blocksLegacy,recoveryPin:ui.recoveryPin,canOpen:ui.canOpen,isDirty:ui.isDirty,saveAs:ui.saveAs,openPath:ui.openPath,openVersion:ui.openVersion,openRecovered:ui.openRecovered,newProject:ui.newProject,activateProject:ui.activateProject,closeProject:ui.closeProject});
   }
   return Object.freeze({create:create,projectView:projectView,bind:bind,
     projectionReadyForUI:projectionReadyForUI,

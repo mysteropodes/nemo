@@ -10,8 +10,10 @@ const OPERATIONS = ['command.document.object.vector.edit', 'command.document.obj
 const RUST = ['src/native_vector_contract.rs', 'src/native_vector_contract_shapes.rs', 'src/native_vector_contract_tests.rs', 'src/native_vector_contract_record_tests.rs'];
 const MODULES = [
   ['app.native.object.vector.contract', 'domain', 'native-object-vector-contract.js', 'Domain/application'],
+  ['app.native.object.vector.receipt', 'domain', 'native-object-vector-receipt.js', 'Domain/application'],
   ['app.native.object.vector.stroke', 'domain', 'native-object-vector-stroke.js', 'Domain/application'],
   ['app.native.object.vector.command', 'application', 'native-object-vector-command.js', 'Domain/application'],
+  ['app.native.review.owner', 'domain', 'native-review-owner.js', 'Domain/application'],
   ['app.native.object.vector.adapter', 'adapters', 'native-object-vector.js', 'Platform/engine adapter'],
 ];
 const ORDER = ['native-font-contract', 'native-font-resources', 'native-object-vector-contract', 'native-object-vector-stroke', 'native-object-vector-command',
@@ -53,7 +55,7 @@ test('the descriptor is embedded exactly once and declares the three operations,
   assert.equal(vector.resourceBoundary.maxRequestBytes, 65536);
   assert.deepEqual(vector.resourceBoundary.requestBytesByOperation, { [OPERATIONS[0]]: 65536, [OPERATIONS[1]]: 4096, [OPERATIONS[2]]: 4096 });
   assert.equal(vector.resourceBoundary.maxReadResponseBytes, 4096);
-  assert.equal(vector.examples.length, 7);
+  assert.equal(vector.examples.length, 8); // #2372: + make a plain ellipse dynamic (object.parametric.convert)
   assert.deepEqual(descriptors.find((entry) => entry.id === 'native.layer-policy').operations, ['command.document.object.layer.policy.edit'], 'the F06 declaration is untouched');
 });
 
@@ -115,7 +117,7 @@ test('the Rust contract and its test child are members of the MCP transport modu
   assert.match(read('engineering/boundaries/profiles/rust.coverage.json'), /"nativeVectorPublicContractRegistration": "L01-J\/#2261/);
 });
 
-test('the four adapters have ordinary, layered, size-bounded profile membership', () => {
+test('the vector adapters have ordinary, layered, size-bounded profile membership', () => {
   const profile = JSON.parse(read('engineering/boundaries/profiles/app-js.profile.json'));
   const layers = new Map();
   for (const [id, layer, file, sizeProfile] of MODULES) {

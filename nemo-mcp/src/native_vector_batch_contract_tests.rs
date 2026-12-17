@@ -200,7 +200,9 @@ fn a_restyle_names_its_target_and_valid_style_members_and_its_receipt_id_is_the_
         json!({"fillGradient":null}), json!({"fillGradient":{"kind":"linear","from":[0,5],"to":[10.5,5],"stops":[{"offset":0,"color":"#ff000080"},{"offset":1,"color":"#0000ff"}]}}),
         json!({"fillGradient":{"kind":"radial","from":[1,2],"to":[3,4],"stops":[{"offset":1,"color":"#00ff00"},{"offset":0.25,"color":"#0000ff"}]}}),
         // #2372 the Select pivot: a preset and/or a custom world point, null clears, an edit of its own.
-        json!({"xformAnchorKey":"tl"}), json!({"xformAnchorKey":"mc","xformAnchorCustom":null}), json!({"xformAnchorCustom":[12.5,-3]}), json!({"xformAnchorKey":null})] {
+        json!({"xformAnchorKey":"tl"}), json!({"xformAnchorKey":"mc","xformAnchorCustom":null}), json!({"xformAnchorCustom":[12.5,-3]}), json!({"xformAnchorKey":null}),
+        // #2372 the stroke gradient along the path: two colours, or null to remove it.
+        json!({"strokeGradientAlongPath":{"from":"#ff0000","to":"#0000ff80"}}), json!({"strokeGradientAlongPath":{"from":"#f00","to":"#00f"}}), json!({"strokeGradientAlongPath":null})] {
         assert!(vector_request(VECTOR, &batch(vec![step(ok.clone())])), "{ok}");
     }
     for bad in [json!({"fillEnabled":true}), json!({"strokeEnabled":true}), json!({"fillEnabled":"yes","fill":"#ff0000"}), json!({"cap":"flat"}),
@@ -218,7 +220,10 @@ fn a_restyle_names_its_target_and_valid_style_members_and_its_receipt_id_is_the_
         json!({"fillGradient":{"kind":"linear","from":[0,0],"to":[1,0],"stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff"}]},"fill":"#ff0000"}),
         json!({"fillGradient":null,"unmask":true}),
         json!({"xformAnchorKey":"zz"}), json!({"xformAnchorKey":7}), json!({"xformAnchorCustom":[1]}), json!({"xformAnchorCustom":[1,"2"]}), json!({"xformAnchorCustom":[1.0e9,0]}),
-        json!({"xformAnchorKey":"tl","fill":"#ff0000"}), json!({"xformAnchorKey":"tl","brushPreset":"chalk-round"})] {
+        json!({"xformAnchorKey":"tl","fill":"#ff0000"}), json!({"xformAnchorKey":"tl","brushPreset":"chalk-round"}),
+        json!({"strokeGradientAlongPath":{"from":"#ff0000"}}), json!({"strokeGradientAlongPath":{"from":"red","to":"#0000ff"}}), json!({"strokeGradientAlongPath":true}),
+        json!({"strokeGradientAlongPath":{"from":"#ff0000","to":"#0000ff","t":1}}), json!({"strokeGradientAlongPath":null,"stroke":"#ff0000"}),
+        json!({"strokeGradientAlongPath":null,"xformAnchorKey":"tl"})] {
         assert!(!vector_request(VECTOR, &batch(vec![step(bad.clone())])), "{bad}");
     }
     let mut no_style = good.clone();
@@ -316,4 +321,38 @@ fn the_select_move_as_the_desktop_sends_it_passes_the_host_gate() {
     let moved = json!({"command":"object.vector.batch","keyframe":"copy","ops":[{"op":"reshape","frame":0,"matrix":[1,0,0,1,247.33054898606144,131.90839694656484],
         "stableTarget":{"contextId":"scene-root","frameScope":{"frame":0,"kind":"authored"},"layerUid":"layer-1","strokeId":"native-stroke:2:0"}}]});
     assert!(vector_request(VECTOR, &moved));
+}
+
+fn recolour(layers: Value) -> Value {
+    json!({"command":"object.vector.recolour","recolour":{"contextId":"scene-root","layerUids":layers,"from":"#445566","to":"#abcdef80"}})
+}
+
+#[test]
+fn a_recolour_names_one_context_its_layers_and_two_colours_and_its_receipt_counts() {
+    let payload = recolour(json!(["L1", "L2"]));
+    assert!(vector_request(VECTOR, &payload));
+    let many: Vec<String> = (0..65).map(|n| format!("L{n}")).collect();
+    let mut bad: Vec<Value> = vec![recolour(json!([])), recolour(json!(many)), recolour(json!(["L1", "L1"])), recolour(json!([""])), recolour(json!("L1"))];
+    for (key, value) in [("from", json!("445566")), ("to", json!("#abc")), ("contextId", json!("")), ("frame", json!(0))] {
+        let mut p = payload.clone();
+        p["recolour"][key] = value;
+        bad.push(p);
+    }
+    let mut extra = payload.clone();
+    extra["keyframe"] = json!("copy");
+    bad.extend([extra, json!({"command":"object.vector.recolour"}), json!({"command":"object.vector.batch","recolour":payload["recolour"].clone()})]);
+    for p in bad {
+        assert!(!vector_request(VECTOR, &p), "{p}");
+    }
+    let receipt = json!({"applied":true,"historyEntriesAdded":1,"operation":"recolour","strokeId":"L1","recoloured":5});
+    assert!(vector_result(VECTOR, &payload, &receipt));
+    assert!(vector_result(VECTOR, &payload, &json!({"applied":false,"historyEntriesAdded":0,"operation":"recolour","strokeId":"L1","recoloured":0})));
+    for (key, value) in [("strokeId", json!("L2")), ("recoloured", json!(0)), ("recoloured", json!(-1)), ("operation", json!("batch")), ("historyEntriesAdded", json!(0))] {
+        let mut v = receipt.clone();
+        v[key] = value;
+        assert!(!vector_result(VECTOR, &payload, &v), "{key}");
+    }
+    let mut v = receipt.clone();
+    v.as_object_mut().unwrap().remove("recoloured");
+    assert!(!vector_result(VECTOR, &payload, &v), "the count is part of the receipt");
 }

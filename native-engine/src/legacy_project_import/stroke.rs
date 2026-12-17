@@ -29,27 +29,19 @@ pub(super) const BRUSH: &[&str] = &[
     "profileBase",
     "isFillShape",
 ];
-/// Stroke members a later slice owns: fills, brushes, text, masks, groups, roles, review, rasters, duplicator copies.
+/// Stroke members a later slice owns: fills, brushes, text, masks, groups, roles, rasters, duplicator copies.
 /// Editor-only stroke state with no meaning in the drawing itself: dropped with a warning, never a refusal.
 pub(super) const WARNED: &[(&str, &str, &str)] = &[
     ("xformAnchorKey", "editor_preference", "the transform-box pivot choice is an editor preference and is not carried over"),
     ("xformAnchorCustom", "editor_preference", "the transform-box pivot choice is an editor preference and is not carried over"),
-    ("ownerId", "review_attribution", "team-review attribution is not carried over"),
-    ("ownerName", "review_attribution", "team-review attribution is not carried over"),
-    ("ownerColor", "review_attribution", "team-review attribution is not carried over"),
 ];
 /// Stroke members that hold content with no native owner: any value refuses.
 pub(super) const LATER: &[&str] = &[
     "isFillCloseLine",
-    "revisionParentId",
-    "isRevisionGhost",
-    "revisionAction",
-    "preRevisionOpacity",
     "trackRoleId",
     "attachedToRoleId",
     "attachOffset",
     "elemHidden",
-    "strokeGradientAlongPath",
     "isRaster",
     "src",
     "meshId",

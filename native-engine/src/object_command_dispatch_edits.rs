@@ -11,6 +11,7 @@ use crate::transaction::{CompactResult, RetainedDisposition};
 // These field-specific namespaces share preparation/commit, not action shapes.
 pub(super) const OP_PROJECT_SETTINGS: &str = "command.document.object.project.settings.edit";
 const OP_PROJECT_COMPOSITION: &str = "command.document.object.project.composition.edit";
+const OP_PROJECT_CAMERA: &str = "command.document.object.project.camera.edit";
 const OP_PROJECT_PALETTE: &str = "command.document.object.project.palette.edit";
 const OP_PROJECT_GUIDE: &str = "command.document.object.project.guide.edit";
 const OP_PROJECT_SHADOW: &str = "command.document.object.project.shadow.edit";
@@ -25,6 +26,7 @@ pub(super) fn is_project_settings_operation(operation: &str) -> bool {
         operation,
         OP_PROJECT_SETTINGS
             | OP_PROJECT_COMPOSITION
+            | OP_PROJECT_CAMERA
             | OP_PROJECT_PALETTE
             | OP_PROJECT_GUIDE
             | OP_PROJECT_SHADOW
@@ -170,6 +172,7 @@ impl NativeObjectHistory {
         let prepared = match request.operation.as_str() {
             OP_PROJECT_SETTINGS => self.prepare_project_settings_json(&payload),
             OP_PROJECT_COMPOSITION => self.prepare_composition_delta_json(&payload),
+            OP_PROJECT_CAMERA => self.prepare_camera_delta_json(&payload),
             OP_PROJECT_PALETTE => self.prepare_palette_delta_json(&payload),
             OP_PROJECT_GUIDE => self.prepare_guide_delta_json(&payload),
             OP_PROJECT_SHADOW => self.prepare_shadow_delta_json(&payload),

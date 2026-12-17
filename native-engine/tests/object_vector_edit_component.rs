@@ -458,3 +458,43 @@ fn a_paint_bucket_fill_in_a_component_traces_its_walls_and_keys_a_held_cell() {
 
 #[path = "object_subselect_component.rs"]
 mod subselect;
+
+/// Duplicating an instance layer (`dupOne`, origin/main timeline.js:1417) gives another instance of the SAME component with
+/// the same playback but not the trims: the copy shows the component's strokes, one revision and one undo entry, and undo removes it.
+#[test]
+fn duplicating_an_instance_layer_places_the_same_component_again() {
+    let mut d = doc();
+    d["layers"][1]["name"] = json!("Host A");
+    let source = &mut d["componentTables"]["components"]["instances"][0];
+    (source["symSpeed"], source["symTrimIn"], source["symTrimOut"]) = (json!(2), json!(1), json!(5));
+    let mut owner = owner_of(&d);
+    let before = bytes(&owner);
+    let req = json!({"apiVersion":2,"requestId":"dup","instanceId":owner.instance_id(),"documentId":owner.document_id(),
+        "expectedRevision":owner.content_revision(),"operation":"command.document.object.layer.duplicate",
+        "payload":{"command":"object.layer.duplicate","layerUid":"host-a"}});
+    let response = dispatch(&mut owner, &req);
+    assert_eq!(response["ok"], true, "{response}");
+    let after = state(&owner);
+    let copy = after["layers"].as_array().unwrap().last().unwrap()["layerUid"].clone();
+    let rows = after["componentTables"]["components"]["instances"].as_array().unwrap();
+    let mut expected = d["componentTables"]["components"]["instances"][0].clone();
+    expected["layerUid"] = copy;
+    ["symTrimIn", "symTrimOut"].iter().for_each(|k| drop(expected.as_object_mut().unwrap().remove(*k)));
+    assert_eq!((rows.len(), &rows[2]), (3, &expected), "the copy is an instance of comp-a with the source's playback");
+    assert_eq!(painted(&owner, "c-a"), 3, "the copy shows the component like both originals");
+    assert_eq!(owner.history_depths(), (1, 0));
+    undo(&mut owner);
+    assert_eq!(bytes(&owner), before, "one undo removes the copy and its instance row");
+}
+
+/// #2371 slice 2 inside a component: a Draw create carrying the profile's tags and a batch naming the owner both write the component.
+#[test]
+fn owner_tags_and_a_batch_owner_are_admitted_inside_a_component() {
+    let mut owner = owner_of(&doc());
+    let mut tagged = crec(0, "");
+    tagged["vectorExt"] = json!({"review":{"ownerId":"u_ana","ownerName":"Ana","ownerColor":"#4a9eff"}});
+    created_id(&send(&mut owner, "make", create(tagged)));
+    let batch = json!({"command":"object.vector.batch","ops":[{"op":"create","record":crec(0, "")}],"owner":{"ownerId":"u_ana"},"ownerRule":"stamp"});
+    assert_eq!(send(&mut owner, "batch", batch)["ok"], true);
+    assert_eq!((ids(&state(&owner)).len(), owner.history_depths()), (3, (2, 0)));
+}

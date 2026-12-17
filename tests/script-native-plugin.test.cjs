@@ -81,8 +81,8 @@ test('groups and chaining re-bind each tick; a handle passed back to the API is 
 test('rows with no native operation, and reads that need a prefetched round, refuse with their typed reason',()=>{
   const f=fixture(),nemo=plugin(f),a=nemo.layer('A');
   const typed=(fn,row,reason)=>assert.throws(fn,e=>e.code==='unavailable'&&e.row===row&&e.reason===reason);
-  typed(()=>a.blendMode,'sdk:nemo-script.Layer.blendMode','no-native-blend-matte');typed(()=>a.strokes,'sdk:nemo-script.Layer.strokes','no-native-stroke-read');
-  typed(()=>nemo.addPivot('x'),'sdk:nemo-script.addPivot','no-native-pivot');typed(()=>a.get('opacity'),'sdk:nemo-script.Layer.get','native-entry-absent');
+  typed(()=>a.motionBlur,'sdk:nemo-script.Layer.motionBlur','no-native-motion-blur');typed(()=>a.strokes,'sdk:nemo-script.Layer.strokes','no-native-stroke-read');
+  typed(()=>nemo.addPivot('x'),'sdk:nemo-script.addPivot','native-entry-absent');typed(()=>a.get('opacity'),'sdk:nemo-script.Layer.get','native-entry-absent');
   assert.throws(()=>nemo.backgrond,e=>e.code==='unavailable'&&e.reason==='undeclared');
   assert.deepEqual(f.sent,[]);
 });

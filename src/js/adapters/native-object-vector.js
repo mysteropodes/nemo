@@ -9,10 +9,11 @@
   const command = commonjs ? require('./native-object-vector-command.js') : root.NemoNativeObjectVectorCommand;
   const contract = commonjs ? require('./native-object-vector-contract.js') : root.NemoNativeObjectVectorContract;
   const stroke = commonjs ? require('./native-object-vector-stroke.js') : root.NemoNativeObjectVectorStroke;
-  const api = factory(command, contract, stroke);
+  const owner = commonjs ? require('./native-review-owner.js') : root.NemoNativeReviewOwner;
+  const api = factory(command, contract, stroke, owner);
   if (commonjs) module.exports = api;
   else root.NemoNativeObjectVector = api;
-}(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract, Stroke) {
+}(typeof globalThis === 'object' ? globalThis : this, function (Command, Contract, Stroke, Owner) {
   'use strict';
 
   const PIN_KEYS = ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId'];
@@ -139,8 +140,17 @@
           step.keyframe === 'copy' ? { keyframe: 'copy' } : {}));
       }
       const body = Object.assign({ command: 'object.vector.batch', ops }, options && options.keyframe === 'copy' ? { keyframe: 'copy' } : {},
-        options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {});
+        options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {},
+        // #2371 slice 2: `options.owner` 'stamp' (tagOwner) or 'reclaim' (forkIfForeignOwner without a team folder) sends the current profile.
+        Owner.batchMembers(options && options.owner));
       return send(Contract.VECTOR, body, options, (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds }), context);
+    }
+    // #2372 PAL-REPLACE across frames: every stored frame of `layerUids` (1..64 layers of the held context) has the colour `from` replaced by `to`
+    // (#rrggbb[aa]) as ONE revision and one undo entry; the engine refuses a locked layer whole. Resolves { status, recoloured } (noop: nothing matched).
+    function recolourLayers(layerUids, from, to, options) {
+      const context = here();
+      return send(Contract.VECTOR, { command: 'object.vector.recolour', recolour: { contextId: context, layerUids: Array.from(layerUids || [], String), from, to } }, options,
+        (receipt) => ({ recoloured: receipt.recoloured }), context);
     }
     function replaceStroke(target, dict, options) {
       if (!target || typeof target.strokeId !== 'string' || !target.strokeId) return Promise.resolve(Object.freeze({ status: 'invalid', reason: 'a replace names the stroke it replaces' }));
@@ -168,13 +178,15 @@
     const setParametric = (target, paramShape, options) => parametricSend('object.parametric.set', target, { paramShape }, options);
     const translateParametric = (target, delta, options) => parametricSend('object.parametric.translate', target, { delta }, options);
     const scaleParametric = (target, scale, anchor, options) => parametricSend('object.parametric.scale', target, { scale, anchor }, options);
+    // #2372 "Rendre dynamique": a plain closed path of 4..8 anchors becomes a dynamic ellipse (baseline convertToDynamicEllipse), same strokeId.
+    const convertParametric = (target, options) => parametricSend('object.parametric.convert', target, {}, options);
     // `stack` is the layer's COMPLETE new ordered list (the baseline panel's add, toggle, edit and delete are all ld.pathFx writes).
     function setPathEffects(layerUid, stack, options) {
       const map = Stroke.stackToNative(stack);
       if (!map.ok) return Promise.resolve(mapped(map));
       return send(Contract.EFFECTS, { command: 'object.path.effects.set', layerUid, stack: map.stack }, options);
     }
-    return Object.freeze({ createStroke, createStrokes, batchStrokes, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
+    return Object.freeze({ createStroke, createStrokes, batchStrokes, recolourLayers, replaceStroke, deleteStroke, editMask, setParametric, translateParametric, scaleParametric, convertParametric, setPathEffects, defaultEffect: Stroke.defaultsFor });
   }
 
   // Read-back validator: the record the owner returns for a target equals what was sent (numbers by value, the allocated

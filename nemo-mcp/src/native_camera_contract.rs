@@ -1,10 +1,14 @@
 //! Closed stored-camera read contract (G44, #2357). Native owns the persistent camera keys and layer flag;
-//! the read is pinned and paged, and cameraView stays session state that is never stored or returned.
+//! the read is pinned and paged, and cameraView stays session state that is never stored or returned. The
+//! aeScriptPage selector may name an entered component (contextId = its symbol id) for that component's own camera.
+//! The edit (camera layer and keys of the scene) answers the shared project-settings receipt.
 use crate::native_contract::{exact, revision};
 use crate::contract::bounded_identifier;
 use serde_json::Value;
 
 pub(crate) const READ: &str = "query.document.object.project.camera.read";
+/// The scene camera writer; its request shape is owned by the declared transport schema alone.
+pub(crate) const EDIT: &str = "command.document.object.project.camera.edit";
 const SAFE: u64 = 9_007_199_254_740_991;
 
 fn integer(v: Option<&Value>, min: u64, max: u64) -> bool {
@@ -33,6 +37,9 @@ fn selector(v: &Value) -> bool {
     }
 }
 pub(crate) fn request(op: &str, v: &Value) -> bool {
+    if op == EDIT {
+        return crate::native_contract::request_schema::payload(op, v) == Some(true);
+    }
     op == READ
         && exact(
             v,
@@ -125,6 +132,9 @@ fn page(v: &Value, selector: &Value) -> bool {
     }
 }
 pub(crate) fn result(op: &str, document: &str, payload: &Value, value: &Value) -> bool {
+    if op == EDIT {
+        return super::result(value);
+    }
     if op != READ
         || !request(op, payload)
         || exact(
@@ -148,7 +158,8 @@ pub(crate) fn result(op: &str, document: &str, payload: &Value, value: &Value) -
         || ["atRevision", "documentSnapshotId", "contextId"]
             .iter()
             .any(|k| value.get(*k) != payload.get(*k))
-        || value["contextId"] != "scene-root"
+        // Settings and key pages are the scene camera's; the After Effects script also reads an entered component's own.
+        || (value["contextId"] != "scene-root" && payload["selector"]["kind"] != "aeScriptPage")
     {
         return false;
     }

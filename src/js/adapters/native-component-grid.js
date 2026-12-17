@@ -1,5 +1,5 @@
 /* #2256: the timeline of an ENTERED native component (baseline timeline.js renderTimeline after enterSymbol, 1065e9d8): one .lrow in #layer-list and
- * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
+ * one .frow in #frame-grid per component layer, in the same 34px (Motion 22px (entered components keep the legacy 22 px; native layer rows are 24 px)) rhythm so the two panels stay row-for-row aligned (CLAUDE.md section 11),
  * with the component's OWN frames drawn as the baseline .fc cells (key dot, held span, tween, span end) and its layer range as the in/out bar (editable through native-component-range-edit.js).
  * It owns no state and writes nothing: the cells and the range come from the pinned timing reads of the declared component context (the same
  * owner reads the scene grid uses, asked with the entered context), each answer is applied only while the entered context, its revision and the
@@ -116,16 +116,29 @@
     var current = function () { return ports.current() && st.rows === asked.rows; };
     frows.forEach(function (row, i) {
       var layer = st.rows[i];
-      Promise.resolve(ports.read('cells', layer.layerUid)).then(function (runs) {
-        if (!runs || !current() || row.parentNode !== grid) return;
+      ask(host, function () { return current() && row.parentNode === grid; }, function () { return ports.read('cells', layer.layerUid); }, function (runs) {
         applyRuns(row.nativeCells, runs); layer.frames = framesOf(st.totalFrames, runs);
-      }).catch(function () { /* a refused read leaves the row blank */ });
-      Promise.resolve(ports.read('range', layer.layerUid)).then(function (result) {
-        if (!result || !result.range || !current() || row.parentNode !== grid) return;
-        paintBar(host, row, result.range);
-      }).catch(function () { /* the bar stays absent */ });
+      });
+      ask(host, function () { return current() && row.parentNode === grid; }, function () { return ports.read('range', layer.layerUid); }, function (result) {
+        if (result.range) paintBar(host, row, result.range);
+      });
     });
     return true;
+  }
+  // A row read refused while another queued command hides the presentation (a composition edit's own settings read, for one) answers null.
+  // A still timeline has no next paint, so it is asked again a few times on its own, as the scene rows are; it stays blank if still refused.
+  // `read` answers null at once when the session offers no such read: that is not a refusal to wait out.
+  var RETRIES = 8, RETRY_MS = 250;
+  function ask(host, live, read, apply, tries) {
+    var again = function () {
+      if ((tries || 0) < RETRIES && live() && typeof host.setTimeout === 'function') host.setTimeout(function () { if (live()) ask(host, live, read, apply, (tries || 0) + 1); }, RETRY_MS);
+    };
+    var pending = read();
+    if (!pending) return; // no read port for this row at all: nothing to ask again
+    Promise.resolve(pending).then(function (value) {
+      if (!live()) return;
+      if (value) apply(value); else again();
+    }).catch(function () { if (live()) again(); });
   }
   // The SCENE rows of a native project (baseline timeline.js renderTimeline: one .fc cell per frame with its key dot, held span and tween mark).
   // `view` is the range grid's own state (native-layer-range-desktop.js: rows, info, frame), `session` the project session. Display only: the cells
@@ -139,7 +152,20 @@
     var status = grid && grid.querySelector ? grid.querySelector('.native-object-timing-unavailable') : null;
     if (status) Object.keys(OFFSCREEN).forEach(function (key) { status.style[key] = covered ? OFFSCREEN[key] : ''; });
   }
-  function sceneCovered(rows) { return rows.length > 0 && rows.every(function (r) { return r.hidden || r.nativeRuns === true; }); }
+  function sceneCovered(rows) { return rows.length > 0 && rows.every(function (r) { return r.hidden || r.nativeRuns === true || r.nativeProvisional === true; }); }
+  // A new revision (an undo, a commit) rebuilds the rows, and their cells are read again once the revision is presented. Meanwhile each row of a layer
+  // that still exists keeps the last answer read for that layer uid in the same document and frame count, marked provisional: it is replaced by the
+  // new answer, or blanked as before if that read is finally refused, so a stale row never stays. Without it the key cells blink out for every rebuild.
+  function memoKey(info) { return [info.documentId, info.instanceId, info.totalFrames].join('|'); }
+  function memoRuns(view, info) { var m = view.nativeRunsMemo; return m && m.key === memoKey(info) ? m.byUid : null; }
+  function remember(view, info, layerUid, runs) {
+    if (!view.nativeRunsMemo || view.nativeRunsMemo.key !== memoKey(info)) view.nativeRunsMemo = { key: memoKey(info), byUid: Object.create(null) };
+    view.nativeRunsMemo.byUid[layerUid] = runs;
+  }
+  function dropProvisional(view, rows, row) {
+    if (row.nativeProvisional !== true) return;
+    row.nativeProvisional = false; applyRuns(row.nativeCells, []); sceneStatus(view.grid, sceneCovered(rows));
+  }
   function paintScene(host, view, session) {
     var info = view && view.info, rows = view && view.rows, s = host.state;
     if (!info || !Array.isArray(rows) || !s || !session || typeof session.readLayerCells !== 'function') return false;
@@ -160,7 +186,8 @@
           if (layer.color) cell.style.setProperty('--dot-color', layer.color);
           cells.push(cell);
         }
-        row.nativeCells = cells; row.nativeCellFrame = -1;
+        row.nativeCells = cells; row.nativeCellFrame = -1; row.nativeProvisional = false;
+        var kept = memoRuns(view, info); if (kept && kept[layer.layerUid]) { applyRuns(cells, kept[layer.layerUid]); row.nativeProvisional = true; }
         // Under the bar and the key nodes the range grid puts in the row.
         var first = row.firstChild; cells.forEach(function (c) { row.insertBefore(c, first); });
       }
@@ -173,10 +200,16 @@
           row.nativeAsking = false;
           if (view.info !== info || view.rows !== rows || row.nativeCells !== held) return;
           // Still refused after the wait (a project just opened, a long repaint): asked again a few times on its own, since a still timeline has no next paint.
-          if (!runs) { row.nativeTries = (row.nativeTries || 0) + 1; if (row.nativeTries <= 8 && typeof host.setTimeout === 'function') host.setTimeout(function () { if (view.rows === rows) paintScene(host, view, session); }, 250); return; }
-          applyRuns(held, runs); row.nativeRuns = true; if (held[row.nativeCellFrame]) held[row.nativeCellFrame].classList.add('cur');
+          if (!runs) {
+            row.nativeTries = (row.nativeTries || 0) + 1;
+            if (row.nativeTries <= 8 && typeof host.setTimeout === 'function') host.setTimeout(function () { if (view.rows === rows) paintScene(host, view, session); }, 250);
+            else dropProvisional(view, rows, row);
+            return;
+          }
+          applyRuns(held, runs); row.nativeRuns = true; row.nativeProvisional = false; remember(view, info, layer.layerUid, runs);
+          if (held[row.nativeCellFrame]) held[row.nativeCellFrame].classList.add('cur');
           sceneStatus(view.grid, sceneCovered(rows));
-        }).catch(function () { row.nativeAsking = false; /* a refused read leaves the row blank */ });
+        }).catch(function () { row.nativeAsking = false; if (view.rows === rows && row.nativeCells === held) dropProvisional(view, rows, row); /* a refused read leaves the row blank */ });
       }
       if (row.nativeCellFrame !== frame) {
         if (row.nativeCells[row.nativeCellFrame]) row.nativeCells[row.nativeCellFrame].classList.remove('cur');

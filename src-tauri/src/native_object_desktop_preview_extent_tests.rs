@@ -176,3 +176,57 @@ fn gpu_object_preview_correlates_occlusion_diagnostics_per_request() {
     assert_eq!(f.run(&f.raw.to_string()).unwrap().status, "presented");
     diagnostics.validate_last("presented");
 }
+
+/// Retina jaggies: a 2x surface (CSS 320x180 at DPR 2) over the 320x180 document composes the preview at 640x360 and
+/// hands that to the surface for a ~1:1 stretch; the same pixels sit at twice the coordinates. The request, the
+/// composition extent and the receipt stay in document units.
+#[test]
+fn gpu_retina_viewport_presents_the_supersampled_preview() {
+    fn dense(source: &SurfacePresentation<'_>) {
+        assert_eq!((source.texture.width(), source.texture.height()), (640, 360));
+        let row = 640 * 4;
+        let buffer = source.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("object-desktop-retina-pixel"),
+            size: (row * 360) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = source.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: source.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(360) },
+            },
+            wgpu::Extent3d { width: 640, height: 360, depth_or_array_layers: 1 },
+        );
+        source.queue.submit(Some(encoder.finish()));
+        let slice = buffer.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |value| tx.send(value).unwrap());
+        source.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap().unwrap();
+        let bytes = slice.get_mapped_range();
+        let at = |x: usize, y: usize| &bytes[y * row as usize + x * 4..][..4];
+        // The 1x checks at (8,8) and (40,40), at twice the coordinates.
+        assert_eq!(at(17, 17), &[0, 0, 255, 255]);
+        assert_eq!(at(81, 81), &[255; 4]);
+        drop(bytes);
+        buffer.unmap();
+    }
+    let f = Fixture::new();
+    let mut raw = f.raw.clone();
+    raw["viewport"]["physicalExtent"] = json!({"width":640,"height":360});
+    raw["viewport"]["reportedDpr"] = json!(2);
+    f.trace.borrow_mut().source_width = Some(640);
+    f.trace.borrow_mut().pixel_check = Some(dense);
+    let receipt = f.run(&raw.to_string()).unwrap();
+    assert_eq!(receipt.status, "presented");
+    assert_eq!(f.trace.borrow().acquisitions, 1);
+    // The 1x surface of the same document still composes at the document size.
+    f.trace.borrow_mut().source_width = None;
+    f.trace.borrow_mut().pixel_check = None;
+    assert_eq!(f.run(&f.raw.to_string()).unwrap().status, "presented");
+    assert_eq!(f.trace.borrow().acquisitions, 2);
+    f.release();
+}

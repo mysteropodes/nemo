@@ -3,6 +3,9 @@
 //! typed refusals with nothing written.
 use super::batch_style::{at, batch, byte, close, paint, restyle, ribbon_doc};
 use super::support::*;
+// #2372 native-stroke-gradient-along: the restyle member of its own, beside the details it is refused with.
+#[path = "object_vector_batch_style_along.rs"]
+mod batch_style_along;
 use crate::history::NativeObjectHistory;
 use serde_json::{json, Value};
 

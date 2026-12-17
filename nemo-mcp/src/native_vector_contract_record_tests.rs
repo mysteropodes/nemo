@@ -174,3 +174,37 @@ fn stored_vector_pivots_use_the_desktop_presets_and_finite_world_points_at_byte_
         let mut value=base.clone();value["record"]["vectorExt"]=json!({key:member});assert!(!admitted(value),"{key}");
     }
 }
+
+#[test]
+fn a_stored_stroke_gradient_along_the_path_is_two_colours_in_the_closed_extension() {
+    let admitted=|payload: Value| crate::wire::decode_native_request(&serde_json::to_vec(&envelope(VECTOR,payload,Some(7))).unwrap()).is_ok();
+    let base=json!({"command":"object.vector.create","record":record(created())});
+    for along in [json!({"from":"#ff0000","to":"#0000ff"}),json!({"from":"#f00","to":"#0000ff80"})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"strokeGradientAlongPath":along.clone()});
+        assert!(request(VECTOR,&value),"{along}");
+        assert!(admitted(value),"{along}");
+    }
+    for bad in [json!(null),json!(true),json!({"from":"#ff0000"}),json!({"from":"#ff0000","to":"blue"}),json!({"from":"#ff0000","to":"#0000ff","t":1}),json!({"from":"#ff00","to":"#0000ff"})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"strokeGradientAlongPath":bad.clone()});
+        assert!(!request(VECTOR,&value),"{bad}");
+        assert!(!admitted(value),"{bad}");
+    }
+}
+
+#[test]
+fn stored_review_tags_are_what_the_baseline_serializer_writes() {
+    let admitted=|payload: Value| crate::wire::decode_native_request(&serde_json::to_vec(&envelope(VECTOR,payload,Some(7))).unwrap()).is_ok();
+    let base=json!({"command":"object.vector.create","record":record(created())});
+    for review in [json!({"ownerId":"u_bo","ownerName":"Bo","ownerColor":"#ff8800","isRevisionGhost":true,"revisionAction":"delete","preRevisionOpacity":0.6}),
+        json!({"ownerId":"u_ana","revisionParentId":"st_0"}),json!({"preRevisionOpacity":0})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"review":review.clone()});
+        assert!(request(VECTOR,&value),"{review}");
+        assert!(admitted(value),"{review}");
+    }
+    for bad in [json!({}),json!(null),json!({"ownerId":""}),json!({"ownerId":7}),json!({"isRevisionGhost":false}),json!({"revisionAction":"move"}),
+        json!({"preRevisionOpacity":"1"}),json!({"ownerId":"u","role":"supervisor"}),json!({"ownerName":"x".repeat(1025)})] {
+        let mut value=base.clone();value["record"]["vectorExt"]=json!({"review":bad.clone()});
+        assert!(!request(VECTOR,&value),"{bad}");
+        assert!(!admitted(value),"{bad}");
+    }
+}

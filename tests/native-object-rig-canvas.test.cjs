@@ -374,3 +374,15 @@ test('the rig overlay follows a pan or zoom of the view by itself, with no revis
   assert.match(after, /^M 130 90 /, 'the first anchor (100, 100) is drawn at the panned screen position');
   assert.equal(h.reads.length, base, 'a view change repaints without a native read');
 });
+
+// The page layers the gizmo must stay under, read from the stylesheet (Mac run 2dcb02a3: it was drawn over the start screen and Settings).
+const pageLayers = () => { const css = fs.readFileSync(path.join(__dirname, '../src/css/style.css'), 'utf8'), z = (sel) => Number(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css)[1]); return Math.min(z('#start-screen'), z('.modal-overlay')); };
+
+test('the rig overlay sits under the start screen and the modals, like the baseline engine overlay', async () => {
+  const h = await started();
+  await h.settle();
+  const svg = h.body.children.find((c) => c.attrs && c.attrs['aria-hidden']);
+  assert.ok(svg, 'the rig overlay is drawn');
+  const z = Number(svg.style.zIndex);
+  assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});

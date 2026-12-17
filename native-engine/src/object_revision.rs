@@ -33,7 +33,7 @@ mod import_assets;
 #[path = "object_selection_revision.rs"]
 mod selection;
 
-#[cfg(feature = "application")]
+#[cfg(feature = "history")]
 #[path = "tween_resource_revision.rs"]
 mod tween_resources;
 

@@ -39,6 +39,7 @@
     toolbar.className='native-motion-toolbar';toolbar.hidden=true;toolbar.setAttribute('role','toolbar');
     status.className='native-motion-status';status.hidden=true;status.setAttribute('role','status');body.className='native-motion-property-rows';
     section.appendChild(toolbar);section.appendChild(status);section.appendChild(body);container.appendChild(section);
+    var pendingDrawers=null;
     var keyEditor=null,keyEditors=[],selectionBatch=null,suppressKeyNotice=false,notifyingKeys=false;
     function keyNotice(reason){
       if(suppressKeyNotice||notifyingKeys||typeof ports.keyTimelineChanged!=='function')return;
@@ -70,7 +71,9 @@
     var initial=makeKeyEditor(),keysAvailable=!!initial,rowIndex=new Map();if(initial)keyEditor=initial.editor;
     // D18-C: the expression editor drawer, one at a time, seated under its row's slot exactly like a keys drawer (same slot, so the
     // grid side re-reserves the same height through keyNotice). Absent when the editor ports are not offered: f(x) then only bakes.
-    var exprDrawer=(function(){
+    // Built again on the first f(x) press when the edit port was not offered yet at construction (a transiently unpresented project).
+    var exprDrawer=makeExprDrawer();
+    function makeExprDrawer(){
       if(!Expr||typeof Expr.create!=='function'||typeof ports.readProperty!=='function'||typeof ports.editProperty!=='function')return null;
       var holder=make('div',''),entry={id:null,holder:holder,editor:null};holder.className='lrow motion-expr-editor motion-expr-drawer';holder.hidden=true;section.appendChild(holder);
       entry.editor=Expr.create({document:doc,readContext:ports.readContext,readProperty:ports.readProperty,get editProperty(){return ports.editProperty;},
@@ -78,7 +81,8 @@
         otherLayerNames:function(uid){return (typeof ports.layerNames==='function'?ports.layerNames():[]).filter(function(l){return l.layerUid!==uid&&typeof l.name==='string';}).map(function(l){return l.name;});},
         loadControls:function(target){return (typeof module==='object'&&module.exports?require('./native-motion-control-rows.js'):globalThis.NemoNativeMotionControlRows).loadControls({readContext:ports.readContext,query:ports.query},target);},layoutChanged:keyNotice});
       if(!entry.editor)return null;entry.editor.mount(holder);return entry;
-    })();
+    }
+    function exprRefused(){var m=tr('Expression editing is unavailable.','Expression editing is unavailable.');if(typeof ports.showToast==='function')ports.showToast(m);else notify(m);}
     function exprPlace(){if(!exprDrawer||exprDrawer.id===null)return;var slot=rowIndex.get(exprDrawer.id);if(!slot||!body.contains(slot)){exprClose();return;}if(exprDrawer.holder.parentNode!==slot)slot.appendChild(exprDrawer.holder);exprDrawer.holder.hidden=false;}
     function exprClose(){if(!exprDrawer||exprDrawer.id===null)return;exprDrawer.id=null;exprDrawer.editor.close();exprDrawer.holder.hidden=true;if(exprDrawer.holder.parentNode!==section)section.appendChild(exprDrawer.holder);}
     function exprStow(){if(!exprDrawer)return;exprDrawer.holder.hidden=true;if(exprDrawer.holder.parentNode!==section)section.appendChild(exprDrawer.holder);}
@@ -104,6 +108,27 @@
       var id=rowId(target,property),entry=keyEditors.find(function(item){return item.id===id;});
       if(!entry)entry=keyEditors.find(function(item){return item.id===null;})||makeKeyEditor();
       if(!entry)return false;entry.id=id;entry.property=property;entry.target=target;keyEditor=entry.editor;place(entry);return entry.editor.open(target,property);
+    }
+    // The open drawers and their selected frames, read before a refresh closes them.
+    function openDrawers(){return keyEditors.filter(function(entry){return entry.id!==null;}).map(function(entry){var sel=entry.editor.selectionKey();
+      return {target:entry.target,property:entry.property,frames:sel?sel[2]:[]};});}
+    // Each one whose row is painted again, in order; a later refresh (ticket) stops the rest.
+    async function restoreDrawers(list,ticket){
+      var failed=[];
+      for(var d of list){if(retired||ticket!==serial)return;if(!rowIndex.has(rowId(d.target,d.property)))continue;var ok=false;try{ok=await reopenKeys(d.target,d.property,d.frames);}catch(_){}if(!ok)failed.push(d);}
+      // Only the list this restore was given: a no-context refresh does not bump the ticket and may have carried a newer one meanwhile.
+      // A reopen refused because the panel went stale under it (a revision landed during its key read) stays carried for the next refresh.
+      if(ticket===serial&&pendingDrawers===list)pendingDrawers=failed.length&&!validAccepted()?failed:null;
+    }
+    // A write's refresh and its revision's repaint overlap: the later refresh finds the drawers already closed by the
+    // earlier one, so the drawers still waiting to be reopened carry over to it (key drag, value edit, ease).
+    function drawersToReopen(){
+      // A drawer still being reopened has no selection yet: it keeps the frames it was carried with.
+      var list=openDrawers(),carried=new Map((pendingDrawers||[]).map(function(d){return [rowId(d.target,d.property),d];}));
+      list=list.map(function(d){var c=carried.get(rowId(d.target,d.property));return !d.frames.length&&c?c:d;});
+      var seen=new Set(list.map(function(d){return rowId(d.target,d.property);}));
+      (pendingDrawers||[]).forEach(function(d){if(!seen.has(rowId(d.target,d.property)))list.push(d);});
+      pendingDrawers=list;return list;
     }
     // #2524: a drawer closed by the refresh after a write is reopened with its selection; the keys editor reads it back from the native owner.
     async function reopenKeys(target,property,frames){
@@ -180,7 +205,7 @@
     function rowLabel(property){
       var vertex=/^vtx([0-9]+)$/.exec(property);if(vertex)return tr('propVertex','Vertex')+' '+(Number(vertex[1])+1);
       var named=ports.labelProperty&&ports.labelProperty(property),fallback=rowNames[property];
-      return fallback&&(!named||named===property)?(fallback[0]?tr(fallback[0],fallback[1]):fallback[1]):named||property;
+      return fallback&&(!named||named===property)?tr(fallback[0]||fallback[1],fallback[1]):named||property;
     }
     function make(tag,text){var node=doc.createElement(tag);node.textContent=text;return node;}
     function notify(message){if(retired)return;status.textContent=message||'';status.hidden=!message;}
@@ -313,11 +338,11 @@
       });
     }
     function paintRows(){
-      if(!validAccepted()){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
-      if(['errors','effects','mattes'].includes(mode)){clearBody();notify('This Motion filter is unavailable.');return false;}
+      if(!validAccepted()){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
+      if(['errors','effects','mattes'].includes(mode)){clearBody();notify(tr('This Motion filter is unavailable.','This Motion filter is unavailable.'));return false;}
       var fragment=make('div',''),unknown=false,nextBindings=[],nextValues=[],nextExpressions=[],nextRows=new Map(),lastLayer=null,nextLinks=[];
       // The Path and Time rows (baseline Parent/Follow Path/Time block) belong to ONE active layer, never to a multi-layer selection.
-      var onlyLayer=new Set(accepted.groups.map(function(g){return key({contextId:g.target.contextId,layerUid:g.target.layerUid});})).size===1;
+      var shown=ports.readOpenedLayers?ports.readOpenedLayers():[],onlyLayer=new Set(accepted.groups.filter(function(g){return shown.indexOf(g.target.layerUid)<0;}).map(function(g){return key({contextId:g.target.contextId,layerUid:g.target.layerUid});})).size===1; // layers only opened in the timeline do not count
       if(!accepted.groups.length){var none=make('div',tr('noLayerSelected','No layer selected'));none.className='motion-props-layername';fragment.appendChild(none);}
       accepted.groups.forEach(function(group){
         var filtered=filteredRows(group);unknown=unknown||filtered.unknown;
@@ -346,18 +371,21 @@
                 function isCurrent(){return current(token,ticket,signature)&&body.contains(line);}
                 if(!isCurrent()||fxItem.busy)return;fxItem.busy=true;
                 try{await ports.editProperty({command:'object.property.edit',target:group.target,property:row.property,action:{kind:'bake'}},token.pin,isCurrent);}
-                catch(_){if(isCurrent())notify('Expression could not be baked.');}
+                catch(_){if(isCurrent())notify(tr('Expression could not be baked.','Expression could not be baked.'));}
                 finally{fxItem.busy=false;}
               };
               ports.showContextMenu(event&&event.clientX||0,event&&event.clientY||0,[{label:tr('exprBake','Bake expression'),action:action}]);return true;
             };
             var onFxKey=function(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return offer(event);}};
             // D18-C baseline: a click on f(x) opens/closes the expression editor; Bake moves to the context menu (and stays the click without an editor).
+            // Never a silent press (Mac trial abad5e0b): without an editor or a current row it says so.
             var toggle=function(event){
-              if(!exprDrawer)return offer(event);
+              if(!exprDrawer)exprDrawer=makeExprDrawer();
+              if(!exprDrawer&&fxItem.on)return offer(event);
               if(event&&event.stopPropagation)event.stopPropagation();
-              if(!current(token,ticket,signature)||!body.contains(line))return false;
-              return exprToggle(group.target,row.property,row.dimension);
+              var shown=!!exprDrawer&&current(token,ticket,signature)&&body.contains(line)&&exprToggle(group.target,row.property,row.dimension);
+              if(!shown)exprRefused();
+              return shown;
             };
             var onFxToggleKey=function(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return toggle(event);}};
             fx.addEventListener('click',toggle);fx.addEventListener('contextmenu',offer);fx.addEventListener('keydown',onFxToggleKey);
@@ -389,13 +417,13 @@
       });
       // Unsupported native families do not become an empty global-U result.
       if(appendRevealLimits(fragment))unknown=true;
-      if(!validAccepted()){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
+      if(!validAccepted()){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       rowBindings.forEach(function(pair){pair[0].removeEventListener(pair[2]||'click',pair[1]);});rowBindings=nextBindings;clearValues();linkRows.forEach(function(item){try{item.dispose();}catch(_){}});linkRows=nextLinks;body.replaceChildren(fragment);rowIndex=nextRows;replaceDrawers();
       nextValues.forEach(function(item){var editor=Value.create(item.container,{document:doc,readContext:ports.readContext,readProperty:ports.readProperty,dimLabels:ports.dimLabels,translate:ports.translate,get editProperty(){return item.row.property==='order'?null:ports.editProperty;},openKeys:item.openKeys},item.target,item.row);valueEditors.push(editor);Promise.resolve(editor.refresh()).catch(function(){editor.cancel();});});
       expressionRows=nextExpressions;refreshExpressionStates();
       notify('');return true;
     }
-    function paint(){try{return paintRows();}catch(_){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}}
+    function paint(){try{return paintRows();}catch(_){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}}
     function setFilter(value){if(retired||!modes.includes(value))return false;mode=value;savePreference();return paint();}
     function refreshPaint(){return refresh(false,true);}
     function reveal(property,add){
@@ -408,7 +436,7 @@
     function revealContent(){if(retired)return Promise.resolve(false);var showing=contentOnly&&!propertySet&&!collapsed;scope=showing?'inspector':'reveal';propertySet=null;contentOnly=!showing;collapsed=false;return refreshPaint();}
     function editable(node){while(node&&node!==container){if(['INPUT','SELECT','TEXTAREA'].includes(node.tagName)||node.isContentEditable)return true;node=node.parentNode;}return false;}
     function onKey(event){if(retired||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||editable(event.target))return;
-      var k=String(event.key||'').toLowerCase();if(shortcuts[k]){event.preventDefault();return reveal(shortcuts[k],!!event.shiftKey);}if(k==='u'){event.preventDefault();return revealContent();}if(k==='e'||k==='m'){event.preventDefault();notify('This Motion reveal is unavailable.');}}
+      var k=String(event.key||'').toLowerCase();if(shortcuts[k]){event.preventDefault();return reveal(shortcuts[k],!!event.shiftKey);}if(k==='u'){event.preventDefault();return revealContent();}if(k==='e'||k==='m'){event.preventDefault();notify(tr('This Motion reveal is unavailable.','This Motion reveal is unavailable.'));}}
     async function yieldControl(){if(ports.yieldControl)await ports.yieldControl();else await new Promise(function(resolve){setTimeout(resolve,0);});}
     async function collect(view,token,ticket,signature,cap){var items=[],seen=new Set(),categories=new Map();
       for(var pageNumber=0;pageNumber<maxPages;pageNumber++){
@@ -422,11 +450,16 @@
     }
     async function refresh(force,repaint){var ticket=serial,token,selection;
       try{token=View.captureContext(ports.readContext());selection=selectionInfo();}catch(_){token=null;}
-      if(!token){accepted=null;clearBody();notify('Native properties are unavailable.');return false;}
+      // No context: a write's publication repaints while its queue hides the presented session, or the session has really closed.
+      // The drawers closed here are carried to the next painted refresh (after the settled write: value edit, drawer ease), as the
+      // baseline Motion rows stay expanded. A really closed session retires this panel, and the carried drawers go with it.
+      if(!token){drawersToReopen();accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
         try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
       }
-      ticket=++serial;setLoading(true);accepted=null;clearBody();notify('Loading properties…');
+      // Open key drawers survive the repaint of an edit or a frame change, as the baseline Motion rows stay expanded (reopened below).
+      var reopen=drawersToReopen();
+      ticket=++serial;setLoading(true);accepted=null;clearBody();notify(tr('Loading properties…','Loading properties…'));
       try{
         var discovery=await collect({kind:'targets',offset:0,limit:8},token,ticket,selection.signature),targets=discovery.items,wanted=wantedTargets(targets,selection),groups=[],categories=new Map(discovery.categories.map(function(c){return [c.category,c];}));
         for(var t of wanted){var page=await collect({kind:'properties',target:t,offset:0,limit:8},token,ticket,selection.signature),rows=page.items,hasVertices=false,more=false;
@@ -435,20 +468,27 @@
             hasVertices=probe.items.length>0;more=probe.more;if(pathOpen.has(key(t)))rows=page.items.concat(probe.items);}
           groups.push(Object.freeze({target:t,rows:rows,hasVertices:hasVertices,moreVertices:more}));page.categories.forEach(function(c){categories.set(c.category,c);});}
         if(!current(token,ticket,selection.signature))throw new Error('Native selection changed');
-        accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);return paint();
-      }catch(_){if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify('Native properties are unavailable.');}return false;}
+        accepted=Object.freeze({token:token,targets:targets,groups:Object.freeze(groups),selection:selection,groupKey:groupKey(wanted),categories:Object.freeze(Array.from(categories.values()))});setLoading(false);
+        var painted=paint();if(painted)restoreDrawers(reopen,ticket);
+        else if(validAccepted())pendingDrawers=null; // nothing painted on purpose (an unavailable filter): the drawers are not carried on
+        return painted;
+      }catch(_){
+        // A failed refresh (a read refused or gone stale because the write's revision landed under it) keeps the drawers it carried:
+        // the repaint of that revision reopens them, as the baseline Motion rows stay expanded. Only a painted refresh or Cancel drops them.
+        if(!retired&&ticket===serial&&section.parentNode===container){setLoading(false);accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));}return false;}
     }
     async function select(target,token,ticket,signature,preserve){if(!current(token,ticket,signature)||typeof ports.selectTarget!=='function')return false;
-      try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify('Native selection is unavailable.');return false;}
-        if(retired||ticket!==serial)return false;var selected=selectionInfo();if(!selected.primary||key(selected.primary)!==key(target)){notify('Native selection did not confirm.');return false;}
+      try{if(await ports.selectTarget(View.normalizeTarget(target),token.pin,Object.freeze({preserveSelection:preserve}))!==true){notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}
+        if(retired||ticket!==serial)return false;var selected=selectionInfo();if(!selected.primary||key(selected.primary)!==key(target)){notify(tr('Native selection did not confirm.','Native selection did not confirm.'));return false;}
         scope='inspector';propertySet=null;contentOnly=false;collapsed=false;return refresh(true);
-      }catch(_){if(!retired)notify('Native selection is unavailable.');return false;}}
-    function cancel(){valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify('Property read cancelled.');return true;}
+      }catch(_){if(!retired)notify(tr('Native selection is unavailable.','Native selection is unavailable.'));return false;}}
+    function cancel(){pendingDrawers=null;
+      valueEditors.forEach(function(editor){editor.cancel();});var keyCancelled=keyEditors.length>0;clearKeys();if(retired||!loading)return keyCancelled;serial++;setLoading(false);accepted=null;clearBody();notify(tr('Property read cancelled.','Property read cancelled.'));return true;}
     function dispose(){if(retired)return;retired=true;serial++;setLoading(false);client.dispose();accepted=null;clearBody();keyEditors.forEach(function(entry){entry.editor.dispose();});keyEditors=[];keyEditor=null;if(exprDrawer){exprDrawer.editor.dispose();exprDrawer.holder.remove&&exprDrawer.holder.remove();}container.removeEventListener('keydown',onKey);controls.forEach(function(pair){pair[0].removeEventListener('click',pair[1]);});if(section.parentNode===container)container.removeChild(section);}
     button('Cancel',cancel);
     function setSearch(value){if(retired)return false;search=String(value||'').toLowerCase();return paint();}
     container.addEventListener('keydown',onKey);readPreference();
-    return Object.freeze({refresh:refresh,notice:notify,setFilter:setFilter,setSearch:setSearch,select:function(target){return validAccepted()?select(target,accepted.token,serial,accepted.selection.signature,false):Promise.resolve(false);},reveal:reveal,revealContent:revealContent,refuseReveal:function(){notify('This Motion reveal is unavailable.');return false;},cancel:cancel,dispose:dispose,element:section,readKeyTimeline:function(){return !retired&&validAccepted()&&keyEditor?keyEditor.readKeyTimeline():null;},readKeyTimelines:readKeyTimelines,captureSelectedKeys:captureSelectedKeys,editKeys:editKeys});
+    return Object.freeze({refresh:refresh,notice:notify,setFilter:setFilter,setSearch:setSearch,select:function(target){return validAccepted()?select(target,accepted.token,serial,accepted.selection.signature,false):Promise.resolve(false);},reveal:reveal,revealContent:revealContent,refuseReveal:function(){notify(tr('This Motion reveal is unavailable.','This Motion reveal is unavailable.'));return false;},cancel:cancel,dispose:dispose,element:section,readKeyTimeline:function(){return !retired&&validAccepted()&&keyEditor?keyEditor.readKeyTimeline():null;},readKeyTimelines:readKeyTimelines,captureSelectedKeys:captureSelectedKeys,editKeys:editKeys});
   }
   function createCaller(ports){var panel=null,retired=false;
     async function update(force){if(retired)return false;if(!ports.isMotion()){if(panel)panel.dispose();panel=null;return false;}if(!panel)panel=create(ports.container,ports);return panel.refresh(force);}

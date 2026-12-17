@@ -42,6 +42,8 @@ pub(super) fn held_entries(
         .filter(|r| {
             !is_dab(r)
                 && !is_backdrop(r)
+                // baseline splitTweenables: a review ghost is neither matched nor held (#2371).
+                && !r.is_revision_ghost()
                 && manual.is_some_and(|ids| !ids.contains(&r.target.stroke_id))
         })
         .map(Held::Object)

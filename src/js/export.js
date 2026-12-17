@@ -7,14 +7,28 @@ function exportTauriAvailable(){return typeof window.__TAURI__!=='undefined';}
 function exportNativeOpacity(){var authority=window.NemoNativeOpacityCutover;return authority&&authority.blocksLegacy()?authority:null;}
 // CS4/#2343: native authority is never released to the legacy writer for an export. A format with no native exporter
 // refuses (typed); the SVG and Lottie (#2357) workflows reach their legacy branch only when no native authority is present.
-function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:format+' export is not available for native projects yet.'}:null;}
+// A native-only refusal is its own SM.t key (rows in adapters/i18n-native-text.js); {slots} are filled here; English without a table or row.
+function exportNativeSay(sentence,vars){
+  var out=sentence;
+  try{var v=typeof SM!=='undefined'&&SM&&typeof SM.t==='function'?SM.t(sentence):null;if(typeof v==='string'&&v)out=v;}catch(_){out=sentence;}
+  return Object.keys(vars||{}).reduce(function(o,k){return o.split('{'+k+'}').join(vars[k]);},out);
+}
+function exportNativeUnavailable(format){return exportNativeOpacity()?{ok:false,unavailable:true,error:exportNativeSay('{format} export is not available for native projects yet.',{format:exportNativeSay(format)})}:null;}
 // #2357: Rive goes to the native desktop job (adapters/native-main-rive-export.js); null keeps the legacy exporter.
 function exportNativeRive(){return window.NemoNativeMainRiveExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange});}
-// #2375: a native project's raster sequence/video frames come only from the native PNG route, which renders 1× opaque.
+// #2375: a native project's raster sequence/video frames come only from the native PNG route (desktop), which honours
+// the export scale and transparent background. What its host would refuse anyway is refused here, before any picker.
 function exportNativeRasterRefusal(format,scale,alpha){
-  if(!exportNativeOpacity())return null;
-  var why=!exportTauriAvailable()?'is only available in the Nemo desktop app':scale!==1?'supports only 1× scale':alpha?'does not support a transparent background yet':null;
-  return why?{ok:false,unavailable:true,error:format+' export of a native project '+why+'.'}:null;
+  var native=exportNativeOpacity();if(!native)return null;
+  var why=!exportTauriAvailable()?{sentence:'{format} export of a native project is only available in the Nemo desktop app.'}:exportNativeScaleRefusal(native,scale,alpha);
+  return why?{ok:false,unavailable:true,error:exportNativeSay(why.sentence,Object.assign({format:exportNativeSay(format)},why.vars))}:null;
+}
+function exportNativeScaleRefusal(native,scale,alpha){
+  if(!(typeof scale==='number'&&isFinite(scale)&&scale>0))return {sentence:'{format} export of a native project needs a finite scale above 0.'};
+  var w=Math.max(1,Math.round(state.canvasW*scale)),h=Math.max(1,Math.round(state.canvasH*scale));
+  if(w>4096||h>4096)return {sentence:'{format} export of a native project is limited to 4096 px per side ({size} requested).',vars:{size:w+'x'+h}};
+  var n12=typeof native.pngRefusal==='function'?native.pngRefusal(scale,!!alpha):null;
+  return n12?{sentence:'{format} export of a native project needs 1× with an opaque background for this project.'}:null;
 }
 // Renders the range to PNG frames in a private work directory, hands them to `encode`, and always removes the
 // directory. Native frames land in `<temp>/sm-export-<ts>/<new dir>` — the only unpicked place the host admits.
@@ -405,11 +419,11 @@ function exportFrameRange(opts){
 function exportTauri(){return window.__TAURI__;}
 async function exportPickDir(title){
   var t=exportTauri();
-  return await t.dialog.open({directory:true,title:title||'Choisir un dossier'});
+  return await t.dialog.open({directory:true,title:exportNativeSay(title||'Choose a folder')});
 }
 async function exportPickSaveFile(title,defaultName,filters){
   var t=exportTauri();
-  return await t.dialog.save({title:title||'Enregistrer',defaultPath:defaultName,filters:filters});
+  return await t.dialog.save({title:SM.t(title||'Save'),defaultPath:defaultName,filters:filters});
 }
 async function exportWriteBytes(path,bytes){
   var t=exportTauri();
@@ -594,9 +608,9 @@ function exportNeedsEngine(){return exportHasActiveEffects()||exportHasLayerComp
 // ---- PNG sequence rendering to a working directory (shared by raster exports) ----
 async function exportRenderPNGsToDir(dir,start,end,scale,onProgress,alpha,signal){
   var nativeOpacity=exportNativeOpacity();if(nativeOpacity){
-    if(!nativeOpacity.isActive())throw new Error('Native opacity export authority is indeterminate');if((scale&&scale!==1)||alpha)throw new Error('Native opacity PNG export supports only 1× with an opaque background');
+    if(!nativeOpacity.isActive())throw new Error('Native opacity export authority is indeterminate');
     var destination=dir.replace(/[\\/]+$/,'')+'/nemo-native-opacity-'+Date.now()+'-'+Math.floor(Math.random()*1000000);var frames=[];for(var nativeFrame=start;nativeFrame<=end;nativeFrame++)frames.push(nativeFrame);
-    var receipt=await nativeOpacity.exportPng(destination,frames,onProgress,signal);return receipt&&receipt.status==='cancelled'?null:destination;
+    var receipt=await nativeOpacity.exportPng(destination,frames,onProgress,signal,{scale:scale||1,transparentBackground:!!alpha});return receipt&&receipt.status==='cancelled'?null:destination;
   }
   // Effects (blur/vignette/glow/ground shadow/...) only ever rendered in
   // the live GPU preview — exportFrameDataURL rasterizes straight from
@@ -1257,7 +1271,7 @@ async function exportProResToPath(outPath,opts){
     await exportRunFfmpeg(['-y','-framerate',String(fps),'-i',pngDir+'/frame_%04d.png'].concat(vArgs).concat([outPath]),opts&&opts.onFfmpeg);
   })||{ok:true,path:outPath};
 }
-function exportNativeLottie(){return window.NemoNativeMainLottieExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange,pick:function(){return exportPickSaveFile('Exporter en Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);},readText:function(path){return exportTauri().fs.readTextFile(path);},includeShadowGuides:function(){return state.exportIncludeShadowGuides===true;}});}
+function exportNativeLottie(){return window.NemoNativeMainLottieExport.create({authority:exportNativeOpacity,available:exportTauriAvailable,range:exportFrameRange,pick:function(){return exportPickSaveFile('Export as Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);},readText:function(path){return exportTauri().fs.readTextFile(path);},includeShadowGuides:function(){return state.exportIncludeShadowGuides===true;}});}
 async function exportLottieToPath(outPath,opts){
   var native=await exportNativeLottie().toPath(outPath,opts);if(native)return native;
   if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur) — voir exportLottie (repli navigateur).'};var r=exportFrameRange(opts);
@@ -1300,9 +1314,10 @@ window.SMExport={
 
   exportPNGSequence:async function(opts){
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;var nativeOpacity=exportNativeOpacity();if(nativeOpacity&&((scale!==1)||(opts&&opts.alpha)))return{ok:false,error:'Native opacity PNG export supports only 1× with an opaque background'};
+    var r=exportFrameRange(opts);var scale=(opts&&opts.scale)||1;
+    var blockedPng=exportNativeRasterRefusal('PNG sequence',scale,opts&&opts.alpha);if(blockedPng)return blockedPng;
     if(opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};
-    var dir=await exportPickDir('Dossier de séquence PNG');
+    var dir=await exportPickDir('PNG sequence folder');
     if(!dir||opts&&opts.signal&&opts.signal.aborted)return{cancelled:true};
     var renderedDir=await exportRenderPNGsToDir(dir,r.start,r.end,scale,opts&&opts.onProgress,opts&&opts.alpha,opts&&opts.signal);return renderedDir?{ok:true,dir:renderedDir}:{cancelled:true};
   },
@@ -1310,7 +1325,7 @@ window.SMExport={
   exportTIFFSequence:async function(opts){
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
     var blockedTiff=exportNativeRasterRefusal('TIFF sequence',(opts&&opts.scale)||1,false);if(blockedTiff)return blockedTiff;
-    var outDir=await exportPickDir('Dossier de séquence TIFF');
+    var outDir=await exportPickDir('TIFF sequence folder');
     if(!outDir)return{cancelled:true};
     return exportTIFFSequenceToDir(outDir,opts);
   },
@@ -1318,7 +1333,7 @@ window.SMExport={
   exportGIF:async function(opts){
     var bGif=exportNativeRasterRefusal('GIF',(opts&&opts.scale)||1,false);if(bGif)return bGif;
     if(!exportTauriAvailable())return exportGifBrowser(opts);
-    var outPath=await exportPickSaveFile('Exporter en GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
+    var outPath=await exportPickSaveFile('Export as GIF','animation.gif',[{name:'GIF',extensions:['gif']}]);
     if(!outPath)return{cancelled:true};
     return exportGIFToPath(outPath,opts);
   },
@@ -1326,7 +1341,7 @@ window.SMExport={
   exportMP4:async function(opts){
     var bMp4=exportNativeRasterRefusal('MP4 video',(opts&&opts.scale)||1,false);if(bMp4)return bMp4;
     if(!exportTauriAvailable())return exportVideoBrowser(opts);
-    var outPath=await exportPickSaveFile('Exporter en MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
+    var outPath=await exportPickSaveFile('Export as MP4','animation.mp4',[{name:'MP4',extensions:['mp4']}]);
     if(!outPath)return{cancelled:true};
     return exportMP4ToPath(outPath,opts);
   },
@@ -1349,7 +1364,7 @@ window.SMExport={
   exportProRes:async function(opts){
     var bPro=exportNativeRasterRefusal('ProRes video',(opts&&opts.scale)||1,!!(opts&&opts.alpha));if(bPro)return bPro;
     if(!exportTauriAvailable())return{ok:false,error:'Disponible uniquement dans l\'app Nemo (pas en preview navigateur).'};
-    var outPath=await exportPickSaveFile('Exporter en ProRes','animation.mov',[{name:'QuickTime',extensions:['mov']}]);
+    var outPath=await exportPickSaveFile('Export as ProRes','animation.mov',[{name:'QuickTime',extensions:['mov']}]);
     if(!outPath)return{cancelled:true};
     return exportProResToPath(outPath,opts);
   },
@@ -1359,7 +1374,7 @@ window.SMExport={
     var json=lottieBuild(r.start,r.end);
     var text=JSON.stringify(json);
     if(exportTauriAvailable()){
-      var outPath=await exportPickSaveFile('Exporter en Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);
+      var outPath=await exportPickSaveFile('Export as Lottie JSON','animation.json',[{name:'Lottie JSON',extensions:['json']}]);
       if(!outPath)return{cancelled:true};
       await exportWriteText(outPath,text);
       return{ok:true,path:outPath,json:json};

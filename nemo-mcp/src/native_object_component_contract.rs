@@ -111,7 +111,7 @@ static SPECS: [(&str, &str, Receipt, &str); 10] = [
         "component.instance.set",
         "object.component.instance.set",
         Receipt::Command,
-        "layerUid:id mode:instMode? singleFrame:frame? placedAt:placedAt? speed:speed? atFrame:frame?",
+        "layerUid:id mode:instMode? singleFrame:frame? placedAt:placedAt? speed:speed? atFrame:frame? timeRemap:boolean?",
     ),
     // D-comp-break-apart: the inverse of convert, one instance layer baked back into an ordinary layer.
     (

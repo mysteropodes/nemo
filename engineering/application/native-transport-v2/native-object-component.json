@@ -248,6 +248,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 4294967295
+          },
+          "timeRemap": {
+            "type": "boolean",
+            "description": "#2354: true enables the instance's Time Remap (two linear keys seeded from the layer's edges at atFrame, which an enable requires); false disables it. Already in that state publishes nothing."
           }
         }
       }

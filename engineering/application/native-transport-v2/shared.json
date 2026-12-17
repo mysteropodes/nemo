@@ -593,7 +593,8 @@
               "delete",
               "mask.edit",
               "createMany",
-              "batch"
+              "batch",
+              "recolour"
             ]
           },
           "strokeId": {
@@ -610,6 +611,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "Batch only, and only when the request set skipUnavailable: how many restyle steps were skipped (their ids are still listed, naming their targets)."
+          },
+          "recoloured": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "object.vector.recolour only: how many colours were replaced (fill, stroke, remembered texture stroke, gradient stop or text colour, each once); 0 is no revision. strokeId then names the first listed layer."
           }
         },
         "description": "Compact vector edit receipt: the stroke an owner allocated (create) or the stable target named (replace, delete, mask.edit). Parameter and path-effect edits answer with the compact CommandResult."
@@ -2758,7 +2764,7 @@
                 "type": "boolean"
               },
               "markers": {
-                "description": "The layer's own markers in frame order, as printed while they fit the read (the baseline snap targets); absent without any.",
+                "description": "The layer's own markers in frame order, at most 64, each with its colour where it differs from the layer's label, as printed while they fit the read (the baseline snap targets and marker strip); absent without any.",
                 "type": "array",
                 "maxItems": 64,
                 "items": {
@@ -2776,6 +2782,14 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 32
+                    },
+                    "color": {
+                      "description": "The marker's stored colour (the baseline m.color), only where it is not the layer's colour label at this snapshot (or #e8b64c without one), the colour layer.marker.add stores: absent means that colour; null means the marker stored none or a value that is not a hex colour (drawn as #e8b64c).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
                     }
                   }
                 }
@@ -5320,6 +5334,12 @@
           "fillGradient": {
             "$ref": "#/$defs/ObjectVectorFillGradient"
           },
+          "strokeGradientAlongPath": {
+            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+          },
+          "review": {
+            "$ref": "#/$defs/ObjectVectorReview"
+          },
           "fillTrace": {
             "$ref": "#/$defs/ObjectFillTrace"
           },
@@ -7471,6 +7491,94 @@
             }
           }
         ]
+      }
+    },
+    "ObjectVectorStrokeAlong": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          }
+        },
+        "description": "A stroke gradient along the path: the stroke is painted as equal arc-length pieces coloured from `from` to `to` (#rgb, #rrggbb or #rrggbbaa)."
+      }
+    },
+    "ObjectVectorReview": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "minProperties": 1,
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerColor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "revisionParentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "isRevisionGhost": {
+            "const": true
+          },
+          "revisionAction": {
+            "const": "delete"
+          },
+          "preRevisionOpacity": {
+            "$ref": "#/$defs/ObjectFiniteNumber"
+          }
+        },
+        "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. A native edit stamps the owner tags for the current profile (ObjectReviewOwner); nothing filters on them yet."
+      }
+    },
+    "ObjectReviewOwner": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ownerId"
+        ],
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "ownerColor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "description": "#2371 slice 2: the current profile (the baseline state.userProfile id, name and colour) a native edit stamps on the records it writes; a profile without a name or colour sends the id alone."
       }
     }
   }

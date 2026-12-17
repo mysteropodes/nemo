@@ -120,6 +120,6 @@ pub(crate) fn snapshot_layer_markers(
 }
 
 /// D16-K2: the marker API over actual pinned native records, not supplied tables.
-#[cfg(all(test, feature = "history"))]
+#[cfg(all(test, feature = "history", feature = "project_media_codec"))]
 #[path = "../tests/property_expression_marker_binding.rs"]
 mod tests;

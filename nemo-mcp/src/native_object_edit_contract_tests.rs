@@ -52,6 +52,10 @@ pub(super) fn valid() -> Vec<(&'static str, Value)> {
             json!({"command":"object.group.member.remove","layerUid":"layer-a","contextId":"scene-root","strokeId":"stroke-1"}),
         ),
         (
+            "shape.rename",
+            json!({"command":"object.shape.rename","layerUid":"layer-a","contextId":"scene-root","strokeId":"stroke-1","name":"Left eye"}),
+        ),
+        (
             "selection.delete",
             json!({"command":"object.selection.delete","contextId":"scene-root","layerUid":"layer-a","frame":0,
             "mode":"animation2d","strokeIds":[]}),
@@ -135,6 +139,7 @@ fn the_twenty_declared_commands_are_exactly_the_admitted_operations() {
         "group.mode.set",
         "group.rename",
         "group.member.remove",
+        "shape.rename",
         "selection.delete",
         "selection.duplicate",
         "layer.split",
@@ -147,7 +152,7 @@ fn the_twenty_declared_commands_are_exactly_the_admitted_operations() {
         "clipboard.copy",
         "clipboard.cut",
     ];
-    assert_eq!(SPECS.len(), 21);
+    assert_eq!(SPECS.len(), 22);
     assert_eq!(
         valid().iter().map(|(s, _)| *s).collect::<Vec<_>>(),
         expected
@@ -293,6 +298,12 @@ fn bounds_mirror_the_owner_text_count_frame_and_mode_domains() {
     ok("group.rename", "name", json!("n".repeat(256)));
     no("group.rename", "name", json!("n".repeat(257)));
     no("group.rename", "name", json!(""));
+    ok("shape.rename", "name", json!("n".repeat(256)));
+    no("shape.rename", "name", json!("n".repeat(257)));
+    no("shape.rename", "name", json!(""));
+    no("shape.rename", "name", json!("a\nb"));
+    no("shape.rename", "strokeId", json!(""));
+    no("shape.rename", "strokeId", json!("s".repeat(129)));
     ok(
         "layer.split",
         "labels",

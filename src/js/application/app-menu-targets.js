@@ -23,11 +23,21 @@
     // project-native-save.js: the native object session saves; otherwise desktopJSON refuses without native persistence.
     'ctx-save':NATIVE,'ctx-save-as':NATIVE,
     // kitsu.js openShot: native New Project (with duration), then Rough/Clean/Color via native layer.rename/create (#2381);
-    // publish renders through the JavaScript exporter.
+    // publish renders the MP4 through the native PNG route (kitsu-native-publish.js, #2381) and uploads it with the unchanged Kitsu client.
     'ctx-kitsu-open':NATIVE,
-    'ctx-kitsu-publish':off('Kitsu publishing is unavailable in native Nemo.'),
-    // The legacy script API writes state.layers directly; the native script API (#2354) replaces it when loaded.
-    'ctx-nemo-script':function(root){return root.NemoScriptNativeApi?NATIVE:off('Scripts are unavailable in native Nemo.');},
+    'ctx-kitsu-publish':function(root){
+      var pub=root.NemoKitsuNativePublish;
+      if(!pub)return off('Kitsu publishing is unavailable in native Nemo.');
+      var why=pub.reason(root);return why?off(why):NATIVE;
+    },
+    // The legacy script API writes state.layers directly; on a native host SMScript.run runs through the native script API (#2354)
+    // and SMScript.openFile only picks the file (script-native-open.js). Same predicate as that host (NemoScriptNativeOpen.ready:
+    // an open and active native document), so the menu and the picker agree.
+    'ctx-nemo-script':function(root){
+      var open=root.NemoScriptNativeOpen;
+      if(!open||!root.NemoScriptNativeApi||typeof open.ready!=='function')return off('Scripts are unavailable in native Nemo.');
+      try{return open.ready(root)?NATIVE:off(NO_DOCUMENT);}catch(_){return off(NO_DOCUMENT);}
+    },
     // The plugin bridge is the native facade over the script API on a native host (script-native-plugin.js, #2354 I34): the panel reaches the
     // document only through it, and nemo-plugin.js refuses to mount without it or without an open native document.
     // Same predicate as the host (NemoScriptNativePlugin.ready: an open and active native document), so the menu and nemo-plugin.js agree.
@@ -54,7 +64,11 @@
     'ctx-settings':UI,'ctx-shortcuts':UI,'ctx-about':UI
   });
   function target(root,id){var t=Object.prototype.hasOwnProperty.call(TARGETS,id)?TARGETS[id]:null;return typeof t==='function'?t(root):t;}
-  function notice(root,reason){try{if(root.showToast)root.showToast(reason);}catch(_){}}
+  // A reason is its own SM.t key (rows in adapters/i18n-native-text.js); without a table, or a row, it stays the English sentence.
+  function say(root,reason){
+    try{var v=root.SM&&typeof root.SM.t==='function'?root.SM.t(reason):null;return typeof v==='string'&&v?v:reason;}catch(_){return reason;}
+  }
+  function notice(root,reason){try{if(root.showToast)root.showToast(say(root,reason));}catch(_){}}
   // The menu items as the desktop host may run them: an unavailable action shows its reason and calls nothing else.
   function guard(root,items){
     if(!native(root))return items;

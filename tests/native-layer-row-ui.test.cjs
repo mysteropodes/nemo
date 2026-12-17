@@ -218,7 +218,7 @@ test('the row menu duplicates, deletes, renames, splits and colours; a right-cli
   const items = Ui.menuItems(t.host, 2);
   assert.deepEqual(t.selections[0].slice(0, 1), [2], 'the clicked row becomes the selection');
   const labels = items.filter((i) => !i.sep).map((i) => i.label);
-  assert.deepEqual(labels, ['Duplicate the layer', 'Delete the layer', 'Rename', 'Group into a folder', 'Split into layers (one shape per layer)', 'Cut at the playhead  (⌘⇧D)', 'Mark as « shy »', 'Convert to component', 'Layer colour']);
+  assert.deepEqual(labels, ['Duplicate the layer', 'Delete the layer', 'Rename', 'Group into a folder', 'Split into layers (one shape per layer)', 'Cut at the playhead  (⌘⇧D)', 'Mark as « shy »', 'Convert to component', 'Break apart the component', 'Layer colour']);
   const by = (n) => items.find((i) => i.label === n);
   by('Delete the layer').action(); await settle();
   assert.deepEqual(t.s.requests[0].payload.selection, { active: 'c', selected: ['c'] }, 'only what the click named');
@@ -232,7 +232,17 @@ test('the row menu duplicates, deletes, renames, splits and colours; a right-cli
   assert.ok(field(t.rows[0]), 'Rename opens the field on the clicked row');
   const comp = Ui.menuItems(t.host, 4);
   assert.equal(comp.find((i) => /Split into layers/.test(i.label)).disabled, true, 'a component cannot be split');
-  assert.ok(Ui.menuItems(t.host, 3).some((i) => /dossier/.test(i.label || '')));
+  // origin/main timeline.js:6786: Break apart is offered on a component row only, and ends in SM.convertComponentToLayer on the clicked row.
+  assert.equal(items.find((i) => i.label === 'Break apart the component').disabled, true, 'a drawing layer has nothing to break apart');
+  const broken = comp.find((i) => i.label === 'Break apart the component');
+  assert.equal(broken.disabled, false);
+  t.host.SM.convertComponentToLayer = () => { t.host.broke = t.host.state.activeLayerIdx; };
+  broken.action(); assert.equal(t.host.broke, 4, 'the clicked component row is the one broken apart');
+  // Right-clicking a component row inside a selection whose active layer is another row still breaks apart the clicked row.
+  t.host._layerSel = [2, 4]; t.host.state.activeLayerIdx = 2; t.host.broke = null;
+  Ui.menuItems(t.host, 4).find((i) => i.label === 'Break apart the component').action();
+  assert.equal(t.host.broke, 4, 'the clicked row, not the selection\'s active layer');
+  assert.ok(Ui.menuItems(t.host, 3).some((i) => /^(Expand|Collapse) the folder$/.test(i.label || '')));
 });
 
 test('toolbar delete and duplicate act on the selection and report refusals; the last layer is protected', async () => {

@@ -1,8 +1,8 @@
 'use strict';
 // #2372 PAL-REPLACE: the Palette's "Replace in layer" on a native object project. Baseline 1065e9d8 palette-panel.js: arm Replace, click the SOURCE swatch, click the
 // TARGET swatch; the active layer at the current frame (scope "frame") has every matching fill / stroke replaced and a toast says how many ("no match" otherwise).
-// Natively that is ONE restyle batch (NemoNativeSelectionStyle.recolourLayer, the Selected Colors recolour over the whole layer); "layer" and "selection" span frames,
-// have no engine command yet and are disabled and refused. No Paper writer, no pushUndo, no palette edit.
+// Natively that is ONE restyle batch (NemoNativeSelectionStyle.recolourLayer, the Selected Colors recolour over the whole layer); "layer" and "selection" span frames
+// and are ONE native recolour (native-palette-replace-frames.test.cjs). No Paper writer, no pushUndo, no palette edit.
 const test = require('node:test'), assert = require('node:assert/strict');
 const Intent = require('../src/js/adapters/select-canvas-intent.js');
 const Style = require('../src/js/adapters/native-selection-style.js');
@@ -11,7 +11,6 @@ const Paper = require('./helpers/native-import-paper.cjs');
 const overlayStub = require('./helpers/native-selection-overlay-stub.cjs');
 const { fixture } = require('./helpers/native-palette-fixture.cjs');
 
-const NO_SCOPE = 'Replacing across frames is not available yet';
 const seg = (x, y) => ({ point: [x, y], handleIn: [0, 0], handleOut: [0, 0] });
 const quad = (id, x0, y0, style, extra) => ({ stableTarget: { contextId: 'scene-root', layerUid: 'drawing', frameScope: { kind: 'authored', frame: 0 }, strokeId: id },
   closed: true, count: 4, role: 'plain', filled: true, bounds: [x0, y0, x0 + 20, y0 + 20], matrix: [1, 0, 0, 1, 0, 0],
@@ -29,12 +28,11 @@ function unit(result) {
   return { h, asked, scope };
 }
 
-test('Replace is enabled on a shown palette and the two cross-frame scopes are disabled with a title', async () => {
+test('Replace is enabled on a shown palette and so are its three scopes', async () => {
   const { h, scope } = unit({ status: 'nomatch', count: 0 }); await h.ready();
   assert.equal(h.elements['btn-palette-replace'].disabled, false);
   assert.equal(scope.disabled, false);
-  assert.deepEqual(scope.options.map((o) => o.disabled), [false, true, true]);
-  assert.deepEqual(scope.options.filter((o) => o.disabled).map((o) => o.title), [NO_SCOPE, NO_SCOPE]);
+  assert.deepEqual(scope.options.map((o) => o.disabled), [false, false, false]);
 });
 
 test('armed 3-click flow (button, source, target) asks for ONE recolour of the layer and toasts the count; no palette edit', async () => {
@@ -70,20 +68,6 @@ test('the swatch menu arms with that swatch as the source; the button and Escape
   h.swatches()[0].fire('contextmenu'); h.menus.at(-1).find((x) => (x.label || '').startsWith('Remplacer')).action();
   h.swatches()[2].fire('click'); await settle();
   assert.deepEqual(asked, [['object', '#ff0000', '#00ff00']]);
-});
-
-test('scope layer / selection refuses with a toast and sends no command, at arming and at the target click', async () => {
-  for (const value of ['layer', 'selection']) {
-    const { h, asked, scope } = unit({ status: 'applied', count: 1 }); await h.ready();
-    scope.value = value;
-    h.elements['btn-palette-replace'].fire('click');
-    assert.equal(h.notices.at(-1), NO_SCOPE);
-    // chosen after arming
-    scope.value = 'frame'; h.elements['btn-palette-replace'].fire('click'); h.swatches()[0].fire('click'); scope.value = value;
-    h.swatches()[1].fire('click'); await settle();
-    assert.equal(h.notices.at(-1), NO_SCOPE);
-    assert.equal(asked.length, 0); assert.equal(h.edits().length, 0);
-  }
 });
 
 // ---- driven: the real recolour over real presented records --------------------------------------------------------------------------------------------------

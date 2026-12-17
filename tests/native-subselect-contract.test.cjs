@@ -139,6 +139,16 @@ test('a hit-test listing item may carry the paramShape of a dynamic shape: its k
   const {hitTest,...plain}=r;
   assert.throws(()=>C.viewResult({...plain,items:[{stableTarget:target,closed:true,count:4,matrix:[1,0,0,1,0,0],paramShape:{kind:'rect'}}]}),undefined,'an editable page has no paramShape');
 });
+test('a hit-test listing item may carry the shapeName of a renamed element: one to 256 bytes, no control character (#2372)',()=>{
+  const view={kind:'subselect',contextId:'scene-root',layerUid:'layer-a',frame:0,workId:'native-work-1',viewGeneration:1,cursor:0,hitTest:true};
+  const item={stableTarget:target,closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[0,0,10,10],role:'plain',filled:true};
+  const r={...view,atRevision:7,documentSnapshotId:'native-object:document:7',total:1,nextCursor:null,preview:false,items:[item]};
+  for(const shapeName of ['Eye','Œil gauche','n'.repeat(256),'é'.repeat(128)])C.viewResult({...r,items:[{...item,shapeName}]});
+  for(const bad of ['','n'.repeat(257),'é'.repeat(129),'a\nb','tab\there','\u007f',3,null,['Eye'],{name:'Eye'}])
+    assert.throws(()=>C.viewResult({...r,items:[{...item,shapeName:bad}]}),undefined,JSON.stringify(bad));
+  const {hitTest,...plain}=r;
+  assert.throws(()=>C.viewResult({...plain,items:[{stableTarget:target,closed:true,count:4,matrix:[1,0,0,1,0,0],shapeName:'Eye'}]}),undefined,'an editable page has no shapeName');
+});
 test('a hit-test listing item may carry the groupPath of its enclosing groups: one to four bounded ids with an optional name and combine mode, outermost first (#2376)',()=>{
   const view={kind:'subselect',contextId:'scene-root',layerUid:'layer-a',frame:0,workId:'native-work-1',viewGeneration:1,cursor:0,hitTest:true};
   const item={stableTarget:target,closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[0,0,10,10],role:'plain',filled:true};

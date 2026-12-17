@@ -771,3 +771,14 @@ test('multirow file projection preserves full prior state and pin on stale forei
     assert.equal(ports.projectionReady(pin),true);
   }
 });
+// #2372 (parametric Undo): the desktop answers a confirmed history move by asking the Select overlay to read the held selection again;
+// without the overlay, or when its read fails, nothing throws into the history move.
+test('historyMoved asks the Select overlay to follow the restore and never throws',async()=>{
+  const follows=[],root={__TAURI__:{core:{invoke:()=>{}}},NemoNativeViewportUnderlay:{desktop:()=>({})}};
+  const ports=Ports.createPorts(root);
+  assert.equal(typeof ports.historyMoved,'function');
+  ports.historyMoved('undo');
+  root.NemoNativeSelectOverlay={follow:r=>{follows.push(r);return Promise.reject(new Error('read failed'));}};
+  ports.historyMoved('redo');await turn();
+  assert.deepEqual(follows,[root]);
+});

@@ -20,7 +20,7 @@
   function create(ports){
     if(!Properties||typeof Properties.create!=='function')throw new Error('Native project property ports are unavailable');
     if(!Exposure||typeof Exposure.navigation!=='function'||typeof Exposure.previewScheduling!=='function')throw new Error('Native project view ports are unavailable');
-    var previewFailures=new WeakMap(),view=Exposure.navigation(ports.viewMode,openDiagnostic,ports.displayFilter,ports.ghosts,ports.alphaChecker,ports.currentOutline,ports.hideShadowGuides,ports.soloLayers),phase='idle',info=null,presentation=null,queue=Promise.resolve(),serial=0,pending=0,openingRequested=false;
+    var previewFailures=new WeakMap(),view=Exposure.navigation(ports.viewMode,openDiagnostic,ports.displayFilter,ports.ghosts,ports.alphaChecker,ports.currentOutline,ports.hideShadowGuides,ports.soloLayers,ports.review),phase='idle',info=null,presentation=null,queue=Promise.resolve(),serial=0,pending=0,openingRequested=false;
     var subscription=null,subscriptionTicket=0,synchronizing=false,openAttempt=null,revisionAttempt=null,presentationBounds=null,openExposure=null,openingCancelled=false;
     var observation=Desktop.attemptObserver(function(){return ports.invoke.apply(ports,arguments);},openDiagnostic,
       function(){return openAttempt;},function(){return revisionAttempt;},previewFailures),invokeTracked=observation.invoke;
@@ -232,7 +232,7 @@
       if(revisionSync)request.revisionSync=revisionSync;
       var bounds=Object.assign({},request.viewport.cssBounds);
       var receipt;
-      function inspect(value,allowDeferred){try{return Exposure.inspectReceipt(value,['opening','native'].includes(phase)&&same(info,request)&&(allowSuperseded||Exposure.sameView(selected,view.read(info))),allowDeferred,mode,selected.navigation,selected.displayFilter,selected.ghosts,selected.alphaChecker,selected.currentOutline,selected.hideShadowGuides,selected.solo);}
+      function inspect(value,allowDeferred){try{return Exposure.inspectReceipt(value,['opening','native'].includes(phase)&&same(info,request)&&(allowSuperseded||Exposure.sameView(selected,view.read(info))),allowDeferred,mode,selected.navigation,selected.displayFilter,selected.ghosts,selected.alphaChecker,selected.currentOutline,selected.hideShadowGuides,selected.solo,selected.review);}
         catch(error){throw previewFailure('receipt-access',error);}}
       try{receipt=exposure?await exposure.run(function(){return raw('nemo_native_object_preview',request);},function(){return verifyOwner(pin);},inspect):inspect(await raw('nemo_native_object_preview',request),!!occlusion&&!revisionSync);}
       catch(error){if(ports.surfaceChanged)ports.surfaceChanged(null);throw error;}
@@ -313,7 +313,8 @@
     // `steps` (default 1) moves that many entries as ONE native restore and one new revision: the History panel's jump (#2376 G26).
     function history(action,steps,grouped){if(action!=='undo'&&action!=='redo'||steps!==undefined&&!(Number.isSafeInteger(steps)&&steps>=1))return Promise.reject(new Error('Unsupported history action'));var groups=grouped?ports.historyGroups:null,from=null,n=steps; /* #2354 I33: a script run is one undo group; the UI undo moves its recorded size, decided at the pin the request carries. */
       return mutation(function(pin){from={instanceId:pin.instanceId,documentId:pin.documentId,lifecycleGeneration:pin.lifecycleGeneration,contentRevision:pin.contentRevision};n=groups?groups.plan(action,from):steps;return {apiVersion:2,requestId:requestId(action),instanceId:pin.instanceId,documentId:pin.documentId,
-        operation:'command.document.object.'+action,expectedRevision:pin.contentRevision,payload:n>1?{command:'object.'+action,steps:n}:{command:'object.'+action}};},'nemo_native_object_dispatch',false,action).then(function(receipt){if(groups)groups.moved(action,from,info,n||1);return receipt;}).catch(function(error){
+        operation:'command.document.object.'+action,expectedRevision:pin.contentRevision,payload:n>1?{command:'object.'+action,steps:n}:{command:'object.'+action}};},'nemo_native_object_dispatch',false,action).then(function(receipt){if(groups)groups.moved(action,from,info,n||1);
+        /* #2372: the held Select selection follows the restore */try{if(ports.historyMoved)ports.historyMoved(action);}catch(_){}return receipt;}).catch(function(error){
         try{var reason=previewFailures.get(error)||(['invalid_request','unavailable','stale_revision','stale_owner','wrong_instance','wrong_document','cancelled_before_dispatch'].includes(error&&error.code)?error.code:'unavailable');
           if(phase!=='indeterminate'&&ports.notice)ports.notice('Native '+(action==='undo'?'Undo':'Redo')+' could not be confirmed ('+reason+').');}catch(_){}throw error;});}
     function visibilityIntent(layerUid,value){

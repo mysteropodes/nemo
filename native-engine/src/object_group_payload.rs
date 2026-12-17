@@ -1,4 +1,4 @@
-//! Strict, bounded wire payloads of the five group operations (G24, L02-G).
+//! Strict, bounded wire payloads of the group operations (G24, L02-G) and the shape rename.
 //! Object-only decoding (duplicate, unknown and positional members refused by
 //! `object_deserialize!`), a byte bound on the whole payload and the text bounds
 //! every identity and name must meet before any snapshot is read.
@@ -91,6 +91,23 @@ object_deserialize!(RenamePayload {
     layer_uid: String,
     context_id: String,
     group_id: String,
+    name: String
+});
+
+/// `object.shape.rename`: the custom name of one element (baseline `ld.shapeNames`).
+#[derive(Debug)]
+pub(super) struct ShapeRenamePayload {
+    pub(super) command: String,
+    pub(super) layer_uid: String,
+    pub(super) context_id: String,
+    pub(super) stroke_id: String,
+    pub(super) name: String,
+}
+object_deserialize!(ShapeRenamePayload {
+    command: String,
+    layer_uid: String,
+    context_id: String,
+    stroke_id: String,
     name: String
 });
 

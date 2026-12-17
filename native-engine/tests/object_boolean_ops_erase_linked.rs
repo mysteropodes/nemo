@@ -67,3 +67,28 @@ fn a_bite_that_misses_leaves_the_pair_linked() {
     let records = frame_records(&state(&owner), "L0", 0);
     assert!(records.iter().all(linked));
 }
+
+/// Better than base, Cyrill 2026-12-15, with its limit: a boolean result keeps its style source's outline, but a pressure
+/// ribbon has none to give, even next to an outlined operand. The codec admits no stroke colour on a pressure record
+/// (object_vector_ext_codec.rs), which is what keeps a ribbon's ink its fill and never a border.
+#[test]
+fn a_boolean_styled_by_a_brush_ribbon_keeps_no_outline() {
+    use crate::history::object_history::object_boolean_ops_tests::op_payload;
+    let pressure = json!({"pressure":{"centerSegments":[
+        {"point":{"x":40,"y":50},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":3},
+        {"point":{"x":140,"y":50},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":3}],
+        "widthProfile":[{"t":0,"width":3},{"t":1,"width":3}]}});
+    let blue = VectorSpec { stroke: Some([0.0, 0.0, 1.0, 1.0]), ..VectorSpec::default() };
+    let mut stroked = vector("L0", "ribbon", 0, &square(40.0, 0.0, 100.0), &blue);
+    stroked["vectorExt"] = pressure.clone();
+    let rejected = crate::object_codec::decode_storage_project(document(1, vec![stroked], None, None).to_string().as_bytes());
+    assert!(rejected.is_err(), "a pressure record with a stroke colour is not admitted");
+    let mut ribbon = vector("L0", "ribbon", 0, &square(40.0, 0.0, 100.0), &VectorSpec::default());
+    ribbon["vectorExt"] = pressure;
+    let shape = vector("L0", "shape", 0, &square(0.0, 0.0, 100.0), &blue);
+    let mut owner = owner_of(&document(1, vec![shape, ribbon], None, None));
+    assert_eq!(apply(&mut owner, "apply", &op_payload("unite", "L0", 0, &["shape", "ribbon"])), Ok(true));
+    let records = frame_records(&state(&owner), "L0", 0);
+    assert_eq!(ids_of(&records), ["ribbon"]);
+    assert_eq!((&records[0]["vector"]["stroke"], &records[0]["vector"]["hasRealStroke"]), (&Value::Null, &json!(false)));
+}

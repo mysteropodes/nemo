@@ -1,14 +1,13 @@
 'use strict';
-// #2371: the Curve editor (#btn-mgraph) and the Revision view cycle (#btn-revision-view) have no native owner. On a native object project the real
-// motion-graph.js and the real unavailable adapter run in a vm: click / right-click / Alt+click / Shift+F3 toggle() leave #frame-grid visible, toast the stable
-// sentence ONCE and change nothing; the revision handler leaves state.revisionView 'all'. A legacy project behaves as the baseline.
+// #2371: the Curve editor (#btn-mgraph) and the Revision view cycle (#btn-revision-view) on a native object project, with the real motion-graph.js and the
+// real unavailable adapter in a vm. The Curve editor now has a native owner (native-motion-graph.js, tests/native-motion-graph.test.cjs): its gestures open
+// the native editor. The Revision view cycle now has a native owner too (native-review-view.js): on a native project the click cycles the view and asks
+// the native session for one more preview, with no legacy repaint and no toast. A legacy project behaves as the baseline.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const Unavailable = require('../src/js/adapters/native-inspector-unavailable.js');
 const SRC = (f) => fs.readFileSync(path.join(__dirname, '..', 'src/js', f), 'utf8');
 
-const CURVE = 'Curve editor is not available on native projects yet; use the key ease presets in the property panel';
-const REVISION = 'Revision view is not available on native projects';
 
 class El {
   constructor(id, doc) { this.id = id; this.doc = doc; this.listeners = {}; this.dataset = {}; this.style = {}; this.attrs = {}; this.title = ''; this.textContent = ''; this.children = [];
@@ -37,41 +36,34 @@ function world(native) {
   ['btn-mgraph', 'btn-revision-view', 'frame-grid', 'fg-wrap'].forEach((id) => doc.nodes.set(id, new El(id, doc)));
   const toasts = [], calls = [];
   const win = { document: doc, FC: 30, toasts, calls, showToast: (m) => toasts.push(m), NemoNativeSelectionStyle: { native: () => native },
+    NemoSelectCanvasIntent: { objectProject: () => native }, NemoNativeViewAids: { presentAgain: (root, refused) => calls.push(refused ? 'presentAgain' : 'presentAgain?') },
     SMMotion: new Proxy({}, { get(_, k) { return () => { calls.push('SMMotion.' + String(k)); return []; }; } }), SMEngineBridge: { renderNow: () => calls.push('renderNow') }, addEventListener() {}, SM: { t: (k) => k }, state: { totalFrames: 10, layers: [], activeLayerIdx: 0 } };
   win.window = win;
   const ctx = vm.createContext(Object.assign(win, { console, requestAnimationFrame: (f) => f() }));
   vm.runInContext(SRC('adapters/native-inspector-unavailable.js'), ctx);
+  vm.runInContext(SRC('adapters/native-review-owner.js'), ctx);
+  vm.runInContext(SRC('adapters/native-review-view.js'), ctx);
   vm.runInContext(SRC('motion-graph.js'), ctx);
   (doc.bubble.DOMContentLoaded || []).forEach((fn) => fn());
   win.NemoNativeInspectorUnavailable.sync(win);
   return { win, doc, toasts, calls, ctx };
 }
 
-test('native: every Curve editor gesture is refused once, the native grid stays visible and the button reads aria-disabled', () => {
-  const { win, doc, toasts, calls } = world(true);
+test('native: the Curve editor is no longer refused; every gesture opens the native editor (no toast, no legacy holder read)', () => {
+  const { win, doc, toasts, calls, ctx } = world(true);
+  ['adapters/native-motion-graph-model.js', 'adapters/native-motion-graph.js'].forEach((f) => vm.runInContext(SRC(f), ctx));
+  vm.runInContext(SRC('animation/curve.js'), ctx);
   const b = doc.nodes.get('btn-mgraph'), grid = doc.nodes.get('frame-grid');
-  assert.equal(b.attrs['aria-disabled'], 'true');
-  assert.equal(b.title, CURVE);
-  const gestures = [() => b.dispatch('click', {}), () => b.dispatch('contextmenu', {}), () => b.dispatch('click', { altKey: true })];
-  gestures.forEach((g, i) => { const e = g(); assert.equal(e.stopped, true, 'gesture ' + i); assert.equal(e.prevented, true, 'gesture ' + i); assert.deepEqual(toasts, Array(i + 1).fill(CURVE)); });
+  assert.equal(b.attrs['aria-disabled'], undefined);
+  assert.equal(b.dispatch('click', {}).stopped, false);
+  assert.equal(win.SMMotionGraph.isOn(), true);
+  assert.equal(grid.style.visibility, 'hidden');
+  b.dispatch('contextmenu', {});
+  assert.equal(win.SMMotionGraph.mode(), 'speed');
   assert.equal(win.SMMotionGraph.toggle(), false); // Shift+F3 goes through toggle()
-  assert.equal(toasts.length, 4);
-  assert.equal(win.SMMotionGraph.isOn(), false);
-  assert.equal(win.SMMotionGraph.mode(), 'value');
-  assert.equal(grid.style.visibility, undefined);
-  assert.equal(b.classList.contains('on'), false);
-  assert.deepEqual(calls, [], 'no legacy holder, no repaint');
-  assert.equal(doc.nodes.get('fg-wrap').children.length, 0);
-});
-
-test('native: the bubble handlers refuse on their own too (the capture guard is not the only line)', () => {
-  const { win, doc, toasts } = world(true);
-  const b = doc.nodes.get('btn-mgraph');
-  b.listeners.click[0].call(b, {});
-  b.listeners.contextmenu[0].call(b, { preventDefault() {} });
-  assert.deepEqual(toasts, [CURVE, CURVE]);
-  assert.equal(win.SMMotionGraph.isOn(), false);
-  assert.equal(doc.nodes.get('frame-grid').style.visibility, undefined);
+  assert.equal(grid.style.visibility, '');
+  assert.deepEqual(toasts, []);
+  assert.deepEqual(calls, [], 'no legacy holder, no legacy repaint');
 });
 
 test('legacy: the Curve editor behaves as the baseline (click hides the grid, click again restores it, no toast)', () => {
@@ -99,20 +91,19 @@ function revisionHandler(win, state) {
   const REVISION_VIEW_LABELS = { all: 'Tout', mine: 'Mes traits', revisions: 'Corrections' }, REVISION_VIEW_ORDER = ['all', 'mine', 'revisions'];
   return vm.runInContext(body, Object.assign(win, { state, REVISION_VIEW_LABELS, REVISION_VIEW_ORDER }));
 }
-test('native: the Revision view cycle is refused, state.revisionView stays all; legacy still cycles', () => {
+test('native: the Revision view cycles like the baseline and rides the next native preview; legacy still cycles', () => {
   for (const native of [true, false]) {
     const w = world(native), state = { revisionView: 'all' }, btn = w.doc.nodes.get('btn-revision-view');
     const handler = revisionHandler(w.win, state);
     handler.call(btn);
     if (native) {
-      assert.equal(state.revisionView, 'all');
-      assert.equal(btn.textContent, '');
-      assert.equal(btn.classList.contains('active'), false);
-      assert.deepEqual(w.toasts, [REVISION]);
-      assert.deepEqual(w.calls, []);
-      assert.equal(btn.attrs['aria-disabled'], 'true');
-      assert.equal(btn.title, REVISION);
-      assert.equal(btn.dispatch('click', {}).stopped, true); // the capture guard refuses too, without reaching the handler
+      assert.equal(state.revisionView, 'mine');
+      assert.equal(btn.textContent, 'Mes traits');
+      assert.equal(btn.classList.contains('active'), true);
+      assert.deepEqual(w.toasts, []);
+      assert.deepEqual(w.calls, ['presentAgain'], 'one more native preview, no legacy renderNow');
+      assert.equal(btn.attrs['aria-disabled'], undefined);
+      assert.equal(btn.dispatch('click', {}).stopped, false, 'no capture guard refuses it');
     } else {
       assert.equal(state.revisionView, 'mine');
       assert.equal(btn.textContent, 'Mes traits');

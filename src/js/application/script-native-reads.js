@@ -9,7 +9,17 @@
  *   sample  query.document.object.property.read  rawSample at (layerUid, property, frame)  -> [numbers]
  *   keys    query.document.object.property.read  authoredKeys, every page                  -> [{frame,value,hold}]
  *   cells   query.document.object.layer.timing   whole-row cells                            -> [[start,count,kind,source,content,manual]]
- * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null.
+ *   range   query.document.object.layer.timing   view 'range' at (layerUid, frame)          -> {inPoint, outPoint, rawInPoint, rawOutPoint}
+ *   rows    query.document.object.property.metadata  the layer's listed Motion rows, every page -> [property names]
+ *   expression   query.document.object.property.read  expressionSource at (layerUid, property)  -> {enabled, code} | null
+ *   exprState    query.document.object.property.read  expressionState at (layerUid, property, frame) -> its diagnostic | null
+ *   layerMarkers query.document.object.layer.timing   view 'range' at (layerUid, frame): the stored layer markers -> [{frame, name, color?}]
+ *                (the engine keeps markers inside the composition, sorts them by frame and cuts the list at SNAP_LIST_BYTES = 1024
+ *                bytes or 64 entries, object_layer_range_snapshot.rs; a list past about 780 bytes or of 64 entries may have been cut and is
+ *                refused as markers-truncated; color is absent where the marker is in the layer's label, which the caller resolves)
+ *   cameraKeys   query.document.object.project.camera.read  keyPage, every page: the stored scene camera keys -> [{frame, x, y, rot}]
+ * Injected ports.reads: property(view) -> Promise<result>, cells(layerUid) -> Promise<runs>, composition() -> projection|null,
+ * range(layerUid, frame) -> Promise<{kind:'layerRange', range}|null>, metadata(view) -> Promise<page>, camera(cursor) -> Promise<keyPage>.
  */
 (function (root, factory) {
   var api = factory();
@@ -19,10 +29,13 @@
   'use strict';
   var CONTEXT = 'scene-root', PAGE = 8, MAX_ROUNDS = 16, MAX_READS = 1024, MAX_PAGES = 512, WIDTH = 8;
   var PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
+  // The engine's byte budget for each snap list of the range read (object_layer_range_snapshot.rs SNAP_LIST_BYTES).
+  var SNAP_LIST_BYTES = 1024, MAX_MARKERS = 64, MAX_MARKER_ENTRY = '{"frame":,"name":"","color":"#rrggbbaa"}'.length + 10 + 32 * 6;
+  function utf8(text) { return typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : unescape(encodeURIComponent(text)).length; }
   function detached(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
   function key(info) { return PIN.map(function (k) { return String(info && info[k]); }).join('|'); }
   // Whether the source can ask for a read that must be fetched first (Object.keys is not one).
-  function needs(source) { return /\.(get|keys)\b|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
+  function needs(source) { return /\.(get|keys|timeLink|inFrame|outFrame|expression)\b|\.markers\s*\(|\bisKeyframe\b/.test(String(source).replace(/\bObject\s*\.\s*keys\b/g, '')); }
   function miss() { var e = new Error('nemo: read not fetched yet'); e.code = 'need-read'; return e; }
   function cache() { return { pin: null, entries: Object.create(null), wanted: Object.create(null), count: 0 }; }
   // True while the cache still belongs to the document in `info`; a new or reset cache binds to it.
@@ -59,6 +72,61 @@
         offset = r.nextOffset;
       }
       throw Object.assign(new Error('too many key pages'), { code: 'too-large' });
+    }
+    if (desc.kind === 'range') {
+      var got = await reads.range(desc.uid, desc.frame), edges = got && got.range;
+      var keys = ['inPoint', 'outPoint', 'rawInPoint', 'rawOutPoint'];
+      if (!edges || !keys.every(function (k) { return typeof edges[k] === 'number' && isFinite(edges[k]); })) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
+      return { inPoint: edges.inPoint, outPoint: edges.outPoint, rawInPoint: edges.rawInPoint, rawOutPoint: edges.rawOutPoint };
+    }
+    if (desc.kind === 'rows') {
+      var names = [], at = 0;
+      for (var p = 0; p < MAX_PAGES; p++) {
+        var listed = await reads.metadata({ kind: 'properties', target: target(desc), offset: at, limit: PAGE });
+        if (!listed || !Array.isArray(listed.items)) throw Object.assign(new Error('malformed rows'), { code: 'malformed' });
+        listed.items.forEach(function (item) { names.push(item.property); });
+        if (listed.nextOffset === null || listed.nextOffset === undefined) return names;
+        if (!(listed.nextOffset > at)) throw Object.assign(new Error('rows page did not advance'), { code: 'malformed' });
+        at = listed.nextOffset;
+      }
+      throw Object.assign(new Error('too many row pages'), { code: 'too-large' });
+    }
+    if (desc.kind === 'expression') {
+      var x = await reads.property({ kind: 'expressionSource', target: target(desc), property: desc.prop }), e = x && x.expression;
+      if (!x || x.kind !== 'expressionSource' || (e !== null && (!e || typeof e.code !== 'string'))) throw Object.assign(new Error('malformed expression'), { code: 'malformed' });
+      return e === null ? null : { enabled: e.enabled === true, code: e.code };
+    }
+    if (desc.kind === 'exprState') {
+      var st = await reads.property({ kind: 'expressionState', target: target(desc), property: desc.prop, frame: desc.frame }), ev = st && st.evaluation;
+      if (!st || st.kind !== 'expressionState') throw Object.assign(new Error('malformed expression state'), { code: 'malformed' });
+      // A native evaluation that has not run yet ('not-evaluated') reports no error, as a baseline expression not yet evaluated had none.
+      return ev && ev.state === 'evaluated' && ev.diagnostic ? detached(ev.diagnostic) : null;
+    }
+    if (desc.kind === 'layerMarkers') {
+      var lr = await reads.range(desc.uid, desc.frame), span = lr && lr.range;
+      if (!span) throw Object.assign(new Error('range unavailable'), { code: 'unavailable' });
+      var list = Array.isArray(span.markers) ? span.markers : [], used = 0;
+      list.forEach(function (m) { used += utf8(JSON.stringify(m)) + 1; });
+      // The list is complete for sure only if the largest entry the engine could have sent next would still have fit: a frame of up to 10
+      // digits, a 32-character name whose characters escape to at most 6 bytes each and an 8-digit colour. Otherwise it may have been cut: refused.
+      if (list.length && used + MAX_MARKER_ENTRY + 1 > SNAP_LIST_BYTES || list.length >= MAX_MARKERS) throw Object.assign(new Error('layer markers may be cut'), { code: 'markers-truncated' });
+      return list.map(function (m) {
+        var out = { frame: m.frame, name: typeof m.name === 'string' ? m.name : '' };
+        if (m.color !== undefined) out.color = typeof m.color === 'string' ? m.color : null;
+        return out;
+      });
+    }
+    if (desc.kind === 'cameraKeys') {
+      var cam = [], cursor = 0;
+      for (var c = 0; c < MAX_PAGES; c++) {
+        var kp = await reads.camera(cursor);
+        if (!kp || kp.kind !== 'cameraKeyPage' || !Array.isArray(kp.items)) throw Object.assign(new Error('malformed camera keys'), { code: 'malformed' });
+        kp.items.forEach(function (k) { cam.push(k.rot === undefined ? { frame: k.frame, x: k.x, y: k.y } : { frame: k.frame, x: k.x, y: k.y, rot: k.rot }); });
+        if (kp.nextCursor === null || kp.nextCursor === undefined) return cam;
+        if (!(kp.nextCursor > cursor)) throw Object.assign(new Error('camera page did not advance'), { code: 'malformed' });
+        cursor = kp.nextCursor;
+      }
+      throw Object.assign(new Error('too many camera pages'), { code: 'too-large' });
     }
     var runs = await reads.cells(desc.uid);
     if (!Array.isArray(runs)) throw Object.assign(new Error('timing unavailable'), { code: 'unavailable' });

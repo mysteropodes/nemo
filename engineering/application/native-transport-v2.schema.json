@@ -765,6 +765,12 @@
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
         },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -1500,6 +1506,16 @@
                           }
                         ]
                       },
+                      "strokeGradientAlongPath": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/$defs/ObjectVectorStrokeAlong"
+                          }
+                        ]
+                      },
                       "xformAnchorKey": {
                         "enum": [
                           null,
@@ -1532,7 +1548,7 @@
                         ]
                       }
                     },
-                    "description": "At least one member. brushPreset, maskFeather, maskMode, unmask and fillGradient each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
+                    "description": "At least one member. brushPreset, maskFeather, maskMode, unmask, fillGradient and strokeGradientAlongPath each stand alone; the Select pivot (xformAnchorKey, xformAnchorCustom) combines with no other member; a switch turned on names its colour. The native owner enforces these combinations."
                   },
                   "frame": {
                     "type": "integer",
@@ -1646,6 +1662,16 @@
         "skipUnavailable": {
           "type": "boolean",
           "description": "Optional (absent or false = atomic: any step the engine refuses refuses the whole batch with nothing written). true lets restyle steps the engine cannot do (a texture anchor the edit would unhide) be skipped while the rest apply; the receipt then reports skippedSteps. A batch whose every step is skipped is still refused."
+        },
+        "owner": {
+          "$ref": "#/$defs/ObjectReviewOwner"
+        },
+        "ownerRule": {
+          "enum": [
+            "stamp",
+            "reclaim"
+          ],
+          "description": "With owner, and only with it (#2371 slice 2): 'stamp' (tagOwner) owns every record the steps write; 'reclaim' (forkIfForeignOwner without a team folder) takes over only those another profile owns, never an unowned record or a review ghost."
         }
       },
       "description": "#2361/#2362: 1..64 ordered create/replace/delete/order/reshape/restyle/clone/copy steps on the layers of ONE context, the scene root or a declared component (one or, for a Select spanning layers, several; a trimEnds batch is one layer) as one revision and one undo entry; the native owner refuses the whole batch when any step is refused."
@@ -1669,6 +1695,9 @@
         },
         {
           "$ref": "#/$defs/ObjectVectorBatchPayload"
+        },
+        {
+          "$ref": "#/$defs/ObjectVectorRecolourPayload"
         }
       ],
       "description": "Vector create, replace, delete or original Path mask metadata edit. The complete original UTF-8 request envelope is bounded at 65536 bytes, never split or truncated. Other operations and all replies retain their 4096-byte bounds."
@@ -1747,6 +1776,9 @@
         },
         {
           "$ref": "#/$defs/ObjectParametricScalePayload"
+        },
+        {
+          "$ref": "#/$defs/ObjectParametricConvertPayload"
         }
       ]
     },
@@ -1848,7 +1880,8 @@
             "delete",
             "mask.edit",
             "createMany",
-            "batch"
+            "batch",
+            "recolour"
           ]
         },
         "strokeId": {
@@ -1865,6 +1898,11 @@
           "type": "integer",
           "minimum": 1,
           "description": "Batch only, and only when the request set skipUnavailable: how many restyle steps were skipped (their ids are still listed, naming their targets)."
+        },
+        "recoloured": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "object.vector.recolour only: how many colours were replaced (fill, stroke, remembered texture stroke, gradient stop or text colour, each once); 0 is no revision. strokeId then names the first listed layer."
         }
       },
       "description": "Compact vector edit receipt: the stroke an owner allocated (create) or the stable target named (replace, delete, mask.edit). Parameter and path-effect edits answer with the compact CommandResult."
@@ -5362,6 +5400,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
+        },
+        "timeRemap": {
+          "type": "boolean",
+          "description": "#2354: true enables the instance's Time Remap (two linear keys seeded from the layer's edges at atFrame, which an enable requires); false disables it. Already in that state publishes nothing."
         }
       }
     },
@@ -10906,6 +10948,91 @@
               }
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.project.camera.edit"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectProjectCameraEditPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.shape.rename"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectShapeRenamePayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.layer.marker.add"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectLayerMarkerAddPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RequiredRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "command.document.object.tween.arc"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectTweenArcPayload"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ForbiddenRevisionRequest"
+            },
+            {
+              "properties": {
+                "operation": {
+                  "const": "query.document.object.tween.arcs"
+                },
+                "payload": {
+                  "$ref": "#/$defs/ObjectTweenArcsReadPayload"
+                }
+              }
+            }
+          ]
         }
       ],
       "examples": [
@@ -15313,7 +15440,7 @@
               "type": "boolean"
             },
             "markers": {
-              "description": "The layer's own markers in frame order, as printed while they fit the read (the baseline snap targets); absent without any.",
+              "description": "The layer's own markers in frame order, at most 64, each with its colour where it differs from the layer's label, as printed while they fit the read (the baseline snap targets and marker strip); absent without any.",
               "type": "array",
               "maxItems": 64,
               "items": {
@@ -15331,6 +15458,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 32
+                  },
+                  "color": {
+                    "description": "The marker's stored colour (the baseline m.color), only where it is not the layer's colour label at this snapshot (or #e8b64c without one), the colour layer.marker.add stores: absent means that colour; null means the marker stored none or a value that is not a hex colour (drawn as #e8b64c).",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
                   }
                 }
               }
@@ -16051,6 +16186,10 @@
             "minimum": 0,
             "maximum": 4294967295
           }
+        },
+        "owner": {
+          "$ref": "#/$defs/ObjectReviewOwner",
+          "description": "Optional (#2371 slice 2): the current profile, stamped on the committed shape, its symmetry copies and stamps (tagOwner)."
         }
       }
     },
@@ -18017,7 +18156,7 @@
           ]
         }
       },
-      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor."
+      "description": "Read-only stored camera (keys, layerOn) of the pinned project; contextId is scene-root. cameraView is session state and is never stored or returned. Selector aeScriptPage reads the After Effects camera script (.jsx) of that pinned camera from a UTF-8 byte cursor; for it contextId may also name a declared component, whose own stored camera (and fps) the script then uses, as the baseline exports it inside an entered component."
     },
     "ObjectProjectCameraSettingsValue": {
       "type": "object",
@@ -18181,7 +18320,8 @@
           "$ref": "#/$defs/Identifier"
         },
         "contextId": {
-          "const": "scene-root"
+          "type": "string",
+          "minLength": 1
         },
         "result": {
           "oneOf": [
@@ -22722,6 +22862,12 @@
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
         },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
+        },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
         },
@@ -22969,6 +23115,12 @@
         },
         "fillGradient": {
           "$ref": "#/$defs/ObjectVectorFillGradient"
+        },
+        "strokeGradientAlongPath": {
+          "$ref": "#/$defs/ObjectVectorStrokeAlong"
+        },
+        "review": {
+          "$ref": "#/$defs/ObjectVectorReview"
         },
         "fillTrace": {
           "$ref": "#/$defs/ObjectFillTrace"
@@ -27443,6 +27595,52 @@
         }
       }
     },
+    "ObjectLayerMarkerAddPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "layerUid",
+        "frame"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.layer.marker.add"
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Clamped by the engine onto the last frame of the timeline, like the baseline addLayerMarker."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 1024
+        }
+      }
+    },
+    "ObjectParametricConvertPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "stableTarget"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.parametric.convert"
+        },
+        "stableTarget": {
+          "$ref": "#/$defs/ObjectTarget"
+        }
+      },
+      "description": "#2372 Rendre dynamique: the baseline convertToDynamicEllipse of one plain closed path of 4 to 8 anchors (no paramShape, no derived outline). The engine stores {kind: ellipse, startAngle: 0, sweep: 359.9, innerRadius: 0} with the box stamped from the path bounds and rebuilds the anchors; the strokeId is kept, one revision."
+    },
     "ObjectProjectCameraAeScriptPageValue": {
       "type": "object",
       "additionalProperties": false,
@@ -27502,6 +27700,622 @@
         }
       },
       "description": "The baseline refusal: the camera layer is off, there are no keys, or the project stores no camera. Only the cursor-0 page may answer it."
+    },
+    "ObjectProjectCameraEditAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ensureCameraLayer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "frame"
+          ],
+          "properties": {
+            "kind": {
+              "const": "toggleKey"
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "A frame of the project: below totalFrames (runtime check)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "frame"
+          ],
+          "properties": {
+            "kind": {
+              "const": "setCameraKey"
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "A frame of the project: below totalFrames (runtime check)."
+            },
+            "x": {
+              "$ref": "#/$defs/ObjectFiniteNumber"
+            },
+            "y": {
+              "$ref": "#/$defs/ObjectFiniteNumber"
+            },
+            "w": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308
+            },
+            "rot": {
+              "$ref": "#/$defs/ObjectFiniteNumber"
+            },
+            "hOut": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              }
+            },
+            "hIn": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              }
+            },
+            "ease": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              },
+              "description": "Cubic ease [x1, y1, x2, y2]; x1 and x2 within 0..1 (runtime check)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "frame"
+          ],
+          "properties": {
+            "kind": {
+              "const": "removeCameraKey"
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "A frame of the project: below totalFrames (runtime check)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "frame",
+            "ease"
+          ],
+          "properties": {
+            "kind": {
+              "const": "setCameraEase"
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "A frame of the project: below totalFrames (runtime check)."
+            },
+            "ease": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/ObjectFiniteNumber"
+              },
+              "description": "Cubic ease [x1, y1, x2, y2]; x1 and x2 within 0..1 (runtime check)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "deleteCameraLayer"
+            }
+          }
+        }
+      ]
+    },
+    "ObjectProjectCameraEditPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "action"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.project.camera.edit"
+        },
+        "action": {
+          "$ref": "#/$defs/ObjectProjectCameraEditAction"
+        }
+      }
+    },
+    "ObjectReviewOwner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ownerId"
+      ],
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "description": "#2371 slice 2: the current profile (the baseline state.userProfile id, name and colour) a native edit stamps on the records it writes; a profile without a name or colour sends the id alone."
+    },
+    "ObjectShapeRenamePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "layerUid",
+        "contextId",
+        "strokeId",
+        "name"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.shape.rename"
+        },
+        "layerUid": {
+          "$ref": "#/$defs/ObjectEditId"
+        },
+        "contextId": {
+          "$ref": "#/$defs/ObjectEditId"
+        },
+        "strokeId": {
+          "$ref": "#/$defs/ObjectEditId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "ObjectTweenArcEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "matchIndex",
+        "which",
+        "offset"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "matchIndex": {
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096
+        },
+        "which": {
+          "enum": [
+            "out",
+            "in"
+          ]
+        },
+        "offset": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "const": null
+            }
+          ]
+        }
+      },
+      "description": "One motion-arc handle of the span [from, to] (two consecutive drawn keys): matchIndex is the pair index the generator reports (negative for a forced pair), which names the out or in handle, offset is the handle position minus its anchor stroke's bounds centre, null clears that handle."
+    },
+    "ObjectTweenArcPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "layerUid",
+        "arc"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.tween.arc"
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "contextId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "options": {
+          "$ref": "#/$defs/ObjectTweenOptions"
+        },
+        "starts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "maxItems": 4096
+        },
+        "selection": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "maxItems": 4096
+        },
+        "arc": {
+          "$ref": "#/$defs/ObjectTweenArcEdit"
+        }
+      },
+      "not": {
+        "required": [
+          "starts",
+          "selection"
+        ]
+      }
+    },
+    "ObjectTweenArcsReadPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "atRevision",
+        "documentSnapshotId",
+        "contextId",
+        "layerUid",
+        "frame",
+        "strokeIds",
+        "cursor"
+      ],
+      "properties": {
+        "atRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "contextId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "strokeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "maxItems": 128
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        }
+      },
+      "description": "Read-only motion-arc pairs of the span around frame on one scene-root layer, pinned to (atRevision, documentSnapshotId): the generator's own pairing, kept when either endpoint is one of strokeIds. No expectedRevision."
+    },
+    "ObjectTweenArcsReadResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "atRevision",
+        "documentSnapshotId",
+        "from",
+        "to",
+        "total",
+        "items",
+        "nextCursor"
+      ],
+      "properties": {
+        "atRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "documentSnapshotId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "from": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "matchIndex",
+              "aStrokeId",
+              "bStrokeId",
+              "a",
+              "b",
+              "out",
+              "in"
+            ],
+            "properties": {
+              "matchIndex": {
+                "type": "integer"
+              },
+              "aStrokeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bStrokeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "a": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "b": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "out": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "in": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ObjectVectorRecolourPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "recolour"
+      ],
+      "properties": {
+        "command": {
+          "const": "object.vector.recolour"
+        },
+        "recolour": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "contextId",
+            "layerUids",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "contextId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The scene root or the declared component the workspace holds."
+            },
+            "layerUids": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "The layers of that context whose every stored frame is recoloured."
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "description": "The colour replaced, alpha byte included (an opaque ff byte is the same colour)."
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "description": "The colour stored instead."
+            }
+          }
+        }
+      },
+      "description": "#2372: replaces one colour on every stored frame of the listed layers of ONE context (fill, stroke, remembered texture stroke, gradient stops, text colour; masks and bitmap brush anchors are left alone) as one revision and one undo entry; a locked layer or one with an active path effect refuses the whole request. The receipt names the first layer and counts the colours (recoloured)."
+    },
+    "ObjectVectorReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "minProperties": 1,
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ownerColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "revisionParentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "isRevisionGhost": {
+          "const": true
+        },
+        "revisionAction": {
+          "const": "delete"
+        },
+        "preRevisionOpacity": {
+          "$ref": "#/$defs/ObjectFiniteNumber"
+        }
+      },
+      "description": "The baseline team-review tags of one stroke (#2371): the owner profile's id, name and colour, the ghost a correction replaces (revisionParentId), and on the frozen ghost itself isRevisionGhost, revisionAction 'delete' for a pending delete and the opacity Reject restores. A native edit stamps the owner tags for the current profile (ObjectReviewOwner); nothing filters on them yet."
+    },
+    "ObjectVectorStrokeAlong": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        }
+      },
+      "description": "A stroke gradient along the path: the stroke is painted as equal arc-length pieces coloured from `from` to `to` (#rgb, #rrggbb or #rrggbbaa)."
     }
   }
 }
