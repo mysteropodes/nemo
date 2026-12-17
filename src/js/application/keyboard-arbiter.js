@@ -29,16 +29,16 @@
     var field=inField(event.target),k=event.key;
     if(k==='Enter'&&event.target&&event.target.tagName==='INPUT')return BLUR;
     if(!cmd(event))return NONE;
-    /* With Shift, macOS reports event.key as 'Z'/'S'; compare case-insensitively. */
+    /* Shift (on macOS) and Caps Lock report single-letter event.key values in uppercase; compare case-insensitively. */
     var lk=typeof k==='string'&&k.length===1?k.toLowerCase():k;
     if(lk==='z')return field?FIELD:(event.shiftKey?REDO:UNDO);
     if(lk==='s')return event.shiftKey?SAVE_AS:SAVE;
-    if(event.shiftKey&&(k==='c'||k==='C'))return field?FIELD:COMPONENT;
-    if(field&&(k==='c'||k==='x'||k==='v'))return FIELD;
-    if(k==='c'||k==='x'||k==='v')ctx=(typeof ctx==='function'?ctx():ctx)||{};
-    if(k==='c')return ctx.motionKeySelection?COPY_KEYS:ctx.shapeSelection?COPY_SHAPES:COPY_FRAMES;
-    if(k==='x')return ctx.shapeSelection?CUT_SHAPES:CUT_FRAMES;
-    if(k==='v'){
+    if(event.shiftKey&&lk==='c')return field?FIELD:COMPONENT;
+    if(field&&(lk==='c'||lk==='x'||lk==='v'))return FIELD;
+    if(lk==='c'||lk==='x'||lk==='v')ctx=(typeof ctx==='function'?ctx():ctx)||{};
+    if(lk==='c')return ctx.motionKeySelection?COPY_KEYS:ctx.shapeSelection?COPY_SHAPES:COPY_FRAMES;
+    if(lk==='x')return ctx.shapeSelection?CUT_SHAPES:CUT_FRAMES;
+    if(lk==='v'){
       if(!(ctx.motionKeyClipboard||ctx.canvasClipboard||ctx.frameClipboard)&&ctx.svgImport)return PASTE_SVG;
       if(ctx.motionKeyClipboard)return PASTE_KEYS;
       if(ctx.lastClipKind==='canvas'&&ctx.canvasClipboard)return PASTE_SHAPES;
