@@ -140,6 +140,45 @@ test('slow native presentation coalesces elapsed frames and Stop invalidates the
   assert.deepEqual(h.legacy, []);
 });
 
+test('a frame that outlasted its slot is followed at once by the frame the clock is at, one request at a time', async () => {
+  const gates = [], asked = [];
+  let inFlight = 0, most = 0;
+  const h = harness({ present: async (frame, identity) => {
+    asked.push(frame);
+    most = Math.max(most, ++inFlight);
+    const gate = deferred(); gates.push(gate);
+    await gate.promise;
+    inFlight--;
+    return receipt(frame, identity);
+  } });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  h.startPlay();
+  await h.tick(100);
+  assert.deepEqual(asked, [1]);
+  await h.tick(450); // Three more slots go by while frame 1 is still being presented.
+  assert.deepEqual(asked, [1], 'nothing is queued behind the frame in flight');
+  gates.shift().resolve();
+  await settle(); // No animation frame has run since the receipt.
+  assert.equal(h.state.currentFrame, 1, 'the presented frame is committed before the next one is asked for');
+  assert.deepEqual(asked, [1, 4], 'late frames are skipped: the next request is the frame due on the clock');
+  gates.shift().resolve();
+  await settle();
+  assert.equal(h.state.currentFrame, 4);
+  assert.deepEqual(asked, [1, 4], 'a frame that is not due yet waits for its animation frame');
+  await h.tick(500);
+  assert.deepEqual(asked, [1, 4, 5]);
+  assert.equal(most, 1);
+  h.stopPlay();
+  gates.shift().resolve();
+  await settle();
+  assert.equal(h.state.currentFrame, 4, 'the frame in flight at Stop is never committed');
+  assert.deepEqual(asked, [1, 4, 5, 4]);
+  gates.shift().resolve();
+  await settle();
+  await h.tick(900);
+  assert.deepEqual(asked, [1, 4, 5, 4], 'a stopped run asks for nothing more');
+});
+
 test('scrub after Stop wins over pending Play; replacement never restores the former owner', async () => {
   const entered = deferred(), finish = deferred();
   const h = harness({ present: async (frame, identity) => {

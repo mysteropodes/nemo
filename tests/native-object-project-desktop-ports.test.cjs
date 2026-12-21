@@ -421,6 +421,13 @@ test('factory retains policy-specific SDK dispatch and policy notifications afte
   assert.strictEqual(await ports.dispatchApplication(q),q);assert.equal(dispatched,1);
   const before=f.log.length;ports.presented(f.session.info());await timerTurn();assert.deepEqual(f.log.slice(before),['presented','timing','policy']);
 });
+test('a frame presented while playing starts no timing, policy or inspector refresh; the one after Stop does',async()=>{
+  const f=fixture();await f.open();const ports=Ports.createPorts(f.root),before=f.log.length;
+  f.root.state.playing=true;ports.presented(f.session.info());await timerTurn();
+  assert.deepEqual(f.log.slice(before),['presented'],'the baseline repaints nothing but the playhead per played frame');
+  f.root.state.playing=false;ports.presented(f.session.info());await timerTurn();
+  assert.deepEqual(f.log.slice(before),['presented','presented','timing','policy']);
+});
 
 test('SDK-valid advancing partial-page cursor is preserved without a local completeness guess',async()=>{
   const f=fixture();await f.open();f.mutateReply(r=>r.result.nextOffset=1);

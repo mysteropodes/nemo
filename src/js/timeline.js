@@ -54,6 +54,7 @@ function startNativePlay(controller){
   // The flip ends only once Play has really started; a refused start leaves the flip running (RV4-FLIPCANCEL).
   if(!nativePlayScheduler.start(controller)){showToast('Native playback is unavailable');return;}
   if(typeof nativeFlipPreview!=='undefined'&&nativeFlipPreview)nativeFlipPreview.cancel();
+  if(window.NemoNativePlaybackTick)window.NemoNativePlaybackTick.begin(window);
   state.playing=true;state.playDir=1;
   try{var observer=window.NemoTestPlayObserver;if(observer)observer.playState(state.playing,state.currentFrame);}catch(_){}
   document.getElementById('btn-play').innerHTML='<span class="material-symbols-rounded">\u{e034}</span>';

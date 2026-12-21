@@ -160,6 +160,7 @@
     {"src":"js/adapters/i18n-runtime.js"},
     {"src":"js/i18n.js"},
     {"src":"js/adapters/native-flip-preview.js"},
+    {"src":"js/adapters/native-playback-tick.js"},
     {"src":"js/layer-kind.js"},
     {"src":"js/camera.js"},
     {"src":"js/text-selector.js"},

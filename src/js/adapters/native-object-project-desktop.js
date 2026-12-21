@@ -370,6 +370,8 @@
           if(shown&&root.state&&root.state.playing!==true)settingsDiagnostic(root,'preview-presented',shown);
           settingsNotice('presented',info);
           renderCameraViewLock(root);
+          // While playing, the baseline refreshes nothing below per frame; the preview that ends playback runs it all.
+          if(root.state&&root.state.playing===true)return;
           // A timing read refused while this queue was busy needs the settled
           // presentation signal; its existing readiness pin deduplicates reads.
           if(shown&&root.state&&shown.frame===root.state.currentFrame&&

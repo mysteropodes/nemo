@@ -370,33 +370,42 @@
       controller = owner; identity = initial;
       var run = ++generation, frameMs = 1000 / ports.fps(), clock = ports.now();
       var pending = false;
+      // Ask for the frame the wall clock is at, one request in flight at a time; false once this run has ended here.
+      function advanceIfDue(now) {
+        if (pending) return true;
+        var steps = Math.floor((now - clock) / frameMs);
+        if (steps <= 0) return true;
+        if (steps > ports.fps() * 2) { steps = 1; clock = now; }
+        else clock += steps * frameMs;
+        var next = ports.frame(), ending = false;
+        for (var k = 0; k < steps; k++) {
+          var advanced = ports.advance(next);
+          if (advanced === null) { ending = true; break; }
+          next = advanced;
+        }
+        if (next === ports.frame()) {
+          if (ending) ports.stop();
+          return !ending;
+        }
+        pending = true;
+        var diagnostic = observe('schedulerRequest', run, next, identity);
+        try {
+          Promise.resolve(ports.navigate(next)).then(function (presented) {
+            pending = false;
+            observe('schedulerReturn', diagnostic, presented);
+            if (!current(run)) return;
+            if (!presented || ending) { ports.stop(); return; }
+            // A frame that took longer than its slot is already late for the next one: ask now, while the page still
+            // lays out this frame's playhead, instead of idling until the next animation frame.
+            advanceIfDue(ports.now());
+          }, function () { pending = false; observe('schedulerReturn', diagnostic, false); if (current(run)) ports.stop(); });
+        } catch (_) { pending = false; observe('schedulerReturn', diagnostic, false); ports.stop(); return false; }
+        return true;
+      }
       function step(now) {
         raf = null;
         if (!current(run)) { if (run === generation && ports.playing()) ports.stop(); return; }
-        if (!pending) {
-          var steps = Math.floor((now - clock) / frameMs);
-          if (steps > 0) {
-            if (steps > ports.fps() * 2) { steps = 1; clock = now; }
-            else clock += steps * frameMs;
-            var next = ports.frame(), ending = false;
-            for (var k = 0; k < steps; k++) {
-              var advanced = ports.advance(next);
-              if (advanced === null) { ending = true; break; }
-              next = advanced;
-            }
-            if (next !== ports.frame()) {
-              pending = true;
-              var diagnostic = observe('schedulerRequest', run, next, identity);
-              try {
-                Promise.resolve(ports.navigate(next)).then(function (presented) {
-                  pending = false;
-                  observe('schedulerReturn', diagnostic, presented);
-                  if (current(run) && (!presented || ending)) ports.stop();
-                }, function () { pending = false; observe('schedulerReturn', diagnostic, false); if (current(run)) ports.stop(); });
-              } catch (_) { pending = false; observe('schedulerReturn', diagnostic, false); ports.stop(); return; }
-            } else if (ending) { ports.stop(); return; }
-          }
-        }
+        if (!advanceIfDue(now)) return;
         raf = ports.request(step);
       }
       try { raf = ports.request(step); }

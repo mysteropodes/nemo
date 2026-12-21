@@ -3150,6 +3150,18 @@
       ]
     },
     {
+      "id": "app.native.playback-tick.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-playback-tick.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-playback-tick.js"
+      ]
+    },
+    {
       "id": "app.motion.canvas-intent.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",
