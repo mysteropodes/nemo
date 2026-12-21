@@ -199,6 +199,7 @@ pub fn prepare_object_navigated_viewport_composition(
         reference,
         rasters: None,
         ghosts: None,
+        listings: Default::default(),
     };
     crate::object_render_scene::brush_paint::attach(crate::object_render_scene::text_scene::attach(
         crate::object_render_scene::raster_scene::attach(witness, prior_images)?,

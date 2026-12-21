@@ -5,8 +5,70 @@ use crate::object_render_scene::{
     PaintEntry,
 };
 use crate::object_snapshot::{SubselectReadItem, SubselectReadProjection};
+use std::sync::Mutex;
+
+/// Listings one presented witness keeps: the layers read last, in either form.
+const KEPT_LISTINGS: usize = 4;
+/// Most items one listing may hold.
+const MAX_ITEMS: usize = 16_384;
+
+/// The finished selection listings of one witness, oldest first. A client pages a listing eight items at a time, so without
+/// this each page would build the whole layer again. A witness describes one revision and one frame; a clone starts empty.
+#[derive(Debug, Default)]
+pub(super) struct Listings(Mutex<Vec<Listing>>);
+#[derive(Debug)]
+struct Listing {
+    layer_uid: String,
+    preview: Option<serde_json::Value>,
+    hit_test: bool,
+    projection: SubselectReadProjection,
+}
+impl Clone for Listings {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+impl Listings {
+    fn find(&self, layer_uid: &str, preview: Option<&serde_json::Value>, hit_test: bool) -> Option<SubselectReadProjection> {
+        let kept = self.0.lock().ok()?;
+        kept.iter()
+            .find(|l| l.layer_uid == layer_uid && l.preview.as_ref() == preview && l.hit_test == hit_test)
+            .map(|l| l.projection.clone())
+    }
+    fn keep(&self, listing: Listing) {
+        let Ok(mut kept) = self.0.lock() else { return };
+        // A vertex drag sends a new preview at every move: only the last one is worth keeping.
+        if listing.preview.is_some() {
+            kept.retain(|l| l.preview.is_none());
+        }
+        if kept.len() >= KEPT_LISTINGS {
+            kept.remove(0);
+        }
+        kept.push(listing);
+    }
+}
+
 impl ObjectCompositionWitness {
+    /// The listing of one layer, built once for all its pages.
     pub fn subselect_read_projection(
+        &self,
+        layer_uid: &str,
+        preview: Option<&serde_json::Value>,
+        hit_test: bool,
+    ) -> Result<SubselectReadProjection, &'static str> {
+        if let Some(kept) = self.listings.find(layer_uid, preview, hit_test) {
+            return Ok(kept);
+        }
+        let projection = self.build_subselect_projection(layer_uid, preview, hit_test)?;
+        self.listings.keep(Listing {
+            layer_uid: layer_uid.into(),
+            preview: preview.cloned(),
+            hit_test,
+            projection: projection.clone(),
+        });
+        Ok(projection)
+    }
+    fn build_subselect_projection(
         &self,
         layer_uid: &str,
         preview: Option<&serde_json::Value>,
@@ -55,6 +117,15 @@ impl ObjectCompositionWitness {
         } else {
             subselect::matrices_with_preview(packet, index, edited.as_ref())?
         };
+        // The ribbons of the layer by the fill they are linked to, so each fill finds its owner without another scan.
+        let mut ribbons: std::collections::HashMap<&str, Vec<_>> = Default::default();
+        if hit_test {
+            for ribbon in packet.records().filter(|s| s.source_layer_index() == index).map(|s| s.record()) {
+                if let Some(link) = record::linked_fill(ribbon).filter(|_| record::has_pressure(ribbon)) {
+                    ribbons.entry(link.as_str()).or_default().push(ribbon);
+                }
+            }
+        }
         let mut items = Vec::new();
         let mut uneditable = 0usize;
         // Preserve the native paint order so hit testing can choose the last hit, just like the visible stack.
@@ -183,15 +254,10 @@ impl ObjectCompositionWitness {
                     .then(|| record::linked_fill(r))
                     .flatten()
                     .and_then(|link| {
-                        packet
-                            .records()
-                            .filter(|s| s.source_layer_index() == index)
-                            .map(|s| s.record())
-                            .find(|o| {
-                                record::has_pressure(o)
-                                    && record::linked_fill(o) == Some(link)
-                                    && o.target.frame_scope == r.target.frame_scope
-                            })
+                        ribbons
+                            .get(link.as_str())?
+                            .iter()
+                            .find(|o| o.target.frame_scope == r.target.frame_scope)
                             .map(|o| o.target.stroke_id.clone())
                     }),
                 brush: brush.0,
@@ -220,7 +286,7 @@ impl ObjectCompositionWitness {
                 item.shape_name = names.get(&item.stable_target.stroke_id).map(str::to_owned);
             }
         }
-        if items.len() > 1024 {
+        if items.len() > MAX_ITEMS {
             return Err("Subselect layer exceeds the selection bound");
         }
         Ok(SubselectReadProjection::new(

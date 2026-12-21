@@ -7,6 +7,7 @@ use crate::request_receipts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::sync::Arc;
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SubselectReadItem {
@@ -82,7 +83,8 @@ pub struct SubselectReadProjection {
     layer: String,
     work: String,
     generation: u64,
-    items: Vec<SubselectReadItem>,
+    /// Shared: every page of one listing slices the same items.
+    items: Arc<Vec<SubselectReadItem>>,
     preview: Option<Preview>,
     hit_test: bool,
     /// Hit-test listing only: the affine the layer's Motion and parent chain apply to its records (`layerMatrix`).
@@ -105,7 +107,7 @@ impl SubselectReadProjection {
             layer: layer.into(),
             work: String::new(),
             generation: 0,
-            items,
+            items: Arc::new(items),
             preview,
             hit_test: false,
             layer_pose: None,
@@ -115,6 +117,11 @@ impl SubselectReadProjection {
     pub(crate) fn with_layer_pose(mut self, pose: Option<[f64; 6]>) -> Self {
         self.layer_pose = pose;
         self
+    }
+    /// Whether both read the very same built listing.
+    #[cfg(test)]
+    pub(crate) fn shares_items_with(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.items, &other.items)
     }
     /// A hit-test listing (every painted record, with bounds and role) instead of the editable selection.
     pub(crate) fn with_hit_test(mut self, hit_test: bool) -> Self {
@@ -203,7 +210,7 @@ impl ObjectSnapshot {
             || !bounded_context(&v.context_id)
             || v.limit == 0
             || v.limit > 8
-            || v.cursor > 1024
+            || v.cursor > 16384
         {
             return refused(
                 DispatchErrorCode::InvalidRequest,

@@ -106,3 +106,19 @@ test('Motion centerline pages are frame-correlated and never reuse cached stored
  assert.deepEqual(centers.map(p=>[p.cursor,p.atFrame]),[[0,undefined],[16,undefined],[0,0],[16,0]]);
  const n=f.sent.length;await f.read(undefined,'motion');assert.equal(f.sent.length,n,'evaluated centers cache only in their own frame');
 });
+test('a layer of 5,000 items is read whole, page after page',async()=>{
+  const pin={instanceId:'i',documentId:'d',lifecycleGeneration:1,contentRevision:0,documentSnapshotId:'native-object:d:0'};
+  const presentation={...pin,owner:'native',status:'presented',contextId:'scene-root',frame:0,workId:'work-1',viewGeneration:1};
+  const state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1,info:pin,presented:{...pin,available:true,presentation}};
+  const total=5000;let serial=0,pages=0;
+  const item=n=>({stableTarget:{contextId:'scene-root',layerUid:'L',strokeId:'s'+n,frameScope:{kind:'authored',frame:0}},closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[n,0,n+1,1],role:'plain',filled:true});
+  const reads=Reads.create({state:()=>state,settled:async()=>{},requestId:()=>`q-${++serial}`,dispatch:async q=>{
+    pages++;const {limit,...view}=q.payload.view,end=Math.min(view.cursor+limit,total);
+    return {apiVersion:2,requestId:q.requestId,instanceId:'i',documentId:'d',contentRevision:0,ok:true,result:{...view,atRevision:0,documentSnapshotId:pin.documentSnapshotId,total,
+      nextCursor:end===total?null:end,preview:false,items:Array.from({length:end-view.cursor},(_,i)=>item(view.cursor+i))}};
+  }});
+  const r=await reads.readPresentedStrokes({contextId:'scene-root',layerUid:'L',frame:0},pin,()=>false);
+  assert.equal(r.items.length,total);
+  assert.ok(r.items.every((i,n)=>i.stableTarget.strokeId==='s'+n));
+  assert.equal(pages,625);
+});
