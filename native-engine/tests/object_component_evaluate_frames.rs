@@ -236,18 +236,37 @@ fn a_document_without_the_table_is_not_an_empty_table() {
 
 #[test]
 fn motion_property_holders_keep_the_scene_unavailable_not_flat() {
-    let mut set = set("base");
-    set.document["propertyHolders"] = json!([{
-        "target": {"contextId": "scene-root", "layerUid": "ly_comp_loop"},
-        "properties": [{"property": "position", "static": [3, 4]}]
-    }]);
-    let prepared = Prepared::from_set(set);
-    assert_eq!(
-        prepared.query(SCENE, 3).err(),
-        frame_error(ObjectFrameError::Unavailable)
-    );
-    // Inside a component nothing of the scene's Motion applies.
-    assert!(prepared.query("sym_comp", 3).is_ok());
+    // The instance's own Position, Rotation and Scale are drawn by the placed-component paint (Convert to Component
+    // keeps them); a 3D key is not yet, nor a 3D instance (base nulls its `motionMat`).
+    // (property, static value, 3D instance, drawn)
+    let cases = [
+        ("position", json!([3, 4]), false, true),
+        ("rotation", json!([30]), false, true),
+        ("scale", json!([200, 50]), false, true),
+        ("rotationX", json!([30]), false, false),
+        ("position", json!([3, 4]), true, false),
+    ];
+    for (property, value, three_d, drawn) in cases {
+        let mut set = set("base");
+        for layer in set.document["layers"].as_array_mut().unwrap() {
+            if three_d && layer["layerUid"] == "ly_comp_loop" {
+                layer["threeD"] = json!(true);
+            }
+        }
+        set.document["propertyHolders"] = json!([{
+            "target": {"contextId": "scene-root", "layerUid": "ly_comp_loop"},
+            "properties": [{"property": property, "static": value}]
+        }]);
+        let prepared = Prepared::from_set(set);
+        let scene = prepared.query(SCENE, 3);
+        if drawn {
+            assert!(scene.is_ok(), "{property}");
+        } else {
+            assert_eq!(scene.err(), frame_error(ObjectFrameError::Unavailable));
+        }
+        // Inside a component nothing of the scene's Motion applies.
+        assert!(prepared.query("sym_comp", 3).is_ok());
+    }
 }
 
 /// The "variants" set with `range` set on one inner layer of one component.

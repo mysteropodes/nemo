@@ -412,3 +412,44 @@ test('inside the canvas area the opening is surrounded by the baseline pasteboar
  assert.equal((body.match(/linear-gradient\(var\(--panel\), var\(--panel\)\)/g)||[]).length,4,'the four bands around the opening are --panel');
  for(const edge of ['left','top','right','bottom'])assert.ok(body.includes('var(--nemo-native-'+edge+')'),edge);
 });
+
+// The baseline canvas fills the whole canvas area (style.css #drawing-canvas 100%): the native target grows around the document box.
+test('framed surface covers the canvas area with the document box centred and maps exactly like the box',()=>{
+ const {framedSurface}=require('../src/js/adapters/native-viewport-underlay.js');
+ // #drawing-canvas keeps the document aspect, centred: it fills one axis of the area (native-viewport-underlay.css).
+ const box={x:137,y:102,width:896,height:504},area={left:66,top:102,width:1038,height:504},s=framedSurface(box,area,1920,1080,2);
+ const {width:W,height:H}=s.compositionExtent,c=s.cssBounds;
+ assert.ok(Number.isSafeInteger(W)&&(W-1920)%2===0&&W>1920);assert.equal(H,1080,'the filled axis keeps the document extent');
+ assert.ok(c.x<=area.left&&c.y<=area.top&&c.x+c.width>=area.left+area.width&&c.y+c.height>=area.top+area.height,'covers the area');
+ assert.ok(c.x>area.left-box.width/1920*2&&c.y>area.top-box.height/1080*2,'by less than one composition pixel per side');
+ assert.deepEqual(s.physicalExtent,{width:Math.round(c.width*2),height:Math.round(c.height*2)});assert.equal(s.reportedDpr,2);
+ // A composition point placed by the host (canvas centred) lands where the document box mapping puts it.
+ for(const [x,y] of [[0,0],[1920,1080],[-300,77.5],[2400,-40]]){
+  const viaBox=[box.x+x*box.width/1920,box.y+y*box.height/1080];
+  const viaSurface=[c.x+(x+(W-1920)/2)*c.width/W,c.y+(y+(H-1080)/2)*c.height/H];
+  assert.ok(Math.abs(viaBox[0]-viaSurface[0])<1e-9&&Math.abs(viaBox[1]-viaSurface[1])<1e-9);
+ }
+ assert.equal(framedSurface({x:66,y:102,width:1038,height:504},area,1038,504,1),null,'a box filling the area keeps the document target');
+ const capped=framedSurface({x:500,y:400,width:100,height:100},{left:0,top:0,width:8000,height:8000},4000,4000,1);
+ assert.deepEqual(capped.compositionExtent,{width:4096,height:4096},'never beyond the host output bound');
+ // Retina at 1:1 (a 1920 document shown 1920 CSS px wide at DPR 2 renders at 2x): the pasteboard stops where a wider target
+ // would force the host below that 2x (4096 / width), so the page keeps the density the unframed preview gets.
+ const retina=framedSurface({x:540,y:0,width:1920,height:1080},{left:0,top:0,width:3000,height:1080},1920,1080,2);
+ assert.ok(retina.compositionExtent.width<=2048&&retina.compositionExtent.width>1920);assert.equal(retina.compositionExtent.height,1080);
+ assert.equal(framedSurface({x:540,y:0,width:1920,height:1080},{left:0,top:0,width:3000,height:1080},1920,1080,1).compositionExtent.width,3000);
+ assert.equal(framedSurface({x:0,y:0,width:NaN,height:1},area,10,10,1),null);
+});
+test('the opening is the framed target when the host frames the box, and clear restores it',()=>{
+ const classes=new Set(),styles=new Map(),style={setProperty:(k,v)=>styles.set(k,String(v)),getPropertyValue:k=>styles.get(k)||'',removeProperty:k=>styles.delete(k),getPropertyPriority:()=>''};
+ const document={documentElement:{classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)},style,clientWidth:1280,clientHeight:900}};
+ let hole={left:20,top:40,width:1100,height:700};
+ const api=create({document,measure:()=>({left:300,top:200,width:400,height:225}),opening:()=>hole});
+ api.present(A);
+ assert.deepEqual(KEYS.map(k=>styles.get(k)),['300px','200px','700px','425px']);
+ assert.deepEqual(['left','top','right','bottom'].map(k=>styles.get('--nemo-native-hole-'+k)),['20px','40px','1120px','740px']);
+ hole=null;api.refresh(A);assert.equal(styles.has('--nemo-native-hole-left'),false);
+ hole={left:20,top:40,width:1100,height:700};api.refresh(A);api.clear(A);assert.equal(styles.size,0);
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/css/native-viewport-underlay.css'),'utf8');
+ for(const k of ['left','top','right','bottom'])assert.ok(css.includes('var(--nemo-native-hole-'+k+', var(--nemo-native-'+k+'))'));
+ assert.ok(!/var\(--nemo-native-(left|top|right|bottom)\)/.test(css.replace(/var\(--nemo-native-hole-\w+, var\(--nemo-native-\w+\)\)/g,'')),'every opening edge prefers the hole');
+});

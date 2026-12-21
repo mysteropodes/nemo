@@ -218,6 +218,11 @@ pub(super) fn attach_view_aids(
     solo_layers: &[String],
     review: Option<(&ViewportReviewRequest, f64)>,
 ) -> Result<ObjectCompositionWitness, String> {
+    // `canvas` is the host's target: larger than the project canvas, it frames the canvas in the whole canvas area (the
+    // baseline pasteboard). The view projection was read before, so it keeps the canvas' own extent.
+    let composition = composition
+        .with_viewport_frame(canvas)
+        .map_err(|e| format!("preview frame: {e:?}"))?;
     let composition = match checker {
         Some(scale) => composition
             .with_viewport_checker(canvas, scale)
