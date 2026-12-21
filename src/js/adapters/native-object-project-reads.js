@@ -11,7 +11,6 @@
 }(typeof globalThis === 'object' ? globalThis : this, function (QueryContract, StrokePages) {
   'use strict';
   if (!QueryContract) throw new TypeError('native object query contract is required');
-  if (!StrokePages) throw new TypeError('native presented stroke pages are required');
   const OP = 'query.document.object';
   const PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   const PAGE_KINDS = ['outline', 'verts', 'tris', 'offsets'];

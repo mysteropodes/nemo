@@ -216,10 +216,8 @@ test('N20 contract, authority, adapters and bootstrap load in their frozen order
     'src/js/adapters/native-viewport-underlay.js',
     'src/js/adapters/native-object-project-metadata.js',
     'src/js/adapters/native-object-query-contract.js',
-    'src/js/adapters/native-presented-strokes-pages.js',
     'src/js/adapters/native-object-project-reads.js',
     'src/js/adapters/native-object-project-properties.js',
-    'src/js/adapters/native-project-read-memo.js',
     'src/js/adapters/native-object-project-desktop.js',
     'src/js/adapters/native-object-project-export.js',
     'src/js/adapters/native-object-project.js',
@@ -429,7 +427,7 @@ function assertF06Bootstrap(html) {
     tag: match[0], src: match[1].match(/\bsrc=["']([^"']+)/)?.[1],
   }));
   const sources = ['native-font-panel', 'native-viewport-underlay', 'native-object-project-metadata',
-    'native-object-query-contract', 'native-presented-strokes-pages', 'native-object-project-reads', 'native-object-project-properties', 'native-object-project-desktop', 'native-object-open-exposure', 'native-object-project-export', 'native-object-project-entry-contract', 'native-object-project', 'native-object-project-file', 'native-object-ui'];
+    'native-object-query-contract', 'native-object-project-reads', 'native-object-project-properties', 'native-object-project-desktop', 'native-object-open-exposure', 'native-object-project-export', 'native-object-project-entry-contract', 'native-object-project', 'native-object-project-file', 'native-object-ui'];
   const positions = sources.map((name) => {
     const source = 'js/adapters/' + name + '.js';
     const selected = scripts.filter((entry) => entry.src === source);
@@ -492,7 +490,7 @@ test('F06 parser bootstrap is unique synchronous and precedes Project, ProjectFi
 
 test('F06 real browser exports initialize in declared order and missing parser refuses before Project export', () => {
   const vm = require('node:vm'), html = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
-  const names = ['native-object-project-metadata', 'native-object-query-contract', 'native-presented-strokes-pages', 'native-object-project-reads', 'native-object-project-properties', 'native-object-project-desktop', 'native-object-open-exposure', 'native-object-project-export', 'native-object-project-entry-contract', 'native-object-project', 'native-object-project-file', 'native-object-ui'];
+  const names = ['native-object-project-metadata', 'native-object-query-contract', 'native-object-project-reads', 'native-object-project-properties', 'native-object-project-desktop', 'native-object-open-exposure', 'native-object-project-export', 'native-object-project-entry-contract', 'native-object-project', 'native-object-project-file', 'native-object-ui'];
   const load = (context, name) => vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/js/adapters', name + '.js'), 'utf8'), context, {filename: name});
   const context = vm.createContext({});
   const actual = [...html.matchAll(/<script src="js\/adapters\/([^"/]+)\.js"><\/script>/g)]
