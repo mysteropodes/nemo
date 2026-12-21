@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "fefaa8f782d8767851d320bc4918cab0a35c5541",
-  "describe": "fefaa8f78"
+  "head": "142caa349bdcd136570061e20cb01ce1ee9c9a00",
+  "describe": "142caa349-dirty"
  },
- "inputsDigest": "af83967ed26b64006eec49b997d80f252c1a375831241dfca4610eb6dfe2c2e9",
+ "inputsDigest": "5deb5ae3ec41d4d50a81e699402417b4eba5b0d5c1f5fbcdc2155ec7bcd2202f",
  "states": [
   "inventoried",
   "characterized",
@@ -52,11 +52,11 @@
    "storyboard": 17
   },
   "byConsumer": {
-   "native": 245,
+   "native": 246,
    "export": 6,
    "animation": 400,
    "history": 358,
-   "selection": 392,
+   "selection": 391,
    "render": 464,
    "persist": 403
   }
@@ -1007,7 +1007,7 @@
    "capability": "Add a key",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:243 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:237 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1051,7 +1051,7 @@
    "capability": "Edit easing curve…",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:248 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:242 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1093,7 +1093,7 @@
    "capability": "Camera layer — framing keys (zoom/pan) interpolated with Bézier curves",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:216 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:210 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1104,7 +1104,7 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 2,
+    "native": 3,
     "selection": 3,
     "persist": 3,
     "history": 3,
@@ -1120,10 +1120,10 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 138,
+    "functionsVisited": 129,
     "via": "variable button",
     "references": [
-     "src/js/adapters/native-object-project-desktop.js:202 renderCameraViewLock()",
+     "src/js/adapters/native-object-project-desktop.js:196 renderCameraViewLock()",
      "src/js/motion.js:7288 action()"
     ]
    },
@@ -5081,8 +5081,7 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "selection": 2,
-    "native": 3
+    "native": 2
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -5094,7 +5093,7 @@
     "container": "p-toolpreset-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 93,
+    "functionsVisited": 83,
     "via": "variable saveBtn",
     "references": []
    },
@@ -17557,7 +17556,7 @@
     "functionsVisited": 250,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-project-desktop.js:368 presented()",
+     "src/js/adapters/native-object-project-desktop.js:364 presented()",
      "src/js/app.js:536 updZoom()",
      "src/js/tools.js:7086 show()"
     ]
@@ -22326,7 +22325,7 @@
    "nextGate": "R03/R18.6: decide ship, keep as Labs, or retire; Labs are not release surfaces",
    "source": "src/js/labs/view-filter.js:46",
    "meta": {
-    "functionsVisited": 13
+    "functionsVisited": 12
    },
    "fixtures": []
   },
@@ -22766,16 +22765,17 @@
    "sdk": "none",
    "consumers": {
     "render": 2,
+    "native": 3,
     "selection": 3,
     "animation": 3
    },
-   "platforms": "browser and desktop",
+   "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/adapters/native-select-menu.js:75",
    "meta": {
     "i18n": null,
-    "functionsVisited": 66
+    "functionsVisited": 56
    },
    "fixtures": []
   },
