@@ -112,3 +112,23 @@ test('#2354: a layer marker is ONE layer.marker.add; a stale layer or a malforme
   for (const [frame, name] of [[-1, 'x'], [1.5, 'x'], [Number.NaN, 'x'], [2, 3]]) assert.equal((await w.addMarker('a', frame, name)).code, 'invalid_request');
   assert.equal(s.requests.length, 2);
 });
+
+test('a drawn layer marker renamed, dragged or removed is ONE layer.marker.edit; a stale layer or a foreign body is refused before sending', async () => {
+  const { s, w } = make();
+  await w.addMarker('b', 5, 'Hit'); await w.addMarker('b', 9, '');
+  const edit = (extra) => Object.assign({ command: 'object.layer.marker.edit', layerUid: 'b', frame: 5 }, extra);
+  const at = () => s.state.contentRevision;
+  assert.deepEqual([(await w.editMarker(edit({ edit: 'update', name: 'Kick' }), at())).ok, (await w.editMarker(edit({ edit: 'update', newFrame: 12 }), at())).applied], [true, true]);
+  await w.editMarker(edit({ frame: 9, edit: 'remove' }), at());
+  assert.deepEqual(s.requests.slice(2).map((q) => [q.operation, q.payload.edit]), [
+    ['command.document.object.layer.marker.edit', 'update'], ['command.document.object.layer.marker.edit', 'update'], ['command.document.object.layer.marker.edit', 'remove']]);
+  assert.deepEqual(s.markers.b, [{ frame: 12, name: 'Kick' }]);
+  assert.equal(s.state.contentRevision, 12, 'one revision each');
+  assert.equal((await w.editMarker(edit({ layerUid: 'ghost', edit: 'remove' }), at())).code, 'stale_selection');
+  assert.equal((await w.editMarker(edit({ edit: 'remove', contextId: 'sym' }), at())).code, 'invalid_request', 'a component marker never takes the scene route');
+  assert.equal((await w.editMarker({ command: 'object.layer.marker.add', layerUid: 'b', frame: 5 }, at())).code, 'invalid_request');
+  assert.equal((await w.editMarker(edit({ frame: 12, edit: 'remove' }))).code, 'invalid_request', 'an edit names the revision it was drawn from');
+  assert.equal((await w.editMarker(edit({ frame: 12, edit: 'remove' }), at() - 1)).code, 'stale_revision', 'an older read may address another marker');
+  assert.deepEqual(s.markers.b, [{ frame: 12, name: 'Kick' }]);
+  assert.equal(s.requests.length, 5);
+});

@@ -18,6 +18,7 @@ const OP_LAYER_FOLLOW_PATH: &str = "command.document.object.layer.followPath.set
 const OP_LAYER_FOLDER_REPARENT: &str = "command.document.object.layer.folder.reparent";
 const OP_LAYER_RANGE_ARRANGE: &str = "command.document.object.layer.range.arrange";
 const OP_LAYER_MARKER_ADD: &str = "command.document.object.layer.marker.add";
+const OP_LAYER_MARKER_EDIT: &str = "command.document.object.layer.marker.edit";
 
 impl NativeObjectHistory {
     pub(crate) fn prepare_layer_delete_json(
@@ -98,6 +99,7 @@ impl NativeObjectHistory {
                 | OP_LAYER_FOLDER_REPARENT
                 | OP_LAYER_RANGE_ARRANGE
                 | OP_LAYER_MARKER_ADD
+                | OP_LAYER_MARKER_EDIT
         )
     }
     /// Prepare and commit one lifecycle operation for the dispatcher, which has
@@ -126,6 +128,7 @@ impl NativeObjectHistory {
             OP_LAYER_FOLDER_REPARENT => self.owner.prepare_layer_folder_reparent_json(&bytes),
             OP_LAYER_RANGE_ARRANGE => self.owner.prepare_layer_range_arrange_json(&bytes),
             OP_LAYER_MARKER_ADD => self.owner.prepare_layer_marker_add_json(&bytes),
+            OP_LAYER_MARKER_EDIT => self.owner.prepare_layer_marker_edit_json(&bytes),
             _ => Err(DispatchErrorCode::InvalidRequest),
         };
         let candidate = prepared.map_err(|code| {
