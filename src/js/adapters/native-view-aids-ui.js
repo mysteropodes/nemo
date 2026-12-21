@@ -48,7 +48,9 @@
       if (!el) return null;
       var r = el.getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0) || !(shown.pin.canvasW > 0) || !(shown.pin.canvasH > 0)) return null;
+      var a = root.document.getElementById('canvas-area'), ar = a && a.getBoundingClientRect();
       return { pin: shown.pin, canvas: el, bounds: { left: r.left, top: r.top, width: r.width, height: r.height },
+        area: ar && ar.width > 0 && ar.height > 0 ? { left: ar.left, top: ar.top, width: ar.width, height: ar.height } : null,
         V: M.transform({ presentation: shown.presentation }, false) };
     } catch (_) { return null; }
   }
@@ -60,10 +62,13 @@
   function at(V, x, y) { return [V[0] * x + V[2] * y + V[4], V[1] * x + V[3] * y + V[5]]; }
   function rect(V, x0, y0, x1, y1) { return [at(V, x0, y0), at(V, x1, y0), at(V, x1, y1), at(V, x0, y1)]; }
   function points(list) { return list.map(function (p) { return p.join(','); }).join(' '); }
-  function surface(root, c, z) {
-    var svg = node(root, 'svg', { viewBox: '0 0 ' + c.pin.canvasW + ' ' + c.pin.canvasH, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-    Object.assign(svg.style, { position: 'fixed', pointerEvents: 'none', zIndex: z, left: c.bounds.left + 'px', top: c.bounds.top + 'px',
-      width: c.bounds.width + 'px', height: c.bounds.height + 'px' });
+  // `box` (CSS) defaults to the document box; another box keeps the same composition units through its viewBox.
+  function surface(root, c, z, box) {
+    var b = box || c.bounds, kx = c.pin.canvasW / c.bounds.width, ky = c.pin.canvasH / c.bounds.height;
+    var view = [(b.left - c.bounds.left) * kx, (b.top - c.bounds.top) * ky, b.width * kx, b.height * ky];
+    var svg = node(root, 'svg', { viewBox: view.join(' '), preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    Object.assign(svg.style, { position: 'fixed', pointerEvents: 'none', zIndex: z, left: b.left + 'px', top: b.top + 'px',
+      width: b.width + 'px', height: b.height + 'px' });
     return svg;
   }
   function clip(root, c) {
@@ -87,14 +92,15 @@
   function refresh(root, force) {
     var s = stateOf(root), f = flags(root), c = (f.clip || f.safety) ? capture(root) : null;
     if (!c) { drop(s); return; }
-    var sig = JSON.stringify([f, c.V, c.bounds, c.pin.canvasW, c.pin.canvasH]);
+    var sig = JSON.stringify([f, c.V, c.bounds, c.area, c.pin.canvasW, c.pin.canvasH]);
     if (!force && sig === s.sig && (s.under || s.over)) return;
     drop(s); s.sig = sig;
     if (f.clip) {
       // Baseline: the clip bands are scene items right above the artwork, under every piece of canvas chrome (the Labs floating
       // tool bar, zoom pills, frame info). A stacking layer of its own (appended to body, z 10) hid the part of that chrome lying
       // outside the page; seated right after the canvas with no z-index, the chrome that follows the canvas paints over it again.
-      var under = surface(root, c, 'auto'), canvas = c.canvas, host = canvas && canvas.parentNode;
+      // The native surface shows artwork across the whole canvas area (baseline pasteboard), so the bands cover the area.
+      var under = surface(root, c, 'auto', c.area), canvas = c.canvas, host = canvas && canvas.parentNode;
       under.appendChild(clip(root, c));
       if (host && typeof host.insertBefore === 'function') host.insertBefore(under, canvas.nextSibling || null);
       else root.document.body.appendChild(under);

@@ -202,3 +202,12 @@ test('keyboard activation toggles at once and a pending click is dropped on disp
  const g=fixture({keyCount:2,keyFrames:[2,20],openKeys(){return true;}});await g.editor.refresh();const sw=g.sw();
  await sw.fire('click',{detail:1});g.editor.dispose();await afterWindow();assert.equal(g.writes.length,0);
 });
+// #2983 (Mac run 8, X value cut off): a field shows one decimal like baseline motion.js fmtVal and tells the CSS its text
+// length (--motion-val-chars) so the box grows with it; a field left as shown sends its exact native value back.
+test('fields show one decimal, size to their text and keep the untouched component exact',async()=>{
+ const h=fixture({values:[266.66666666666663,-1234.56]}),sizes=new Map();
+ h.inputs().forEach(n=>{n.style.setProperty=(k,v)=>{assert.equal(k,'--motion-val-chars');sizes.set(n,v);};});
+ assert.equal(await h.editor.refresh(),true);assert.deepEqual(h.inputs().map(n=>n.value),['266.7','-1234.6']);assert.deepEqual(h.inputs().map(n=>sizes.get(n)),['5','7']);
+ h.inputs()[0].value='12345.5';await h.inputs()[0].fire('input');assert.equal(sizes.get(h.inputs()[0]),'7');
+ await h.inputs()[0].fire('change');assert.deepEqual(h.writes[0].payload.action.values,[12345.5,-1234.56]);
+});

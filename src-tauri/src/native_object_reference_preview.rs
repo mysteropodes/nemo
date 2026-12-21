@@ -6,6 +6,15 @@ use native_engine::{
 };
 
 impl NativeObjectHost {
+    /// A preview's target: the project canvas, or a larger one framing it in the whole canvas area (the baseline
+    /// pasteboard). Exports keep `require_project_output`'s exact extent, as does a bare object (no project).
+    pub(crate) fn require_preview_output(&self, (width, height): (u32, u32)) -> Result<(), String> {
+        match self.history.project_canvas_dimensions() {
+            Ok(Some((w, h))) if width >= w && height >= h => Ok(()),
+            _ => self.require_project_output((width, height)),
+        }
+    }
+
     pub(super) fn prepare_reference_preview(
         &mut self,
         plan: &ObjectPaintPlan,

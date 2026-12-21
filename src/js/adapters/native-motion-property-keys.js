@@ -86,8 +86,38 @@
     }
     function button(label,action){var n=make('button',label);n.type='button';listen(n,'click',function(){return apply(action);});toolbar.appendChild(n);actionNodes.push(n);return n;}
     [['Linear','linear'],['Ease','ease'],['Ease In','easeIn'],['Ease Out','easeOut'],['Hold','hold']].forEach(function(pair){button(pair[0],{kind:'preset',preset:pair[1]});});
-    var percent=make('input','');percent.type='number';percent.step='any';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
-    function influence(side,label){var n=make('button',label);n.type='button';listen(n,'click',function(){var raw=String(percent.value),number=Number(raw);if(!raw.trim()||!Number.isFinite(number)){status.textContent='Enter a finite influence percentage.';return false;}return apply({kind:'influence',side:side,percent:number});});toolbar.appendChild(n);actionNodes.push(n);}
+    var percent=make('input','');percent.type='number';percent.step='any';percent.className='pi scrub motion-val motion-key-influence';percent.dataset.step='1';percent.dataset.nativeScrub='commit';percent.placeholder='%';percent.min='0';percent.max='100';percent.title='Key influence percent';percent.setAttribute('aria-label','Key influence percent');toolbar.appendChild(percent);
+    // #2983, baseline buildKeyEaseBox: the field takes the clamped value at once; the native owner clamps the raw value it receives.
+    function commitInfluence(side){var raw=String(percent.value),number=Number(raw);if(!raw.trim()||!Number.isFinite(number)){status.textContent='Enter a finite influence percentage.';return false;}
+      influenceSide=side;percent.value=String(Math.min(100,Math.max(0,number)));
+      return apply({kind:'influence',side:side,percent:number});}
+    function influence(side,label){var n=make('button',label);n.type='button';listen(n,'click',function(){return commitInfluence(side);});toolbar.appendChild(n);actionNodes.push(n);}
+    // Baseline applies the box on its change (Enter, blur, scrub release). One shared field: it applies to the side last chosen with a
+    // button. data-native-scrub="commit" (as the key ease box): ui.js takes no legacy checkpoint and fires ONE change at release, then
+    // puts the start text back, so the clamped value is shown again after it. A release on the start value writes nothing.
+    var influenceStart=null;
+    function markInfluenceStart(){influenceStart=String(percent.value);}
+    listen(percent,'pointerdown',markInfluenceStart);listen(percent,'focus',markInfluenceStart);
+    function onInfluenceChange(){
+      if(!influenceSide){status.textContent='Choose Incoming or Outgoing influence first.';return false;}
+      var start=influenceStart,number=Number(percent.value);
+      if(start!==null&&start.trim()&&Number.isFinite(number)&&Math.min(100,Math.max(0,number))===Number(start)){percent.value=start;return false;}
+      var result=commitInfluence(influenceSide),shown=String(percent.value);influenceStart=shown;
+      setTimeout(function(){if(!retired&&start!==null&&percent.value===start&&start!==shown)percent.value=shown;},0);
+      return result;
+    }
+    listen(percent,'change',onInfluenceChange);
+    // After a read, the field shows the stored influence of the selected keys on the side last applied (baseline easeInPercent/
+    // easeOutPercent), so it never keeps an out-of-range draft nor empties when the key edit's own refresh reads the keys again.
+    var influenceSide=null,MARGIN=0.02;
+    function edgePercent(k,side){var pts=k&&k.curvePoints;if(!Array.isArray(pts)||pts.length<2)return null;var p=pts[side==='out'?1:pts.length-2];
+      var amount=((side==='out'?p.x:1-p.x)-MARGIN)/(0.5-2*MARGIN);return Math.round(Math.max(0,Math.min(1,amount))*100);}
+    function showInfluence(){
+      var value=accepted;if(!value||!influenceSide||!selected.size||!percent)return;
+      var keys=value.items.slice().sort(function(a,b){return a.frame-b.frame;}),found=keys.map(function(k,i){if(!selected.has(k.frame))return undefined;
+        return influenceSide==='out'?(i<keys.length-1?edgePercent(k,'out'):null):(i>0?edgePercent(keys[i-1],'in'):null);}).filter(function(v){return v!==undefined&&v!==null;});
+      if(found.length&&found.every(function(v){return v===found[0];}))percent.value=String(found[0]);
+    }
     influence('in','Incoming influence');influence('out','Outgoing influence');button('Subdivide',{kind:'subdivide'});
     // D37: the baseline per-key "Lock keyframes on:" menu. Items read the selected keys' native lockTo; a pick is one track edit that
     // is refused when the view, the read or the selection changed after the menu opened.
@@ -109,14 +139,15 @@
     function render(value,ticket){
       clearRows();
       value.items.forEach(function(k){
-        var label=make('label',''),check=make('input',''),text=make('span','Frame '+String(k.frame)+' · '+JSON.stringify(k.v)+(k.hold===true?' · Hold':''));
-        check.type='checkbox';check.setAttribute('aria-label','Select key at frame '+String(k.frame));
+        var label=make('label',''),check=make('input',''),text=make('span','Frame '+String(k.frame+1)+' · '+JSON.stringify(k.v)+(k.hold===true?' · Hold':''));
+        check.type='checkbox';check.setAttribute('aria-label','Select key at frame '+String(k.frame+1));
         listen(check,'change',function(){
           if(accepted!==value||!current(value,ticket)||busy||typeof ports.editPropertyTrack!=='function'){check.checked=false;return refuse('Native key selection is unavailable or stale.');}
           var proposed=Array.from(selected);if(check.checked&&!selected.has(k.frame))proposed.push(k.frame);else proposed=proposed.filter(function(frame){return frame!==k.frame;});
           if(proposed.length>MAX_SELECTED||!acceptSelection(proposed)){check.checked=selected.has(k.frame);status.textContent='Select at most '+MAX_SELECTED+' current native keys across open tracks.';return;}
           if(check.checked)selected.add(k.frame);else selected.delete(k.frame);
           selectionEpoch++;status.textContent=selected.size+' native key(s) selected.';controls();timelineChanged('selection');
+          showInfluence();
         },rowBindings);
         listen(label,'contextmenu',function(event){if(!selected.has(k.frame)||typeof ports.showContextMenu!=='function')return;if(event.preventDefault)event.preventDefault();openLockMenu((event.clientX||0)+8,(event.clientY||0)+8);},rowBindings);
         checks.push({frame:k.frame,node:check});label.appendChild(check);label.appendChild(text);rows.appendChild(label);
@@ -171,7 +202,8 @@
             if(selected.size===seen.size&&Array.from(selected).every(function(frame){return seen.has(frame);}))return true;
             selected.clear();values.forEach(function(frame){selected.add(frame);});selectionEpoch++;
             checks.forEach(function(check){check.node.checked=selected.has(check.frame);});
-            status.textContent=selected.size+' native key(s) selected.';controls();timelineChanged('selection');return true;
+            status.textContent=selected.size+' native key(s) selected.';controls();timelineChanged('selection');
+            showInfluence();return true;
           }catch(_){return false;}
         }
         var projection={pin:Object.assign({},value.token.pin),frame:value.frame,viewGeneration:value.token.viewGeneration,
