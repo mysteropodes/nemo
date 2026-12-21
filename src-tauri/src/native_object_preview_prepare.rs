@@ -3,7 +3,7 @@ use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     application::{
         prepare_ghost_underlay, prepare_object_motion_exposure_frame_for_control,
-        prepare_object_motion_fallback_frame_for_control,
+        prepare_object_motion_fallback_frame_for_control, ObjectMotionFrameControl,
     },
     desktop_viewport::{ObjectPreviewNavigation, ObjectPreviewView},
     object_frame_packet::ObjectFrameSelector,
@@ -35,6 +35,13 @@ pub(super) struct PreparedObjectPreview {
     /// #2371: the Review view of this viewport frame and the screen px per composition px it outlines at; part of the quality
     /// identity. `None` when the request asked for none.
     pub(super) review: Option<(ViewportReviewRequest, f64)>,
+}
+
+/// The evaluation of a preview's frame and its scene admission, made on a worker thread before the main thread is asked for the
+/// surface. Values only: it holds no owner, changes no owner, and is spent only by the exact source and frame it was made for.
+pub(crate) struct ObjectPreviewAhead {
+    frame: ObjectMotionFrameControl,
+    admission: ObjectBrushAdmission,
 }
 
 impl PreparedObjectPreview {
@@ -115,7 +122,28 @@ impl NativeObjectHost {
             ObjectPreviewNavigation::default(),
             None,
             pending_proof_fallback,
+            None,
         )
+    }
+
+    /// Everything the presenting turn would evaluate from the document alone. `None` leaves all of it, refusals included, to
+    /// that turn, which reports them as it always did.
+    pub(crate) fn evaluate_object_preview_ahead(
+        &self,
+        expected: &ObjectFrameSelector<'_>,
+    ) -> Option<ObjectPreviewAhead> {
+        if self.released.is_some()
+            || self.preview.released
+            || self.preview.blocked.is_some()
+            || expected.content_revision != self.history.content_revision()
+        {
+            return None;
+        }
+        let snapshot = self.history.acquire_snapshot(expected.content_revision)?;
+        let control = &self.preview.motion_control;
+        let frame = control.evaluate_ahead(&self.history, &snapshot, expected)?;
+        let admission = ObjectBrushAdmission::prepare(frame.ahead_packet()?, expected).ok()?;
+        Some(ObjectPreviewAhead { frame, admission })
     }
     pub(super) fn prepare_object_preview_navigation(
         &mut self,
@@ -125,6 +153,7 @@ impl NativeObjectHost {
         navigation: ObjectPreviewNavigation,
         ghosts: Option<GhostUnderlayRequest>,
         pending_proof_fallback: bool,
+        ahead: Option<ObjectPreviewAhead>,
     ) -> Result<PreparedObjectPreview, String> {
         navigation.validate()?;
         if let Some(ghosts) = &ghosts {
@@ -144,12 +173,19 @@ impl NativeObjectHost {
             .acquire_snapshot(expected.content_revision)
             .ok_or("native object preview snapshot is unavailable")?;
         // Validate the complete retained source before disturbing deferred work.
+        let admission_ahead = ahead.map(|ahead| {
+            self.preview.motion_control.adopt_ahead(ahead.frame);
+            ahead.admission
+        });
         let prepared = prepare_object_motion_exposure_frame_for_control(
             &self.history,
             &snapshot,
             expected,
             &mut self.preview.motion_control,
         );
+        // The admission made ahead belongs to the frame made ahead: it stands only when that frame was the one admitted.
+        let unused = self.preview.motion_control.retire_ahead();
+        let admission_ahead = admission_ahead.filter(|_| prepared.is_ok() && !unused);
         let packet = match prepared {
             Ok(packet) => packet,
             Err(error) if pending_proof_fallback => {
@@ -163,8 +199,11 @@ impl NativeObjectHost {
             }
             Err(error) => return Err(format!("preview selector: {error}")),
         };
-        let admission = ObjectBrushAdmission::prepare(&packet, expected)
-            .map_err(|error| format!("preview scene admission: {error:?}"))?;
+        let admission = match admission_ahead {
+            Some(admission) => admission,
+            None => ObjectBrushAdmission::prepare(&packet, expected)
+                .map_err(|error| format!("preview scene admission: {error:?}"))?,
+        };
         if output.kind() != "frame"
             || output.format() != "rgba8"
             || output.color_interpretation() != "srgb"
@@ -270,6 +309,7 @@ impl NativeObjectHost {
             ObjectPreviewNavigation::default(),
             None,
             pending_proof_fallback,
+            None,
             operation,
         )
     }
@@ -281,6 +321,7 @@ impl NativeObjectHost {
         navigation: ObjectPreviewNavigation,
         ghosts: Option<native_engine::object_render_scene::GhostUnderlayRequest>,
         pending_proof_fallback: bool,
+        ahead: Option<ObjectPreviewAhead>,
         operation: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
         if self.preview.prepared.is_some() {
@@ -293,6 +334,7 @@ impl NativeObjectHost {
             navigation,
             ghosts,
             pending_proof_fallback,
+            ahead,
         )?;
         self.preview.prepared = Some(prepared);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self)));

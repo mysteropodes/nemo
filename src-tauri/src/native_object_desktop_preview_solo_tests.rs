@@ -107,3 +107,34 @@ fn solo_shows_a_layer_whose_eye_is_off_in_the_presented_viewport_and_the_next_pl
 // #2371 Review view: another viewport-only view fact of the same request, beside the Solo view.
 #[path = "native_object_desktop_preview_review_tests.rs"]
 mod review;
+
+#[test]
+fn a_frame_is_evaluated_ahead_only_for_the_live_document_and_changes_nothing() {
+    use crate::native_object_desktop_preview::preview_ahead;
+    let mut f = Fixture::new();
+    let current = admit_request(&f.raw.to_string(), f.state.instance_id()).unwrap();
+    assert!(preview_ahead(&f.state, &current).is_some());
+    // Made on another thread, as the command makes it, and twice: nothing was reserved, borrowed or left pending.
+    std::thread::scope(|scope| {
+        assert!(scope
+            .spawn(|| preview_ahead(&f.state, &current).is_some())
+            .join()
+            .unwrap());
+    });
+    for (field, value) in [
+        ("documentId", json!("foreign")),
+        ("documentSnapshotId", json!("foreign")),
+        ("contentRevision", json!(1)),
+        ("lifecycleGeneration", json!(999)),
+        ("contextId", json!("foreign")),
+        ("frame", json!(100_000)),
+    ] {
+        let mut raw = f.raw.clone();
+        raw[field] = value;
+        let request = admit_request(&raw.to_string(), f.state.instance_id()).unwrap();
+        assert!(preview_ahead(&f.state, &request).is_none(), "{field}");
+    }
+    assert_eq!(f.creations.get(), 0);
+    f.release();
+    assert!(preview_ahead(&f.state, &current).is_none());
+}

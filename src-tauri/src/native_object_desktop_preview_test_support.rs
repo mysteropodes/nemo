@@ -3,7 +3,9 @@ use crate::native_application::{admit_release_request, complete_release};
 use crate::native_application_contract::{host_error, NativeReleaseReceipt, NativeReleaseRequest};
 use crate::native_application_viewport::TestObjectSlot;
 use crate::native_dispatch::ReleaseAdmission;
-use crate::native_object_desktop_preview::{admit_request, preview_with_target};
+use crate::native_object_desktop_preview::{
+    admit_request, preview_ahead, preview_with_target_from,
+};
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{
@@ -203,7 +205,9 @@ impl Fixture {
         crate::native_object_desktop_preview::ObjectPreviewReceipt,
     > {
         let request = admit_request(raw, self.state.instance_id())?;
-        preview_with_target(&self.state, &request, |consumer| {
+        // As the command does: the frame is evaluated ahead, then the presenting turn spends it.
+        let ahead = preview_ahead(&self.state, &request);
+        preview_with_target_from(&self.state, &request, ahead, |consumer| {
             self.slot.with_target(
                 &request.instance_id,
                 request.lifecycle_generation,
