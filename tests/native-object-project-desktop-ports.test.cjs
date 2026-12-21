@@ -571,6 +571,22 @@ test('timing and Motion completion require the captured owner, document and fram
   }
 });
 
+// Inside an entered component the scene inspector view stays pinned to the scene, so paintMotionInspector refuses there. An edit made inside the
+// component publishes while the queue hides the presentation (the inspector then reads no scope: "Native properties are unavailable."), so once
+// the frame is presented the ENTERED paint (component grid + paintMotionHeld) is asked again, never the scene inspector.
+test('inside an entered component a presented Motion frame repaints the entered view and its Motion inspector',async()=>{
+  for(const mode of ['component','scene','anim2d']){
+    const f=fixture();await f.open();const ports=Ports.createPorts(f.root),scene=[],entered=[];
+    f.root.state.appMode=mode==='anim2d'?'animation':'motion';
+    f.root.NemoNativeObjectUI.paintMotionInspector=root=>scene.push(root);
+    f.root.NemoNativeObjectProject=Object.assign({},f.root.NemoNativeObjectProject,{paintUI:(root,frameOnly)=>{entered.push([root,frameOnly]);return true;}});
+    f.root.NemoNativeComponentContext={presented:()=>mode==='scene'?null:{contextId:'comp-a',totalFrames:12,fps:24}};
+    ports.presented(f.session.info());await timerTurn();
+    assert.deepEqual(entered,mode==='component'?[[f.root,true]]:[],mode+': the entered paint');
+    assert.deepEqual(scene,mode==='scene'?[f.root]:[],mode+': the scene inspector');
+  }
+});
+
 test('newest same-port completion is coalesced and callback exceptions cannot reject settled native work',async()=>{
   const f=fixture();await f.open();const ports=Ports.createPorts(f.root),pin=retained(f);
   const before=f.notifications.length,start=f.log.length;

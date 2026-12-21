@@ -13,7 +13,7 @@
     if(!target||!descriptor||typeof descriptor.property!=='string'||!descriptor.property||
         !Number.isInteger(descriptor.dimension)||descriptor.dimension<1||descriptor.dimension>4||
         !ports||!ports.document||typeof ports.readContext!=='function'||typeof ports.readProperty!=='function')throw TypeError('Native property value ports are unavailable');
-    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,armed=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
+    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
     var element=make('div',''),fields=element,status=make('span',''),sw=make('div',''),unit=unitText(descriptor.unit),dims=dimLabels();
     element.className='native-motion-property-value motion-fields';element.setAttribute('aria-label',descriptor.property+' value');
     status.setAttribute('role','status');status.className='native-motion-property-status';sw.setAttribute('role','button');sw.setAttribute('tabindex','0');
@@ -72,7 +72,12 @@
     }
     function onSwDouble(event){if(event&&event.stopPropagation)event.stopPropagation();cancelClick();return openKeys();}
     function onSwKey(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return onSw(event);}}
-    function clear(message){serial++;accepted=null;busy=false;shown=null;keyHere=null;drop();inputs.forEach(function(n){n.value='';});say(message);controls();return false;}
+    function clear(message){serial++;accepted=null;busy=false;shown=null;keyHere=null;drop();inputs.forEach(function(n){put(n,'');});say(message);controls();return false;}
+    // Baseline motion.js fmtVal: a field shows one decimal. A field left as shown sends its exact native value back.
+    function fmt(n){return String(Math.round(n*10)/10);}
+    // #2983: the value box grows with its text (style.css reads --motion-val-chars), so a 5-digit value is never cut.
+    function fit(n){if(n.style&&typeof n.style.setProperty==='function')n.style.setProperty('--motion-val-chars',String(Math.max(1,String(n.value).length)));}
+    function put(n,text){n.value=text;fit(n);}
     // ui.js drives a scrub by dispatching change every frame while the document-level
     // window._scrubLiveActive flag is up, and one last change before it drops the flag
     // at pointerup. Only the final value of such a drag reaches the native owner, so one
@@ -90,10 +95,12 @@
     }
     function onKey(event){
       if(!event||event.key!=='Escape')return;
-      drop();if(shown)inputs.forEach(function(n,i){n.value=String(shown[i]);});
+      drop();if(shown)inputs.forEach(function(n,i){put(n,fmt(shown[i]));});
       var node=event.target;if(node&&typeof node.blur==='function')node.blur();
     }
-    function values(){return inputs.map(function(input){var text=String(input.value);if(!text.trim()||!Number.isFinite(Number(text)))throw Error('Enter finite numeric values.');return Number(text);});}
+    function values(){return inputs.map(function(input,i){var text=String(input.value);
+      if(shown&&text===fmt(shown[i]))return shown[i];
+      if(!text.trim()||!Number.isFinite(Number(text)))throw Error('Enter finite numeric values.');return Number(text);});}
     function receipt(value){return exact(value,['applied','historyEntriesAdded'])&&typeof value.applied==='boolean'&&value.historyEntriesAdded===(value.applied?1:0);}
     async function apply(kind,animated,held){
       if(busy)return false;
@@ -117,6 +124,7 @@
         // publication retires this row. No optimistic value or auto-retry.
         return true;
       }catch(error){if(ticket!==serial||!mounted())return false;return clear('Property edit refused: '+String(error&&error.message||error));}
+      finally{if(deferred){deferred=false;Promise.resolve().then(function(){return mounted()?refresh(true):false;}).catch(function(){});}}
     }
     for(var i=0;i<descriptor.dimension;i++){
       if(dims){var dl=make('span',dims[i]);dl.className='motion-dim-label';fields.appendChild(dl);}
@@ -125,6 +133,7 @@
       input.dataset.nativeOpacityScrub='static';
       input.setAttribute('aria-label',descriptor.property+' component '+(i+1));
       listen(input,'change',onChange);listen(input,'keydown',onKey);fields.appendChild(input);inputs.push(input);
+      listen(input,'input',function(event){fit(event.target);});
     }
     if(unit){var ut=make('span',unit);ut.className='motion-unit';fields.appendChild(ut);}
     fields.appendChild(sw);fields.appendChild(status);listen(sw,'click',onSw);listen(sw,'dblclick',onSwDouble);listen(sw,'keydown',onSwKey);
@@ -145,10 +154,14 @@
       }
       throw Error('Native key read exceeded its bound.');
     }
-    async function refresh(){
-      clear('Reading property value…');var ticket=serial,context,token;
+    // keep: a frame-only re-read (follower below). The shown numbers stay until the new value lands, and a read that the next frame overtook
+    // is dropped silently instead of blanking the field; only a refusal at the frame it asked clears it.
+    async function refresh(keep){
+      // An edit in flight keeps its own ticket (its completion re-enables the controls); the frame re-read waits for it to settle.
+      if(keep===true&&busy){deferred=true;return false;}
+      if(keep===true){serial++;drop();}else clear('Reading property value…');var ticket=serial,context,token;
       try{context=ports.readContext();token=View.captureContext(context);}catch(_){}
-      if(!token)return clear('Native property value is unavailable.');
+      if(!token)return keep===true?false:clear('Native property value is unavailable.');
       var value={token:token,frame:context.frame};
       var selector=frozen({instanceId:token.pin.instanceId,documentId:token.pin.documentId,atRevision:token.pin.contentRevision,documentSnapshotId:token.pin.documentSnapshotId,
         view:{kind:'rawSample',target:JSON.parse(JSON.stringify(target)),property:descriptor.property,frame:value.frame}});
@@ -161,14 +174,39 @@
             ['instanceId','documentId','atRevision','documentSnapshotId'].some(function(k){return result[k]!==selector[k];})||
             result.kind!=='rawSample'||result.property!==descriptor.property||result.frame!==value.frame||result.dimension!==descriptor.dimension||
             !Array.isArray(result.value)||result.value.length!==descriptor.dimension||!Array.from(result.value).every(Number.isFinite))throw Error('Native property read is uncorrelated or malformed.');
-        accepted=value;shown=result.value.slice();inputs.forEach(function(input,i){input.value=String(result.value[i]);});
+        // A frame re-read leaves the focused field alone once typed in (baseline liveRefreshVisiblePropertyFields); an untouched one follows, so a later edit never sends the old frame's number.
+        var before=shown;accepted=value;shown=result.value.slice();
+        inputs.forEach(function(input,i){if(keep!==true||doc.activeElement!==input||before&&input.value===fmt(before[i]))put(input,fmt(result.value[i]));});
         say('');controls();
         if(animated()){try{var here=await readKeyHere(value,ticket);if(here!==null&&ticket===serial&&mounted()){keyHere=here;controls();}}catch(_){if(ticket===serial&&mounted()){keyHere=null;controls();}}}
         return ticket===serial;
-      }catch(error){if(ticket!==serial||!mounted())return false;return clear('Native property value unavailable: '+String(error&&error.message||error));}
+      }catch(error){if(ticket!==serial||!mounted()||keep===true&&!sameFrame(value.frame))return false;return clear('Native property value unavailable: '+String(error&&error.message||error));}
     }
+    function sameFrame(frame){try{return ports.readContext().frame===frame;}catch(_){return false;}}
     controls();
     return Object.freeze({element:element,refresh:refresh,cancel:function(){return clear('Property read cancelled.');},dispose:function(){if(retired)return;retired=true;serial++;accepted=null;cancelClick();drop();bindings.forEach(function(b){b[0].removeEventListener(b[1],b[2]);});if(element.parentNode===container)container.removeChild(element);}});
   }
-  return Object.freeze({create:create});
+  // Mac run 8 (#2986): a frame change re-reads only the values, in place (the rows do not depend on the frame), so the panel never shows a
+  // loading placeholder for it. Frames that arrive while a batch is in flight coalesce into one re-read at the latest frame (playback ticks).
+  // An open key drawer is fenced to the frame it was read at, so it is reopened (with its selection) once the playhead rests, not per tick.
+  // ports: readContext, isPlaying, values() (editors), drawers() (open drawers), reopen(drawer), valid() (the accepted rows are still current).
+  function follower(ports){
+    var shown=null,keysAt=null,flight=null,wanted=false;
+    function frame(){try{var c=ports.readContext();return View.captureContext(c)?c.frame:null;}catch(_){return null;}}
+    function playing(){try{return ports.isPlaying()===true;}catch(_){return false;}}
+    function painted(){shown=keysAt=frame();}
+    function run(){
+      if(flight){wanted=true;return flight;}
+      var at=frame();if(at===null||!ports.valid())return null;
+      var values=at!==shown,keys=!playing()&&at!==keysAt;if(!values&&!keys)return null;
+      var editors=values?ports.values().slice():[],drawers=keys?ports.drawers():[];shown=at;if(keys)keysAt=at;
+      flight=(async function(){
+        await Promise.all(editors.map(function(editor){return Promise.resolve().then(function(){return editor.refresh(true);}).catch(function(){});}));
+        for(var d of drawers){if(!ports.valid()||frame()!==at)break;try{await ports.reopen(d);}catch(_){}}
+      })().then(function(){flight=null;if(wanted){wanted=false;run();}});
+      return flight;
+    }
+    return Object.freeze({painted:painted,run:run});
+  }
+  return Object.freeze({create:create,follower:follower});
 }));

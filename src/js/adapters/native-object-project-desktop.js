@@ -253,6 +253,18 @@
     if(ports.bindPolicyEntries)ports.bindPolicyEntries();
     if(root.SMCamera&&typeof root.SMCamera.renderNativeViewLock==='function')root.SMCamera.renderNativeViewLock();
   }
+  // The Motion inspector, once the current frame is presented. Inside an entered component the scene's inspector view stays pinned to the
+  // scene, so paintMotionInspector refuses there: the entered paint (component grid + paintMotionHeld) repaints it instead. Without this, an
+  // edit made inside the component left "Native properties are unavailable.": its publication repaint runs while the queue hides the
+  // presentation, before the component has settled the new revision, and nothing asked the inspector again.
+  function refreshMotionInspector(root){
+    var held=root.NemoNativeComponentContext,project=root.NemoNativeObjectProject,ui=root.NemoNativeObjectUI;
+    if(held&&typeof held.presented==='function'&&held.presented(root)){
+      if(project&&typeof project.paintUI==='function')project.paintUI(root,true);
+      return;
+    }
+    if(ui&&typeof ui.paintMotionInspector==='function')ui.paintMotionInspector(root);
+  }
   function createPorts(root){
     var nativeInvoke=root.__TAURI__.core.invoke.bind(root.__TAURI__.core),transport=null,presentationVersion=0,widgetRevision=null,widgetPending=null,widgetTries=0;
     function invokeProjectObserved(command,args){
@@ -389,9 +401,8 @@
           }
           // A frame paint can precede native completion and leave Motion unavailable.
           // Refresh its existing inspector only after the current frame is presented.
-          if(shown&&root.state&&root.state.appMode==='motion'&&shown.frame===root.state.currentFrame&&
-            root.NemoNativeObjectUI&&typeof root.NemoNativeObjectUI.paintMotionInspector==='function')
-            root.NemoNativeObjectUI.paintMotionInspector(root);
+          if(shown&&root.state&&root.state.appMode==='motion'&&shown.frame===root.state.currentFrame)
+            refreshMotionInspector(root);
           if(shown)openDiagnostic(root,'camera-presented',cameraPresentedCode(shown));
         }catch(_){}},0);
       },
