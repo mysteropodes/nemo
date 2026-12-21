@@ -1093,7 +1093,20 @@ body:not(.mode-motion) #motion-props-sec{display:none;}
 .motion-keys-drawer .native-motion-property-keys{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-dim);}
 .motion-keys-drawer .native-motion-property-keys label{display:flex;align-items:center;gap:5px;cursor:pointer;}
 .motion-keys-drawer [role="toolbar"]{display:flex;flex-wrap:wrap;gap:3px;}
+.motion-keys-drawer .pi.motion-key-influence{flex:none;width:44px;} /* flex:none: .pi{flex:1} would otherwise stretch it */
+.native-motion-property-value.motion-fields{gap:2px;}
+/* #2983, measured (tests/browser/native-motion-panel-fit.spec.cjs): right-panel rows are ~232px wide, too narrow for
+   "Point d'ancrage" plus two 5-digit values. The label never shrinks (no ellipsis, whatever the engine's text width), each
+   value box grows with its own text (--motion-val-chars, set by native-motion-property-value.js; tabular digits so 1ch covers
+   each digit, +10% slack for WebKit), and the fields drop to a second right-aligned line when both do not fit on one (and
+   wrap again in a panel too narrow for two long values). */
+#motion-props-body .lrow.motion-prop-row{height:auto;min-height:24px;flex-wrap:wrap;row-gap:2px;padding-left:6px;gap:3px;}
+#motion-props-body .motion-prop-row .motion-prop-name{flex:1 0 auto;max-width:100%;padding:0 2px;}
+#motion-props-body .motion-prop-row .native-motion-property-value{margin-left:auto;max-width:100%;flex-wrap:wrap;justify-content:flex-end;row-gap:2px;}
+#motion-props-body .motion-prop-row .pi.motion-val{flex:none;width:max(34px,calc(var(--motion-val-chars,3) * 1.1ch + 8px));font-variant-numeric:tabular-nums;}
+.motion-keys-drawer .native-motion-property-keys label span{overflow-wrap:anywhere;min-width:0;}
 .native-motion-property-status{font-size:9px;color:var(--danger,#ff6b6b);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.native-motion-property-status:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
 .native-motion-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
 .motion-prop-name{display:flex;align-items:center;gap:5px;flex:1;color:var(--text-dim);}
 .motion-prop-name svg{flex-shrink:0;}

@@ -376,6 +376,12 @@
           "command": {
             "const": "object.layer.marker.add"
           },
+          "contextId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The declared component whose own layer gets the marker (an entered component, the baseline enterSymbol); absent is the scene root."
+          },
           "layerUid": {
             "type": "string",
             "minLength": 1,
@@ -390,6 +396,63 @@
           "name": {
             "type": "string",
             "maxLength": 1024
+          }
+        }
+      }
+    },
+    "ObjectLayerMarkerEditPayload": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "layerUid",
+          "frame",
+          "edit"
+        ],
+        "properties": {
+          "command": {
+            "const": "object.layer.marker.edit"
+          },
+          "contextId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The declared component whose own layer holds the marker; absent is the scene root."
+          },
+          "layerUid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "frame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "The frame the marker sits on."
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095,
+            "description": "Which of the layer's stored markers on that frame, in stored order; 0 when absent."
+          },
+          "edit": {
+            "enum": [
+              "update",
+              "remove"
+            ]
+          },
+          "newFrame": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "update only: the frame the marker is dragged to, clamped by the engine onto the last frame of the timeline."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "update only: the marker's new name."
           }
         }
       }
@@ -550,6 +613,26 @@
               },
               "payload": {
                 "$ref": "#/$defs/ObjectLayerMarkerAddPayload"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "order": 389,
+      "schema": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/RequiredRevisionRequest"
+          },
+          {
+            "properties": {
+              "operation": {
+                "const": "command.document.object.layer.marker.edit"
+              },
+              "payload": {
+                "$ref": "#/$defs/ObjectLayerMarkerEditPayload"
               }
             }
           }

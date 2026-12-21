@@ -231,6 +231,7 @@
       var selected=view.read(pin||requireActive()),mode=selected.mode;Exposure.requestView(request,selected);
       if(revisionSync)request.revisionSync=revisionSync;
       var bounds=Object.assign({},request.viewport.cssBounds);
+      if(ports.surface)request=ports.surface(request); // the host target framing the document box in the whole canvas area
       var receipt;
       function inspect(value,allowDeferred){try{return Exposure.inspectReceipt(value,['opening','native'].includes(phase)&&same(info,request)&&(allowSuperseded||Exposure.sameView(selected,view.read(info))),allowDeferred,mode,selected.navigation,selected.displayFilter,selected.ghosts,selected.alphaChecker,selected.currentOutline,selected.hideShadowGuides,selected.solo,selected.review);}
         catch(error){throw previewFailure('receipt-access',error);}}
@@ -243,7 +244,7 @@
         presentation=null;if(ports.surfaceChanged)ports.surfaceChanged(null);throw previewFailure(receipt.failure,new Error('Native project frame was not presented ('+receipt.failure+')'));
       }
       presentation=freeze(Exposure.presentedFrame(receipt,request,frame));
-      presentationBounds=bounds;if(ports.surfaceChanged)ports.surfaceChanged(presentation,bounds);
+      presentationBounds=bounds;if(ports.surfaceChanged)ports.surfaceChanged(presentation,bounds,request.viewport.cssBounds);
       return presentation;
     }
     var previewScheduling = Exposure.previewScheduling({
