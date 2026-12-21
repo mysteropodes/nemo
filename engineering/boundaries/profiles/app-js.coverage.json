@@ -19,23 +19,23 @@
   },
   "provenance": {
     "repository": "https://github.com/mysteropodes/nemo",
-    "candidateCommit": "142caa349bdcd136570061e20cb01ce1ee9c9a00",
-    "sourceRootTree": "f6a6a2238d3ac4aebfa44875738a87b673eb9aca",
+    "candidateCommit": "357186a66cb5258a104ab90e980f0f302fcf02ba",
+    "sourceRootTree": "c834cea98137c09f3dabdb007c40338f8996f05a",
     "applicationTree": {
       "path": "src/js",
-      "gitTree": "dc456782f500996a0d0494edb8aa676b379a84cf",
-      "lastChangedCommit": "142caa349bdcd136570061e20cb01ce1ee9c9a00"
+      "gitTree": "88229829a2db81736bcadabc5df2510e48e6ce83",
+      "lastChangedCommit": "357186a66cb5258a104ab90e980f0f302fcf02ba"
     },
     "bootstrap": {
       "path": "src/index.html",
-      "gitBlob": "82466ea6fb62903b4266441cdbe5dd8447724604",
-      "sha256": "16a09fdc5a5f01e7f6acca39967792309c5dbdeaab31f4d87873d64c5eb5482d",
+      "gitBlob": "c897e058d405339fdfec7138b9b3e6bc7ff6c970",
+      "sha256": "d432fe18137280ef36f0d6299c1e22571d0f2649e67a0c46947941d873623238",
       "lastChangedCommit": "f606f3b2ea60c6bf5cdb7d031b8c54b3b60d291a"
     },
     "inventoryDigest": {
       "algorithm": "sha256",
       "serialization": "Ascending POSIX path order; UTF-8 path + NUL + Git blob SHA-1 + LF for each selected path, including final LF; hash the concatenated bytes.",
-      "value": "f474f91515a7dadba5cfb4752a3901340217e96faad80e63f8d4f4ce46ac177f"
+      "value": "c58f20f3cb9379217e3167e5b712b2b98fcd1e65cfc3c25a13497cc5555aee9f"
     },
     "profiles": [
       {
@@ -43,7 +43,7 @@
         "gitBlob": "3d3ce885f5a2c84df4bedef8ee684170d15c2e89",
         "sha256": "3e5a74086e2897a6b380354e12c4e91ca6207adc288d7c0143d94cd71d9e531b",
         "moduleCount": 307,
-        "basedOnCommit": "142caa349bdcd136570061e20cb01ce1ee9c9a00"
+        "basedOnCommit": "357186a66cb5258a104ab90e980f0f302fcf02ba"
       },
       {
         "path": "engineering/boundaries/profiles/app-js.baseline.json",
@@ -1339,8 +1339,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2324,
-          "scriptOrdinal": 21
+          "line": 2326,
+          "scriptOrdinal": 23
         }
       ]
     },
@@ -1664,8 +1664,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2318,
-          "scriptOrdinal": 15
+          "line": 2320,
+          "scriptOrdinal": 17
         }
       ]
     },
@@ -1676,8 +1676,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2319,
-          "scriptOrdinal": 16
+          "line": 2321,
+          "scriptOrdinal": 18
         }
       ]
     },
@@ -1688,8 +1688,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2309,
-          "scriptOrdinal": 8
+          "line": 2311,
+          "scriptOrdinal": 10
         }
       ]
     },
@@ -1700,8 +1700,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2311,
-          "scriptOrdinal": 10
+          "line": 2313,
+          "scriptOrdinal": 12
         }
       ]
     },
@@ -1712,8 +1712,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2314,
-          "scriptOrdinal": 13
+          "line": 2316,
+          "scriptOrdinal": 15
         }
       ]
     },
@@ -1736,8 +1736,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2312,
-          "scriptOrdinal": 11
+          "line": 2314,
+          "scriptOrdinal": 13
         }
       ]
     },
@@ -1748,8 +1748,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2310,
-          "scriptOrdinal": 9
+          "line": 2312,
+          "scriptOrdinal": 11
         }
       ]
     },
@@ -1760,8 +1760,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2313,
-          "scriptOrdinal": 12
+          "line": 2315,
+          "scriptOrdinal": 14
         }
       ]
     },
@@ -1772,8 +1772,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2315,
-          "scriptOrdinal": 14
+          "line": 2317,
+          "scriptOrdinal": 16
         }
       ]
     },
@@ -4084,8 +4084,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2323,
-          "scriptOrdinal": 20
+          "line": 2325,
+          "scriptOrdinal": 22
         }
       ]
     },
@@ -4480,8 +4480,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2322,
-          "scriptOrdinal": 19
+          "line": 2324,
+          "scriptOrdinal": 21
         }
       ]
     },
@@ -5128,8 +5128,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2328,
-          "scriptOrdinal": 25
+          "line": 2329,
+          "scriptOrdinal": 26
         }
       ]
     },
@@ -5452,8 +5452,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2320,
-          "scriptOrdinal": 17
+          "line": 2322,
+          "scriptOrdinal": 19
         }
       ]
     },
@@ -6500,8 +6500,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2326,
-          "scriptOrdinal": 23
+          "line": 2309,
+          "scriptOrdinal": 8
         }
       ]
     },
@@ -6512,8 +6512,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2329,
-          "scriptOrdinal": 26
+          "line": 2310,
+          "scriptOrdinal": 9
         }
       ]
     },
@@ -6524,8 +6524,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2327,
-          "scriptOrdinal": 24
+          "line": 2328,
+          "scriptOrdinal": 25
         }
       ]
     },
@@ -6536,8 +6536,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2325,
-          "scriptOrdinal": 22
+          "line": 2327,
+          "scriptOrdinal": 24
         }
       ]
     },
@@ -6548,8 +6548,8 @@
       "loadSites": [
         {
           "path": "src/index.html",
-          "line": 2321,
-          "scriptOrdinal": 18
+          "line": 2323,
+          "scriptOrdinal": 20
         }
       ]
     },
