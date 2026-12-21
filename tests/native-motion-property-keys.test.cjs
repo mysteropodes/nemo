@@ -51,7 +51,7 @@ function fixture(options={}){
   frame(v){frame=v;},generation(){generation++;},replace(){pin={...pin,lifecycleGeneration:pin.lifecycleGeneration+1};},revision(){pin={...pin,contentRevision:8,documentSnapshotId:'native-object:document-keys:8'};generation++;},ready(v){ready=v;},foreign(){pin={...pin,documentId:'another-document'};}};
 }
 test('authored keys preserve opaque identity, fractional frames and native DTO bytes without legacy work',async()=>{
- const h=fixture();assert.equal(await h.open(),true);assert.equal(h.checks().length,3);assert.equal(h.reads[0].view.limit,8);assert.equal(h.reads[0].view.offset,0);assert.deepEqual(h.reads[0].view.target,target);assert.match(h.editor.element.textContent,/-0.5/);assert.match(h.editor.element.textContent,/4.25/);assert.equal(h.writes.length,0);assert.deepEqual(legacyEffects,{reads:0});
+ const h=fixture();assert.equal(await h.open(),true);assert.equal(h.checks().length,3);assert.equal(h.reads[0].view.limit,8);assert.equal(h.reads[0].view.offset,0);assert.deepEqual(h.reads[0].view.target,target);assert.match(h.editor.element.textContent,/Frame 0.5/);assert.match(h.editor.element.textContent,/Frame 5.25/);assert.equal(h.writes.length,0);assert.deepEqual(legacyEffects,{reads:0});
  await h.select(1);await h.button('Ease').fire('click');assert.deepEqual(h.writes[0].payload,{command:'object.property.track.edit',selections:[{target,property:'opacity',frame:4.25}],action:{kind:'preset',preset:'ease'}});assert.equal(h.writes[0].expected.contentRevision,7);assert.equal(h.refreshes,1);assert.equal(h.checks().length,0);
 });
 test('all five presets and subdivision use existing tagged actions and acknowledged receipts',async()=>{
@@ -95,7 +95,7 @@ test('queued dispatch receives a live local selection/lifetime predicate, never 
  const wait=deferred(),h=fixture({writer:async(payload,pin,current)=>{await wait.promise;if(!current())throw Error('cancelled before dispatch');return {applied:true,historyEntriesAdded:1};}});await h.open();await h.select();const acting=h.button('Linear').fire('click');assert.equal(h.writes[0].isCurrent(),true);h.editor.cancel();assert.equal(h.writes[0].isCurrent(),false);wait.resolve();await acting;assert.equal(h.refreshes,0);assert.equal(h.checks().length,0);assert.match(h.status(),/cancelled/);
 });
 test('held commands publish no optimistic keys; accepted revision refreshes and noop stays a native noop',async()=>{
- const wait=deferred(),h=fixture({writer:()=>wait.promise});await h.open();await h.select();const before=h.editor.element.textContent,acting=h.button('Ease').fire('click');assert.equal(h.checks().length,3);assert.equal(h.button('Ease').disabled,true);assert.match(h.status(),/Waiting/);assert.ok(before.includes('4.25'));h.revision();wait.resolve({applied:true,historyEntriesAdded:1});await acting;assert.equal(h.refreshes,1);assert.equal(h.checks().length,0);
+ const wait=deferred(),h=fixture({writer:()=>wait.promise});await h.open();await h.select();const before=h.editor.element.textContent,acting=h.button('Ease').fire('click');assert.equal(h.checks().length,3);assert.equal(h.button('Ease').disabled,true);assert.match(h.status(),/Waiting/);assert.ok(before.includes('Frame 5.25'));h.revision();wait.resolve({applied:true,historyEntriesAdded:1});await acting;assert.equal(h.refreshes,1);assert.equal(h.checks().length,0);
  const n=fixture({noop:true});await n.open();await n.select();await n.button('Hold').fire('click');assert.deepEqual(n.receipts,[{applied:false,historyEntriesAdded:0}]);assert.match(n.status(),/no change/);assert.equal(n.refreshes,1);
 });
 test('refusals, malformed receipts and replacement while awaiting never auto-retry or refresh foreign owner',async()=>{
@@ -144,6 +144,60 @@ function ordinary(options={}){
  const binding=Binding.create(root,ui,query,{container:h.container,readContextId:()=>target.contextId});
  return {h,root,ui,binding,queries,rawReads,expressionReads,tree:()=>tree(h.container),button:label=>label==='Keys'?keysOpener(tree(h.container)):tree(h.container).find(n=>n.tagName==='BUTTON'&&n.textContent===label),checks:()=>tree(h.container).filter(n=>n.type==='checkbox'),keySection:()=>tree(h.container).find(n=>n.className==='native-motion-property-keys'),layerTarget};
 }
+// #2983 (Mac run 8): typing 150 applied (the key went to 100) but the field kept 150. The key edit's own refresh (Binding
+// update in its finally) retires the receipt's ticket, so a clamp waiting for the receipt never ran. A fake host stores the
+// influence in the key curve like the native owner (and baseline setSegmentInfluence); the field must show the stored 100.
+function influenceHost(){
+ const keys=[{frame:0,v:[25],curvePoints:null},{frame:4,v:[50],curvePoints:null},{frame:10,v:[75],curvePoints:null}],M=0.02;
+ function store(k,side,percent){const a=Math.max(0,Math.min(100,percent))/100,reach=M+a*(0.5-2*M);const pts=k.curvePoints&&k.curvePoints.length>=4?k.curvePoints.map(p=>({...p})):[{x:0,y:0},{x:0.25,y:0.25},{x:0.5,y:0.5},{x:0.75,y:0.75},{x:1,y:1}];
+  if(side==='out'){pts[1]={x:reach,y:reach*(1-a)};}else{const x=1-reach;pts[pts.length-2]={x,y:1-(1-x)*(1-a)};}const before=JSON.stringify(k.curvePoints);k.curvePoints=pts;return JSON.stringify(pts)!==before;}
+ function writer(payload){const {side,percent}=payload.action;let changed=false;for(const sel of payload.selections){const i=keys.findIndex(k=>k.frame===sel.frame),seg=side==='out'?(i<keys.length-1?keys[i]:null):(i>0?keys[i-1]:null);if(seg&&store(seg,side,percent))changed=true;}return {applied:changed,historyEntriesAdded:changed?1:0};}
+ return {keys,writer};
+}
+test('influence field shows the clamped stored value after apply, after a no-change apply and after a refresh',async()=>{
+ for(const side of ['in','out']){
+  const host=influenceHost(),o=ordinary({keys:host.keys,writer:host.writer,publish:b=>b.update(false)}),label=side==='in'?'Incoming influence':'Outgoing influence';
+  const percent=()=>tree(o.keySection()).find(n=>n.attrs['aria-label']==='Key influence percent');
+  await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+  percent().value='150';await o.button(label).fire('click');for(let i=0;i<8;i++)await tick();
+  assert.deepEqual(o.h.writes.map(w=>w.payload.action),[{kind:'influence',side,percent:150}],'the raw value reaches the native owner');
+  assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false],'the refresh reopened the track with its selection');
+  assert.equal(percent().value,'100',side+': the field shows the clamped stored value, not the 150 draft');
+  percent().value='150';await o.button(label).fire('click');for(let i=0;i<8;i++)await tick();
+  assert.equal(o.h.writes.length,2);assert.equal(percent().value,'100',side+': a no-change apply still shows 100');
+  percent().value='';await o.binding.update(true);for(let i=0;i<8;i++)await tick();
+  assert.equal(percent().value,'100',side+': a refresh shows the stored value again');o.binding.dispose();
+ }
+});
+// Baseline buildKeyEaseBox applies the box on change (Enter/blur) and once at the end of a scrub, then shows the clamped value.
+test('influence field applies on change and on scrub release to the side last chosen, showing the clamped value',async()=>{
+ const host=influenceHost(),o=ordinary({keys:host.keys,writer:host.writer});
+ const percent=()=>tree(o.keySection()).find(n=>n.attrs['aria-label']==='Key influence percent');
+ await o.binding.update(true);await o.button('Keys').fire('click');const check=o.checks()[1];check.checked=true;await check.fire('change');
+ percent().value='40';await percent().fire('change');assert.equal(o.h.writes.length,0,'no side chosen yet: nothing applies');
+ await o.button('Outgoing influence').fire('click');for(let i=0;i<8;i++)await tick();assert.equal(o.h.writes.length,1);
+ percent().value='150';await percent().fire('change');for(let i=0;i<8;i++)await tick();
+ assert.deepEqual(o.h.writes[1].payload.action,{kind:'influence',side:'out',percent:150},'Enter/blur change applies');assert.equal(percent().value,'100');
+ // The real ui.js scrub (as tests/native-opacity-motion-scrub.test.cjs), with the legacy checkpoint throwing as under native authority.
+ const ui=fs.readFileSync(path.join(__dirname,'../src/js/ui.js'),'utf8'),start=ui.indexOf('var scrubState=null;'),end=ui.indexOf('})();',start),listeners=new Map(),frames=[];
+ const field=percent();Object.assign(field,{closest:sel=>sel==='input.scrub'?field:null,setPointerCapture(){},focus(){},select(){},classList:{add(){},remove(){}},min:'0',max:'100',
+  dispatchEvent(event){for(const fn of field.listeners.get(event.type)||[])fn({target:field,type:event.type});}});
+ let text=field.value;Object.defineProperty(field,'value',{get:()=>text,set:v=>{text=String(v);}}); // a DOM input keeps a string
+ const win={pushUndo(){throw Error('native authority denied legacy history checkpoint');},addEventListener(){}};
+ vm.runInNewContext(ui.slice(start,end),{document:{activeElement:null,addEventListener(t,fn){listeners.set(t,fn);}},window:win,Math,Event:class{constructor(t){this.type=t;}},requestAnimationFrame(fn){frames.push(fn);return frames.length;},cancelAnimationFrame(){}});
+ async function drag(xs){
+  for(const fn of field.listeners.get('pointerdown')||[])fn({target:field});
+  listeners.get('pointerdown')({type:'pointerdown',target:field,pointerId:3,clientX:100,preventDefault(){}});
+  for(const x of xs){listeners.get('pointermove')({type:'pointermove',target:field,pointerId:3,clientX:x});while(frames.length)frames.shift()();}
+  listeners.get('pointerup')({type:'pointerup',target:field,pointerId:3,clientX:xs[xs.length-1]});
+  await new Promise(r=>setTimeout(r,5));for(let i=0;i<8;i++)await tick();
+ }
+ await drag([90,80,70,60,50,40,30,20]);
+ assert.equal(o.h.writes.length,3,'a whole drag is one write, at release');assert.deepEqual(o.h.writes[2].payload.action,{kind:'influence',side:'out',percent:80});
+ assert.equal(percent().value,'80','the field shows the released value, not the start text ui.js put back');
+ await drag([140,180,100]);assert.equal(o.h.writes.length,3,'a drag released on its start value writes nothing');assert.equal(percent().value,'80');
+ o.binding.dispose();
+});
 test('ordinary Binding and Panel row click reach exact D11 keys and D12 edit then refresh metadata',async()=>{
  const o=ordinary();assert.equal(await o.binding.update(true),true);const pick=o.button('Keys');assert.ok(pick);assert.equal(o.keySection().hidden,true);await pick.fire('click');assert.equal(o.h.reads.length,2,'stopwatch key-here read plus the Keys editor read');assert.equal(o.rawReads.length,1);assert.equal(o.rawReads[0].view.kind,'rawSample');assert.deepEqual(o.h.reads[1].view.target,o.layerTarget);assert.equal(o.h.reads[1].view.property,'opacity');assert.equal(o.checks().length,3,o.keySection().textContent);const check=o.checks()[1];check.checked=true;await check.fire('change');await o.button('Ease Out').fire('click');assert.equal(o.h.writes.length,1);assert.deepEqual(o.h.writes[0].payload.action,{kind:'preset',preset:'easeOut'});assert.equal(o.h.writes[0].payload.selections[0].frame,4.25);assert.equal(o.queries.length,4);for(let i=0;i<8;i++)await tick();/* baseline Motion rows stay expanded: the refresh reopens the track with a fresh read, its key still selected */assert.deepEqual(o.checks().map(n=>n.checked),[false,true,false]);assert.equal(o.keySection().hidden,false);o.binding.dispose();assert.equal(o.h.container.children.length,0);
 });
@@ -188,7 +242,7 @@ test('ordinary editor passes the real Project pending queue through actual SDK a
  const binding=Binding.create(f.root,ui,metadata,{container,readContextId:()=> 'scene-root'});assert.equal(await binding.update(true),true);const button=label=>label==='Keys'?keysOpener(tree(container)):tree(container).find(n=>n.tagName==='BUTTON'&&n.textContent===label);await button('Keys').fire('click');const check=tree(container).find(n=>n.type==='checkbox');assert.ok(check,'actual Project D11 read must populate keys');check.checked=true;await check.fire('change');await button('Ease').fire('click');const commands=f.requests.filter(q=>q.operation==='command.document.object.property.track.edit');assert.equal(commands.length,1,'real pending queue must reach dispatch');assert.equal(sawPending,true,'readPresentedObjectSession is suppressed while the callback executes');assert.equal(f.session.info().contentRevision,1);assert.equal(metadataQueries,4);for(let i=0;i<8;i++)await tick();assert.deepEqual(tree(container).filter(n=>n.type==='checkbox').map(n=>n.checked),[true,false],'the refresh reopens the track with a read of the new revision');binding.dispose();
 });
 
-test('authored vector dimensions1 through4 stay literal and legacy global traps remain untouched',async()=>{for(const n of [1,2,3,4]){const h=fixture({dimension:n,keys:[{frame:-0.125,v:Array.from({length:n},(_,i)=>i+0.5),curvePoints:[],hOut:[0.25,0.75]}]});assert.equal(await h.open(),true);assert.match(h.editor.element.textContent,new RegExp('Frame -0.125'));assert.equal(h.checks().length,1);}assert.equal(legacyEffects.reads,0);});
+test('authored vector dimensions1 through4 stay literal and legacy global traps remain untouched',async()=>{for(const n of [1,2,3,4]){const h=fixture({dimension:n,keys:[{frame:-0.125,v:Array.from({length:n},(_,i)=>i+0.5),curvePoints:[],hOut:[0.25,0.75]}]});assert.equal(await h.open(),true);assert.match(h.editor.element.textContent,new RegExp('Frame 0.875'));assert.equal(h.checks().length,1);}assert.equal(legacyEffects.reads,0);});
 // Mac run e0767bbc: an open key track still folded after a key drag, a value edit and an ease. The publication of the new revision repaints
 // the inspector while the write is still pending (presented session hidden), and that repaint closed the drawers without carrying them.
 function busyPublication(options={}){

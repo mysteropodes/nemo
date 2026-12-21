@@ -487,3 +487,13 @@ pub(crate) mod tween_resources;
 #[cfg(all(feature = "application", feature = "project_media_codec"))]
 #[path = "object_vector_rebake_bake.rs"]
 pub(crate) mod vector_rebake;
+
+/// Whether each frame gate (the raw route, then the owner route with its Motion port) consumes every Motion holder of
+/// `document`. A command that would take a drawable document to an undrawable one refuses instead (component convert).
+#[cfg(feature = "evaluation")]
+pub(crate) fn motion_holders_drawable(document: &ObjectDocument) -> [bool; 2] {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{
+        holders_fully_consumed, params::holders_fully_consumed_with_motion,
+    };
+    [holders_fully_consumed(document), holders_fully_consumed_with_motion(document)]
+}

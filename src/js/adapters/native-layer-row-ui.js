@@ -263,7 +263,7 @@
     ], kinds.slice(1));
     if (layer.kind === 'folder') items.push({ label: layer.folderCollapsed ? word(host, 'Expand the folder') : word(host, 'Collapse the folder'), action: () => toggleFolder(host, b, uid) });
     // Motion's row menu also drops a layer marker at the playhead (origin/main motion.js:7489). SMMarkers routes it to the native
-    // layer.marker.add (markers.js nativeAddLayerMarker), which refuses inside an entered component.
+    // layer.marker.add (markers.js nativeAddLayerMarker); an entered component's rows offer it from native-component-layer-edit.js.
     if (host.state && host.state.appMode === 'motion') {
       items.push({ label: word(host, 'ctxAddMarkerOnLayer'), action: () => { if (host.SMMarkers) host.SMMarkers.addLayerMarker(index, host.state.currentFrame, ''); } });
     }
