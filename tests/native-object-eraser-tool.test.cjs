@@ -24,7 +24,7 @@ function shape(id, x0, y0, x1, y1, extra = {}) {
     hitTest(at, o) { const t = o.tolerance || 0; return at.x >= x0 - t && at.x <= x1 + t && at.y >= y0 - t && at.y <= y1 + t ? { item: this } : null; } };
 }
 async function fixture(options = {}) {
-  const log = [], reads = [], toasts = [];
+  const log = [], reads = [], toasts = [], batches = [], carries = [];
   const h = createHarness({ strokes: {}, sessionStyle: true, step: (request) => {
     log.push(structuredClone(request));
     if (options.refuse && options.refuse(request, log.length)) return { error: { code: 'unavailable', message: 'refused' } };
@@ -45,16 +45,17 @@ async function fixture(options = {}) {
       layers: [{ layerUid: 'layer-a' }] },
     showToast: (t) => toasts.push(t), setTimeout, Date,
     NemoNativeObjectProject: { desktop: () => session }, NemoNativeObjectVectorStroke: require('../src/js/adapters/native-object-vector-stroke.js'), NemoNativePresentationWait: Wait, NemoNativeObjectGroupIntent: Group, NemoNativeObjectEditContract: Contract,
-    NemoNativeObjectComponentIntent: { portsFromSession: () => ({ ...h.ports, readDeclared: () => true }) },
-    NemoSelectCanvasIntent: { async layerPaths(r, wanted, centres, idx) {
-      reads.push(idx); const paths = typeof world === 'function' ? world() : world;
+    NemoNativeObjectComponentIntent: { portsFromSession: () => ({ ...h.ports, readDeclared: () => true, batch: async (run) => { batches.push(log.length); if (options.gate) await options.gate(batches.length); return run((q) => h.ports.submit(q, h.ports.pin())); } }) },
+    NemoSelectCanvasIntent: { async layerPaths(r, wanted, centres, idx, carry) {
+      if (options.unreadable && options.unreadable()) return null;
+      reads.push(idx); carries.push(carry); const paths = typeof world === 'function' ? world() : world;
       return { layerUid: 'layer-a', frame: root.state.currentFrame, paths: paths.filter((p) => wanted({ role: p.data.nativeRole || 'shape' }, p.bounds || [-1e9, -1e9, 1e9, 1e9])) }; } } };
   root.window = root;
   const mapping = { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0], matchesView: () => true };
   const tool = Eraser.create(root, { mapping });
   const ev = (x, y, extra = {}) => ({ pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, target: area, stopped: false, prevented: false,
     stopImmediatePropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }, ...extra });
-  return { tool, root, h, log, toasts, reads, flags, area, canvas, body, fields, session, ev,
+  return { tool, root, h, log, toasts, reads, batches, carries, flags, area, canvas, body, fields, session, ev,
     async send(kind, x, y, extra) { const e = ev(x, y, extra); const handled = tool.handle(kind, e); await tool.whenSettled(); await new Promise(setImmediate); return { handled, e }; } };
 }
 const bbox = (points) => ({ x0: Math.min(...points.map((p) => p[0])), x1: Math.max(...points.map((p) => p[0])), y0: Math.min(...points.map((p) => p[1])), y1: Math.max(...points.map((p) => p[1])) });
@@ -177,6 +178,43 @@ test('a refused shape is said once and the sweep goes on; a stale revision ends 
   g.h.state.revision = 7;
   await g.send('down', 120, 150); await g.send('move', 140, 150); await g.send('move', 160, 150); await g.send('move', 180, 150);
   assert.equal(g.toasts.length, 1, 'repeated refusals inside 1.5 s are one notice');
+});
+
+test('what the pointer drew while a cut was in flight is cut whole by the next one: nothing of the path is skipped, one queue action, one entry', async () => {
+  let open; const held = new Promise((done) => { open = done; });
+  const f = await fixture({ shapes: [shape('s1', 100, 100, 300, 200), shape('s2', 310, 100, 500, 200)], gate: (n) => (n === 1 ? held : null) });
+  f.tool.handle('down', f.ev(120, 110)); await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([f.batches.length, f.log.length], [1, 0], 'the first cut is on its way');
+  const path = []; for (let i = 1; i <= 30; i++) path.push([120 + i * 12, 130 + Math.round(25 * Math.sin(i / 4))]);
+  path.forEach(([x, y]) => f.tool.handle('move', f.ev(x, y)));
+  open(); f.tool.handle('up', f.ev(...path.at(-1))); await f.tool.whenSettled();
+  const inside = (ring, p) => ring.reduce((c, a, i) => { const b = ring[(i + 1) % ring.length]; return (a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] ? !c : c; }, false);
+  const rings = (id) => f.log.filter((r) => r.payload.strokeId === id).map((r) => r.payload.footprint);
+  let last = [120, 110];
+  for (const p of path) {
+    for (let k = 0; k <= 20; k++) {
+      const at = [last[0] + (p[0] - last[0]) * k / 20, last[1] + (p[1] - last[1]) * k / 20], id = at[0] <= 300 ? 's1' : at[0] >= 310 && at[0] <= 500 ? 's2' : null;
+      if (id) assert.ok(rings(id).some((ring) => inside(ring, at)), 'swept but not erased: ' + id + ' ' + at);
+    }
+    last = p;
+  }
+  assert.ok(f.batches.length <= 4, 'thirty moves, a handful of queue actions: ' + f.batches.length);
+  assert.ok(f.log.length <= 6, 'one command per record and cut: ' + f.log.length);
+  assert.deepEqual(f.log.map((r) => r.payload.joinHistory === true), f.log.map((_, i) => i > 0), 'one undo entry for the gesture');
+  assert.deepEqual(f.log.map((r) => r.expectedRevision), f.log.map((_, i) => 7 + i), 'every command pinned to the revision the one before it left');
+  assert.ok(f.log.every((r) => JSON.stringify(r).length <= 4096));
+});
+
+test('after a cut the layer is read again with the records it cut, and a layer that cannot be read yet loses no sample', async () => {
+  let blind = 0;
+  const f = await fixture({ unreadable: () => blind-- > 0 });
+  await f.send('down', 120, 150);
+  await new Promise((done) => setTimeout(done, 30));
+  assert.deepEqual(f.carries.at(-1), { revision: 7, strokeIds: ['s1'] }, 'the read after the cut names it');
+  blind = 3; await f.send('move', 160, 150);
+  assert.equal(f.log.length, 2, 'waited for, then cut');
+  const b = bbox(f.log[1].payload.footprint);
+  assert.ok(b.x0 < 114 && b.x1 > 166, 'the whole sweep: ' + JSON.stringify(b));
 });
 
 test('a busy native queue is waited out instead of dropping the bite', async () => {
