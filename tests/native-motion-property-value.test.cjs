@@ -218,4 +218,14 @@ test('a frame re-read during an edit in flight waits for it: the controls come b
 test('a frame re-read keeps the value the user is typing in the focused field (baseline liveRefreshVisiblePropertyFields)',async()=>{
  const h=fixture({reader:byFrame});await h.editor.refresh();const [a,b]=h.inputs();h.doc.activeElement=a;a.value='42';
  h.frame(11);assert.equal(await h.editor.refresh(true),true);assert.equal(a.value,'42','the focused field is left alone');assert.equal(b.value,'12','the other fields follow the frame');
+ a.value='11';h.frame(12);assert.equal(await h.editor.refresh(true),true);assert.equal(a.value,'12','a focused field nobody typed in follows the frame');
+});
+// #2983 (Mac run 8, X value cut off): a field shows one decimal like baseline motion.js fmtVal and tells the CSS its text
+// length (--motion-val-chars) so the box grows with it; a field left as shown sends its exact native value back.
+test('fields show one decimal, size to their text and keep the untouched component exact',async()=>{
+ const h=fixture({values:[266.66666666666663,-1234.56]}),sizes=new Map();
+ h.inputs().forEach(n=>{n.style.setProperty=(k,v)=>{assert.equal(k,'--motion-val-chars');sizes.set(n,v);};});
+ assert.equal(await h.editor.refresh(),true);assert.deepEqual(h.inputs().map(n=>n.value),['266.7','-1234.6']);assert.deepEqual(h.inputs().map(n=>sizes.get(n)),['5','7']);
+ h.inputs()[0].value='12345.5';await h.inputs()[0].fire('input');assert.equal(sizes.get(h.inputs()[0]),'7');
+ await h.inputs()[0].fire('change');assert.deepEqual(h.writes[0].payload.action.values,[12345.5,-1234.56]);
 });

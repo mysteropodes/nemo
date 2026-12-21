@@ -658,7 +658,7 @@ function valued(h,delay=4){const dims=new Map(),samples=[],keyReads=[],read=h.po
  h.ports.readProperty=async q=>{await new Promise(r=>setTimeout(r,delay));const v=q.view,head={instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:v.kind,target:v.target,property:v.property};
   if(v.kind==='rawSample'){samples.push([v.target.layerUid,v.property,v.frame]);const d=dims.get(v.property)||1;return {...head,dimension:d,frame:v.frame,value:Array.from({length:d},(_,i)=>v.frame*10+i)};}
   keyReads.push(h.root.state.currentFrame);return {...head,dimension:dims.get(v.property)||1,trackPresent:true,items:[],nextOffset:null};};
- return {samples,keyReads,inputs:()=>tree(h.nodes['motion-props-body']).filter(n=>n.tagName==='INPUT'&&/\bmotion-val\b/.test(n.className||'')).map(n=>n.value)};
+ return {samples,keyReads,inputs:()=>tree(h.nodes['motion-props-body']).filter(n=>n.tagName==='INPUT'&&/\bmotion-val\b/.test(n.className||'')&&!/\bmotion-key-influence\b/.test(n.className)).map(n=>n.value)}; // the value boxes only: the drawer's influence box shares the class
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,ms=1500){const end=Date.now()+ms;while(!fn()){if(Date.now()>end)return false;await wait(2);}return true;}

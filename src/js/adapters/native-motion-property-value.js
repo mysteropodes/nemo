@@ -72,7 +72,12 @@
     }
     function onSwDouble(event){if(event&&event.stopPropagation)event.stopPropagation();cancelClick();return openKeys();}
     function onSwKey(event){if(event&&(event.key==='Enter'||event.key===' ')){if(event.preventDefault)event.preventDefault();return onSw(event);}}
-    function clear(message){serial++;accepted=null;busy=false;shown=null;keyHere=null;drop();inputs.forEach(function(n){n.value='';});say(message);controls();return false;}
+    function clear(message){serial++;accepted=null;busy=false;shown=null;keyHere=null;drop();inputs.forEach(function(n){put(n,'');});say(message);controls();return false;}
+    // Baseline motion.js fmtVal: a field shows one decimal. A field left as shown sends its exact native value back.
+    function fmt(n){return String(Math.round(n*10)/10);}
+    // #2983: the value box grows with its text (style.css reads --motion-val-chars), so a 5-digit value is never cut.
+    function fit(n){if(n.style&&typeof n.style.setProperty==='function')n.style.setProperty('--motion-val-chars',String(Math.max(1,String(n.value).length)));}
+    function put(n,text){n.value=text;fit(n);}
     // ui.js drives a scrub by dispatching change every frame while the document-level
     // window._scrubLiveActive flag is up, and one last change before it drops the flag
     // at pointerup. Only the final value of such a drag reaches the native owner, so one
@@ -90,10 +95,12 @@
     }
     function onKey(event){
       if(!event||event.key!=='Escape')return;
-      drop();if(shown)inputs.forEach(function(n,i){n.value=String(shown[i]);});
+      drop();if(shown)inputs.forEach(function(n,i){put(n,fmt(shown[i]));});
       var node=event.target;if(node&&typeof node.blur==='function')node.blur();
     }
-    function values(){return inputs.map(function(input){var text=String(input.value);if(!text.trim()||!Number.isFinite(Number(text)))throw Error('Enter finite numeric values.');return Number(text);});}
+    function values(){return inputs.map(function(input,i){var text=String(input.value);
+      if(shown&&text===fmt(shown[i]))return shown[i];
+      if(!text.trim()||!Number.isFinite(Number(text)))throw Error('Enter finite numeric values.');return Number(text);});}
     function receipt(value){return exact(value,['applied','historyEntriesAdded'])&&typeof value.applied==='boolean'&&value.historyEntriesAdded===(value.applied?1:0);}
     async function apply(kind,animated,held){
       if(busy)return false;
@@ -126,6 +133,7 @@
       input.dataset.nativeOpacityScrub='static';
       input.setAttribute('aria-label',descriptor.property+' component '+(i+1));
       listen(input,'change',onChange);listen(input,'keydown',onKey);fields.appendChild(input);inputs.push(input);
+      listen(input,'input',function(event){fit(event.target);});
     }
     if(unit){var ut=make('span',unit);ut.className='motion-unit';fields.appendChild(ut);}
     fields.appendChild(sw);fields.appendChild(status);listen(sw,'click',onSw);listen(sw,'dblclick',onSwDouble);listen(sw,'keydown',onSwKey);
@@ -166,7 +174,9 @@
             ['instanceId','documentId','atRevision','documentSnapshotId'].some(function(k){return result[k]!==selector[k];})||
             result.kind!=='rawSample'||result.property!==descriptor.property||result.frame!==value.frame||result.dimension!==descriptor.dimension||
             !Array.isArray(result.value)||result.value.length!==descriptor.dimension||!Array.from(result.value).every(Number.isFinite))throw Error('Native property read is uncorrelated or malformed.');
-        accepted=value;shown=result.value.slice();inputs.forEach(function(input,i){if(keep!==true||doc.activeElement!==input)input.value=String(result.value[i]);}); // base liveRefreshVisiblePropertyFields skips the focused field
+        // A frame re-read leaves the focused field alone once typed in (baseline liveRefreshVisiblePropertyFields); an untouched one follows, so a later edit never sends the old frame's number.
+        var before=shown;accepted=value;shown=result.value.slice();
+        inputs.forEach(function(input,i){if(keep!==true||doc.activeElement!==input||before&&input.value===fmt(before[i]))put(input,fmt(result.value[i]));});
         say('');controls();
         if(animated()){try{var here=await readKeyHere(value,ticket);if(here!==null&&ticket===serial&&mounted()){keyHere=here;controls();}}catch(_){if(ticket===serial&&mounted()){keyHere=null;controls();}}}
         return ticket===serial;
