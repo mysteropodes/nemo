@@ -202,6 +202,24 @@ test('keyboard activation toggles at once and a pending click is dropped on disp
  const g=fixture({keyCount:2,keyFrames:[2,20],openKeys(){return true;}});await g.editor.refresh();const sw=g.sw();
  await sw.fire('click',{detail:1});g.editor.dispose();await afterWindow();assert.equal(g.writes.length,0);
 });
+// Review of #2986 (Mac run 8 follow-up): the frame-only re-read (refresh(true)) must not strand an edit in flight, nor overwrite the field the user is typing in.
+const byFrame=(q,response)=>Promise.resolve(q.view.kind==='rawSample'?{...response(q),value:[q.view.frame,q.view.frame+1]}:response(q));
+test('a frame re-read during an edit in flight waits for it: the controls come back and a second edit writes',async()=>{
+ for(const applied of [false,true]){
+  const gate=deferred(),h=fixture({reader:byFrame,writer:()=>gate.promise});await h.editor.refresh();
+  h.inputs()[0].value='5';const first=h.inputs()[0].fire('change');await tick();assert.equal(h.writes.length,1);assert.ok(h.inputs().every(n=>n.disabled),'busy while the edit is in flight');
+  h.frame(11);await h.editor.refresh(true);
+  gate.resolve({applied,historyEntriesAdded:applied?1:0});await first;for(let i=0;i<5;i++)await tick();
+  assert.deepEqual(h.inputs().map(n=>n.value),['11','12'],'the deferred re-read lands at the new frame');
+  assert.ok(h.inputs().every(n=>!n.disabled),'applied '+applied+': the controls are enabled again');
+  h.inputs()[1].value='7';await h.inputs()[1].fire('change');assert.equal(h.writes.length,2,'a second edit writes');assert.equal(h.writes[1].payload.action.frame,11);
+ }
+});
+test('a frame re-read keeps the value the user is typing in the focused field (baseline liveRefreshVisiblePropertyFields)',async()=>{
+ const h=fixture({reader:byFrame});await h.editor.refresh();const [a,b]=h.inputs();h.doc.activeElement=a;a.value='42';
+ h.frame(11);assert.equal(await h.editor.refresh(true),true);assert.equal(a.value,'42','the focused field is left alone');assert.equal(b.value,'12','the other fields follow the frame');
+ a.value='11';h.frame(12);assert.equal(await h.editor.refresh(true),true);assert.equal(a.value,'12','a focused field nobody typed in follows the frame');
+});
 // #2983 (Mac run 8, X value cut off): a field shows one decimal like baseline motion.js fmtVal and tells the CSS its text
 // length (--motion-val-chars) so the box grows with it; a field left as shown sends its exact native value back.
 test('fields show one decimal, size to their text and keep the untouched component exact',async()=>{
