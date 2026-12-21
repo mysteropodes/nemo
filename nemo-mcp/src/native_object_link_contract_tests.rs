@@ -216,3 +216,40 @@ fn the_layer_marker_add_is_a_closed_shape() {
     assert_eq!(descriptor["authority"]["fallback"], "none");
     assert_eq!(descriptor["resourceBoundary"]["maxRequestBytes"], 4096);
 }
+
+/// The layer marker edit (the marker strip's rename, drag and remove) and the marker add inside an entered component are closed
+/// shapes; the engine finds the marker, clamps the frame and repeats every rule.
+#[test]
+fn the_layer_marker_edit_and_the_context_of_an_add_are_closed_shapes() {
+    let ok = |op: &str, payload: Value| {
+        crate::native_contract::validate_request(&format!("{P}{op}"), &payload)
+    };
+    let mut inside = json!({"command":"object.layer.marker.add","layerUid":"c1","frame":3,"contextId":"sym_x"});
+    assert!(ok("layer.marker.add", inside.clone()));
+    inside["contextId"] = json!("");
+    assert!(!ok("layer.marker.add", inside));
+    let edit = |extra: Value| {
+        let mut payload = json!({"command":"object.layer.marker.edit","layerUid":"L0","frame":12});
+        for (key, value) in extra.as_object().unwrap() {
+            payload[key] = value.clone();
+        }
+        payload
+    };
+    let op = "layer.marker.edit";
+    assert!(ok(op, edit(json!({"edit":"remove"}))));
+    assert!(ok(op, edit(json!({"edit":"update","name":"Kick","newFrame":20,"occurrence":1,"contextId":"sym_x"}))));
+    assert!(ok(op, edit(json!({"edit":"update","name":""}))));
+    assert!(!ok(op, edit(json!({"edit":"recolor"}))));
+    assert!(!ok(op, edit(json!({}))), "the edit kind is required");
+    assert!(!ok(op, edit(json!({"edit":"update","newFrame":-1}))));
+    assert!(!ok(op, edit(json!({"edit":"update","occurrence":4096}))));
+    assert!(!ok(op, edit(json!({"edit":"update","name":"x".repeat(1025)}))));
+    assert!(!ok(op, edit(json!({"edit":"update","color":"#112233"}))));
+    let operation = format!("{P}{op}");
+    assert!(super::admitted(&operation));
+    assert!(super::result(&operation, &json!({"applied":true,"historyEntriesAdded":1})));
+    let descriptor = crate::capabilities::native_catalog()
+        .capability_for_operation(&operation)
+        .expect("declared");
+    assert_eq!(descriptor["id"], "native.object.layer-parent");
+}

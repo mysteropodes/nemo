@@ -43,7 +43,7 @@ mod color;
 // #2256: a lifecycle kernel inside a declared component.
 #[path = "object_layer_lifecycle_context.rs"]
 mod context_plan;
-use context_plan::plan_in;
+use context_plan::{plan_in, refusal_code};
 // #2371 U11 / D36: Null, Effect, Guide, Folder and Effector creation, and folder membership.
 #[path = "object_layer_kind_create.rs"]
 mod kind_create;
@@ -191,31 +191,6 @@ fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErro
         return Err(DispatchErrorCode::InvalidRequest);
     }
     serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)
-}
-
-/// How a typed kernel refusal reaches the request-receipt vocabulary.
-fn refusal_code(error: &LifecycleError) -> DispatchErrorCode {
-    match error {
-        LifecycleError::UnknownLayer(_) => DispatchErrorCode::NotFound,
-        LifecycleError::LastLayer
-        | LifecycleError::ParentSelf(_)
-        | LifecycleError::ParentCycle { .. }
-        | LifecycleError::ParentRefused(_)
-        | LifecycleError::LinkSelf(_)
-        | LifecycleError::LinkCycle { .. }
-        | LifecycleError::LinkRefused(_)
-        | LifecycleError::NonFiniteGap
-        | LifecycleError::InvalidColor(_)
-        | LifecycleError::SourceUnnamed(_) => DispatchErrorCode::InvalidRequest,
-        // Admission guarantees every context lists every layer.
-        LifecycleError::OrderPlanIncomplete { .. } => DispatchErrorCode::Internal,
-        LifecycleError::PoseUnavailable(_)
-        | LifecycleError::LinkUnavailable(_)
-        | LifecycleError::RevisionOutOfRange
-        | LifecycleError::IdUnavailable
-        | LifecycleError::TooManyLayers
-        | LifecycleError::Policy { .. } => DispatchErrorCode::Unavailable,
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
