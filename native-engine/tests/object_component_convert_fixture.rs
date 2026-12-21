@@ -293,3 +293,42 @@ pub(crate) fn s1_with_item(layer_uid: &str, position: u32) -> Value {
             "naturalPosition":position,"order":{}}));
     doc
 }
+
+/// The one placed component paint's bounds and stroke width at `frame`; the scene must draw.
+#[cfg(feature = "compositor")]
+pub(crate) fn placed(s: &crate::revision::ObjectSnapshot, frame: u32) -> (vello::kurbo::Rect, Option<f64>) {
+    use crate::object_document::FrameScopeKind;
+    use crate::object_frame_packet::{prepare_object_exposure_frame, ObjectFrameSelector};
+    use crate::object_render_scene::{ordered_entries, prepare_object_paint_plan, prepare_object_render_scene, PaintEntry};
+    use vello::kurbo::Shape;
+    let pins = ObjectFrameSelector {
+        instance_id: s.instance_id(), document_id: s.document_id(),
+        content_revision: s.content_revision(), document_snapshot_id: s.snapshot_id(),
+        context_id: "scene-root", scope_kind: FrameScopeKind::Authored, frame,
+    };
+    let packet = prepare_object_exposure_frame(s, &pins).expect("the frame is admitted");
+    let scene = prepare_object_render_scene(&packet, &pins).expect("the scene is drawn");
+    let plan = prepare_object_paint_plan(&scene, &pins).expect("the paint plan is drawn");
+    let mut placed = ordered_entries(&plan).filter_map(|entry| match entry {
+        PaintEntry::Component(paint) => {
+            Some((paint.path.bounding_box(), paint.style.stroke.as_ref().map(|s| s.stroke.width)))
+        }
+        _ => None,
+    });
+    placed.next().expect("the component paints")
+}
+
+/// Make `record` an editable vector with a 2 px solid stroke over its fill.
+#[cfg(feature = "compositor")]
+pub(crate) fn stroked(record: &mut Value) {
+    record["family"] = json!("editable-vector-path");
+    record["vector"] = json!({"stroke":{"kind":"solid","r":0,"g":0,"b":0,"a":1},"hasRealStroke":true,
+        "strokeWidth":2,"strokeCap":"round","strokeJoin":"round","opacity":1});
+}
+
+/// Two boxes equal to 1e-9 on every side.
+#[cfg(feature = "compositor")]
+pub(crate) fn near(a: vello::kurbo::Rect, e: vello::kurbo::Rect) {
+    let off = [a.x0 - e.x0, a.y0 - e.y0, a.x1 - e.x1, a.y1 - e.y1];
+    assert!(off.iter().all(|d| d.abs() < 1e-9), "{a:?} != {e:?}");
+}

@@ -72,6 +72,9 @@ pub(crate) struct ViewportFilter {
     pub(crate) hide_shadow: bool,
     /// #2371: the Review view, with the baseline `view.zoom` its outline is measured in.
     pub(crate) review: Option<ViewportReview>,
+    /// The host's target when it frames the project canvas, centred, in a larger one (the baseline canvas fills the whole
+    /// canvas area); `None` when the target is the canvas itself. Framing moves the camera, which keeps identities apart.
+    pub(crate) frame: Option<(u32, u32)>,
 }
 
 #[derive(Debug, Clone)]

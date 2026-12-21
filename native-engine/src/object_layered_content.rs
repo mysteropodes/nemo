@@ -45,7 +45,7 @@ impl<'w> LayerContext<'w> {
             Some(matrix) => Some((
                 matrix,
                 witness
-                    .camera_canvas_dimensions()
+                    .camera_clip_dimensions()
                     .ok_or_else(|| CompositorError::new("stored camera clip is unavailable"))?,
             )),
             None => None,

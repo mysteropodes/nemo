@@ -93,6 +93,7 @@ pub(crate) fn label_for(operation: &str, payload: &Value) -> String {
         "layer.folder.reparent" => "Move Layer to Folder",
         "layer.range.arrange" => "Arrange Layer Bars",
         "layer.marker.add" => "Add Layer Marker",
+        "layer.marker.edit" => "Edit Layer Marker",
         "layer.delete" => "Delete Layer",
         "layer.duplicate" => "Duplicate Layer",
         "layer.rename" => "Rename Layer",

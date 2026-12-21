@@ -5,7 +5,8 @@
  * component command route (session.runComponentCommand), so one gesture is one revision and one history entry; the rows then refresh
  * from the owner (NemoNativeComponentContext). No document, no Paper object, no fallback writer. A layer the entered view no longer lists
  * is refused as stale before anything is sent. Part 3 adds the drag-to-reorder of the rows (one layer.reorder), Split into layers (layer.split)
- * and the shy mark (layer.policy.edit flag shy) with the baseline's hint toast. Rename is the layer list's inline rename (lane C), not offered here. */
+ * and the shy mark (layer.policy.edit flag shy) with the baseline's hint toast. Rename is the layer list's inline rename (lane C), not offered here.
+ * In Motion the row menu also offers "Add a marker on this layer" (markers.js -> native-layer-marker-ui.js, layer.marker.add in this context). */
 (function (root, factory) {
   var api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -191,7 +192,8 @@
   }
 
   var WORDS = { hsCannotDeleteLastLayer: 'The last layer cannot be deleted', ctxDuplicateLayer: 'Duplicate the layer', ctxDeleteLayer: 'Delete the layer',
-    ctxCutAtPlayhead: 'Cut at the playhead  (⌘⇧D)', ctxSplitIntoLayers: 'Split into layers', ctxMarkAsShy: 'Mark as « shy »', ctxRemoveShyMark: 'Remove the « shy » mark' };
+    ctxCutAtPlayhead: 'Cut at the playhead  (⌘⇧D)', ctxSplitIntoLayers: 'Split into layers', ctxMarkAsShy: 'Mark as « shy »', ctxRemoveShyMark: 'Remove the « shy » mark',
+    ctxAddMarkerOnLayer: 'Add a marker on this layer' };
   function report(host, result) {
     if (!result || result.ok) return result;
     toast(host, result.code === CODES.last ? word(host, 'hsCannotDeleteLastLayer', WORDS.hsCannotDeleteLastLayer) :
@@ -222,6 +224,9 @@
       e.preventDefault();
       if (!Array.isArray(host._layerSel) || host._layerSel.indexOf(index) < 0) { var c = context(host); if (c) c.selectLayer(host, index); }
       if (typeof host.showContextMenu !== 'function') return;
+      // Motion's row menu also drops a layer marker at the playhead on the component's own layer (origin/main motion.js:7489; markers.js).
+      var mark = host.state && host.state.appMode === 'motion' ? [{ sep: true }, { label: word(host, 'ctxAddMarkerOnLayer', WORDS.ctxAddMarkerOnLayer),
+        action: function () { if (host.SMMarkers) host.SMMarkers.addLayerMarker(index, host.state.currentFrame, ''); } }] : [];
       host.showContextMenu(e.clientX, e.clientY, [
         { label: word(host, 'ctxDuplicateLayer', WORDS.ctxDuplicateLayer), action: function () { Promise.resolve(duplicate(host, layer.layerUid)).then(function (r) { report(host, r); }); } },
         { label: word(host, 'ctxDeleteLayer', WORDS.ctxDeleteLayer), action: function () { Promise.resolve(remove(host)).then(function (r) { report(host, r); }); } },
@@ -230,7 +235,7 @@
         { label: word(host, 'ctxCutAtPlayhead', WORDS.ctxCutAtPlayhead), action: function () { cut(host, index); } },
         { label: layer.shy === true ? word(host, 'ctxRemoveShyMark', WORDS.ctxRemoveShyMark) : word(host, 'ctxMarkAsShy', WORDS.ctxMarkAsShy),
           action: function () { Promise.resolve(shy(host, layer.layerUid)).then(function (r) { report(host, r); }); } },
-      ]);
+      ].concat(mark));
     });
     // A vertical press-and-drag of the row reorders the layers (the shared gesture decides past 4px; a click stays a click).
     var begin = function (e) { if (e.button === 0 && !(e.target && e.target.closest && e.target.closest('.lico'))) armReorder(host, layer.layerUid, e); };

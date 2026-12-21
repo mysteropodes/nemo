@@ -224,6 +224,38 @@ impl ObjectCompositionWitness {
             .then(|| self.camera.unwrap_or([1., 0., 0., 1., 0., 0.]))
     }
 
+    /// Frame this viewport in `target`, the host's composition extent. The baseline canvas fills the whole canvas area
+    /// (style.css `#drawing-canvas` 100%), so the pasteboard and off-page artwork reach its edges at any zoom and pan: a
+    /// target larger than the project canvas holds the canvas centred and the rest is pasteboard. The framing is the
+    /// outermost step, after navigation and the stored camera, and moves the reference image with the artwork. A target
+    /// equal to the canvas leaves the witness unchanged, bit for bit, as does a bare drawing (no project canvas, the host
+    /// pins its exact compatibility extent); a smaller one, an export or a framed witness refuse.
+    pub fn with_viewport_frame(mut self, target: (u32, u32)) -> Result<Self, ObjectSceneError> {
+        let refused = ObjectSceneError::UnsupportedGeometry {
+            source_object_index: 0,
+            reason: "viewport frame unavailable",
+        };
+        let Some(project) = self.plan.packet().snapshot().project() else {
+            return Ok(self);
+        };
+        let page = project.project().canvas_dimensions();
+        if target == page {
+            return Ok(self);
+        }
+        if !self.viewport || self.viewport_filter.frame.is_some() || target.0 < page.0 || target.1 < page.1 {
+            return Err(refused);
+        }
+        let offset = Affine::translate((f64::from(target.0 - page.0) * 0.5, f64::from(target.1 - page.1) * 0.5));
+        let camera = offset * Affine::new(self.camera.unwrap_or([1., 0., 0., 1., 0., 0.]));
+        // The reference transform holds the camera it was placed with (or none): it takes the same outermost offset.
+        if let Some(reference) = self.reference.as_mut() {
+            reference.transform = offset * reference.transform;
+        }
+        self.camera = Some(camera.as_coeffs());
+        self.viewport_filter.frame = Some(target);
+        Ok(self)
+    }
+
     /// Compose `ghosts` under the live frame. Only a viewport witness takes them, and only the ones prepared from the
     /// very snapshot and frame of this witness; the canonical viewport quality gains the onion identity, so the
     /// scheduler key and the cached frame of another setting can never be mistaken for this one.

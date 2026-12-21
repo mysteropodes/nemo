@@ -187,7 +187,7 @@ fn every_descriptor_example_is_a_valid_request_with_a_correlated_valid_response(
             seen += 1;
         }
     }
-    assert_eq!(seen, 23, "one copyable example per declared operation");
+    assert_eq!(seen, 24, "one copyable example per declared operation");
 }
 
 #[test]

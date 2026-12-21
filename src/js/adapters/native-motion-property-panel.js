@@ -69,6 +69,8 @@
       keyEditors.push(entry);return entry;
     }
     var initial=makeKeyEditor(),keysAvailable=!!initial,rowIndex=new Map();if(initial)keyEditor=initial.editor;
+    var follow=Value.follower({readContext:ports.readContext,isPlaying:function(){return typeof ports.isPlaying==='function'&&ports.isPlaying();},values:function(){return valueEditors;},drawers:function(){return openDrawers();},
+      reopen:function(d){return reopenKeys(d.target,d.property,d.frames);},valid:function(){return !!validAccepted();}}); // a frame change re-reads the values in place (Mac run 8)
     // D18-C: the expression editor drawer, one at a time, seated under its row's slot exactly like a keys drawer (same slot, so the
     // grid side re-reserves the same height through keyNotice). Absent when the editor ports are not offered: f(x) then only bakes.
     // Built again on the first f(x) press when the edit port was not offered yet at construction (a transiently unpresented project).
@@ -419,7 +421,7 @@
       if(appendRevealLimits(fragment))unknown=true;
       if(!validAccepted()){accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       rowBindings.forEach(function(pair){pair[0].removeEventListener(pair[2]||'click',pair[1]);});rowBindings=nextBindings;clearValues();linkRows.forEach(function(item){try{item.dispose();}catch(_){}});linkRows=nextLinks;body.replaceChildren(fragment);rowIndex=nextRows;replaceDrawers();
-      nextValues.forEach(function(item){var editor=Value.create(item.container,{document:doc,readContext:ports.readContext,readProperty:ports.readProperty,dimLabels:ports.dimLabels,translate:ports.translate,get editProperty(){return item.row.property==='order'?null:ports.editProperty;},openKeys:item.openKeys},item.target,item.row);valueEditors.push(editor);Promise.resolve(editor.refresh()).catch(function(){editor.cancel();});});
+      nextValues.forEach(function(item){var editor=Value.create(item.container,{document:doc,readContext:ports.readContext,readProperty:ports.readProperty,dimLabels:ports.dimLabels,translate:ports.translate,get editProperty(){return item.row.property==='order'?null:ports.editProperty;},openKeys:item.openKeys},item.target,item.row);valueEditors.push(editor);Promise.resolve(editor.refresh()).catch(function(){editor.cancel();});});follow.painted();
       expressionRows=nextExpressions;refreshExpressionStates();
       notify('');return true;
     }
@@ -455,7 +457,7 @@
       // baseline Motion rows stay expanded. A really closed session retires this panel, and the carried drawers go with it.
       if(!token){drawersToReopen();accepted=null;clearBody();notify(tr('Native properties are unavailable.','Native properties are unavailable.'));return false;}
       if(!force&&accepted&&current(accepted.token,ticket,accepted.selection.signature)){
-        try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});return true;}}catch(_){}
+        try{var wanted=wantedTargets(accepted.targets,selection);if(accepted.groupKey===groupKey(wanted)){if(repaint)return paint();refreshExpressionStates();linkRows.forEach(function(item){try{item.refresh();}catch(_){}});follow.run();return true;}}catch(_){}
       }
       // Open key drawers survive the repaint of an edit or a frame change, as the baseline Motion rows stay expanded (reopened below).
       var reopen=drawersToReopen();

@@ -651,6 +651,63 @@ test('inside an entered component the Motion inspector reads and lists the ENTER
  assert.ok(views.every(v=>v.target.contextId==='comp-a'&&v.target.layerUid==='in-2'),'every read names the held context and the active ENTERED row');
  assert.ok(h.rows().length>5,'the property rows are listed');h.retire();
 });
+// Mac runs 7 and 8 (#2986): values follow the frame, the panel stays on screen. The owner answers after a delay, as the desktop host does.
+// A rawSample at frame f reads [10f, 10f+1, …]; the property dimension is the one its metadata row declared.
+function valued(h,delay=4){const dims=new Map(),samples=[],keyReads=[],read=h.ports.readPropertyMetadata;
+ h.ports.readPropertyMetadata=async selector=>{const result=await read(selector);if(result.kind==='properties')result.items.forEach(row=>dims.set(row.property,row.dimension));return result;};
+ h.ports.readProperty=async q=>{await new Promise(r=>setTimeout(r,delay));const v=q.view,head={instanceId:q.instanceId,documentId:q.documentId,atRevision:q.atRevision,documentSnapshotId:q.documentSnapshotId,kind:v.kind,target:v.target,property:v.property};
+  if(v.kind==='rawSample'){samples.push([v.target.layerUid,v.property,v.frame]);const d=dims.get(v.property)||1;return {...head,dimension:d,frame:v.frame,value:Array.from({length:d},(_,i)=>v.frame*10+i)};}
+  keyReads.push(h.root.state.currentFrame);return {...head,dimension:dims.get(v.property)||1,trackPresent:true,items:[],nextOffset:null};};
+ return {samples,keyReads,inputs:()=>tree(h.nodes['motion-props-body']).filter(n=>n.tagName==='INPUT'&&/\bmotion-val\b/.test(n.className||'')&&!/\bmotion-key-influence\b/.test(n.className)).map(n=>n.value)}; // the value boxes only: the drawer's influence box shares the class
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,ms=1500){const end=Date.now()+ms;while(!fn()){if(Date.now()>end)return false;await wait(2);}return true;}
+const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+const atFrame=f=>value=>value!==''&&Math.floor(Number(value)/10)===f;
+function enter(h,frame){Object.assign(h.root,{NemoNativeComponentContext:{presented:()=>({contextId:'comp-a',totalFrames:12,fps:12}),layers:()=>[{layerUid:'in-1',name:'Inner 1'}]}});
+ h.root.state.activeSymbolId='comp-a';h.root.state.activeLayerIdx=0;h.root._layerSel=[0];h.root.state.currentFrame=frame;
+ const read=h.ports.readPropertyMetadata;h.ports.readPropertyMetadata=async selector=>{const result=await read(selector);
+  if(result.kind==='targets')result.items=[{kind:'context',contextId:'comp-a'},{kind:'layer',target:{contextId:'comp-a',layerUid:'in-1'}}];return result;};}
+test('inside an entered component a frame change re-reads the values in place at the new frame',async()=>{
+ const h=host(),v=valued(h);h.paint();await h.settle();enter(h,3);
+ UI.paintMotionHeld(h.root,h.ports);await h.settle();assert.ok(await until(()=>v.inputs().length&&v.inputs().every(atFrame(3))),'frame 3 values');
+ const rows=h.rows();assert.ok(rows.length>5);
+ h.root.state.currentFrame=4;UI.paintMotionHeld(h.root,h.ports);
+ assert.notEqual(h.status(),'Loading properties…','a frame change is not a new view');assert.ok(v.inputs().every(atFrame(3)),'the shown values stay until the new read lands');
+ assert.ok(await until(()=>v.inputs().every(atFrame(4))),'the values follow the frame');
+ assert.ok(same(h.rows(),rows),'the same rows stay on screen');assert.equal(h.status(),'');h.retire();
+});
+// Mac run 8: playing inside a component blinked between the rows and "Loading properties…" on every tick.
+test('playback ticks inside an entered component keep the panel and its last values on screen, then land on the stop frame',async()=>{
+ const h=host(),v=valued(h,6);h.paint();await h.settle();enter(h,3);
+ UI.paintMotionHeld(h.root,h.ports);await h.settle();assert.ok(await until(()=>v.inputs().length&&v.inputs().every(atFrame(3))));
+ const rows=h.rows(),statuses=[],blank=[];h.root.state.playing=true;const before=v.samples.length;
+ for(let f=4;f<=11;f++){h.root.state.currentFrame=f;UI.paintMotionHeld(h.root,h.ports);
+  for(let k=0;k<2;k++){statuses.push(h.status());if(v.inputs().some(x=>x===''))blank.push(f);assert.ok(same(h.rows(),rows),'frame '+f+': the rows stay');await wait(2);}}
+ assert.ok(!statuses.includes('Loading properties…'),'no loading placeholder while playing');assert.deepEqual(blank,[],'no value is blanked while playing');
+ const perTick=(v.samples.length-before)/8;assert.ok(v.samples.length-before<8*rows.length,'reads are coalesced, not one batch per tick ('+perTick+')');
+ h.root.state.playing=false;UI.paintMotionHeld(h.root,h.ports);
+ assert.ok(await until(()=>v.inputs().every(atFrame(11))),'the values land on the frame playback stopped at');assert.ok(same(h.rows(),rows));h.retire();
+});
+test('an open key drawer stays open through playback ticks inside an entered component and is read again at the stop frame',async()=>{
+ const h=host(),v=valued(h,3);h.paint();await h.settle();enter(h,3);
+ UI.paintMotionHeld(h.root,h.ports);await h.settle();assert.ok(await until(()=>v.inputs().length&&v.inputs().every(atFrame(3))));
+ const body=h.nodes['motion-props-body'],drawers=()=>tree(body).filter(n=>/\bmotion-keys-drawer\b/.test(n.className||'')&&!n.hidden);
+ await h.stopwatch().fire('click',{altKey:true});assert.ok(await until(()=>drawers().length===1),'the drawer opens');
+ h.root.state.playing=true;
+ for(let f=4;f<=8;f++){h.root.state.currentFrame=f;UI.paintMotionHeld(h.root,h.ports);assert.equal(drawers().length,1,'frame '+f+': the drawer stays');await wait(2);}
+ h.root.state.playing=false;UI.paintMotionHeld(h.root,h.ports);
+ assert.ok(await until(()=>v.keyReads.some(r=>r>=8)&&v.inputs().every(atFrame(8))),'the drawer and the values are read again at the stop frame');
+ assert.equal(drawers().length,1,'the drawer is still open');h.retire();
+});
+// Mac run 8: a component INSTANCE in the scene (its own layer row, nothing entered). Nothing else invalidates its scope on a frame change, so
+// the presented refresh (paintMotionInspector) must re-read its values at the playhead, as the baseline Motion panel shows them.
+test('at the scene root a presented frame refresh re-reads the values of a layer nothing else invalidates',async()=>{
+ const h=host(),v=valued(h);h.paint();await h.settle();assert.ok(await until(()=>v.inputs().length&&v.inputs().every(atFrame(0))),'frame 0 values');
+ const rows=h.rows();h.root.state.currentFrame=5;assert.equal(UI.paintMotionInspector(h.root),true);
+ assert.notEqual(h.status(),'Loading properties…');assert.ok(await until(()=>v.inputs().every(atFrame(5))),'the values follow the frame');
+ assert.ok(same(h.rows(),rows));assert.ok(v.samples.some(s=>s[0]==='L0'&&s[2]===5),'the active row is sampled at the new frame');h.retire();
+});
 test('paintMotionHeld does nothing at the scene root and outside Motion',async()=>{
  const h=host();h.paint();await h.settle();const before=h.calls.length;
  UI.paintMotionHeld(h.root,h.ports);await h.settle();
