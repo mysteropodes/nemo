@@ -12,6 +12,20 @@ use vello::kurbo::{Rect, Shape};
 #[path = "object_scene_parent_curve.rs"]
 pub(crate) mod curve;
 
+/// The bounds of an image's display rect turned by its rotation about its centre, as the item chain pivots a layer holding it.
+/// Also the image part of the vector batch's own parent pivot (`object_scene_vector_parent.rs`).
+pub(crate) fn turned_rect(x: f64, y: f64, width: f64, height: f64, rotation: f64) -> Rect {
+    let (cx, cy) = (x + width / 2.0, y + height / 2.0);
+    let (sin, cos) = rotation.to_radians().sin_cos();
+    let mut rect: Option<Rect> = None;
+    for (px, py) in [(x, y), (x + width, y), (x + width, y + height), (x, y + height)] {
+        let (tx, ty) = (cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos);
+        let point = Rect::new(tx, ty, tx, ty);
+        rect = Some(rect.map_or(point, |r| r.union(point)));
+    }
+    rect.unwrap_or_default()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChainUnavailable {
     Context,
@@ -375,26 +389,7 @@ impl SceneParentChains {
                     return Err(ChainUnavailable::RasterGeometry);
                 }
                 let r = item.display_rect();
-                let cx = r.x + r.width / 2.0;
-                let cy = r.y + r.height / 2.0;
-                let (sin, cos) = r.rotation.to_radians().sin_cos();
-                let mut points = Vec::new();
-                for (x, y) in [
-                    (r.x, r.y),
-                    (r.x + r.width, r.y),
-                    (r.x + r.width, r.y + r.height),
-                    (r.x, r.y + r.height),
-                ] {
-                    points.push((
-                        cx + (x - cx) * cos - (y - cy) * sin,
-                        cy + (x - cx) * sin + (y - cy) * cos,
-                    ));
-                }
-                let mut rect = Rect::new(points[0].0, points[0].1, points[0].0, points[0].1);
-                for (x, y) in points {
-                    rect = rect.union(Rect::new(x, y, x, y));
-                }
-                self.add_media(layer, rect)?;
+                self.add_media(layer, turned_rect(r.x, r.y, r.width, r.height, r.rotation))?;
                 Ok(())
             })();
             admitted.map_err(|kind| (layer, kind))?;
