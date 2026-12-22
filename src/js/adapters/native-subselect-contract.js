@@ -76,7 +76,7 @@
     if(!exact(p,['atRevision','documentSnapshotId','view'])||!integer(p.atRevision)||typeof p.documentSnapshotId!=='string'||!p.documentSnapshotId||
       !exact(v,['kind','contextId','layerUid','frame','workId','viewGeneration','cursor','limit'],['preview','hitTest'])||v.kind!=='subselect'||!viewContext(v.contextId)||own(v,'hitTest')&&(v.hitTest!==true||own(v,'preview'))||
       typeof v.layerUid!=='string'||!v.layerUid||typeof v.workId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(v.workId)||
-      !integer(v.frame,4294967295)||!integer(v.viewGeneration)||!v.viewGeneration||!integer(v.cursor,1024)||!integer(v.limit,8)||!v.limit||own(v,'preview')&&(!exact(v.preview,['stableTarget','intent'])||!target(v.preview.stableTarget,v.contextId)||!intent(v.preview.intent)))fail('Invalid subselect presentation selector');
+      !integer(v.frame,4294967295)||!integer(v.viewGeneration)||!v.viewGeneration||!integer(v.cursor,16384)||!integer(v.limit,8)||!v.limit||own(v,'preview')&&(!exact(v.preview,['stableTarget','intent'])||!target(v.preview.stableTarget,v.contextId)||!intent(v.preview.intent)))fail('Invalid subselect presentation selector');
   }
   // #2372: a listed dynamic shape is its kind and the finite members that kind owns (never the generator box): the body object.parametric.set takes back.
   const SHAPE_MEMBERS={rect:['tl','tr','br','bl'],ellipse:['startAngle','sweep','innerRadius'],star:['pointCount','innerRatio','cornerRadius']};
@@ -91,7 +91,7 @@
   const shapeName=v=>typeof v==='string'&&v.length>0&&bytes(v)<=256&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
   function viewResult(r){
     if(!exact(r,['kind','atRevision','documentSnapshotId','contextId','layerUid','frame','workId','viewGeneration','cursor','total','nextCursor','items','preview'],['hitTest','layerMatrix'])||own(r,'hitTest')&&r.hitTest!==true||own(r,'layerMatrix')&&(!own(r,'hitTest')||!Array.isArray(r.layerMatrix)||r.layerMatrix.length!==6||!r.layerMatrix.every(Number.isFinite)||Math.abs(r.layerMatrix[0]*r.layerMatrix[3]-r.layerMatrix[1]*r.layerMatrix[2])<1e-12)||
-      typeof r.preview!=='boolean'||!integer(r.total,1024)||!integer(r.cursor,r.total)||!Array.isArray(r.items)||r.items.length>8||r.cursor+r.items.length>r.total)fail('Invalid subselect selection page');
+      typeof r.preview!=='boolean'||!integer(r.total,16384)||!integer(r.cursor,r.total)||!Array.isArray(r.items)||r.items.length>8||r.cursor+r.items.length>r.total)fail('Invalid subselect selection page');
     viewPayload({atRevision:r.atRevision,documentSnapshotId:r.documentSnapshotId,view:{kind:r.kind,contextId:r.contextId,layerUid:r.layerUid,frame:r.frame,workId:r.workId,viewGeneration:r.viewGeneration,cursor:r.cursor,limit:8}});
     for(const item of r.items){
       // A hit-test listing (#2362) gives every painted record its bounds, role and fill flag instead of a paint count; a raster image

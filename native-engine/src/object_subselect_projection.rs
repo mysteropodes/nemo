@@ -4,9 +4,32 @@ use crate::object_render_scene::{
     object_scene_producer_contour::batch::subselect, listed_entries, ObjectCompositionWitness,
     PaintEntry,
 };
-use crate::object_snapshot::{SubselectReadItem, SubselectReadProjection};
+use crate::object_snapshot::{Listing, SubselectReadItem, SubselectReadProjection};
+
+/// Most items one listing may hold.
+const MAX_ITEMS: usize = 16_384;
+
 impl ObjectCompositionWitness {
+    /// The listing of one layer, built once for all its pages.
     pub fn subselect_read_projection(
+        &self,
+        layer_uid: &str,
+        preview: Option<&serde_json::Value>,
+        hit_test: bool,
+    ) -> Result<SubselectReadProjection, &'static str> {
+        if let Some(kept) = self.plan().listings().find(layer_uid, preview, hit_test) {
+            return Ok(kept);
+        }
+        let projection = self.build_subselect_projection(layer_uid, preview, hit_test)?;
+        self.plan().listings().keep(Listing {
+            layer_uid: layer_uid.into(),
+            preview: preview.cloned(),
+            hit_test,
+            projection: projection.clone(),
+        });
+        Ok(projection)
+    }
+    fn build_subselect_projection(
         &self,
         layer_uid: &str,
         preview: Option<&serde_json::Value>,
@@ -55,6 +78,15 @@ impl ObjectCompositionWitness {
         } else {
             subselect::matrices_with_preview(packet, index, edited.as_ref(), Some(&**self.plan().native_parent_chains()))?
         };
+        // The ribbons of the layer by the fill they are linked to, so each fill finds its owner without another scan.
+        let mut ribbons: std::collections::HashMap<&str, Vec<_>> = Default::default();
+        if hit_test {
+            for ribbon in packet.records().filter(|s| s.source_layer_index() == index).map(|s| s.record()) {
+                if let Some(link) = record::linked_fill(ribbon).filter(|_| record::has_pressure(ribbon)) {
+                    ribbons.entry(link.as_str()).or_default().push(ribbon);
+                }
+            }
+        }
         let mut items = Vec::new();
         let mut uneditable = 0usize;
         // Preserve the native paint order so hit testing can choose the last hit, just like the visible stack.
@@ -183,15 +215,10 @@ impl ObjectCompositionWitness {
                     .then(|| record::linked_fill(r))
                     .flatten()
                     .and_then(|link| {
-                        packet
-                            .records()
-                            .filter(|s| s.source_layer_index() == index)
-                            .map(|s| s.record())
-                            .find(|o| {
-                                record::has_pressure(o)
-                                    && record::linked_fill(o) == Some(link)
-                                    && o.target.frame_scope == r.target.frame_scope
-                            })
+                        ribbons
+                            .get(link.as_str())?
+                            .iter()
+                            .find(|o| o.target.frame_scope == r.target.frame_scope)
                             .map(|o| o.target.stroke_id.clone())
                     }),
                 brush: brush.0,
@@ -220,7 +247,7 @@ impl ObjectCompositionWitness {
                 item.shape_name = names.get(&item.stable_target.stroke_id).map(str::to_owned);
             }
         }
-        if items.len() > 1024 {
+        if items.len() > MAX_ITEMS {
             return Err("Subselect layer exceeds the selection bound");
         }
         Ok(SubselectReadProjection::new(

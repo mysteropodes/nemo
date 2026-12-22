@@ -26,7 +26,7 @@ pub(crate) mod video;
 pub(crate) use object_host::{
     NativeObjectHost, PreparedRetainedActivation, PROJECT_INFO_LIMIT_BYTES,
 };
-pub(crate) use object_host::{ObjectPreviewObserver, ObservedObjectPreview};
+pub(crate) use object_host::{ObjectPreviewAhead, ObjectPreviewObserver, ObservedObjectPreview};
 #[cfg(test)]
 pub(crate) use object_host::{finalizer_fixture, finalizer_svg};
 

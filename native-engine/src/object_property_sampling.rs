@@ -275,7 +275,7 @@ pub(crate) mod index {
         /// Layers of the first scene-root context of the composition order, when the document has one.
         scene_order: Option<std::collections::HashSet<String>>,
         motion_targets: Mutex<HashMap<(String, bool, bool), bool>>,
-        flags: Mutex<HashMap<&'static str, bool>>,
+        flags: Mutex<HashMap<(&'static str, crate::object_frame_packet::solo_view::ViewKey), bool>>,
         /// Kept without pins: the entry outlives the content revision it was computed for (undo republishes the same value).
         #[cfg(feature = "evaluation")]
         cut_links: std::sync::OnceLock<Option<crate::revision::PresentedValue>>,
@@ -424,9 +424,10 @@ pub(crate) mod index {
                 .map(move |&i| &objects[i])
         }
 
-        /// A pure frame-independent answer of this revision, computed once.
+        /// A pure frame-independent answer of this revision, computed once for each Solo view: a Solo hides and shows layers.
         pub(crate) fn flag(&self, key: &'static str, compute: impl FnOnce() -> bool) -> bool {
-            if let Some(known) = self.flags.lock().ok().and_then(|m| m.get(key).copied()) {
+            let key = (key, crate::object_frame_packet::solo_view::view_key());
+            if let Some(known) = self.flags.lock().ok().and_then(|m| m.get(&key).copied()) {
                 return known;
             }
             let value = compute();
@@ -436,7 +437,8 @@ pub(crate) mod index {
             value
         }
 
-        /// The revision without the parent links it cannot draw (render_vector_eval_links.rs), built at most once.
+        /// The revision without the parent links it cannot draw (render_vector_eval_links.rs), built at most once: `compute` must
+        /// not read the Solo view.
         #[cfg(feature = "evaluation")]
         pub(crate) fn cut_links(
             &self,
