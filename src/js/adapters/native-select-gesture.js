@@ -102,17 +102,6 @@
     var la = sx * co * co + sy * si * si, lb = (sx - sy) * co * si, ld = sx * si * si + sy * co * co;
     return [la, lb, lb, ld, ax - la * ax - lb * ay, ay - lb * ax - ld * ay];
   }
-  // True when the world point `p` is inside the oriented selection box (its four corners, in order).
-  function inBox(box, p) {
-    var c = box.corners, sign = 0;
-    for (var i = 0; i < 4; i++) {
-      var a = c[i], b = c[(i + 1) % 4], cross = (b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0]);
-      if (Math.abs(cross) < 1e-9) continue;
-      if (sign && (cross > 0) !== (sign > 0)) return false;
-      sign = cross;
-    }
-    return true;
-  }
   var identity = function (m) { return Math.abs(m[0] - 1) + Math.abs(m[1]) + Math.abs(m[2]) + Math.abs(m[3] - 1) + Math.abs(m[4]) + Math.abs(m[5]) < 1e-9; };
   function stands(root, sel) {
     var now = root.selectedPaths || [];
@@ -255,7 +244,7 @@
       // The box's own axes. A dynamic shape keeps the world-axis resize its engine kernel (and the baseline) applies: it refuses a skewed one.
       g.axis = current.some(function (p) { return p.data.nativeRole === 'shape'; }) ? 0 : box.angle || 0;
       g.startAngle = Math.atan2(origin.y - (pivot || box.center).y, origin.x - (pivot || box.center).x) * 180 / Math.PI;
-    } else if (g.alt && !motion && current.length && box && inBox(box, origin)) {
+    } else if (g.alt && !motion && current.length && box && O.inBox(box, origin)) {
       // Alt+press inside the selection: the drag moves a copy of it (baseline), whatever lies under the pointer.
       g.kind = 'move'; g.dup = true; g.sel = current; g.ctx = I.pickContext(root);
     } else if (g.alt && !motion && current.length && box && P) {

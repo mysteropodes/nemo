@@ -258,6 +258,17 @@
       return c;
     });
   }
+  // True when the world point `p` is inside the oriented selection box (its four corners, in order).
+  function inBox(box, p) {
+    var c = box.corners, sign = 0;
+    for (var i = 0; i < 4; i++) {
+      var a = c[i], b = c[(i + 1) % 4], cross = (b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0]);
+      if (Math.abs(cross) < 1e-9) continue;
+      if (sign && (cross > 0) !== (sign > 0)) return false;
+      sign = cross;
+    }
+    return true;
+  }
   // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing. `landed`: the paths are the selection moved
   // here by its own commit, not yet read back. They are drawn and can be dragged again; the panels wait for the read (selectionContext).
   function show(root, landed) {
@@ -320,5 +331,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, whenRead: whenRead, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, inBox: inBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, whenRead: whenRead, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));
