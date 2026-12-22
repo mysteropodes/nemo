@@ -16,7 +16,8 @@ use fixture::{target, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
 fn centre(rest: &Drawn, layer: usize, kind: &str) -> Point {
     match kind {
         "null" | "folder" => [layer as f64 * 200. + 50., 55.],
-        "guide" | "effect" | "widget" | "empty" => [0., 0.],
+        // A video has no Paper item in the baseline (engine-bridge.js draws it from the footage cache): empty bounds, the origin.
+        "guide" | "effect" | "widget" | "empty" | "video" => [0., 0.],
         _ => {
             let c = rest.bounds(layer).center();
             [c.x, c.y]
@@ -30,7 +31,7 @@ fn assert_points(what: &str, got: &[Point], want: &[Point]) {
     }
 }
 fn draws(child: &str) -> bool {
-    !matches!(child, "null" | "folder" | "guide" | "effect" | "widget" | "empty")
+    !matches!(child, "null" | "folder" | "guide" | "effect" | "widget" | "empty" | "video")
 }
 
 /// C follows P, P moves, C has its own Motion too: C lands where the baseline puts it.
@@ -179,7 +180,7 @@ fn the_paint_of_a_mask_never_refuses_its_layer() {
 }
 
 /// Every kind a parent can be, with the kinds that draw nothing at all.
-const PARENTS: [&str; 17] = ["null", "folder", "empty", "guide", "effect", "widget", "vector", "dabbed", "mask+vector", "image", "text",
+const PARENTS: [&str; 18] = ["null", "folder", "empty", "guide", "effect", "widget", "video", "vector", "dabbed", "mask+vector", "image", "text",
     "vector+image", "vector+text", "image+text", "component", "imagecomponent", "textcomponent"];
 
 #[test]
@@ -248,25 +249,135 @@ fn every_accepted_link_draws() {
         }
     }
 }
+/// The layer also holds a bitmap-brush stroke.
+fn brushed(mut doc: Doc, uid: &str) -> Doc {
+    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
+        "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
+    doc.element(uid, &format!("b{uid}"), 1);
+    doc
+}
+/// The layer is copied by a duplicator.
+fn copied(mut doc: Doc, uid: &str) -> Doc {
+    doc.duplicators = vec![json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})];
+    doc
+}
 /// What still cannot follow or be followed is refused when the link is made, and the page keeps drawing.
 #[test]
 fn a_link_that_could_not_be_drawn_is_refused() {
     use crate::request_receipts::DispatchErrorCode::Unavailable;
-    let brushed = |uid: &str| {
-        let mut doc = Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
-        doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
-            "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
-        doc.element(uid, &format!("b{uid}"), 1);
-        doc
-    };
-    let copied = |uid: &str| {
-        let mut doc = Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
-        doc.duplicators = vec![json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})];
-        doc
-    };
+    let apart = || Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
+    let (brushed, copied) = (|uid: &str| brushed(apart(), uid), |uid: &str| copied(apart(), uid));
     for (what, doc) in [("a brushed child", brushed("C")), ("a brushed parent", brushed("P")), ("a copied child", copied("C")), ("a copied parent", copied("P"))] {
         // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
         assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{what}, unlinked");
         assert_eq!(link(&doc), Err(Unavailable), "{what}");
+    }
+}
+
+/// A saved link the engine cannot draw, or a duplicator or bitmap ink added to a layer that is already linked, costs that link and
+/// not the page: the layer is drawn where it stands without a parent, the other links still work, and the box read says so.
+#[test]
+fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
+    let page = |parent: Option<&'static str>| {
+        Doc::of(&[("C", "vector", parent), ("P", "vector", None), ("D", "vector", Some("N")), ("N", "null", None), ("E", "vector", Some("C"))])
+            .pose("P", &POSED)
+            .pose("N", &POSED)
+            .pose("C", &OWN)
+    };
+    for uid in ["C", "P"] {
+        let drawn = copied(page(Some("P")), uid).draw().unwrap_or_else(|e| panic!("{uid} copied: {e}"));
+        let unlinked = copied(page(None), uid).draw().unwrap_or_else(|e| panic!("{uid} copied, unlinked: {e}"));
+        // E follows C, which a copied C cannot pose either.
+        for layer in 0..5 {
+            assert_points(&format!("{uid} copied, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
+        }
+        let rest = Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", None)]).draw().unwrap();
+        let want: Vec<Point> = rest.points(2).into_iter().map(|p| POSED.apply([650., 55.], p)).collect();
+        assert_points("the other link", &drawn.points(2), &want);
+        // The brush runtime draws bitmap ink, not this scene join: what a link could break is the frame packet.
+        let ink = brushed(page(Some("P")), uid).draw();
+        assert!(!ink.as_ref().is_err_and(|e| e.starts_with("packet")), "{uid} brushed: {:?}", ink.err());
+        for doc in [copied(page(Some("P")), uid), brushed(page(Some("P")), uid)] {
+            assert_eq!(doc.box_affine(), Err("the frame is drawn without this parent link"), "{uid}");
+        }
+    }
+    let whole = page(Some("P"));
+    assert!(whole.box_affine().is_ok(), "a link that is drawn keeps its box");
+    // A page that already holds such a link still refuses to make another one.
+    let mut held = copied(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");
+    assert_eq!(link(&held), Err(crate::request_receipts::DispatchErrorCode::Unavailable));
+    held.duplicators.clear();
+    assert_eq!(link(&held), Ok(true));
+}
+
+/// The baseline numbers of a drawing's corner under a video that moved, turned and scaled unevenly, on an 800 by 600 page.
+#[test]
+fn a_video_parent_turns_its_children_about_the_origin_and_itself_about_the_page_centre() {
+    let pose = Pose { scale: [150., 70.], ..POSED };
+    for child in ["vector", "image", "text", "component", "vector+image"] {
+        let spec = [("C", child, Some("P")), ("P", "video", None)];
+        let rest = Doc::of(&spec).draw().unwrap();
+        let doc = Doc::of(&spec).pose("P", &pose);
+        if child == "vector" {
+            let corner = doc.draw().unwrap().points(0)[0];
+            assert!((corner[0] - 42.31).abs() < 0.01 && (corner[1] + 1.55).abs() < 0.01, "drawn at {corner:?}");
+        }
+        if child == "vector" || child == "component" {
+            let want: Vec<Point> = rest.points(0).into_iter().map(|p| pose.apply([0., 0.], p)).collect();
+            assert_points(child, &doc.draw().unwrap().points(0), &want);
+        }
+        box_agrees(child, &doc.box_affine().unwrap(), |p| pose.apply([0., 0.], p));
+        let chain = doc.draw().unwrap().scene.texts.parent_chains.chain(1).unwrap();
+        assert_eq!(chain[0].pivot, [407., 304.], "the video itself");
+    }
+}
+
+/// A component that follows a Null takes the value the Null's expression gives, not the one stored under it.
+#[test]
+fn a_component_follows_the_evaluated_motion_of_its_parent() {
+    let spec = [("C", "component", Some("P")), ("P", "null", None)];
+    let rest = Doc::of(&spec).draw().unwrap();
+    let mut doc = Doc::of(&spec);
+    doc.holders.push(json!({"target":{"contextId":"scene-root","layerUid":"P"},"properties":[
+        {"property":"position","static":[5,5],"expression":{"enabled":true,"code":"[20,30]"}}]}));
+    let want: Vec<Point> = rest.points(0).into_iter().map(|p| [p[0] + 20., p[1] + 30.]).collect();
+    assert_points("the expression", &doc.draw().unwrap().points(0), &want);
+}
+
+/// A path the baseline strokes through its affine scales its dashes with the pen; one it poses point by point (an uneven scale, a
+/// gradient fill, a vertex that moves) keeps the stored pattern under a scaled pen.
+#[test]
+fn dashes_scale_as_the_baseline_draws_them() {
+    use crate::evaluation::object_scene_style_kernels::object_scene_style_item::style_of_record_posed;
+    let even = Pose { scale: [150., 150.], ..POSED };
+    let uneven = Pose { scale: [150., 70.], ..POSED };
+    let gradient = json!({"fillGradient":{"kind":"linear","from":[0,20],"to":[100,80],"stops":[{"offset":0,"color":"#000000"},{"offset":1,"color":"#ffffff"}]}});
+    let stroke = |pose: Option<&Pose>, own: bool, ext: Option<&serde_json::Value>, vertex: bool| {
+        let mut doc = Doc::of(&[("C", "vector", Some("P")), ("P", "null", None)]);
+        doc.objects[0]["vector"] = json!({"stroke":{"kind":"solid","r":0,"g":0,"b":0,"a":1},"hasRealStroke":true,"strokeWidth":3,
+            "strokeCap":"round","strokeJoin":"round","dashArray":[4,2],"dashOffset":1,"opacity":1});
+        if let Some(ext) = ext {
+            doc.objects[0]["vectorExt"] = ext.clone();
+        }
+        if vertex {
+            doc.holders.push(json!({"target":{"contextId":"scene-root","layerUid":"C","strokeId":"aC"},
+                "properties":[{"property":"vtx0","static":[2,0]}]}));
+        }
+        if let Some(pose) = pose {
+            doc = doc.pose(if own { "C" } else { "P" }, pose);
+        }
+        let drawn = doc.draw().unwrap_or_else(|e| panic!("dashed: {e}"));
+        let entry = drawn.scene.entries().next().unwrap();
+        let stroke = style_of_record_posed(entry.source().record(), 1., &drawn.packet, entry.paint_pose()).unwrap().stroke.unwrap().stroke;
+        (stroke.width, stroke.dash.unwrap())
+    };
+    let (width, dash) = stroke(None, false, None, false);
+    let scaled = |by: f64| dash.iter().map(|d| d * by).collect::<Vec<_>>();
+    for own in [false, true] {
+        assert_eq!(stroke(Some(&even), own, None, false), (width * 1.5, scaled(1.5)), "even scale");
+        let (pen, pattern) = stroke(Some(&uneven), own, None, false);
+        assert!((pen - width * 1.1).abs() < 1e-9 && pattern == dash, "uneven scale: {pen} {pattern:?}");
+        assert_eq!(stroke(Some(&even), own, Some(&gradient), false), (width * 1.5, dash.clone()), "gradient fill");
+        assert_eq!(stroke(Some(&even), own, None, true), (width * 1.5, dash.clone()), "moving vertex");
     }
 }

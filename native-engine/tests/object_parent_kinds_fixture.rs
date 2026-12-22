@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use vello::kurbo::{BezPath, PathEl, Rect, Shape};
 
 pub(super) type Point = [f64; 2];
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR4nGNgYPgPBgAU9AX7uVYDfQAAAABJRU5ErkJggg==";
 
 fn rect(layer: &str, stroke: &str, x: f64, y: f64, w: f64, h: f64) -> Value {
     let corner = |x: f64, y: f64| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
@@ -47,6 +48,8 @@ pub(super) struct Doc {
     pub(super) holders: Vec<Value>,
     pub(super) later: Vec<Value>,
     pub(super) duplicators: Vec<Value>,
+    /// Video placements; a document with one is opened as a project file.
+    pub(super) videos: Vec<Value>,
 }
 impl Doc {
     pub(super) fn of(spec: &[(&str, &str, Option<&str>)]) -> Self {
@@ -109,6 +112,11 @@ impl Doc {
                     continue;
                 }
                 "empty" => continue,
+                "video" => {
+                    self.videos.push(json!({"id":format!("p{uid}"),"assetId":"v1","offsetFrames":0,
+                        "target":{"kind":"drawing","contextId":"scene-root","layerUid":uid}}));
+                    continue;
+                }
                 other => panic!("{other}"),
             }
             self.element(uid, &stroke, drawn);
@@ -183,6 +191,18 @@ impl Doc {
         doc
     }
     pub(super) fn owner(&self) -> NativeObjectHistory {
+        if !self.videos.is_empty() {
+            let mut assets = vec![json!({"id":"v1","name":"take","kind":"video","source":{"kind":"linked","locator":"clips/one.mov"}})];
+            if !self.raster.is_empty() {
+                assets.push(json!({"id":"img","name":"Plate","kind":"image","source":{"kind":"embedded","mediaType":"image/png",
+                    "encoding":"base64","data":PNG}}));
+            }
+            let ids: Vec<&Value> = assets.iter().map(|a| &a["id"]).collect();
+            let project = json!({"format":"nemo.native-project-document","formatVersion":2,
+                "project":{"canvasW":800,"canvasH":600,"fps":24},"drawing":self.json(),"viewportReference":null,
+                "assetInventory":{"assetIds":ids,"placements":self.videos},"assets":assets});
+            return NativeObjectHistory::from_project_file("parent-kinds", project.to_string().as_bytes()).unwrap();
+        }
         let project = decode_storage_project(self.json().to_string().as_bytes()).unwrap_or_else(|e| panic!("decode {e:?}"));
         if self.duplicators.is_empty() {
             return NativeObjectHistory::new("parent-kinds", project).unwrap();

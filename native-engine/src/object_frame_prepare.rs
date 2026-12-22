@@ -57,6 +57,12 @@ where
         index.flag("holders-consumed", || holders_fully_consumed(document))
     };
     let unjoined_3d = || index.flag("unjoined-3d", || snapshot.frame_has_unjoined_3d());
+    if require_consumed && !consumed && selector.context_id == "scene-root" {
+        // A parent link no join can draw costs that link, not the page.
+        if let Some(cut) = crate::evaluation::object_vector_kernels::render_vector_eval::links::drawable_revision(snapshot) {
+            return prepare_frame_admitting(&cut, selector, exposure, prepare_order, motion, require_consumed);
+        }
+    }
     if require_consumed && (unjoined_3d() || !consumed) {
         return Err(ObjectFrameError::Unavailable.into());
     }

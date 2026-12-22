@@ -199,12 +199,12 @@ fn prepare_layer(
     }
     let mut vectors = Vec::new();
     let mut refusals = Vec::new();
+    let mut riding = Vec::new();
     for source in sources.iter().copied() {
         let record = source.record();
         // The paint style carries the layer pose (`PaintPose`): stroke width and gradient endpoints follow the same chain
-        // as the path. What stays unjoined is a gradient whose Position is an expression (the raw
-        // translation port ignores it) and a dash pattern under a scaled stroke (the baseline inline route leaves the
-        // dash unscaled while its retained route scales it with the pen).
+        // as the path, and so do the dashes of a path the baseline strokes through its affine (`dashes_ride`). What stays
+        // unjoined is a gradient whose Position is an expression (the raw translation port ignores it).
         // A gradient under 3D keeps its raw endpoints: the baseline projects the geometry only and leaves the paint alone.
         let refusal = if record.fill_gradient().is_some()
             && !three_d
@@ -226,24 +226,7 @@ fn prepare_layer(
         } else {
             None
         };
-        let dashed = record
-            .vector()
-            .and_then(|body| body.dash_array.value())
-            .is_some_and(|dash| !dash.is_empty());
-        let stroke = record.vector().is_some_and(|body| body.has_real_stroke());
-        let scaled_stroke_scale = !three_d && !record.is_mask() && stroke && dashed && {
-            let own = motion
-                .as_ref()
-                .map_or(1., |m| (m.scale[0].abs() + m.scale[1].abs()) / 200.);
-            own != 1.
-                || parents
-                    .iter()
-                    .any(|p| (p.mat.sx.abs() + p.mat.sy.abs()) / 2. != 1.)
-        };
-        let refusal = refusal.or_else(|| {
-            scaled_stroke_scale
-                .then_some("scaled dashed vector stroke awaits its actual paint dash consumer")
-        });
+        riding.push(!three_d && dashes_ride(record, document, &lookup));
         refusals.push(refusal);
         let pose = match poses.get(&index) {
             Some(Ok(pose)) => pose
@@ -319,14 +302,29 @@ fn prepare_layer(
         vectors
             .into_iter()
             .zip(refusals)
-            .map(|(geometry, refusal)| PreparedVector {
+            .zip(riding)
+            .map(|((geometry, refusal), riding)| PreparedVector {
                 geometry,
                 layer_opacity,
-                paint: paint.clone(),
+                paint: if riding { paint.clone().riding_dashes() } else { paint.clone() },
                 refusal,
             })
             .collect(),
     ))
+}
+
+/// Whether the baseline strokes this path through its affine (`xformable`, engine-bridge.js): not one it rewrites point by point
+/// each frame (vertex, trim, brush size and shape keys), nor one painted with a gradient, which it poses inline.
+fn dashes_ride(record: &crate::object_frame_packet::ObjectRecord, document: &crate::object_document::ObjectDocument, lookup: &SnapshotIndex) -> bool {
+    let element = PropertyHolderTarget {
+        context_id: record.target().context_id().to_owned(),
+        layer_uid: record.target().layer_uid().to_owned(),
+        stroke_id: Presence::Present(record.target().stroke_id().to_owned()),
+    };
+    let reshapes = |key: &str| ["vtx", "trim", "brushSize", "corner", "arc"].iter().any(|family| key.starts_with(family));
+    record.fill_gradient().is_none()
+        && !record.vector_ext.value().is_some_and(|ext| ext.stroke_gradient_along_path.value().is_some())
+        && !lookup.holders(document, &element).any(|h| h.properties().iter().any(|p| reshapes(p.property())))
 }
 
 /// Original closed SolidFill source and rig-topology admission before the common layer stage.

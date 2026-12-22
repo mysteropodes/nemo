@@ -38,6 +38,8 @@ use serde_json::Number;
 
 #[path = "render_vector_eval_motion.rs"]
 pub(crate) mod motion;
+#[path = "render_vector_eval_links.rs"]
+pub(crate) mod links;
 #[path = "render_vector_eval_vertex.rs"]
 pub(crate) mod vertex;
 pub(crate) use vertex::painted_record;

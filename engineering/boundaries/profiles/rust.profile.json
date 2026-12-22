@@ -677,6 +677,7 @@
         "render_vector_eval_pose.rs",
         "render_vector_eval_params.rs",
         "render_vector_eval_motion.rs",
+        "render_vector_eval_links.rs",
         "render_vector_eval_vertex.rs",
         "text_glyph_source.rs",
         "text_glyph_source_font.rs",

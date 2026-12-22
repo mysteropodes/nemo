@@ -131,6 +131,16 @@ impl ObjectSnapshot {
         let strong: Arc<dyn std::any::Any + Send + Sync> = strong;
         Arc::downgrade(&strong)
     }
+    /// The same revision, under the same pins, read as `document`: a derived view for the frame that cannot draw every parent
+    /// link of the stored one. It is never published, so no authored state changes.
+    #[cfg(feature = "evaluation")]
+    pub(crate) fn presenting(&self, document: ObjectDocument) -> Self {
+        let value = match self.value.as_ref() {
+            ProjectRevisionValue::BareDrawing(_) => ProjectRevisionValue::BareDrawing(document),
+            ProjectRevisionValue::Project(project) => ProjectRevisionValue::Project(project.with_drawing(document)),
+        };
+        Self { value: Arc::new(value), ..self.clone() }
+    }
     pub fn instance_id(&self) -> &str {
         &self.instance_id
     }

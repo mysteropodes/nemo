@@ -416,8 +416,8 @@ pub(crate) fn plan_parent_in(
     }
     candidate.layers[index].parent_layer_uid = Presence::Present(parent.map(str::to_owned));
     #[cfg(feature = "evaluation")]
-    if let Some(uid) = parent.filter(|_| context_id == "scene-root") {
-        if !crate::object_snapshot::parent_link_drawable(document, &candidate, uid) {
+    if parent.is_some() && context_id == "scene-root" {
+        if !crate::object_snapshot::parent_link_drawable(document, &candidate, index) {
             return Err(LifecycleError::PoseUnavailable("the frame could not be drawn with this parent"));
         }
     }

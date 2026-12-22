@@ -274,6 +274,7 @@ pub(crate) mod index {
         scene_order: Option<std::collections::HashSet<String>>,
         motion_targets: Mutex<HashMap<(String, bool, bool), bool>>,
         flags: Mutex<HashMap<&'static str, bool>>,
+        cut_links: std::sync::OnceLock<Option<ObjectSnapshot>>,
     }
 
     struct Memo {
@@ -406,6 +407,11 @@ pub(crate) mod index {
                 memo.insert(key, value);
             }
             value
+        }
+
+        /// The revision without the parent links it cannot draw (render_vector_eval_links.rs), built at most once.
+        pub(crate) fn cut_links(&self, compute: impl FnOnce() -> Option<ObjectSnapshot>) -> Option<ObjectSnapshot> {
+            self.cut_links.get_or_init(compute).clone()
         }
 
         /// A pure per-layer answer of this revision, computed once (`ancestor`: the layer judged as a parent).

@@ -166,8 +166,11 @@ pub(crate) struct SceneParentChains {
     samples: BTreeMap<usize, PoseSample>,
     needed: BTreeSet<usize>,
     bounds: BTreeMap<usize, Rect>,
-    // #2372 the Text/raster/video part of `bounds`, so a vector preview can re-join it with its edited geometry.
+    // #2372 the Text/raster part of `bounds`, so a vector preview can re-join it with its edited geometry.
     media: BTreeMap<usize, Rect>,
+    // The rect of a layer's video, which only its OWN Motion turns about. A video has no Paper item in the baseline
+    // (engine-bridge.js draws it from the footage cache), so what follows the layer never counts it.
+    videos: BTreeMap<usize, Rect>,
     // Ancestors of drawing layers and placed components whose Text or component bounds those pivot about.
     followed: BTreeSet<usize>,
     components: Option<crate::evaluation::object_scene_style_kernels::object_scene_producer_component_scene::ComponentScene>,
@@ -182,6 +185,7 @@ impl SceneParentChains {
             needed: BTreeSet::new(),
             bounds: BTreeMap::new(),
             media: BTreeMap::new(),
+            videos: BTreeMap::new(),
             followed: follow::media_ancestors(packet),
             components: None,
         };
@@ -295,19 +299,17 @@ impl SceneParentChains {
         result
             .include_components()
             .map_err(|(layer, kind)| result.failure(layer, kind))?;
-        // T12: a contain-fit video is centred on the canvas: its pivot rect is the canvas.
+        // T12: a contain-fit video is centred on the canvas: the pivot rect of its OWN Motion is the canvas.
         let canvas = packet
             .snapshot()
             .project()
             .map(|p| p.project().canvas_dimensions());
         for layer in packet.video_records().map(|r| r.layer_index()) {
-            if result.needs_text(layer) {
+            if result.needs_bounds(layer) {
                 let (w, h) = canvas
                     .ok_or_else(|| result.failure(layer, ChainUnavailable::MissingGeometry))?;
                 let rect = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
-                result
-                    .add_media(layer, rect)
-                    .map_err(|kind| result.failure(layer, kind))?;
+                result.videos.insert(layer, rect);
             }
         }
         Ok(result)
@@ -445,10 +447,8 @@ impl SceneParentChains {
                 {
                     Some(base) => base,
                     None => {
-                        match own
-                            .filter(|_| index == layer)
-                            .or_else(|| self.bounds.get(&index).copied())
-                        {
+                        let drawn = if index == layer { own.or_else(|| self.layer_bounds(index)) } else { self.bounds.get(&index).copied() };
+                        match drawn {
                             Some(rect) => [rect.center().x, rect.center().y],
                             // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
                             None if index != layer && self.empty_at_frame(index) => [0.0, 0.0],

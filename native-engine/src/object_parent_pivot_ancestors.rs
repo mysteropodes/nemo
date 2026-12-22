@@ -11,6 +11,9 @@ pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: 
             l.parent_layer_uid.value().and_then(Option::as_deref).filter(|p| !p.is_empty()).map(str::to_owned)
         })
     };
+    if context_id == "scene-root" && crate::evaluation::object_vector_kernels::render_vector_eval::links::cut_above(snapshot, uid) {
+        return Err("the frame is drawn without this parent link");
+    }
     let mut points = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
     let mut seen = vec![uid.to_owned()];
     let mut current = parent_of(uid);
@@ -34,8 +37,8 @@ pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: 
 /// The point an ancestor's Motion turns about before its anchor (`legacyParentChainMats`): a Null's rest point, the centre of
 /// its bounds, or the origin for an ordinary drawing layer with nothing held at `frame` (the baseline empty Paper bounds, the
 /// pivot the renderer's parent chain uses since #2927). A placed component turns about the paths and images it places; one holding
-/// Text is an error like a Text layer. A guide, effect or widget layer draws nothing: the origin too. Any other layer without
-/// bounds here contributes nothing (`None`), except a turned or scaled layer holding Text: its glyph bounds come from the render-scene text join, which
+/// Text is an error like a Text layer. A guide, effect or widget layer draws nothing and a video has no Paper item in the
+/// baseline: the origin too. Any other layer without bounds here contributes nothing (`None`), except a turned or scaled layer holding Text: its glyph bounds come from the render-scene text join, which
 /// this read cannot reach, and skipping it would draw the box away from what the renderer draws, so it is an error.
 fn ancestor_base(snapshot: &ObjectSnapshot, context_id: &str, layer: &crate::object_frame_packet::ObjectLayer, frame: u32) -> Result<Option<[f64; 2]>, &'static str> {
     use crate::object_frame_packet::{FrameScopeKind, ObjectFrameSelector};
@@ -74,12 +77,6 @@ fn ancestor_base(snapshot: &ObjectSnapshot, context_id: &str, layer: &crate::obj
     }
     if let Ok(r) = any_rect(snapshot, context_id, uid, frame) {
         return Ok(Some(centre(r)));
-    }
-    // A shown video fills the canvas by its longer side: it turns about the canvas centre.
-    if let (Ok(p), Some(i), Some((w, h))) = (packet.as_ref(), index, canvas) {
-        if p.video_records().any(|r| r.layer_index() == i) {
-            return Ok(Some([f64::from(w) / 2.0, f64::from(h) / 2.0]));
-        }
     }
     match (packet.as_ref().ok(), index) {
         (Some(p), Some(i)) if crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(p, i) => {
