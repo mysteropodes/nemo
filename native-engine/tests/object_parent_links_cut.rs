@@ -132,7 +132,7 @@ fn a_component_entered_from_a_page_with_a_cut_link_draws() {
     };
     let want = entered(&page(None).owner(), "no link");
     assert!(!want.is_empty());
-    for (what, doc) in [("Y copied", copied(page(Some("Y")), "Y")), ("X copied", copied(page(Some("Y")).pose("Y", &POSED), "X"))] {
+    for (what, doc) in [("Y inked later", inked_later(page(Some("Y")), "Y")), ("X inked later", inked_later(page(Some("Y")).pose("Y", &POSED), "X"))] {
         let mut owner = doc.owner();
         assert_points(what, &entered(&owner, what), &want);
         rename(&mut owner, "other");
