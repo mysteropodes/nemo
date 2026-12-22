@@ -13,7 +13,7 @@
     if(!target||!descriptor||typeof descriptor.property!=='string'||!descriptor.property||
         !Number.isInteger(descriptor.dimension)||descriptor.dimension<1||descriptor.dimension>4||
         !ports||!ports.document||typeof ports.readContext!=='function'||typeof ports.readProperty!=='function')throw TypeError('Native property value ports are unavailable');
-    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
+    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,live=null,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
     var element=make('div',''),fields=element,status=make('span',''),sw=make('div',''),unit=unitText(descriptor.unit),dims=dimLabels();
     element.className='native-motion-property-value motion-fields';element.setAttribute('aria-label',descriptor.property+' value');
     status.setAttribute('role','status');status.className='native-motion-property-status';sw.setAttribute('role','button');sw.setAttribute('tabindex','0');
@@ -84,12 +84,32 @@
     // drag is one history entry; typed edits (flag down) commit at once.
     function scrubbing(){var w=doc.defaultView;return !!(w&&w._scrubLiveActive);}
     function disarm(){if(armed){armed=false;doc.removeEventListener('pointerup',release);doc.removeEventListener('pointercancel',release);}}
-    function drop(){pending=null;disarm();}
-    function settle(force){if(!pending||!force&&scrubbing())return false;var held=pending;drop();return apply('setValue',undefined,held);}
+    // The drawing follows the scrub: each value (`native-scrub`, ui.js) is shown as the edit its release sends (native-held-edit.js), and
+    // nothing is written before. A scrub that ends without its change gives the picture up (`native-scrub-cancel`).
+    function show(){
+      var shownValues;
+      if(!accepted||busy)return;
+      try{shownValues=values();}catch(_){return;}
+      if(!live&&typeof ports.holdEdit==='function')live=ports.holdEdit();
+      if(live)live.show('command.document.object.property.edit',payloadOf({kind:'setValue',frame:accepted.frame,values:shownValues}));
+    }
+    function payloadOf(action){return frozen({command:'object.property.edit',target:JSON.parse(JSON.stringify(target)),property:descriptor.property,action:action});}
+    function drop(){pending=null;disarm();if(live){live.cancel();live=null;}}
+    function settle(force){
+      if(!pending||!force&&scrubbing())return false;
+      return commitScrub(pending);
+    }
+    // The held picture stays until the edit's own revision is presented.
+    function commitScrub(held){
+      var picture=live;live=null;drop();
+      var written=apply('setValue',undefined,held);
+      if(picture)picture.settle(written);
+      return written;
+    }
     function release(){if(scrubbing()){setTimeout(function(){settle(true);},0);return false;}return settle(false);}
     function onChange(){
-      if(!scrubbing()){drop();return apply('setValue');}
-      try{pending=values();}catch(error){say(error.message);return false;}
+      if(!scrubbing())return commitScrub();
+      try{pending=values();}catch(error){drop();say(error.message);return false;}
       if(!armed){armed=true;doc.addEventListener('pointerup',release);doc.addEventListener('pointercancel',release);}
       Promise.resolve().then(function(){return settle(false);});return false;
     }
@@ -110,7 +130,7 @@
       var action={kind:kind,frame:value.frame};
       try{if(kind==='setValue'||kind==='setKey')action.values=held||values();else if(kind==='setAnimated')action.animated=animated;}
       catch(error){say(error.message);return false;}
-      var payload=frozen({command:'object.property.edit',target:JSON.parse(JSON.stringify(target)),property:descriptor.property,action:action});
+      var payload=payloadOf(action);
       busy=true;controls();say('Waiting for native property edit…');
       try{
         // Binding fences the actual session, frame and selection at queue entry.
@@ -130,9 +150,9 @@
       if(dims){var dl=make('span',dims[i]);dl.className='motion-dim-label';fields.appendChild(dl);}
       var input=make('input','');input.type='number';input.step='1';input.className='pi scrub motion-val';input.dataset.step='1';
       // Mark the field native so the document scrub (ui.js) skips the legacy undo checkpoint and sends one final change on release (#2377).
-      input.dataset.nativeOpacityScrub='static';
+      input.dataset.nativeOpacityScrub='static';input.dataset.nativeScrubLive='true';
       input.setAttribute('aria-label',descriptor.property+' component '+(i+1));
-      listen(input,'change',onChange);listen(input,'keydown',onKey);fields.appendChild(input);inputs.push(input);
+      listen(input,'change',onChange);listen(input,'keydown',onKey);listen(input,'native-scrub',show);listen(input,'native-scrub-cancel',drop);fields.appendChild(input);inputs.push(input);
       listen(input,'input',function(event){fit(event.target);});
     }
     if(unit){var ut=make('span',unit);ut.className='motion-unit';fields.appendChild(ut);}

@@ -229,3 +229,14 @@ test('fields show one decimal, size to their text and keep the untouched compone
  h.inputs()[0].value='12345.5';await h.inputs()[0].fire('input');assert.equal(sizes.get(h.inputs()[0]),'7');
  await h.inputs()[0].fire('change');assert.deepEqual(h.writes[0].payload.action.values,[12345.5,-1234.56]);
 });
+test('the drawing follows a scrub: each value is held as the edit its release sends, one edit settles it, a lost pointer gives it up',async()=>{
+ const h=fixture(),seen=[];h.ports.holdEdit=()=>({show:(operation,payload)=>seen.push(copy({operation,payload})),settle:work=>seen.push(work),cancel:()=>seen.push('cancel')});
+ await h.editor.refresh();const input=h.inputs()[0];h.win._scrubLiveActive=true;
+ for(const v of ['5','9']){input.value=v;await input.fire('native-scrub');}
+ assert.equal(h.writes.length,0);assert.deepEqual(seen.map(s=>s.payload.action.values),[[5,64],[9,64]]);
+ const closing=input.fire('change');h.win._scrubLiveActive=false;await closing;await tick(); // as ui.js ends a native scrub
+ assert.equal(h.writes.length,1);assert.deepEqual(seen[1],{operation:'command.document.object.property.edit',payload:h.writes[0].payload},'the last held picture is the edit');
+ assert.equal(seen.length,3);assert.equal(await seen[2],true,'the picture is held until the edit is done');
+ await h.editor.refresh();h.win._scrubLiveActive=true;input.value='20';await input.fire('native-scrub');await input.fire('native-scrub-cancel');
+ assert.equal(seen.at(-1),'cancel');assert.equal(h.writes.length,1);
+});
