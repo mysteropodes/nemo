@@ -10,7 +10,7 @@ use serde_json::json;
 
 #[path = "object_parent_kinds_fixture.rs"]
 mod fixture;
-use fixture::{target, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
+use fixture::{brushed, grid, inked_later, target, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
 
 /// The point a layer of this kind turns about, from what it draws with no Motion.
 fn centre(rest: &Drawn, layer: usize, kind: &str) -> Point {
@@ -84,6 +84,9 @@ fn hit_test_agrees(what: &str, drawn: &Drawn, want: impl Fn(Point) -> Point) {
     let items = drawn.packet.raster_records().any(|r| r.layer_index() == 0) || drawn.packet.text_records().any(|r| r.layer_index() == 0);
     if drawn.packet.records().all(|r| r.source_layer_index() != 0) && !items {
         return; // A placed component lists nothing of its own.
+    }
+    if drawn.scene.duplicators.is_host(0) {
+        return; // Copies are not listed for vertex editing.
     }
     let (_, m) = if items {
         subselect::hit_matrices_posed(&drawn.packet, 0, chains)
@@ -180,12 +183,12 @@ fn the_paint_of_a_mask_never_refuses_its_layer() {
 }
 
 /// Every kind a parent can be, with the kinds that draw nothing at all.
-const PARENTS: [&str; 18] = ["null", "folder", "empty", "guide", "effect", "widget", "video", "vector", "dabbed", "mask+vector", "image", "text",
-    "vector+image", "vector+text", "image+text", "component", "imagecomponent", "textcomponent"];
+const PARENTS: [&str; 20] = ["null", "folder", "empty", "guide", "effect", "widget", "video", "vector", "dabbed", "mask+vector", "image", "text",
+    "vector+image", "vector+text", "image+text", "component", "imagecomponent", "textcomponent", "copied", "mask+copied"];
 
 #[test]
 fn every_kind_of_layer_follows_every_kind_of_parent() {
-    for child in ["vector", "dabbed", "mask+vector", "vector+image", "vector+text", "image", "text", "component", "textcomponent"] {
+    for child in ["vector", "dabbed", "mask+vector", "vector+image", "vector+text", "image", "text", "component", "textcomponent", "copied", "mask+copied"] {
         for parent in PARENTS {
             check(child, parent);
         }
@@ -249,36 +252,31 @@ fn every_accepted_link_draws() {
         }
     }
 }
-/// The layer also holds a bitmap-brush stroke.
-fn brushed(mut doc: Doc, uid: &str) -> Doc {
-    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
-        "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
-    doc.element(uid, &format!("b{uid}"), 1);
-    doc
-}
-/// The layer is copied by a duplicator.
-fn copied(mut doc: Doc, uid: &str) -> Doc {
-    doc.duplicators = vec![json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})];
-    doc
-}
 /// What still cannot follow or be followed is refused when the link is made, and the page keeps drawing.
 #[test]
 fn a_link_that_could_not_be_drawn_is_refused() {
     use crate::request_receipts::DispatchErrorCode::Unavailable;
     let apart = || Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
-    let (brushed, copied) = (|uid: &str| brushed(apart(), uid), |uid: &str| copied(apart(), uid));
-    for (what, doc) in [("a brushed child", brushed("C")), ("a brushed parent", brushed("P")), ("a copied child", copied("C")), ("a copied parent", copied("P"))] {
-        // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
-        assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{what}, unlinked");
-        assert_eq!(link(&doc), Err(Unavailable), "{what}");
+    for uid in ["C", "P"] {
+        for (what, doc) in [("brushed", brushed(apart(), uid)), ("inked later", inked_later(apart(), uid))] {
+            // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
+            assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{uid} {what}, unlinked");
+            assert_eq!(link(&doc), Err(Unavailable), "{uid} {what}");
+        }
+        // Copies of an image are not drawn yet, with or without a link.
+        let mut doc = apart();
+        doc.raster.push(json!({"target":target(uid, "copy"),"item":{"assetId":"img","x":50,"y":50,"width":100,"height":60,"opacity":1}}));
+        doc.element(uid, "copy", 1);
+        doc.duplicators.push(grid(uid));
+        assert_eq!(link(&doc), Err(Unavailable), "{uid} copied images");
     }
 }
 
-/// A saved link the engine cannot draw, or a duplicator or bitmap ink added to a layer that is already linked, costs that link and
+/// A saved link the engine cannot draw, or bitmap ink added to a layer that is already linked, costs that link and
 /// not the page: the layer is drawn where it stands without a parent, the other links still work, and the box read says so.
 #[test]
 fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
-    // A copied layer cannot have Motion of its own yet, parent or not: it stays at rest here.
+    // A layer that holds ink cannot have Motion of its own, parent or not: it stays at rest here.
     let page = |parent: Option<&'static str>, uid: &str| {
         let doc = Doc::of(&[("C", "vector", parent), ("P", "vector", None), ("D", "vector", Some("N")), ("N", "null", None), ("E", "vector", Some("C"))])
             .pose("N", &POSED);
@@ -286,11 +284,11 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
         if uid == "C" { doc } else { doc.pose("C", &OWN) }
     };
     for uid in ["C", "P"] {
-        let drawn = copied(page(Some("P"), uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied: {e}"));
-        let unlinked = copied(page(None, uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied, unlinked: {e}"));
-        // E follows C, which a copied C cannot pose either.
+        let drawn = inked_later(page(Some("P"), uid), uid).draw().unwrap_or_else(|e| panic!("{uid} inked later: {e}"));
+        let unlinked = inked_later(page(None, uid), uid).draw().unwrap_or_else(|e| panic!("{uid} inked later, unlinked: {e}"));
+        // E follows C, which cannot pose it either when it holds ink.
         for layer in 0..5 {
-            assert_points(&format!("{uid} copied, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
+            assert_points(&format!("{uid} inked later, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
         }
         let rest = Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", None)]).draw().unwrap();
         let want: Vec<Point> = rest.points(2).into_iter().map(|p| POSED.apply([650., 55.], p)).collect();
@@ -298,16 +296,17 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
         // The brush runtime draws bitmap ink, not this scene join: what a link could break is the frame packet.
         let ink = brushed(page(Some("P"), uid), uid).draw();
         assert!(!ink.as_ref().is_err_and(|e| e.starts_with("packet")), "{uid} brushed: {:?}", ink.err());
-        for doc in [copied(page(Some("P"), uid), uid), brushed(page(Some("P"), uid), uid)] {
+        for doc in [inked_later(page(Some("P"), uid), uid), brushed(page(Some("P"), uid), uid)] {
             assert_eq!(doc.box_affine(), Err("the frame is drawn without this parent link"), "{uid}");
         }
     }
     let whole = page(Some("P"), "");
     assert!(whole.box_affine().is_ok(), "a link that is drawn keeps its box");
     // A page that already holds such a link still refuses to make another one.
-    let mut held = copied(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");
+    let mut held = inked_later(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");
     assert_eq!(link(&held), Err(crate::request_receipts::DispatchErrorCode::Unavailable));
-    held.duplicators.clear();
+    held.raster.clear();
+    held.later.clear();
     assert_eq!(link(&held), Ok(true));
 }
 

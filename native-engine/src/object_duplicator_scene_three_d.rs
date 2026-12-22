@@ -6,15 +6,14 @@ use crate::evaluation::property_projection_3d::{
 };
 use crate::object_frame_packet::{ObjectFramePacket, PropertyHolderTarget, Presence};
 use crate::object_render_scene::text_scene::parent_chain::curve::curve_path;
-use crate::render_geometry::CubicSegment;
+use crate::evaluation::object_vector_kernels::render_vector_eval::{EvalSegment, EvaluatedVector};
 use vello::kurbo::{Rect, Shape};
 
 /// One projector per copy of the host layer, in copy order; `None` for a layer whose 3D switch is off.
 pub(super) fn projectors(
     packet: &ObjectFramePacket,
     layer_index: usize,
-    copies: &[Vec<CubicSegment>],
-    closed: &[bool],
+    copies: &[EvaluatedVector],
     deltas: &[Option<ExtraDelta>],
 ) -> Result<Option<Vec<Projector3D>>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
@@ -37,9 +36,9 @@ pub(super) fn projectors(
         .map(|p| p.project().canvas_dimensions())
         .ok_or("3D canvas metadata is unavailable")?;
     let mut union: Option<Rect> = None;
-    for (segments, closed) in copies.iter().zip(closed) {
-        let flat: Vec<_> = segments.iter().map(|s| (s.point, s.handle_in, s.handle_out)).collect();
-        let rect = curve_path(&flat, *closed).map_err(|e| e.reason())?.bounding_box();
+    for copy in copies {
+        let flat: Vec<_> = copy.segments.iter().map(|s| (s.point, s.handle_in, s.handle_out)).collect();
+        let rect = curve_path(&flat, copy.closed).map_err(|e| e.reason())?.bounding_box();
         union = Some(union.map_or(rect, |old| old.union(rect)));
     }
     let Some(union) = union else { return Ok(None) };
@@ -53,14 +52,14 @@ pub(super) fn projectors(
 }
 
 /// `project3DSegments` over one clone.
-pub(super) fn project(segments: &[CubicSegment], projector: &Projector3D) -> Vec<CubicSegment> {
+pub(super) fn project(segments: &[EvalSegment], projector: &Projector3D) -> Vec<EvalSegment> {
     let flat: Vec<Seg> = segments
         .iter()
         .map(|s| Seg { point: s.point, handle_in: Some(s.handle_in), handle_out: Some(s.handle_out) })
         .collect();
     project_segments(&flat, projector)
         .into_iter()
-        .map(|s| CubicSegment {
+        .map(|s| EvalSegment {
             point: s.point,
             handle_in: s.handle_in.unwrap_or([0.0, 0.0]),
             handle_out: s.handle_out.unwrap_or([0.0, 0.0]),

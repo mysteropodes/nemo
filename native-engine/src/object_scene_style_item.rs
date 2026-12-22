@@ -218,18 +218,9 @@ fn vector_style(
     })
 }
 
-/// Only the existing admitted root-vector Position port is applied here; the packet already fences holders.
-pub(crate) fn style_of_record_at_frame(
-    record: &ObjectRecord,
-    factor: f64,
-    packet: &crate::object_frame_packet::ObjectFramePacket,
-) -> Result<SceneItemStyle, StyleUnavailable> {
-    style_of_record_posed(record, factor, packet, &PaintPose::default())
-}
-
 /// The style of a record whose layer went through the common vector batch: the batch's carried pose scales the stroke
 /// width and, once the pose is more than a translation, moves the gradient endpoints through the same chain as the path.
-/// A pose the batch did not carry is the raw Position-only behavior above.
+/// A pose the batch did not carry moves the gradient by the raw Position alone; the packet already fences its holders.
 pub(crate) fn style_of_record_posed(
     record: &ObjectRecord,
     factor: f64,

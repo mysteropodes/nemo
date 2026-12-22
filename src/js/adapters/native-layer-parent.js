@@ -107,7 +107,7 @@
   // What a refusal says to the person: the owner's code, in the words of the menu's own cases.
   function refusalText(error) {
     const code = error && error.code;
-    if (code === 'unavailable') return 'Parenting refused: the layer cannot follow this parent natively yet. Either the page could not be drawn with it (duplicated copies, a bitmap brush), or the layer cannot be kept in place natively (an expression, an animated Position, Rotation or Scale, a skewing or collapsed parent chain, a turned or scaled Text, 3D or rigged parent).';
+    if (code === 'unavailable') return 'Parenting refused: the layer cannot follow this parent natively yet. Either the page could not be drawn with it (duplicated images or Text, a bitmap brush), or the layer cannot be kept in place natively (an expression, an animated Position, Rotation or Scale, a skewing or collapsed parent chain, a turned or scaled Text, 3D or rigged parent).';
     if (code === 'not_found') return 'The layer or its parent is no longer in the project.';
     if (code === 'invalid_request') return 'Parenting refused: a layer cannot be its own parent, a folder cannot be a parent and a cycle is not allowed.';
     return 'Native layer parent command was refused.';

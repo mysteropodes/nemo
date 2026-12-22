@@ -128,7 +128,7 @@ where
     }
     let text_records = text::select(snapshot, selector, context_layers, &source_frames)?;
     let mut packet = ObjectFramePacket {
-        duplicators: Vec::new(),
+        duplicators: Default::default(),
         motion_receipts: Vec::new(),
         matte_on_receipts: Vec::new(),
         selector_receipts: Vec::new(),

@@ -240,11 +240,12 @@ fn missing_cycle_foreign_owner_stale_frame_and_overdepth_never_publish_parented_
     let mut apart = deep.clone();
     apart["layers"][0]["parentLayerUid"] = Value::Null;
     assert_eq!(drawn(&deep), drawn(&apart));
-    // The copies of a layer do not take its own Motion yet: that refusal is the frame's.
-    let mut copied = deep.clone();
-    copied["componentTables"] = json!({"duplicators":{"format":"nemo.native-duplicator-set","formatVersion":1,"effectorLayers":[],
-        "duplicators":[{"contextId":"scene-root","layerUid":"L1","duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}}]}});
-    let o = owner(&copied);
+    // An expression on the Position of one drawing is not evaluated yet: that refusal is the frame's.
+    let mut expressed = deep.clone();
+    let stroke = expressed["objects"][0]["target"]["strokeId"].clone();
+    expressed["propertyHolders"].as_array_mut().unwrap().push(json!({"target":{"contextId":"scene-root","layerUid":"L1","strokeId":stroke},
+        "properties":[{"property":"position","expression":{"enabled":true,"code":"[1000,1000]"}}]}));
+    let o = owner(&expressed);
     let s = o.acquire_snapshot(0).unwrap();
     let mut effects = None;
     let before = encode_storage_project(s.document()).unwrap();

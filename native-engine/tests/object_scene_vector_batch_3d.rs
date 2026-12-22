@@ -497,7 +497,7 @@ fn a_parent_pivots_about_its_held_and_posed_drawing_only() {
 /// A duplicator copy of a stroke with its own keys carries them: the same drawing without element keys sits 3 px higher.
 #[test]
 fn duplicator_geometry_carries_the_element_position() {
-    use crate::evaluation::object_vector_kernels::render_vector_eval::duplicator_geometry;
+    use crate::evaluation::object_vector_kernels::render_vector_eval::copies::duplicator_geometry;
     let points = |element: bool| {
         let mut source = animated_drawing(1, 1, element);
         // Layer Rotation keys have no duplicator route: keep only the element holder.

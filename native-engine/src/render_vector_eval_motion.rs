@@ -364,9 +364,8 @@ pub(super) fn apply_layer_position(
     apply_layer_position_with_consumption(snapshot, record, frame, segments, false)
 }
 
-/// Packet-owned seed and post-placement callers already fence record identity,
-/// context and host against this packet. Reuse only its exact host output's
-/// evaluated-key admission; layer Position stays RAW with its original guard.
+/// The packet-owned seed caller already fences record identity, context and host against this packet. Reuse only its exact host
+/// output's evaluated-key admission; layer Position stays RAW with its original guard. The scene poses its copies itself.
 pub(super) fn apply_duplicator_layer_position(
     packet: &crate::object_frame_packet::ObjectFramePacket,
     record: &ObjectRecord,
