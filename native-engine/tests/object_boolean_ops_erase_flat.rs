@@ -460,6 +460,27 @@ fn a_pen_loop_drawn_past_its_own_start_is_cut_on_the_overlap_and_elsewhere() {
 }
 
 #[test]
+fn a_pressure_loop_drawn_past_its_own_start_is_cut_like_the_pen_one() {
+    // a pressure stroke is stored as its closed outline: out along one side, back along the other, 24 to 30 px apart
+    let side = |sign: f64| {
+        move |i: i32| {
+            let angle = 0.07 * f64::from(i);
+            let radius = 100.0 + sign * (12.0 + 3.0 * (angle / 2.0).cos().powi(2));
+            (300.0 + radius * angle.cos(), 300.0 + radius * angle.sin())
+        }
+    };
+    let ribbon: Vec<(f64, f64)> = (0..=100).map(side(1.0)).chain((0..=100).rev().map(side(-1.0))).collect();
+    for angle in [0.35f64, 3.0] {
+        let place = (300.0 + 100.0 * angle.cos(), 300.0 + 100.0 * angle.sin());
+        let left = bitten(legacy("L0", "t", 0, &ribbon, RED), &stadium(place, place, 8.0));
+        assert_eq!(left.len(), 1, "{left:?}");
+        // 27 px wide on average over one full turn, less the hole
+        let ink = std::f64::consts::TAU * 100.0 * 27.0 - 200.0;
+        assert!((left[0].2 - ink).abs() < 60.0, "{ink}: {left:?}");
+    }
+}
+
+#[test]
 fn a_pen_line_keeps_its_ink_where_it_crosses_itself() {
     let bow = [(100.0, 100.0), (300.0, 300.0), (300.0, 100.0), (100.0, 300.0)];
     let left = bitten(pen(&bow, 10.0), &stadium((300.0, 200.0), (300.0, 200.0), 8.0));
