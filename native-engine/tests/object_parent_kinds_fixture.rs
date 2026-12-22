@@ -250,13 +250,17 @@ pub(super) struct Drawn {
 }
 impl Drawn {
     pub(super) fn of(owner: &NativeObjectHistory) -> Result<Self, String> {
+        Self::in_context(owner, "scene-root")
+    }
+    /// The scene, or an entered component by its symbol id.
+    pub(super) fn in_context(owner: &NativeObjectHistory, context: &str) -> Result<Self, String> {
         let pin = owner.acquire_snapshot(owner.content_revision()).unwrap();
         let selector = ObjectFrameSelector {
             instance_id: pin.instance_id(),
             document_id: pin.document_id(),
             content_revision: pin.content_revision(),
             document_snapshot_id: pin.snapshot_id(),
-            context_id: "scene-root",
+            context_id: context,
             scope_kind: FrameScopeKind::Authored,
             frame: 0,
         };
