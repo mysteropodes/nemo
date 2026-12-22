@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "3db2d72e2eb13cfd98fb8a5a36570b9fecbe67b7",
-  "describe": "3db2d72e2"
+  "head": "165c5bd2542a02faf22752703d49df7276f0c720",
+  "describe": "165c5bd25"
  },
- "inputsDigest": "9d6da7378490ba2e67da2a0988910630fd6bb9a08185b9f136018042b6dae198",
+ "inputsDigest": "14f0ae4bf3244f474f8c0c79b0cbf5164d874a44848ade94afb3ebfd6a89bde4",
  "states": [
   "inventoried",
   "characterized",
@@ -55,10 +55,10 @@
    "native": 246,
    "export": 6,
    "animation": 400,
-   "history": 326,
-   "selection": 361,
-   "render": 438,
-   "persist": 369
+   "history": 358,
+   "selection": 391,
+   "render": 464,
+   "persist": 402
   }
  },
  "fixturesByArea": {
@@ -652,9 +652,11 @@
    "sdk": "none",
    "consumers": {
     "render": 1,
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
     "animation": 3,
-    "native": 3,
-    "selection": 3
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -666,7 +668,7 @@
     "container": "canvas-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 180,
+    "functionsVisited": 207,
     "via": "variable _btnAlphaBg",
     "references": []
    },
@@ -967,7 +969,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -978,7 +985,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 67,
+    "functionsVisited": 96,
     "via": "variable b",
     "references": [
      "src/js/bpm-grid.js:200 refresh()"
@@ -1097,7 +1104,11 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 3
+    "native": 3,
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -1109,7 +1120,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 108,
+    "functionsVisited": 130,
     "via": "variable button",
     "references": [
      "src/js/adapters/native-object-project-desktop.js:196 renderCameraViewLock()",
@@ -1139,7 +1150,10 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "render": 2
+    "render": 2,
+    "selection": 3,
+    "persist": 3,
+    "history": 3
    },
    "platforms": "browser and desktop",
    "status": "inventoried",
@@ -1151,7 +1165,7 @@
     "container": "canvas-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 25,
+    "functionsVisited": 60,
     "via": "chain",
     "references": [
      "src/js/timeline.js:2657 syncDocFields()"
@@ -1199,7 +1213,7 @@
     "container": "combine-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 99,
+    "functionsVisited": 105,
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:244 paintPanel()",
@@ -1250,7 +1264,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 122,
+    "functionsVisited": 128,
     "via": "chain",
     "references": []
    },
@@ -1299,7 +1313,7 @@
     "container": "combine-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 99,
+    "functionsVisited": 105,
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:244 paintPanel()",
@@ -1350,7 +1364,7 @@
     "container": "combine-existing-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 97,
+    "functionsVisited": 103,
     "via": "chain",
     "references": []
    },
@@ -1399,7 +1413,7 @@
     "container": "combine-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 99,
+    "functionsVisited": 105,
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:244 paintPanel()",
@@ -1452,7 +1466,7 @@
     "container": "combine-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 99,
+    "functionsVisited": 105,
     "via": "chain",
     "references": [
      "src/js/adapters/native-select-group.js:244 paintPanel()",
@@ -1619,7 +1633,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -1630,7 +1649,7 @@
     "container": "comp-instance-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 12,
+    "functionsVisited": 48,
     "via": "variable b",
     "references": []
    },
@@ -1751,7 +1770,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -1762,7 +1786,7 @@
     "container": "canvas-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 13,
+    "functionsVisited": 49,
     "via": "chain",
     "references": []
    },
@@ -2029,7 +2053,7 @@
     "container": "tool-opts-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 27,
+    "functionsVisited": 26,
     "via": "variable _pcurveEditBtn",
     "references": []
    },
@@ -2333,7 +2357,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 55,
+    "functionsVisited": 61,
     "via": "chain",
     "references": [
      "src/js/adapters/native-ghost-select.js:121 select()",
@@ -2507,7 +2531,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 41,
+    "functionsVisited": 44,
     "via": "helper el()",
     "references": []
    },
@@ -2847,7 +2871,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 9,
+    "functionsVisited": 15,
     "via": "chain",
     "references": [
      "src/js/timeline.js:562 toggleLoopPlayback()",
@@ -2938,7 +2962,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 143,
+    "functionsVisited": 149,
     "via": "variable b",
     "references": [
      "src/js/motion.js:13219 setAppMode()",
@@ -3108,7 +3132,7 @@
     "container": "media-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 9,
+    "functionsVisited": 15,
     "via": "variable bE",
     "references": [
      "src/js/linked-media.js:687 setMediaMode()",
@@ -3153,7 +3177,7 @@
     "container": "media-mode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 13,
+    "functionsVisited": 19,
     "via": "variable bL",
     "references": [
      "src/js/linked-media.js:687 setMediaMode()",
@@ -3185,7 +3209,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -3196,7 +3225,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 29,
+    "functionsVisited": 64,
     "via": "variable b",
     "references": [
      "src/js/adapters/native-motion-graph.js:226 toggle()",
@@ -3406,7 +3435,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 170,
+    "functionsVisited": 172,
     "via": "chain",
     "references": []
    },
@@ -3485,7 +3514,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 22,
+    "functionsVisited": 28,
     "via": "chain",
     "references": [
      "src/js/timeline.js:519 toggleOnion()"
@@ -3514,7 +3543,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -3525,7 +3559,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 29,
+    "functionsVisited": 62,
     "via": "chain",
     "references": []
    },
@@ -4231,9 +4265,11 @@
    "sdk": "none",
    "consumers": {
     "render": 1,
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
     "animation": 3,
-    "native": 3,
-    "selection": 3
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -4245,7 +4281,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 190,
+    "functionsVisited": 217,
     "via": "chain",
     "references": []
    },
@@ -4384,7 +4420,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 179,
+    "functionsVisited": 183,
     "via": "chain",
     "references": [
      "src/js/timeline.js:11199 renderRigModeUI()",
@@ -4433,7 +4469,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 179,
+    "functionsVisited": 183,
     "via": "chain",
     "references": [
      "src/js/timeline.js:11199 renderRigModeUI()",
@@ -4482,7 +4518,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 179,
+    "functionsVisited": 183,
     "via": "chain",
     "references": [
      "src/js/timeline.js:11199 renderRigModeUI()",
@@ -4563,7 +4599,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -4574,7 +4615,7 @@
     "container": "canvas-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 25,
+    "functionsVisited": 60,
     "via": "variable _btnRulers",
     "references": [
      "src/js/timeline.js:10770 action()"
@@ -4604,7 +4645,10 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "render": 2
+    "render": 2,
+    "selection": 3,
+    "persist": 3,
+    "history": 3
    },
    "platforms": "browser and desktop",
    "status": "inventoried",
@@ -4616,7 +4660,7 @@
     "container": "canvas-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 25,
+    "functionsVisited": 60,
     "via": "chain",
     "references": [
      "src/js/timeline.js:2658 syncDocFields()"
@@ -4765,7 +4809,10 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "render": 2
+    "render": 2,
+    "selection": 3,
+    "persist": 3,
+    "history": 3
    },
    "platforms": "browser and desktop",
    "status": "inventoried",
@@ -4777,7 +4824,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 26,
+    "functionsVisited": 60,
     "via": "chain",
     "references": [
      "src/js/timeline.js:558 toggleShadowGuides()"
@@ -4809,7 +4856,9 @@
    "consumers": {
     "render": 2,
     "history": 3,
-    "animation": 3
+    "animation": 3,
+    "selection": 3,
+    "persist": 3
    },
    "platforms": "browser and desktop",
    "status": "inventoried",
@@ -4821,7 +4870,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 131,
+    "functionsVisited": 150,
     "via": "variable b",
     "references": [
      "src/js/adapters/native-component-layer-edit.js:168 shy()",
@@ -4853,7 +4902,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -4864,7 +4918,7 @@
     "container": "sel-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 13,
+    "functionsVisited": 49,
     "via": "chain",
     "references": []
    },
@@ -5342,7 +5396,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 119,
+    "functionsVisited": 125,
     "via": "chain",
     "references": [
      "src/js/timeline.js:525 toggleTweenCurves()"
@@ -6084,7 +6138,7 @@
     "container": "easing-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 71,
+    "functionsVisited": 70,
     "via": "variable savePresetBtn",
     "references": []
    },
@@ -8634,7 +8688,7 @@
     "container": "linked-media-banner",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 37,
+    "functionsVisited": 42,
     "via": "variable reqBtn",
     "references": []
    },
@@ -9081,7 +9135,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -9092,7 +9151,7 @@
     "container": "assets-view-media",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 27,
+    "functionsVisited": 59,
     "via": "variable input",
     "references": []
    },
@@ -9119,7 +9178,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -9130,7 +9194,7 @@
     "container": "assets-view-media",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 13,
+    "functionsVisited": 49,
     "via": "variable btn",
     "references": []
    },
@@ -9886,7 +9950,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -9899,7 +9968,7 @@
     "container": "stroke-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "helper wireIconGroup()",
     "references": [
      "src/js/timeline.js:3537 _restoreDrawingDefaults()",
@@ -10266,9 +10335,11 @@
    "sdk": "none",
    "consumers": {
     "render": 1,
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
     "animation": 3,
-    "native": 3,
-    "selection": 3
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -10280,7 +10351,7 @@
     "container": "onion-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 180,
+    "functionsVisited": 207,
     "via": "variable currentOutlineChk",
     "references": []
    },
@@ -10493,7 +10564,7 @@
     "container": "fill-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 13,
+    "functionsVisited": 19,
     "via": "variable btn",
     "references": [
      "src/js/timeline.js:8893 syncFillGradientButton()"
@@ -10621,7 +10692,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -10634,7 +10710,7 @@
     "container": "p-fillbrushmode-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "helper wireIconGroup()",
     "references": [
      "src/js/timeline.js:10175"
@@ -10819,7 +10895,7 @@
     "container": "p-grad-kind-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 228,
+    "functionsVisited": 231,
     "via": "chain",
     "references": [
      "src/js/gradient-bridge.js:92 renderGradientPanel()"
@@ -10866,7 +10942,7 @@
     "container": "p-fill-gradient-editor",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 79,
+    "functionsVisited": 84,
     "via": "variable onCb",
     "references": [
      "src/js/gradient-bridge.js:67 renderGradientPanel()",
@@ -10951,7 +11027,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 45,
+    "functionsVisited": 49,
     "via": "helper el()",
     "references": [
      "src/js/image-mesh-bridge.js:141 setDensity()",
@@ -11085,7 +11161,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 45,
+    "functionsVisited": 49,
     "via": "helper el()",
     "references": [
      "src/js/image-mesh-bridge.js:141 setDensity()",
@@ -11119,7 +11195,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -11132,7 +11213,7 @@
     "container": "stroke-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "helper wireIconGroup()",
     "references": [
      "src/js/timeline.js:3537 _restoreDrawingDefaults()",
@@ -12020,7 +12101,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -12033,7 +12119,7 @@
     "container": "stroke-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "helper wireIconGroup()",
     "references": [
      "src/js/timeline.js:3538 _restoreDrawingDefaults()",
@@ -12377,7 +12463,7 @@
     "container": "ref-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 70,
+    "functionsVisited": 75,
     "via": "variable on",
     "references": [
      "src/js/reference-bridge.js:356 syncUI()"
@@ -14250,7 +14336,7 @@
     "container": "fill-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 90,
+    "functionsVisited": 119,
     "via": "chain",
     "references": [
      "src/js/timeline.js:697 _syncFillEnabledUI()",
@@ -14599,7 +14685,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 178,
+    "functionsVisited": 182,
     "via": "variable roleEl",
     "references": [
      "src/js/adapters/settings-preferences-ui.js:43 syncProfileFields()"
@@ -16610,7 +16696,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -17893,7 +17979,7 @@
     "container": "app-mode-switch",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 179,
+    "functionsVisited": 184,
     "via": "callback b",
     "references": []
    },
@@ -17942,7 +18028,7 @@
     "container": "app-mode-switch",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 179,
+    "functionsVisited": 184,
     "via": "callback b",
     "references": []
    },
@@ -17991,7 +18077,7 @@
     "container": "app-mode-switch",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 179,
+    "functionsVisited": 184,
     "via": "callback b",
     "references": []
    },
@@ -18177,7 +18263,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18190,7 +18281,7 @@
     "container": "p-cap-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-cap-grp",
     "references": []
    },
@@ -18218,7 +18309,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18231,7 +18327,7 @@
     "container": "p-cap-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-cap-grp",
     "references": []
    },
@@ -18259,7 +18355,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18272,7 +18373,7 @@
     "container": "p-cap-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-cap-grp",
     "references": []
    },
@@ -18300,7 +18401,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18313,7 +18419,7 @@
     "container": "p-fillbrushmode-grp",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-fillbrushmode-grp",
     "references": []
    },
@@ -18341,7 +18447,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18354,7 +18465,7 @@
     "container": "p-fillbrushmode-grp",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-fillbrushmode-grp",
     "references": []
    },
@@ -18382,7 +18493,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18395,7 +18511,7 @@
     "container": "p-fillbrushmode-grp",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-fillbrushmode-grp",
     "references": []
    },
@@ -18423,7 +18539,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18436,7 +18557,7 @@
     "container": "p-join-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-join-grp",
     "references": []
    },
@@ -18464,7 +18585,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18477,7 +18603,7 @@
     "container": "p-join-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-join-grp",
     "references": []
    },
@@ -18505,7 +18631,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18518,7 +18649,7 @@
     "container": "p-join-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-join-grp",
     "references": []
    },
@@ -18546,7 +18677,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18559,7 +18695,7 @@
     "container": "p-paintorder-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-paintorder-grp",
     "references": []
    },
@@ -18587,7 +18723,12 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
@@ -18600,7 +18741,7 @@
     "container": "p-paintorder-grp",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 15,
+    "functionsVisited": 50,
     "via": "container delegation #p-paintorder-grp",
     "references": []
    },
@@ -19359,7 +19500,7 @@
     "container": "shape-tool-stack",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -19406,7 +19547,7 @@
     "container": "shape-tool-stack",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -19453,7 +19594,7 @@
     "container": "shape-tool-stack",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -19500,7 +19641,7 @@
     "container": "shape-tool-stack",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -19547,7 +19688,7 @@
     "container": "shape-tool-stack",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -19630,7 +19771,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 141,
+    "functionsVisited": 162,
     "via": "callback b",
     "references": []
    },
@@ -19678,7 +19819,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 141,
+    "functionsVisited": 162,
     "via": "callback b",
     "references": []
    },
@@ -19726,7 +19867,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 141,
+    "functionsVisited": 162,
     "via": "callback b",
     "references": []
    },
@@ -19774,7 +19915,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 141,
+    "functionsVisited": 162,
     "via": "callback b",
     "references": []
    },
@@ -19822,7 +19963,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -19870,7 +20011,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -19918,7 +20059,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -19966,7 +20107,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20014,7 +20155,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20062,7 +20203,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20110,7 +20251,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20158,7 +20299,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20206,7 +20347,7 @@
     "container": "text-props-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 142,
+    "functionsVisited": 163,
     "via": "callback b",
     "references": []
    },
@@ -20253,7 +20394,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20300,7 +20441,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20347,7 +20488,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20394,7 +20535,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20441,7 +20582,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20488,7 +20629,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20535,7 +20676,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20582,7 +20723,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20629,7 +20770,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20676,7 +20817,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20723,7 +20864,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20770,7 +20911,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20817,7 +20958,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -20864,7 +21005,7 @@
     "container": "tools-panel",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 172,
+    "functionsVisited": 176,
     "via": "callback b",
     "references": []
    },
@@ -22914,14 +23055,19 @@
    ],
    "mcp": "none (R14)",
    "sdk": "none",
-   "consumers": {},
+   "consumers": {
+    "selection": 3,
+    "persist": 3,
+    "history": 3,
+    "render": 3
+   },
    "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/labs/command-palette.js:40",
    "meta": {
     "i18n": null,
-    "functionsVisited": 12
+    "functionsVisited": 48
    },
    "fixtures": []
   },
@@ -23086,7 +23232,7 @@
    "source": "src/js/labs/command-palette.js:26",
    "meta": {
     "i18n": "labsCmdLoopToggle",
-    "functionsVisited": 5
+    "functionsVisited": 11
    },
    "fixtures": []
   },
@@ -23142,7 +23288,7 @@
    "source": "src/js/labs/command-palette.js:28",
    "meta": {
     "i18n": "labsCmdOnionToggle",
-    "functionsVisited": 22
+    "functionsVisited": 28
    },
    "fixtures": []
   },
@@ -23170,7 +23316,7 @@
    "source": "src/js/labs/command-palette.js:27",
    "meta": {
     "i18n": "labsCmdPingpongToggle",
-    "functionsVisited": 8
+    "functionsVisited": 14
    },
    "fixtures": []
   },
@@ -23299,7 +23445,7 @@
    "source": "src/js/labs/command-palette.js:13",
    "meta": {
     "i18n": "labsCmdToolBrush",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23332,7 +23478,7 @@
    "source": "src/js/labs/command-palette.js:16",
    "meta": {
     "i18n": "labsCmdToolBucket",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23365,7 +23511,7 @@
    "source": "src/js/labs/command-palette.js:23",
    "meta": {
     "i18n": "labsCmdToolCamera",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23398,7 +23544,7 @@
    "source": "src/js/labs/command-palette.js:24",
    "meta": {
     "i18n": "labsCmdToolComment",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23431,7 +23577,7 @@
    "source": "src/js/labs/command-palette.js:15",
    "meta": {
     "i18n": "labsCmdToolEraser",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23464,7 +23610,7 @@
    "source": "src/js/labs/command-palette.js:17",
    "meta": {
     "i18n": "labsCmdToolFillBrush",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23497,7 +23643,7 @@
    "source": "src/js/labs/command-palette.js:21",
    "meta": {
     "i18n": "labsCmdToolHand",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23530,7 +23676,7 @@
    "source": "src/js/labs/command-palette.js:14",
    "meta": {
     "i18n": "labsCmdToolPen",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23563,7 +23709,7 @@
    "source": "src/js/labs/command-palette.js:18",
    "meta": {
     "i18n": "labsCmdToolSelect",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23596,7 +23742,7 @@
    "source": "src/js/labs/command-palette.js:19",
    "meta": {
     "i18n": "labsCmdToolSubselect",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23629,7 +23775,7 @@
    "source": "src/js/labs/command-palette.js:20",
    "meta": {
     "i18n": "labsCmdToolText",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -23662,7 +23808,7 @@
    "source": "src/js/labs/command-palette.js:22",
    "meta": {
     "i18n": "labsCmdToolZoom",
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": []
   },
@@ -28242,7 +28388,7 @@
    "source": "src/js/select-bridge.js:3095",
    "meta": {
     "i18n": null,
-    "functionsVisited": 428
+    "functionsVisited": 431
    },
    "fixtures": [
     "static-props",
@@ -32994,7 +33140,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 462
+    "functionsVisited": 461
    },
    "fixtures": [
     "media",
@@ -35272,7 +35418,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "c",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35313,7 +35459,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "b",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35354,7 +35500,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "l",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35395,7 +35541,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "e",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35436,7 +35582,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "i",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35477,7 +35623,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "g",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35518,7 +35664,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "n",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35559,7 +35705,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "m",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35600,7 +35746,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "h",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35641,7 +35787,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "u",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -35682,7 +35828,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "p",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36213,7 +36359,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "r",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36254,7 +36400,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "s",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36295,7 +36441,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "w",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36336,7 +36482,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "v",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36377,7 +36523,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "d",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36418,7 +36564,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "q",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36459,7 +36605,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "a",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36500,7 +36646,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "t",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36541,7 +36687,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "o",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",
@@ -36582,7 +36728,7 @@
     "table": "TOOL_SHORTCUTS",
     "key": "z",
     "cat": null,
-    "functionsVisited": 172
+    "functionsVisited": 176
    },
    "fixtures": [
     "static-props",

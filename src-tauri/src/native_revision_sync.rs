@@ -42,6 +42,7 @@ mod dispatch_core;
 mod motion_finalize;
 #[path = "native_object_preview_route.rs"]
 mod object_preview_route;
+pub(crate) use object_preview_route::{HeldEdit, HeldSelections};
 use motion_finalize::MotionReservation;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

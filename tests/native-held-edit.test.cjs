@@ -25,7 +25,8 @@ function rig(options) {
   });
   r.now = 0; r.timers = [];
   const win = { requestAnimationFrame: (fn) => frames.push(fn), performance: { now: () => r.now }, setTimeout: (fn, ms) => r.timers.push({ fn, ms }) };
-  r.drag = Held.begin(win, { heldPreview: port });
+  r.port = Object.assign({}, port);
+  r.drag = Held.begin(win, { heldPreview: r.port });
   r.move = (v) => r.drag.show(OP, v === null ? null : { v });
   r.refresh = async () => { frames.splice(0).forEach((fn) => fn()); await settle(); };
   r.land = async () => { waiting.splice(0).forEach((fn) => fn()); await settle(); };
@@ -50,6 +51,24 @@ test('moves coalesce: one request in flight, one per screen refresh, the newest 
   assert.equal(r.calls.length, 2, 'an unchanged value is not drawn again');
   assert.equal(r.screen, 'held 5');
   assert.equal(r.shown.contentRevision, 4, 'the presentation that proves the gesture is untouched');
+});
+test('a held selection sends its steps again when the engine no longer has them, and a refused value is not sent twice', async () => {
+  const r = rig(), steps = { ops: [{ matrix: [0] }] }; let refuse = null;
+  const sent = [];
+  r.port.show = async (edit) => { sent.push(edit); if (refuse) { const error = Object.assign(new Error('no'), { code: refuse }); refuse = null; throw error; } return {}; };
+  const move = async (x) => { r.drag.show('vector', steps, [[1, 0, 0, 1, x, 0]]); await r.refresh(); };
+  await move(1); await move(2);
+  assert.deepEqual(sent.map((e) => [!!e.payload, e.selection.matrices[0][4]]), [[true, 1], [false, 2]]);
+  refuse = 'held_selection_missing'; await move(3);
+  assert.deepEqual(sent.slice(2).map((e) => [!!e.payload, e.selection.matrices[0][4]]), [[false, 3], [true, 3]]);
+  refuse = 'unavailable'; await move(4); await move(5);
+  assert.deepEqual(sent.slice(4).map((e) => [!!e.payload, e.selection.matrices[0][4]]), [[false, 4], [false, 5]]);
+  assert.equal(new Set(sent.map((e) => e.selection.key)).size, 1);
+});
+test('a command the engine would refuse for its size is not sent', async () => {
+  const r = rig();
+  r.move('v'.repeat(70000)); await r.refresh();
+  assert.deepEqual(r.calls, []);
 });
 test('the held picture stays through the release until the edit is presented, with no committed repaint in between', async () => {
   const r = rig();
