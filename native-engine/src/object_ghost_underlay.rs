@@ -9,7 +9,7 @@
 //! evaluated ghost frame filtered to the ghosted layer. Nothing here writes, selects or touches history.
 //! This render-scene file knows only plain facts: the application layer owns the retained ghost query and hands them over
 //! through [`GhostSource`] (`tween_ghost_underlay.rs`).
-use crate::object_frame_packet::ObjectRecord;
+use crate::object_frame_packet::{shows_or_is_held_over, ObjectRecord};
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
 use crate::object_render_scene::render_vector_path::without_slits;
 use crate::object_render_scene::{ordered_entries, ObjectCompositionWitness, PaintEntry};
@@ -200,8 +200,10 @@ impl GhostUnderlay {
     pub fn request(&self) -> &GhostUnderlayRequest {
         &self.request
     }
+    /// A held picture keeps the ghosts of the revision it is held over: the baseline draws them once (`renderOS`) and leaves them
+    /// still while a drag moves the drawing.
     pub(crate) fn is_for(&self, snapshot_id: &str, frame: u32) -> bool {
-        self.snapshot_id == snapshot_id && self.frame == frame
+        self.frame == frame && shows_or_is_held_over(snapshot_id, &self.snapshot_id)
     }
     pub fn receipt(&self) -> GhostReceipt {
         let status = match (self.refusal, self.pieces.is_empty()) {

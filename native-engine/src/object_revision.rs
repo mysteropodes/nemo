@@ -124,6 +124,13 @@ impl ObjectSnapshot {
             value: Arc::new(value),
         })
     }
+    /// Whether `id` names the document of a held edit (`ObjectRevisionOwner::hold`) of the document `committed` is a revision of.
+    pub(crate) fn names_held_edit_of(id: &str, committed: &str) -> bool {
+        id.rsplit_once(":held-").is_some_and(|(revision, _)| {
+            let document = revision.rsplit_once(':').map(|(document, _)| document);
+            document.is_some() && document == committed.rsplit_once(':').map(|(document, _)| document)
+        })
+    }
     /// Identity of the shared immutable revision value: every `acquire` of one revision names the same
     /// allocation, and the weak handle keeps that allocation from being reused while a cache holds it.
     pub(crate) fn revision_identity(&self) -> std::sync::Weak<dyn std::any::Any + Send + Sync> {

@@ -182,7 +182,7 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
     let pins = selector(&snapshot, "scene-root", 0);
     for _ in 0..100 {
         owner
-            .with_held_object_edit(&pins, HELD, &payload, |owner, held| {
+            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
                 assert_eq!(held.content_revision, owner.history.content_revision());
                 assert_eq!(held.content_revision, 1);
                 assert_ne!(held.document_snapshot_id, "native-object:held-owner:1");
@@ -192,10 +192,10 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
     }
     assert!(untouched(&owner));
     let refused: Result<(), String> =
-        owner.with_held_object_edit(&pins, HELD, &payload, |_, _| Err("no surface".into()));
+        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| Err("no surface".into()));
     assert_eq!(refused.unwrap_err(), "no surface");
     let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        owner.with_held_object_edit(&pins, HELD, &payload, |_, _| -> Result<(), String> {
+        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| -> Result<(), String> {
             panic!("surface lost")
         })
     }));
@@ -205,13 +205,42 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
         ..pins.clone()
     };
     assert!(owner
-        .with_held_object_edit(&stale, HELD, &payload, |_, _| Ok(()))
+        .with_held_object_edit(&stale, HELD, &payload, None, |_, _, _| Ok(()))
         .is_err());
     let undo = json!({"command":"object.undo"});
     assert!(owner
-        .with_held_object_edit(&pins, "command.document.object.undo", &undo, |_, _| Ok(()))
+        .with_held_object_edit(&pins, "command.document.object.undo", &undo, None, |_, _, _| Ok(()))
         .is_err());
     assert!(untouched(&owner));
+}
+
+#[test]
+fn a_held_edit_evaluated_on_the_worker_is_the_one_presented_and_never_over_another_revision() {
+    let (mut owner, snapshot, payload) = held_owner();
+    let pins = selector(&snapshot, "scene-root", 23);
+    let shown = |owner: &mut NativeObjectHost, ahead| {
+        owner.with_held_object_edit(&pins, HELD, &payload, ahead, |_, held, ahead| {
+            assert!(ahead.is_some(), "the presenting turn is always handed the evaluated frame");
+            let (_, order) = held.document_snapshot_id.rsplit_once(":held-").unwrap();
+            Ok(order.parse::<u64>().unwrap())
+        })
+    };
+    let [first, second] =
+        [(); 2].map(|()| owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))));
+    assert!(first.is_some() && untouched(&owner));
+    // Held documents are numbered in the order they are made: one made again here would come after both.
+    let later = shown(&mut owner, second).unwrap();
+    assert!(shown(&mut owner, first).unwrap() < later);
+    assert!(shown(&mut owner, None).unwrap() > later);
+    // The committed frame evaluated ahead is never the picture of a held edit.
+    let committed = owner.evaluate_object_preview_ahead(&pins, None);
+    assert!(committed.is_some() && shown(&mut owner, committed).unwrap() > later);
+    let stale = owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload)));
+    let request = serde_json::from_value(json!({"apiVersion":2,"requestId":"release","instanceId":snapshot.instance_id(),
+        "documentId":snapshot.document_id(),"expectedRevision":0,"operation":HELD,"payload":payload})).unwrap();
+    assert!(owner.history.try_dispatch_object_command(&request).unwrap().unwrap().is_ok());
+    assert_eq!(shown(&mut owner, stale).unwrap_err(), "held edit revision is stale");
+    assert!(owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))).is_none());
 }
 
 #[test]
@@ -223,7 +252,7 @@ fn gpu_a_held_edit_is_presented_and_the_committed_frame_still_presents_after_it(
     let pins = selector(&snapshot, "scene-root", 23);
     for _ in 0..3 {
         let held = owner
-            .with_held_object_edit(&pins, HELD, &payload, |owner, held| {
+            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
                 owner.present_object_preview(held, output(), &mut gpu, &mut view)
             })
             .unwrap();

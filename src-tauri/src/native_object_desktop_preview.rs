@@ -330,11 +330,8 @@ pub(crate) fn preview_ahead(
         selector.context_id,
         &request.solo_layers,
     );
-    // The committed frame is not the picture of a held edit.
-    if request.held_edit.is_some() {
-        return None;
-    }
-    state.object_preview_ahead(request.lifecycle_generation, &selector)
+    let held = request.held_edit.as_ref().map(|held| (held.operation.as_str(), &held.payload));
+    state.object_preview_ahead(request.lifecycle_generation, &selector, held)
 }
 
 /// The target closure cannot run until full owner/CPU/barrier admission succeeds.
@@ -403,7 +400,7 @@ pub(crate) fn preview_with_target_from(
                     )
                 };
                 match &request.held_edit {
-                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, |owner, selector| present(owner, selector, None)),
+                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, ahead, present),
                     None => present(owner, &selector, ahead),
                 }
             },

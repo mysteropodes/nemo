@@ -6,6 +6,7 @@ use native_engine::{
         prepare_object_motion_fallback_frame_for_control, ObjectMotionFrameControl,
     },
     desktop_viewport::{ObjectPreviewNavigation, ObjectPreviewView},
+    history::NativeObjectHistory,
     object_frame_packet::ObjectFrameSelector,
     object_render_scene::{
         viewport_checker_quality_suffix, viewport_outline_quality_suffix, viewport_review_quality_suffix, viewport_shadow_guides_quality_suffix, viewport_solo_quality_suffix, GhostReceipt,
@@ -22,8 +23,8 @@ pub(super) struct PreparedObjectPreview {
     pub(super) output: OutputSpec,
     pub(super) view: ObjectPreviewView,
     pub(super) navigation: ObjectPreviewNavigation,
-    /// Viewport-only onion / Ghost All settings: part of the canonical quality identity of the frame.
-    pub(super) ghosts: Option<GhostUnderlayRequest>,
+    /// Viewport-only onion / Ghost All settings, part of the canonical quality identity of the frame, and the revision they show.
+    pub(super) ghosts: Option<(GhostUnderlayRequest, ObjectSnapshot)>,
     /// #2373: screen px per composition px when the viewport paints the transparency checker; part of the quality identity.
     pub(super) checker_scale: Option<f64>,
     /// #2372: screen px per composition px when the viewport draws the Current frame outline; part of the quality identity.
@@ -43,6 +44,16 @@ pub(crate) struct ObjectPreviewAhead {
     frame: ObjectMotionFrameControl,
     /// Absent when that frame was refused: the presenting turn reports the refusal.
     admission: Option<ObjectBrushAdmission>,
+    /// The transient document that frame belongs to, when a drag holds an edit.
+    held: Option<HeldObjectEdit>,
+    /// The revision whose ghosts the frame shows, when it is not the frame's own.
+    over: Option<ObjectSnapshot>,
+}
+
+/// An edit held over the committed revision `over`: the document it would leave.
+struct HeldObjectEdit {
+    over: ObjectSnapshot,
+    history: NativeObjectHistory,
 }
 
 impl PreparedObjectPreview {
@@ -50,7 +61,7 @@ impl PreparedObjectPreview {
     pub(super) fn quality(&self) -> String {
         let base = self.navigation.quality(self.view);
         let base = match &self.ghosts {
-            Some(ghosts) => format!("{base}{}", ghosts.quality_suffix()),
+            Some((ghosts, _)) => format!("{base}{}", ghosts.quality_suffix()),
             None => base,
         };
         let base = match self.checker_scale {
@@ -130,8 +141,9 @@ impl NativeObjectHost {
     /// Everything the presenting turn would evaluate from the document alone, a refused frame included: that turn reports
     /// it as if it had made it. `None` leaves all of it to that turn.
     pub(crate) fn evaluate_object_preview_ahead(
-        &self,
+        &mut self,
         expected: &ObjectFrameSelector<'_>,
+        held: Option<(&str, &serde_json::Value)>,
     ) -> Option<ObjectPreviewAhead> {
         if self.released.is_some()
             || self.preview.released
@@ -140,13 +152,21 @@ impl NativeObjectHost {
         {
             return None;
         }
+        if let Some((operation, payload)) = held {
+            return self.evaluate_held_object_edit(expected, operation, payload).ok();
+        }
         let snapshot = self.history.acquire_snapshot(expected.content_revision)?;
         let control = &self.preview.motion_control;
         let frame = control.evaluate_ahead(&self.history, &snapshot, expected)?;
         let admission = frame
             .ahead_packet()
             .and_then(|packet| ObjectBrushAdmission::prepare(packet, expected).ok());
-        Some(ObjectPreviewAhead { frame, admission })
+        Some(ObjectPreviewAhead {
+            frame,
+            admission,
+            held: None,
+            over: None,
+        })
     }
     pub(super) fn prepare_object_preview_navigation(
         &mut self,
@@ -176,8 +196,12 @@ impl NativeObjectHost {
             .acquire_snapshot(expected.content_revision)
             .ok_or("native object preview snapshot is unavailable")?;
         // Validate the complete retained source before disturbing deferred work.
+        let mut ghosts_of = snapshot.clone();
         let admission_ahead = ahead.and_then(|ahead| {
             self.preview.motion_control.adopt_ahead(ahead.frame);
+            if let Some(over) = ahead.over {
+                ghosts_of = over;
+            }
             ahead.admission
         });
         let prepared = prepare_object_motion_exposure_frame_for_control(
@@ -220,7 +244,7 @@ impl NativeObjectHost {
             output,
             view,
             navigation,
-            ghosts,
+            ghosts: ghosts.map(|ghosts| (ghosts, ghosts_of)),
             checker_scale: None,
             outline_scale: None,
             hide_shadow_guides: false,
@@ -234,11 +258,10 @@ impl NativeObjectHost {
 /// retained vector source of the presented frame is hit-test geometry and never contains ghosts.
 pub(super) fn attach_ghosts(
     composition: ObjectCompositionWitness,
-    ghosts: Option<&GhostUnderlayRequest>,
-    snapshot: &ObjectSnapshot,
+    ghosts: Option<&(GhostUnderlayRequest, ObjectSnapshot)>,
     frame: u32,
 ) -> Result<(ObjectCompositionWitness, Option<GhostReceipt>), String> {
-    let Some(request) = ghosts else {
+    let Some((request, snapshot)) = ghosts else {
         return Ok((composition, None));
     };
     let underlay = prepare_ghost_underlay(snapshot, request, frame);
@@ -351,23 +374,67 @@ impl NativeObjectHost {
 
 /// The parts of the preview owner a held frame may use but not keep.
 struct CommittedPreview {
-    history: native_engine::history::NativeObjectHistory,
-    motion_control: native_engine::application::ObjectMotionFrameControl,
+    history: NativeObjectHistory,
+    motion_control: ObjectMotionFrameControl,
     presented_vectors: Option<ObjectCompositionWitness>,
     presented_mesh_view: Option<native_engine::desktop_viewport::PresentationReceipt>,
 }
 
 impl NativeObjectHost {
-    /// Present what the current revision becomes under `operation` while a drag holds it. The owner stands on the
-    /// transient document for this one synchronous `present` only, inside the caller's native and revision locks: no
-    /// other client, export, save or history read can meet it. The committed document, its Motion effects and its
-    /// hit-test geometry are back before this returns, on success, refusal and unwind alike.
+    /// What the current revision becomes under `operation` while a drag holds it, with the picture of its frame evaluated. Made
+    /// on the worker thread, or by the presenting turn when the worker's is not over the revision that turn finds. It keeps only
+    /// the timeouts it met.
+    pub(crate) fn evaluate_held_object_edit(
+        &mut self,
+        expected: &ObjectFrameSelector<'_>,
+        operation: &str,
+        payload: &serde_json::Value,
+    ) -> Result<ObjectPreviewAhead, String> {
+        let over = self
+            .history
+            .acquire_snapshot(self.history.content_revision())
+            .ok_or("native object preview snapshot is unavailable")?;
+        if over.content_revision() != expected.content_revision
+            || over.snapshot_id() != expected.document_snapshot_id
+        {
+            return Err("held edit revision is stale".into());
+        }
+        let mut history = self.history.held_edit(operation, payload.clone())?;
+        let frame = self.preview.motion_control.evaluate_held(
+            &over,
+            &mut history,
+            expected.context_id,
+            expected.scope_kind.clone(),
+            expected.frame,
+        )?;
+        let snapshot = history
+            .acquire_snapshot(history.content_revision())
+            .ok_or("held edit snapshot is unavailable")?;
+        let admission = frame.ahead_packet().and_then(|packet| {
+            ObjectBrushAdmission::prepare(packet, &held_selector(&snapshot, expected)).ok()
+        });
+        Ok(ObjectPreviewAhead {
+            frame,
+            admission,
+            held: Some(HeldObjectEdit { over, history }),
+            over: None,
+        })
+    }
+
+    /// Present an edit a drag holds. The owner stands on the transient document for this one synchronous `present` only, inside
+    /// the caller's native and revision locks: no other client, export, save or history read can meet it. The committed document,
+    /// its Motion effects and its hit-test geometry are back before this returns, on success, refusal and unwind alike.
     pub(crate) fn with_held_object_edit<T>(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
         operation: &str,
         payload: &serde_json::Value,
-        present: impl FnOnce(&mut Self, &ObjectFrameSelector<'_>) -> Result<T, String>,
+        ahead: Option<ObjectPreviewAhead>,
+        present: impl FnOnce(
+            &mut Self,
+            &ObjectFrameSelector<'_>,
+            Option<ObjectPreviewAhead>,
+        ) -> Result<T, String>,
     ) -> Result<T, String> {
         if self.preview.prepared.is_some() {
             return Err("native object preview preparation is already borrowed".into());
@@ -376,28 +443,31 @@ impl NativeObjectHost {
             .history
             .acquire_snapshot(self.history.content_revision())
             .ok_or("native object preview snapshot is unavailable")?;
-        if current.content_revision() != expected.content_revision
-            || current.snapshot_id() != expected.document_snapshot_id
-        {
-            return Err("held edit revision is stale".into());
-        }
-        let held = self.history.held_edit(operation, payload.clone())?;
-        let snapshot = held
-            .acquire_snapshot(held.content_revision())
-            .ok_or("held edit snapshot is unavailable")?;
-        let selector = ObjectFrameSelector {
-            content_revision: snapshot.content_revision(),
-            document_snapshot_id: snapshot.snapshot_id(),
-            ..expected.clone()
+        let stands = |ahead: &ObjectPreviewAhead| {
+            ahead.held.as_ref().is_some_and(|held| {
+                held.over.snapshot_id() == current.snapshot_id()
+                    && std::ptr::eq(held.over.document(), current.document())
+                    && current.snapshot_id() == expected.document_snapshot_id
+            })
         };
+        let mut ahead = match ahead.filter(stands) {
+            Some(ahead) => ahead,
+            None => self.evaluate_held_object_edit(expected, operation, payload)?,
+        };
+        let HeldObjectEdit { over, history } = ahead.held.take().ok_or("held edit is missing")?;
+        ahead.over = Some(over);
+        let snapshot = history
+            .acquire_snapshot(history.content_revision())
+            .ok_or("held edit snapshot is unavailable")?;
+        let selector = held_selector(&snapshot, expected);
         let committed = CommittedPreview {
-            history: std::mem::replace(&mut self.history, held),
+            history: std::mem::replace(&mut self.history, history),
             motion_control: std::mem::take(&mut self.preview.motion_control),
             presented_vectors: self.preview.presented_vectors.take(),
             presented_mesh_view: self.preview.presented_mesh_view.take(),
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            present(self, &selector)
+            present(self, &selector, Some(ahead))
         }));
         self.history = committed.history;
         self.preview.motion_control = committed.motion_control;
@@ -413,5 +483,17 @@ impl NativeObjectHost {
             Ok(result) => settled.and(result),
             Err(panic) => std::panic::resume_unwind(panic),
         }
+    }
+}
+
+/// `expected` on the transient document of a held edit.
+fn held_selector<'a>(
+    held: &'a ObjectSnapshot,
+    expected: &ObjectFrameSelector<'a>,
+) -> ObjectFrameSelector<'a> {
+    ObjectFrameSelector {
+        content_revision: held.content_revision(),
+        document_snapshot_id: held.snapshot_id(),
+        ..expected.clone()
     }
 }
