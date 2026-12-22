@@ -352,6 +352,44 @@ fn the_pages_of_one_presentation_share_one_built_listing() {
     assert!(!witness.clone().subselect_read_projection("L0", None, true).unwrap().shares_items_with(&hit), "a clone builds its own");
 }
 #[test]
+fn a_kept_listing_answers_only_for_its_own_layer() {
+    let mut d = crowded(6);
+    let mut above = d["layers"][0].clone();
+    above["layerUid"] = json!("L1");
+    d["layers"].as_array_mut().unwrap().push(above);
+    let context = &mut d["compositionOrder"]["contexts"][0];
+    context["layers"].as_array_mut().unwrap().push(json!({"layerUid":"L1","naturalPosition":1,"order":{}}));
+    for (position, element) in context["scopes"][0]["elements"].as_array_mut().unwrap()[4..].iter_mut().enumerate() {
+        element["layerUid"] = json!("L1");
+        element["naturalPosition"] = json!(position);
+    }
+    for id in 4..6 {
+        d["objects"][id]["target"] = support::target("L1", &format!("s{id}"));
+    }
+    let snapshot = support::head(&owner(&d));
+    let witness = presented(&snapshot);
+    for hit_test in [true, false] {
+        let read = |layer: &str| {
+            let mut request = json!({"apiVersion":2,"requestId":"layers","instanceId":snapshot.instance_id(),"documentId":snapshot.document_id(),
+                "operation":"query.document.object","payload":{"atRevision":snapshot.content_revision(),"documentSnapshotId":snapshot.snapshot_id(),
+                "view":{"kind":"subselect","contextId":"scene-root","layerUid":layer,"frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":0,"limit":8}}});
+            if hit_test {
+                request["payload"]["view"]["hitTest"] = json!(true);
+            }
+            let listing = witness.subselect_read_projection(layer, None, hit_test).unwrap().with_presentation("native-work-1".into(), 1).unwrap();
+            let response = snapshot.dispatch_with_subselect_view(serde_json::from_value(request).unwrap(), Ok(&listing)).unwrap();
+            let response = serde_json::to_value(response).unwrap();
+            assert_eq!(response["ok"], true, "{response}");
+            strokes(&response["result"]).iter().map(|s| s.to_string()).collect::<Vec<_>>()
+        };
+        // Twice each, so the second round is answered from what was kept.
+        for _ in 0..2 {
+            assert_eq!(read("L0"), ["s0", "s1", "s2", "s3"]);
+            assert_eq!(read("L1"), ["s4", "s5"]);
+        }
+    }
+}
+#[test]
 fn a_linked_fill_names_its_own_ribbon_as_owner() {
     let mut d = crowded(6);
     let centre = |x: f64| json!({"point":{"x":x,"y":0},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":4});
