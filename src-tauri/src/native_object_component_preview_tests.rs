@@ -136,6 +136,47 @@ fn untouched(owner: &NativeObjectHost) -> bool {
 }
 
 #[test]
+fn a_held_edit_request_is_bounded_and_never_a_revision_proof() {
+    use crate::native_object_desktop_preview::admit_request;
+    let raw = |held: Value| {
+        let mut raw = json!({"apiVersion":2,"requestId":"held","instanceId":"held-owner","documentId":"held-document",
+            "contentRevision":1,"documentSnapshotId":"native-object:held-owner:1","lifecycleGeneration":1,
+            "contextId":"scene-root","scopeKind":"authored","frame":0,
+            "outputSpec":{"kind":"frame","format":"rgba8","width":320,"height":180,"colorInterpretation":"srgb","alphaMode":"straight"},
+            "viewport":{"cssBounds":{"x":0,"y":0,"width":320,"height":180},"physicalExtent":{"width":320,"height":180},
+                "compositionExtent":{"width":320,"height":180},"reportedDpr":1}});
+        raw["heldEdit"] = held;
+        raw
+    };
+    let admitted = |raw: &Value| admit_request(&raw.to_string(), "held-owner").is_ok();
+    let held = |size: usize| json!({"operation":HELD,"payload":{"value":"v".repeat(size)}});
+    assert!(admitted(&raw(held(1))));
+    // A command larger than an ordinary preview is held; one past its own bound is not.
+    assert!(admitted(&raw(held(9_000))));
+    assert!(!admitted(&raw(held(80_000))));
+    // The larger bound belongs to the held edit alone.
+    let padded = |held: Value| " ".repeat(9_000).replacen(' ', &raw(held).to_string(), 1);
+    assert!(admit_request(&padded(held(1)), "held-owner").is_ok());
+    assert!(admit_request(&padded(Value::Null), "held-owner").is_err());
+    for bad in [
+        json!("held"),
+        json!({"operation":HELD}),
+        json!({"operation":HELD,"payload":[]}),
+        json!({"operation":"","payload":{}}),
+        json!({"operation":HELD,"payload":{},"extra":true}),
+    ] {
+        assert!(!admitted(&raw(bad)));
+    }
+    let proof = json!({"subscriptionId":"s","event":{"instanceId":"held-owner","documentId":"held-document",
+        "lifecycleGeneration":1,"requestId":"r","fromRevision":0,"toRevision":1}});
+    let mut both = raw(held(1));
+    both["revisionSync"] = proof.clone();
+    assert!(!admitted(&both));
+    both["heldEdit"] = Value::Null;
+    assert!(admitted(&both), "the proof alone is a valid request");
+}
+
+#[test]
 fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
     let (mut owner, snapshot, payload) = held_owner();
     let pins = selector(&snapshot, "scene-root", 0);
