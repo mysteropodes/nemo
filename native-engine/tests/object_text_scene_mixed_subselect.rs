@@ -360,6 +360,9 @@ fn a_linked_fill_names_its_own_ribbon_as_owner() {
     let fill = |link: &str| json!({"isLinkedFillCompanion":true,"linkedFillId":link});
     // s0 and s1 are the fills of the ribbons s3 and s2; s4 fills nothing that is still there; s5 is an ordinary square.
     for (at, ext) in [(0, fill("a")), (1, fill("b")), (2, ribbon("b")), (3, ribbon("a")), (4, fill("gone"))] {
+        // A ribbon is painted through its fill and carries no stroke of its own.
+        d["objects"][at]["vector"]["stroke"] = Value::Null;
+        d["objects"][at]["vector"]["hasRealStroke"] = json!(false);
         d["objects"][at]["vectorExt"] = ext;
     }
     let listing = view(&d, true).unwrap();

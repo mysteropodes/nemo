@@ -310,6 +310,12 @@ fn revision_index_lookups_match_the_document_scans() {
             .map(|r| r as *const _)
             .collect();
         assert_eq!(index.layer_objects(document, t).map(|r| r as *const _).collect::<Vec<_>>(), records);
+        if let Some(stroke) = t.stroke_id() {
+            let authored = index.layer_objects(document, t).any(|r| {
+                r.target.stroke_id == stroke && r.target.frame_scope.kind == crate::object_document::FrameScopeKind::Authored
+            });
+            assert_eq!(index.authored_object(t, stroke), authored, "{t:?}");
+        }
         assert_eq!(
             index.layer(t.layer_uid()),
             document.layers().iter().position(|l| l.layer_uid() == t.layer_uid())

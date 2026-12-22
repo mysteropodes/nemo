@@ -75,11 +75,8 @@ pub(crate) fn target_exists(snapshot: &ObjectSnapshot, target: &PropertyHolderTa
     context_exists
         && index.layer(target.layer_uid()).is_some()
         && target.stroke_id().is_none_or(|stroke| {
-            index.layer_objects(document, target).any(|object| {
-                object.target.stroke_id == stroke
-                    && object.target.frame_scope.kind
-                        == crate::object_document::FrameScopeKind::Authored
-            }) || PropertyHolder::item_target_exists(document, target)
+            index.authored_object(target, stroke)
+                || PropertyHolder::item_target_exists(document, target)
         })
 }
 pub(crate) fn default_curve() -> Vec<CurveSample> {
@@ -251,9 +248,9 @@ mod text_animator;
 /// each holder target several times per frame; a linear scan of the holders, layers and records per sample made a frame
 /// quadratic in the document size. Every lookup answers exactly what the scan it replaces answered, in document order.
 pub(crate) mod index {
-    use crate::object_document::{ObjectDocument, ObjectRecord, PropertyHolder, PropertyHolderTarget};
+    use crate::object_document::{FrameScopeKind, ObjectDocument, ObjectRecord, PropertyHolder, PropertyHolderTarget};
     use crate::revision::ObjectSnapshot;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::sync::{Arc, Mutex, Weak};
 
     #[derive(Default)]
@@ -261,6 +258,8 @@ pub(crate) mod index {
         holders: Vec<usize>,
         stroke_holders: HashMap<String, Vec<usize>>,
         objects: Vec<usize>,
+        /// The stroke ids of the authored records among `objects`.
+        authored: HashSet<String>,
     }
 
     type Slots = HashMap<String, HashMap<String, LayerSlots>>;
@@ -315,7 +314,11 @@ pub(crate) mod index {
                 slots.entry(context.to_owned()).or_default().entry(layer.to_owned()).or_default()
             }
             for (i, object) in document.objects().iter().enumerate() {
-                slot(&mut index.slots, &object.target.context_id, &object.target.layer_uid).objects.push(i);
+                let slot = slot(&mut index.slots, &object.target.context_id, &object.target.layer_uid);
+                slot.objects.push(i);
+                if object.target.frame_scope.kind == FrameScopeKind::Authored {
+                    slot.authored.insert(object.target.stroke_id.clone());
+                }
             }
             let holders = document.property_holders().unwrap_or(&[]);
             for (i, holder) in holders.iter().enumerate() {
@@ -394,6 +397,12 @@ pub(crate) mod index {
                 .map_or(&[][..], |slot| &slot.objects[..])
                 .iter()
                 .map(move |&i| &objects[i])
+        }
+
+        /// Whether an authored record on `target`'s context and layer carries `stroke` (`layer_objects().any`).
+        pub(crate) fn authored_object(&self, target: &PropertyHolderTarget, stroke: &str) -> bool {
+            self.slot(target.context_id(), target.layer_uid())
+                .is_some_and(|slot| slot.authored.contains(stroke))
         }
 
         /// A pure frame-independent answer of this revision, computed once.
