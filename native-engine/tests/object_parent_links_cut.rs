@@ -3,7 +3,8 @@
 use super::fixture::{Doc, Drawn, Point, MOVED, POSED};
 use super::{assert_points, brushed, centre, inked_later, link};
 use crate::history::NativeObjectHistory;
-use crate::object_snapshot::object_parent_pivot_read::layers_world_union;
+use crate::object_frame_packet::solo_view;
+use crate::object_snapshot::object_parent_pivot_read::{layer_ancestor_affine, layers_world_union};
 use serde_json::json;
 
 fn rename(owner: &mut NativeObjectHistory, name: &str) {
@@ -119,5 +120,47 @@ fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where
         assert_points(child, &drawn.points(0), &page(None).draw().unwrap().points(0));
         assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"), "{child}");
         assert!(link(&page(None)).is_err(), "{child}");
+    }
+}
+
+/// A Solo hides layers without a new revision: what a frame drawn under it found out does not hold once it is off.
+#[test]
+fn a_page_with_a_cut_link_draws_under_a_solo_and_after_it() {
+    let page = || Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None), ("D", "vector", None)]);
+    for (what, doc) in [("C inked later", inked_later(page().pose("P", &POSED), "C")), ("P inked later", inked_later(page(), "P"))] {
+        let want = doc.draw().unwrap();
+        let mut owner = doc.owner();
+        for round in 0..2 {
+            {
+                let _solo = solo_view::enter("scene-root", &["D".to_owned()]);
+                let drawn = Drawn::of(&owner).unwrap_or_else(|e| panic!("{what}, soloed: {e}"));
+                assert!(drawn.points(0).is_empty() && drawn.points(1).is_empty(), "{what}: only D is shown");
+                assert_points(what, &drawn.points(2), &want.points(2));
+            }
+            let pin = owner.acquire_snapshot(owner.content_revision()).unwrap();
+            let boxed = layer_ancestor_affine(&pin, "scene-root", "C", 0);
+            assert_eq!(boxed, Err("the frame is drawn without this parent link"), "{what}");
+            let drawn = Drawn::of(&owner).unwrap_or_else(|e| panic!("{what}, Solo off: {e}"));
+            for layer in 0..3 {
+                assert_points(what, &drawn.points(layer), &want.points(layer));
+            }
+            rename(&mut owner, &format!("other{round}"));
+        }
+    }
+}
+
+/// A Solo shows a layer whose eye is off: a page it cannot draw comes back when it is off.
+#[test]
+fn a_page_undrawn_under_a_solo_draws_once_it_is_off() {
+    let mut doc = brushed(Doc::of(&[("C", "vector", None), ("H", "vector", None)]), "H");
+    doc.layers[1]["visible"] = json!(false);
+    doc.layers[1]["threeD"] = json!(true);
+    let owner = doc.owner();
+    for _ in 0..2 {
+        {
+            let _solo = solo_view::enter("scene-root", &["H".to_owned()]);
+            assert!(Drawn::of(&owner).is_err_and(|e| e.starts_with("packet")), "ink in 3D");
+        }
+        assert_eq!(Drawn::of(&owner).unwrap().points(0).len(), doc.draw().unwrap().points(0).len());
     }
 }
