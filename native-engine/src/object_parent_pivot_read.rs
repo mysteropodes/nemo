@@ -12,6 +12,14 @@
 //! every call reports that the evaluation is not part of the build.
 use crate::revision::ObjectSnapshot;
 
+#[cfg(feature = "evaluation")]
+#[path = "object_parent_pivot_ancestors.rs"]
+mod ancestors;
+#[cfg(feature = "evaluation")]
+pub(crate) use ancestors::ancestor_affine;
+#[cfg(feature = "evaluation")]
+use ancestors::{centre, component_host, world_union};
+
 /// The pivot base of each layer of `layer_uids` (same order) at `frame` of the root context.
 #[cfg_attr(not(feature = "evaluation"), allow(unused_variables))]
 pub(crate) fn layer_pivot_bases(
@@ -136,34 +144,6 @@ fn any_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) 
     }
 }
 
-#[cfg(feature = "evaluation")]
-pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> Result<[f64; 6], &'static str> {
-    let layers = context_layers(snapshot, context_id).ok_or("the context is not a declared component")?;
-    let parent_of = |at: &str| {
-        layers.iter().find(|l| l.layer_uid() == at).and_then(|l| {
-            l.parent_layer_uid.value().and_then(Option::as_deref).filter(|p| !p.is_empty()).map(str::to_owned)
-        })
-    };
-    let mut points = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
-    let mut seen = vec![uid.to_owned()];
-    let mut current = parent_of(uid);
-    while let Some(at) = current {
-        if seen.len() > crate::evaluation::motion_parent_chain::CHAIN_NODE_LIMIT || seen.contains(&at) {
-            break;
-        }
-        seen.push(at.clone());
-        let layer = layers.iter().find(|l| l.layer_uid() == at).ok_or("an ancestor layer is missing")?;
-        if let Some(base) = ancestor_base(snapshot, context_id, layer, frame)? {
-            for point in &mut points {
-                *point = pose_point(snapshot, context_id, &at, frame, base, *point).ok_or("an ancestor pose is not finite")?;
-            }
-        }
-        current = parent_of(&at);
-    }
-    let [o, x, y] = points;
-    Ok([x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]])
-}
-
 /// The layer table of `context_id`: the scene's, or the declared component's own (#2256).
 #[cfg(feature = "evaluation")]
 fn context_layers<'a>(snapshot: &'a ObjectSnapshot, context_id: &str) -> Option<&'a [crate::object_frame_packet::ObjectLayer]> {
@@ -173,60 +153,23 @@ fn context_layers<'a>(snapshot: &'a ObjectSnapshot, context_id: &str) -> Option<
     snapshot.document().component_set().and_then(|set| set.component(context_id)).map(|c| c.layers())
 }
 
-/// The point an ancestor's Motion turns about before its anchor (`legacyParentChainMats`): a Null's rest point, the centre of
-/// its bounds, or the origin for an ordinary drawing layer with nothing held at `frame` (the baseline empty Paper bounds, the
-/// pivot the renderer's parent chain uses since #2927). An effect layer, and any other layer without bounds here, contributes
-/// nothing (`None`), except a layer holding Text: its glyph bounds come from the render-scene text join, which this read
-/// cannot reach, and skipping it would draw the box away from what the renderer draws, so it is an error.
+/// Whether the record is one the layer at `index` holds at the packet's frame, shown or hidden.
 #[cfg(feature = "evaluation")]
-fn ancestor_base(snapshot: &ObjectSnapshot, context_id: &str, layer: &crate::object_frame_packet::ObjectLayer, frame: u32) -> Result<Option<[f64; 2]>, &'static str> {
-    use crate::object_frame_packet::{FrameScopeKind, ObjectFrameSelector};
-    let canvas = snapshot.project().map(|p| p.project().canvas_dimensions());
-    match layer.null_pivot_base(canvas) {
-        Ok(Some(point)) => return Ok(Some(point)),
-        _ if layer.is_effect_layer.value() == Some(&true) => return Ok(None),
-        _ => {}
-    }
-    let uid = layer.layer_uid();
-    if let Ok(r) = any_rect(snapshot, context_id, uid, frame) {
-        return Ok(Some([(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]));
-    }
-    let selector = ObjectFrameSelector {
-        instance_id: snapshot.instance_id(),
-        document_id: snapshot.document_id(),
-        content_revision: snapshot.content_revision(),
-        document_snapshot_id: snapshot.snapshot_id(),
-        context_id,
-        scope_kind: FrameScopeKind::Authored,
-        frame,
-    };
-    let packet = crate::object_frame_packet::prepare_object_rest_geometry_frame(snapshot, &selector);
-    let index = packet.as_ref().ok().and_then(|p| p.source_layers().iter().position(|l| l.layer_uid() == uid));
-    match (packet.as_ref().ok(), index) {
-        (Some(p), Some(i)) if crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(p, i) => {
-            Ok(Some([0.0, 0.0]))
-        }
-        (Some(p), Some(i)) if p.text_records().any(|r| r.layer_index() == i) => {
-            Err("an ancestor's pivot is not available to this read (its Text bounds come from the render scene)")
-        }
-        _ => Ok(None),
-    }
+fn holds(packet: &crate::object_frame_packet::ObjectFramePacket, index: usize, target: &crate::object_frame_packet::text::ObjectTarget) -> bool {
+    target.context_id() == packet.context_id()
+        && target.layer_uid() == packet.source_layers()[index].layer_uid()
+        && target.scope_kind() == packet.scope_kind()
+        && packet.source_frame_for_layer(index) == Some(target.frame())
 }
 
 #[cfg(feature = "evaluation")]
-fn rest_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> Option<[f64; 4]> {
-    // The same bounds the Motion gizmo boxes (#2520/#2525): vector, mask, duplicated source, image, raster, rigged (posed) and expression-driven
-    // layers. A layer with none (text, an empty layer) adds nothing; an effect layer's zero bounds are skipped by the caller like a Null's.
-    let effect = context_layers(snapshot, context_id)?
-        .iter()
-        .any(|l| l.layer_uid() == uid && l.is_effect_layer.value() == Some(&true));
-    if effect {
-        return None;
-    }
-    any_rect(snapshot, context_id, uid, frame).ok()
+fn holds_text(packet: &crate::object_frame_packet::ObjectFramePacket, index: usize) -> bool {
+    let items = packet.snapshot().document().item_records();
+    items.is_some_and(|items| items.text_entries().iter().any(|e| holds(packet, index, &e.target)))
 }
 
-/// The union of the display rectangles (rotation included) of the image and raster records a layer shows at `frame`.
+/// The union of the display rectangles (rotation included) of the image and raster items the layer holds at `frame`, its eye on or
+/// off: the renderer pivots the children of a hidden layer about them too (`images`, object_scene_vector_parent.rs).
 #[cfg(feature = "evaluation")]
 pub(crate) fn raster_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> Option<[f64; 4]> {
     use crate::object_frame_packet::{FrameScopeKind, ObjectFrameSelector};
@@ -242,8 +185,9 @@ pub(crate) fn raster_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str
     let packet = crate::object_frame_packet::prepare_object_rest_geometry_frame(snapshot, &selector).ok()?;
     let index = packet.source_layers().iter().position(|l| l.layer_uid() == uid)?;
     let mut union: Option<[f64; 4]> = None;
-    for record in packet.raster_records().filter(|r| r.layer_index() == index) {
-        let r = record.entry().item.display_rect();
+    let entries = snapshot.document().item_records().map_or(&[][..], |items| items.raster_entries());
+    for entry in entries.iter().filter(|e| holds(&packet, index, &e.target)) {
+        let r = entry.item.display_rect();
         let (s, c) = r.rotation.to_radians().sin_cos();
         let (hw, hh) = (r.width / 2.0, r.height / 2.0);
         let (ex, ey) = (c.abs() * hw + s.abs() * hh, s.abs() * hw + c.abs() * hh);
@@ -256,98 +200,6 @@ pub(crate) fn raster_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str
     union.filter(|r| r.iter().all(|v| v.is_finite()))
 }
 
-/// `p -> pivot + R(rotation) S(scale) (p - pivot) + position`, the layer Motion of `motion_parent_chain.rs`.
-#[cfg(feature = "evaluation")]
-fn pose_point(
-    snapshot: &ObjectSnapshot,
-    context_id: &str,
-    uid: &str,
-    frame: u32,
-    base: [f64; 2],
-    p: [f64; 2],
-) -> Option<[f64; 2]> {
-    use crate::object_frame_packet::{Presence, PropertyHolderTarget};
-    let target = PropertyHolderTarget {
-        context_id: context_id.to_owned(),
-        layer_uid: uid.to_owned(),
-        stroke_id: Presence::Missing,
-    };
-    let at = f64::from(frame);
-    let read = |key: &str| snapshot.sample_property_raw(&target, key, at).ok();
-    let (position, anchor) = (read("position")?, read("anchor")?);
-    let (rotation, scale) = (read("rotation")?, read("scale")?);
-    let (&[px, py], &[ax, ay], &[rot], &[sx, sy]) =
-        (position.as_slice(), anchor.as_slice(), rotation.as_slice(), scale.as_slice())
-    else {
-        return None;
-    };
-    let pivot = [base[0] + ax, base[1] + ay];
-    let (s, c) = rot.to_radians().sin_cos();
-    let (dx, dy) = ((p[0] - pivot[0]) * sx / 100.0, (p[1] - pivot[1]) * sy / 100.0);
-    let out = [pivot[0] + c * dx - s * dy + px, pivot[1] + s * dx + c * dy + py];
-    out.iter().all(|v| v.is_finite()).then_some(out)
-}
-
-#[cfg(feature = "evaluation")]
-fn world_union(
-    snapshot: &ObjectSnapshot,
-    context_id: &str,
-    layer_uids: &[&str],
-    frame: u32,
-) -> Option<[f64; 4]> {
-    let layers = context_layers(snapshot, context_id)?;
-    let mut union: Option<[f64; 4]> = None;
-    for uid in layer_uids {
-        let Some(rect) = rest_rect(snapshot, context_id, uid, frame) else {
-            continue;
-        };
-        if rect[2] - rect[0] == 0.0 && rect[3] - rect[1] == 0.0 {
-            continue;
-        }
-        let mut corners = [
-            [rect[0], rect[1]],
-            [rect[2], rect[1]],
-            [rect[2], rect[3]],
-            [rect[0], rect[3]],
-        ];
-        let base = [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0];
-        let mut current = Some((*uid).to_owned());
-        let mut steps = 0;
-        while let Some(at) = current {
-            steps += 1;
-            if steps > crate::evaluation::motion_parent_chain::CHAIN_NODE_LIMIT {
-                break;
-            }
-            // An ancestor without a pivot contributes nothing and the walk goes on, as `ancestor_affine` does.
-            let pivot = if at == *uid {
-                Some(base)
-            } else {
-                let layer = layers.iter().find(|l| l.layer_uid() == at)?;
-                ancestor_base(snapshot, context_id, layer, frame).ok().flatten()
-            };
-            if let Some(base) = pivot {
-                for corner in &mut corners {
-                    *corner = pose_point(snapshot, context_id, &at, frame, base, *corner)?;
-                }
-            }
-            current = layers
-                .iter()
-                .find(|l| l.layer_uid() == at)?
-                .parent_layer_uid
-                .value()
-                .and_then(Option::as_deref)
-                .filter(|p| !p.is_empty())
-                .map(str::to_owned);
-        }
-        for corner in corners {
-            union = Some(union.map_or([corner[0], corner[1], corner[0], corner[1]], |u| {
-                [u[0].min(corner[0]), u[1].min(corner[1]), u[2].max(corner[0]), u[3].max(corner[1])]
-            }));
-        }
-    }
-    union
-}
-
 #[cfg(feature = "evaluation")]
 fn bases(
     snapshot: &ObjectSnapshot,
@@ -357,8 +209,8 @@ fn bases(
     strict: bool,
 ) -> Result<Vec<([f64; 2], [f64; 4])>, &'static str> {
     use crate::evaluation::object_vector_kernels::render_vector_eval::{
-        common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
-        is_vector_record,
+        ancestor_motion_target_at, common_layer_motion_target_at, evaluate_record_rest_with_pose,
+        evaluate_vector_rest, is_vector_record,
     };
     use crate::object_frame_packet::projection::layer_bounds;
     use crate::object_frame_packet::{
@@ -403,17 +255,23 @@ fn bases(
             result.push(([0.0, 0.0], [0.0; 4]));
             continue;
         }
+        // Keeping the pose across a component link turns about what the component places, as the renderer does.
+        if strict && context_id == "scene-root" && component_host(snapshot, uid) {
+            let extent = crate::evaluation::object_component_kernels::object_component_extent::placed_extent(&packet, index)?.unwrap_or([0.0; 4]);
+            result.push((centre(extent), extent));
+            continue;
+        }
         // The gizmo read (`strict == false`) boxes any layer that holds geometry, so a mask or a duplicated source is boxed
         // too; a layer with no geometry of its own (effect, widget), a 3D layer and a rig stay without a complete pivot.
         let boxable = if strict {
-            common_layer_motion_target_at(snapshot, &target)
+            common_layer_motion_target_at(snapshot, &target) || ancestor_motion_target_at(snapshot, &target)
         } else {
             !layer.is_effect_layer() && layer.widget.value().is_none()
         };
         // The strict pivot (reparenting keep-pose) still refuses 3D; the gizmo read (#2520/#2525) answers a 3D layer's own
         // rest bounds, the centre the baseline `gizmo3DPose` pivots about.
         if !boxable || (strict && (layer.three_d.value() == Some(&true) || layer.rig().is_some())) {
-            return Err("the layer has no complete native pivot (text, image, mask, effect, 3D or rig content)");
+            return Err("the layer has no complete native pivot (text, brush image, effect, 3D or rig content)");
         }
         if let Some(base) = layer
             .null_pivot_base(canvas)
@@ -484,14 +342,29 @@ fn bases(
             .map_err(|e| e.message())?;
             vectors.push(vector);
         }
-        let bounds = layer_bounds(&vectors)
-            .map_err(|_| "the layer cubic bounds are not finite")?
+        // The layer pivots about everything it draws: its images count too, and Text is known to the render scene alone.
+        if strict && holds_text(&packet, index) {
+            return Err("the layer has no complete native pivot (its Text bounds come from the render scene)");
+        }
+        let images = if strict { raster_rect(snapshot, context_id, uid, frame) } else { None };
+        let drawn = if vectors.is_empty() && images.is_some() {
+            None
+        } else {
+            let b = layer_bounds(&vectors)
+                .map_err(|_| "the layer cubic bounds are not finite")?
+                .ok_or("the layer holds no geometry at the edit frame")?;
+            Some([b.x, b.y, b.x + b.width, b.y + b.height])
+        };
+        let extent = [drawn, images]
+            .into_iter()
+            .flatten()
+            .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
             .ok_or("the layer holds no geometry at the edit frame")?;
-        let base = [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.];
+        let base = centre(extent);
         if !base.iter().all(|v| v.is_finite()) {
             return Err("the layer pivot is not finite");
         }
-        result.push((base, [bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height]));
+        result.push((base, extent));
     }
     Ok(result)
 }

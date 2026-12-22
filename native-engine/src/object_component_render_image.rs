@@ -6,60 +6,14 @@
 //! times the inner layer's raw opacity, times the host's. Element Motion never reaches a raster, and
 //! the codec admits exposed properties only on the component's own objects.
 //! Held text blocks are `text_scene::placed`, keyed here in the same source space.
-use crate::evaluation::motion_parent_chain::ImageRect;
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_component::{
-    evaluate_component_shapes, ResolvedComponentPlacement,
-};
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_shape::{
-    RasterRect, ShapeData,
-};
-use crate::object_frame_packet::{
-    FrameScopeKind, ObjectFramePacket, ObjectLayer, Presence, PropertyHolderTarget,
-};
+use crate::evaluation::object_component_kernels::object_component_extent::placed_image_rect;
+use crate::evaluation::object_scene_style_kernels::object_scene_producer_component::ResolvedComponentPlacement;
+use crate::object_frame_packet::{ObjectFramePacket, ObjectLayer, Presence, PropertyHolderTarget};
 use crate::object_render_scene::component_scene::contour::{layer_supported, raw_opacity};
 use crate::object_render_scene::component_scene::unavailable;
 use crate::object_render_scene::raster_scene::RasterSource;
 use crate::object_render_scene::text_glyph_scene_kernels::object_raster_asset_scene::RasterSceneSource;
 use crate::object_render_scene::ObjectSceneError;
-use std::collections::HashMap;
-
-/// The images and text blocks the inner layers hold at this frame, keyed by their position in the
-/// component's order source space (its `local` objects, then the whole raster table, then the whole
-/// text table): `(inner layer, entry, is_text)`.
-pub(crate) fn held(
-    packet: &ObjectFramePacket,
-    local: usize,
-    symbol: &str,
-    layers: &HashMap<&str, usize>,
-    source_frames: &[Option<u32>],
-    host: usize,
-) -> Result<HashMap<usize, (usize, usize, bool)>, ObjectSceneError> {
-    let mut images = HashMap::new();
-    let Some(items) = packet.snapshot().document().item_records() else {
-        return Ok(images);
-    };
-    let held_on = |target: &crate::object_frame_packet::ObjectTarget| {
-        if target.context_id() != symbol || target.scope_kind() != &FrameScopeKind::Authored {
-            return Ok(None);
-        }
-        let layer = *layers
-            .get(target.layer_uid())
-            .ok_or_else(|| unavailable(host, "component item names an unknown layer"))?;
-        Ok(Some(layer).filter(|&at| source_frames[at] == Some(target.frame())))
-    };
-    for (entry, raster) in items.raster_entries().iter().enumerate() {
-        if let Some(layer) = held_on(&raster.target)? {
-            images.insert(local + entry, (layer, entry, false));
-        }
-    }
-    let texts = local + items.raster_entries().len();
-    for (entry, text) in items.text_entries().iter().enumerate() {
-        if let Some(layer) = held_on(&text.target)? {
-            images.insert(texts + entry, (layer, entry, true));
-        }
-    }
-    Ok(images)
-}
 
 /// One held image as the host paints it.
 pub(crate) fn raster(
@@ -98,47 +52,10 @@ pub(crate) fn raster(
             "component raster brush paint is unavailable",
         ));
     }
-    let rect = if placement.chain().is_empty() {
-        if item.mesh_id().is_some() {
-            return Err(unavailable(host, "component image mesh is unavailable"));
-        }
-        let rect = item.display_rect();
-        ImageRect {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-            rotation: rect.rotation,
-        }
-    } else {
-        let (x, y) = item.center();
-        let (width, height) = item.size();
-        let stored = ShapeData::Raster(RasterRect {
-            flag: serde_json::Value::Bool(true),
-            src: None,
-            x,
-            y,
-            width,
-            height,
-            opacity: None,
-            rest: serde_json::Map::new(),
-        });
-        let placed = evaluate_component_shapes(std::slice::from_ref(&stored), placement)
-            .map_err(|_| unavailable(host, "component image placement is not finite"))?;
-        let Some(ShapeData::Raster(moved)) = placed.shapes.first().map(|shape| shape.data()) else {
-            return Err(unavailable(
-                host,
-                "component image placement is unavailable",
-            ));
-        };
-        ImageRect {
-            x: moved.x - moved.width / 2.0,
-            y: moved.y - moved.height / 2.0,
-            width: moved.width,
-            height: moved.height,
-            rotation: 0.0,
-        }
-    };
+    if placement.chain().is_empty() && item.mesh_id().is_some() {
+        return Err(unavailable(host, "component image mesh is unavailable"));
+    }
+    let rect = placed_image_rect(item, placement).map_err(|reason| unavailable(host, reason))?;
     let layer_target = PropertyHolderTarget {
         context_id: target.context_id().to_owned(),
         layer_uid: target.layer_uid().to_owned(),
@@ -206,4 +123,22 @@ pub(crate) fn text(
         opacity,
         texts,
     )
+}
+
+/// The glyph bounds of one held text block through the placement chain, for the pivot of its host.
+pub(crate) fn text_bounds(
+    packet: &ObjectFramePacket,
+    layer: &ObjectLayer,
+    placement: &ResolvedComponentPlacement,
+    entry: usize,
+    host: usize,
+) -> Result<Option<vello::kurbo::Rect>, ObjectSceneError> {
+    let items = packet
+        .snapshot()
+        .document()
+        .item_records()
+        .ok_or_else(|| unavailable(host, "component Text block is unavailable"))?;
+    let chain: Vec<[f64; 6]> = placement.chain().iter().map(|m| m.0).collect();
+    let source_index = packet.source_objects().len() + items.raster_entries().len() + entry;
+    crate::object_render_scene::text_scene::placed::bounds(packet, layer, entry, source_index, &chain)
 }

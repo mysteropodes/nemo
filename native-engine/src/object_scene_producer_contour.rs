@@ -37,6 +37,7 @@ use crate::evaluation::object_vector_kernels::render_vector_stroke::{primary_sol
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, ObjectFrameSelector};
 use crate::object_render_scene::object_scene_style_emit::prepare_item;
 use crate::object_render_scene::render_vector_path::VectorShape;
+use crate::object_render_scene::text_scene::parent_chain::follow;
 use crate::object_render_scene::{ObjectPaintPlanError, ObjectRenderScene, ObjectSceneError};
 use crate::render_geometry::{ClosedCubicPath, CubicSegment};
 use vello::kurbo::BezPath;
@@ -79,7 +80,7 @@ pub(crate) fn produce(packet: &ObjectFramePacket) -> ContourProduction {
 /// A layer that paints vectors together with Text or raster items has ONE pivot, the union of all of them, and only the
 /// Text scene's parent chains know it. Such a packet prepares its Text first and hands the result back, error included,
 /// so the scene reports it at the same point as before (after the rasters); every other packet keeps its original order
-/// and returns no Text.
+/// and returns no Text. A drawing that follows a Text layer or a placed component turns about bounds only those chains know too.
 pub(crate) fn produce_with_texts(
     packet: &ObjectFramePacket,
 ) -> (
@@ -90,7 +91,7 @@ pub(crate) fn produce_with_texts(
         let layer = record.source_layer_index();
         packet.raster_records().any(|r| r.layer_index() == layer)
             || packet.text_records().any(|r| r.layer_index() == layer)
-    });
+    }) || !follow::media_ancestors(packet).is_empty();
     if !shared {
         return (produce(packet), None);
     }
@@ -168,7 +169,7 @@ fn compile(
 ) -> Result<CompiledContour, &'static str> {
     if source.record().is_mask() {
         batches.check(source.source_layer_index())?;
-        // A 3D layer's mask arrives projected by the common batch; any other mask is moved by its layer Position alone.
+        // The common batch poses a mask with its layer; without a batch it is moved by its layer Position alone.
         let prepared = batches.get(source)?.map(|p| &p.geometry);
         return crate::object_render_scene::mask_inputs::compile_mask(packet, source, pose, prepared);
     }
@@ -200,9 +201,7 @@ fn compile(
     let envelope = contour.transformed_envelope([1., 0., 0., 1., 0., 0.])?;
     let layer_opacity = match prepared {
         Some(prepared) => prepared.layer_opacity,
-        None => packet
-            .layer_opacity(source.source_layer_index())
-            .map_err(|_| "raw layer opacity is unavailable")?,
+        None => batches.layer_opacity(packet, source.source_layer_index())?,
     };
     let style =
         style_of_record_with_opacity(record, layer_opacity).map_err(|error| error.message())?;
@@ -235,9 +234,7 @@ fn compile_vector(
     let prepared = batches.get(source)?;
     let layer_opacity = match prepared {
         Some(prepared) => prepared.layer_opacity,
-        None => packet
-            .layer_opacity(source.source_layer_index())
-            .map_err(|_| "raw layer opacity is unavailable")?,
+        None => batches.layer_opacity(packet, source.source_layer_index())?,
     };
     let paint = prepared.map(|p| p.paint.clone()).unwrap_or_default();
     let style = if paint.carried() {
