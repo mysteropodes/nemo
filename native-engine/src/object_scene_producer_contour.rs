@@ -201,9 +201,7 @@ fn compile(
     let envelope = contour.transformed_envelope([1., 0., 0., 1., 0., 0.])?;
     let layer_opacity = match prepared {
         Some(prepared) => prepared.layer_opacity,
-        None => packet
-            .layer_opacity(source.source_layer_index())
-            .map_err(|_| "raw layer opacity is unavailable")?,
+        None => batches.layer_opacity(packet, source.source_layer_index())?,
     };
     let style =
         style_of_record_with_opacity(record, layer_opacity).map_err(|error| error.message())?;
@@ -236,9 +234,7 @@ fn compile_vector(
     let prepared = batches.get(source)?;
     let layer_opacity = match prepared {
         Some(prepared) => prepared.layer_opacity,
-        None => packet
-            .layer_opacity(source.source_layer_index())
-            .map_err(|_| "raw layer opacity is unavailable")?,
+        None => batches.layer_opacity(packet, source.source_layer_index())?,
     };
     let paint = prepared.map(|p| p.paint.clone()).unwrap_or_default();
     let style = if paint.carried() {

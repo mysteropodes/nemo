@@ -82,6 +82,10 @@ struct PoseSample {
     opacity: f64,
 }
 impl PoseSample {
+    /// Whether what follows the layer moves with it: a layer that only fades its children has no pivot to look for.
+    fn moves(self) -> bool {
+        self.position != [0.0, 0.0] || self.rotation != 0.0 || self.scale != [100.0, 100.0]
+    }
     fn mat(self, own: bool) -> Option<MotionMat> {
         // Current Text/raster source paint has ALREADY consumed its own layer opacity.
         motion_mat_from_values(
@@ -115,7 +119,10 @@ fn sample(packet: &ObjectFramePacket, layer: usize) -> Result<PoseSample, ChainU
         stroke_id: Presence::Missing,
     };
     if source.is_null_layer() {
-        if !crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(packet.snapshot().document(), &target) {
+        // A Null of an entered component only fades what follows it (`component_holder_consumed`).
+        if packet.context_id() == "scene-root"
+            && !crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(packet.snapshot().document(), &target)
+        {
             return Err(ChainUnavailable::LayerContext);
         }
         let canvas = packet
@@ -268,7 +275,7 @@ impl SceneParentChains {
                     // A 3D consumer layer is placed by its 3D projection around the union bounds of its content, and ignores
                     // its own parents (baseline `is3D`: `motionMat = null; parentChain = []`).
                     let three_d_start = index == start && layer.three_d.value() == Some(&true);
-                    if pose.mat(index == start).is_some() || three_d_start {
+                    if (pose.mat(index == start).is_some() && (index == start || pose.moves())) || three_d_start {
                         result.needed.insert(index);
                     }
                     result.samples.insert(index, pose);
@@ -436,6 +443,10 @@ impl SceneParentChains {
         for &index in walk
         {
             if let Some(mat) = self.samples[&index].mat(index == layer) {
+                if index != layer && !self.samples[&index].moves() {
+                    chain.push(ChainEntry { mat, pivot: [0.0, 0.0] });
+                    continue;
+                }
                 let canvas = self
                     .packet
                     .snapshot()

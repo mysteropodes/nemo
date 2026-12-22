@@ -9,11 +9,12 @@
 //! (`object_parent_pivot_read.rs`) answers it, and `object_layer_lifecycle_parent_keep.rs` solves the child's whole
 //! Position, Rotation and Scale from it, exactly. An expression-driven ancestor, a keyed child Position, Rotation or
 //! Scale that has to change, a layer without an evaluated pivot, a collapsed or skewing chain are typed refusals,
-//! never a silent jump. The kernel owns no history or id state.
+//! never a silent jump. The kernel owns no history or id state. Inside a declared component (#2256: `enterSymbol` swaps
+//! `state.layers` for the component's, so the same setter parents two of its layers) the chain is the component's own.
 use crate::object_document::object_group_kernels::object_layer_lifecycle_plan::{
     index_of, LifecycleError, LifecyclePlan,
 };
-use crate::object_document::{ObjectDocument, Presence};
+use crate::object_document::{ObjectDocument, ObjectLayer, Presence};
 use crate::object_snapshot::object_parent_pivot_read::layer_pivot_bases;
 use crate::object_snapshot::ObjectSnapshot;
 
@@ -24,7 +25,7 @@ mod keep;
 const CHAIN_LIMIT: usize = 64;
 
 /// Ancestor identities of `start` (itself first), nearest first; `None` when the walk loops or is too deep.
-fn chain_of<'a>(document: &'a ObjectDocument, start: Option<&'a str>) -> Option<Vec<&'a str>> {
+fn chain_of<'a>(layers: &'a [ObjectLayer], start: Option<&'a str>) -> Option<Vec<&'a str>> {
     let mut chain: Vec<&str> = Vec::new();
     let mut next = start;
     while let Some(uid) = next {
@@ -32,13 +33,17 @@ fn chain_of<'a>(document: &'a ObjectDocument, start: Option<&'a str>) -> Option<
             return None;
         }
         chain.push(uid);
-        next = document
-            .layers
+        next = layers
             .iter()
             .find(|layer| layer.layer_uid == uid)
             .and_then(|layer| layer.pose_parent());
     }
     Some(chain)
+}
+
+/// The layer stack of a declared component `context_id`; `None` for the scene root and any undeclared context.
+fn component_layers<'a>(document: &'a ObjectDocument, context_id: &str) -> Option<&'a [ObjectLayer]> {
+    document.component_set()?.component(context_id).map(|c| c.layers())
 }
 
 /// The edited context must list both layers when the document has an order plan; without one only the root exists.
@@ -369,39 +374,50 @@ pub(crate) fn plan_parent_in(
     allow_folder: bool,
 ) -> Result<LifecyclePlan, LifecycleError> {
     let document = snapshot.document();
-    let index = index_of(document, layer_uid)?;
+    // A declared component: its own layers are the stack (both layers must be among them); the root keeps the order-plan check.
+    let inner = component_layers(document, context_id);
+    let layers = inner.unwrap_or(&document.layers);
+    let position = |uid: &str| {
+        let found = layers.iter().position(|layer| layer.layer_uid == uid);
+        found.ok_or_else(|| LifecycleError::UnknownLayer(uid.to_owned()))
+    };
+    let index = match inner {
+        Some(_) => position(layer_uid)?,
+        None => index_of(document, layer_uid)?,
+    };
     if let Some(uid) = parent {
-        let target = index_of(document, uid)?;
+        let target = position(uid)?;
         if uid == layer_uid {
             return Err(LifecycleError::ParentSelf(layer_uid.to_owned()));
         }
-        if !allow_folder && document.layers[target].is_folder_layer.value() == Some(&true) {
+        if !allow_folder && layers[target].is_folder_layer.value() == Some(&true) {
             return Err(LifecycleError::ParentRefused(uid.to_owned()));
         }
-        if !in_context(document, context_id, [layer_uid, uid]) {
+        if inner.is_none() && !in_context(document, context_id, [layer_uid, uid]) {
             return Err(LifecycleError::ParentRefused(uid.to_owned()));
         }
         let cycle = |uid: &str| LifecycleError::ParentCycle {
             layer_uid: layer_uid.to_owned(),
             parent_uid: uid.to_owned(),
         };
-        let ancestry = chain_of(document, Some(uid)).ok_or_else(|| cycle(uid))?;
+        let ancestry = chain_of(layers, Some(uid)).ok_or_else(|| cycle(uid))?;
         if ancestry.contains(&layer_uid) {
             return Err(cycle(uid));
         }
     }
-    let parent_in = |document: &ObjectDocument| document.layers[index].pose_parent().map(str::to_owned);
-    if parent_in(document).as_deref() == parent {
+    let parent_in = |layers: &[ObjectLayer]| layers[index].pose_parent().map(str::to_owned);
+    if parent_in(layers).as_deref() == parent {
         return Ok(LifecyclePlan::unchanged(document, None));
     }
     // The pose to keep is the one on screen: a link the frame leaves out moves nothing, so removing it writes no Motion.
     let drawn = crate::object_snapshot::drawn_revision(snapshot);
     let posed = drawn.as_ref().unwrap_or(snapshot);
-    let current = parent_in(posed.document());
-    let old = chain_of(posed.document(), current.as_deref()).ok_or(LifecycleError::PoseUnavailable(
+    let shown = component_layers(posed.document(), context_id).unwrap_or(&posed.document().layers);
+    let current = parent_in(shown);
+    let old = chain_of(shown, current.as_deref()).ok_or(LifecycleError::PoseUnavailable(
         "the stored parent chain is not a chain",
     ))?;
-    let new = chain_of(posed.document(), parent).unwrap_or_default();
+    let new = chain_of(shown, parent).unwrap_or_default();
     let mut candidate = document.clone();
     if old != new {
         let before = pose::translation(posed, context_id, &old, frame)?;
@@ -415,7 +431,17 @@ pub(crate) fn plan_parent_in(
             keep_affine(posed, &mut candidate, (context_id, layer_uid, frame), [&old, &new])?;
         }
     }
-    candidate.layers[index].parent_layer_uid = Presence::Present(parent.map(str::to_owned));
+    let stack = match inner {
+        None => &mut candidate.layers,
+        Some(_) => candidate
+            .component_tables
+            .value_mut()
+            .and_then(|tables| tables.components.value_mut())
+            .and_then(|set| set.components.iter_mut().find(|c| c.symbol_id == context_id))
+            .map(|component| &mut component.layers)
+            .ok_or_else(|| LifecycleError::UnknownLayer(layer_uid.to_owned()))?,
+    };
+    stack[index].parent_layer_uid = Presence::Present(parent.map(str::to_owned));
     #[cfg(feature = "evaluation")]
     if parent.is_some() && context_id == "scene-root" {
         if !crate::object_snapshot::parent_link_drawable(document, &candidate, index) {

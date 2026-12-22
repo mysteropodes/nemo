@@ -11,6 +11,7 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
 use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, SnapshotIndex};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
+use crate::object_render_scene::object_scene_producer_contour::batch::geometry_active;
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
 use crate::object_render_scene::text_scene::parent_chain::{turned_rect, SceneParentChains};
 use std::cell::{OnceCell, RefCell};
@@ -280,4 +281,42 @@ pub(super) fn apply(
             Ok(result)
         })
         .collect()
+}
+
+/// The opacity a parented layer of an ENTERED component draws with, its own times its ancestors'; `None` without a parent.
+/// The baseline swaps the component's layers in for the scene's (`enterSymbol`), so `parentChainMats` applies there too. A
+/// component stores layer opacity and no other Motion (`component_holder_consumed`), so an ancestor that would move the
+/// drawing is refused. The placed instance reads no inner parent and does not come here.
+pub(super) fn entered_opacity(packet: &ObjectFramePacket, index: usize) -> Result<Option<f64>, &'static str> {
+    let layers = packet.source_layers();
+    let lookup = SnapshotIndex::of(packet.snapshot());
+    let mut next = layers.get(index).and_then(|l| l.pose_parent());
+    if next.is_none() {
+        return Ok(None);
+    }
+    let mut opacity = packet.layer_opacity(index).map_err(|_| "raw layer opacity is unavailable")?;
+    let mut seen = BTreeSet::from([index]);
+    while let Some(uid) = next {
+        let at = source_layer_index(packet, &lookup, uid).ok_or("component parent target is unavailable")?;
+        if !seen.insert(at) || seen.len() > CHAIN_NODE_LIMIT + 1 {
+            return Err("component parent chain is cyclic or exceeds 64 ancestors");
+        }
+        let target = PropertyHolderTarget {
+            context_id: packet.context_id().to_owned(),
+            layer_uid: uid.to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        let values = packet
+            .sampled_motion_values(&target)
+            .map_err(|_| "pinned component parent Motion values are unavailable")?;
+        if geometry_active(&values) {
+            return Err("component parent geometry Motion awaits its entered-component consumer");
+        }
+        opacity *= (values.opacity / 100.).max(0.);
+        next = layers[at].pose_parent();
+    }
+    if !opacity.is_finite() {
+        return Err("parent opacity product is not finite");
+    }
+    Ok(Some(opacity))
 }

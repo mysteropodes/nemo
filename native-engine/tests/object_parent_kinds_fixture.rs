@@ -155,7 +155,7 @@ impl Doc {
             {"property":"opacity","static":[pose.opacity]}]}));
         self
     }
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         let order: Vec<Value> = self
             .layers
             .iter()
