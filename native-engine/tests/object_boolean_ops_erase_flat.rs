@@ -435,3 +435,62 @@ fn a_line_with_no_area_beside_the_sweep_stays() {
     assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &sweep)), Ok(false));
     assert_eq!(bytes(&owner), before);
 }
+
+/// An open pen line through these points.
+fn pen(points: &[(f64, f64)], width: f64) -> Value {
+    let spec = VectorSpec { fill: None, stroke: Some(BLUE), width, closed: false, ..VectorSpec::default() };
+    vector("L0", "t", 0, points, &spec)
+}
+
+#[test]
+fn a_pen_loop_drawn_past_its_own_start_is_cut_on_the_overlap_and_elsewhere() {
+    let at = |angle: f64| (300.0 + 100.0 * angle.cos(), 300.0 + 100.0 * angle.sin());
+    // 7 radians of a circle: the last 0.72 lie over the first ones
+    let points: Vec<(f64, f64)> = (0..=60).map(|i| at(7.0 * f64::from(i) / 60.0)).collect();
+    // 4 wide: cut across. 30 wide: a hole in the ink
+    for (width, radius, nibble) in [(4.0, 3.0, 22.0), (30.0, 8.0, 200.0)] {
+        for place in [at(0.35), at(3.0)] {
+            let left = bitten(pen(&points, width), &stadium(place, place, radius));
+            // the ink of one full turn, the overlap counted once, less the nibble
+            let ink = std::f64::consts::TAU * 100.0 * width - nibble;
+            assert_eq!(left.len(), 1, "width {width}: {left:?}");
+            assert!((left[0].2 - ink).abs() < 20.0, "width {width}, {ink}: {left:?}");
+        }
+    }
+}
+
+#[test]
+fn a_pen_line_keeps_its_ink_where_it_crosses_itself() {
+    let bow = [(100.0, 100.0), (300.0, 300.0), (300.0, 100.0), (100.0, 300.0)];
+    let left = bitten(pen(&bow, 10.0), &stadium((300.0, 200.0), (300.0, 200.0), 8.0));
+    // cut on its right side, the line still holds together at the crossing, whose 10 x 10 is there once
+    assert_eq!(left.len(), 1, "{left:?}");
+    let ink = 10.0 * (80000f64.sqrt() * 2.0 + 200.0) - 100.0 - 160.0;
+    assert!((left[0].2 - ink).abs() < 100.0, "{ink}: {left:?}");
+}
+
+#[test]
+fn a_shape_drawn_round_twice_leaves_no_sliver_between_its_turns() {
+    let points: Vec<(f64, f64)> = (0..120)
+        .map(|i| 12.6 * f64::from(i) / 120.0)
+        .map(|angle| (300.0 + 100.0 * angle.cos(), 300.0 + 100.0 * angle.sin()))
+        .collect();
+    let outlined = VectorSpec { stroke: Some(BLUE), width: 30.0, ..VectorSpec::default() };
+    let left = bitten(vector("L0", "t", 0, &points, &outlined), &stadium((200.0, 300.0), (200.0, 300.0), 5.0));
+    assert_eq!(left.len(), 1, "a sliver would carry the 30 px outline: {left:?}");
+}
+
+#[test]
+fn a_filled_star_drawn_in_one_line_keeps_its_centre() {
+    let star: Vec<(f64, f64)> = (0..5)
+        .map(|i| (f64::from(i) * 0.8 - 0.5) * std::f64::consts::PI)
+        .map(|angle| (300.0 + 150.0 * angle.cos(), 300.0 + 150.0 * angle.sin()))
+        .collect();
+    for closed in [true, false] {
+        let spec = VectorSpec { closed, ..VectorSpec::default() };
+        let left = bitten(vector("L0", "t", 0, &star, &spec), &stadium(star[0], star[0], 8.0));
+        // a five-pointed star of radius 150 covers 25258, its centre included; the nibble takes the tip
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert!((left[0].2 - 25_258.0).abs() < 40.0, "{left:?}");
+    }
+}

@@ -12,8 +12,9 @@
 use crate::object_document::object_group_kernels::object_boolean_ops::plan::number_of;
 use crate::object_document::object_group_kernels::object_boolean_ops::stack::OutlineSpec;
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    fold_multi, painted_area, BoolOp, MultiPolygon, OpsError, Point,
+    fold_multi, multi_area, painted_area, BoolOp, MultiPolygon, OpsError, Point,
 };
+use crate::object_document::object_group_kernels::object_boolean_topology::Polygon;
 use crate::object_document::ObjectRecord;
 use kurbo::{flatten, stroke, BezPath, Cap, Join, PathEl, Point as KPoint, Stroke, StrokeOpts};
 
@@ -21,6 +22,8 @@ use kurbo::{flatten, stroke, BezPath, Cap, Join, PathEl, Point as KPoint, Stroke
 const FLATTEN_TOLERANCE: f64 = 0.25;
 /// `stroke` tolerance of the baseline's stroke expansion.
 const STROKE_TOLERANCE: f64 = 0.1;
+/// Mean width under which a piece is a rounding leftover: half the thinnest line a stroke expands to.
+const SLIVER_WIDTH: f64 = 0.05;
 /// Squared distance under which two consecutive vertices are one (the baseline's `DEDUP_EPS_SQ`).
 const DEDUP_EPS_SQ: f64 = 1e-6;
 
@@ -135,6 +138,21 @@ fn straight(record: &ObjectRecord) -> bool {
             .iter()
             .all(|h| h.x.as_f64() == Some(0.0) && h.y.as_f64() == Some(0.0))
     })
+}
+
+/// The pieces of a bite without the slivers that two nearly coinciding turns of one line leave between them: they paint
+/// nothing, but would carry the target's outline. A target that is itself that thin keeps its pieces.
+pub(super) fn without_slivers(pieces: MultiPolygon) -> MultiPolygon {
+    let sliver = |piece: &Polygon| {
+        let around: f64 = edges(&piece.exterior)
+            .map(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]))
+            .sum();
+        2.0 * multi_area(std::slice::from_ref(piece)) < SLIVER_WIDTH * around
+    };
+    if pieces.iter().all(sliver) {
+        return pieces;
+    }
+    pieces.into_iter().filter(|piece| !sliver(piece)).collect()
 }
 
 /// The flattened contours of a path (one per sub-path), consecutive duplicates and a closing repeat dropped.

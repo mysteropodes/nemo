@@ -151,7 +151,7 @@ pub(super) fn plan_erase(
     if area.is_empty() {
         return delete_target(document, scope, record, index, paint, revision);
     }
-    let polygons = bite(&area, footprint)?;
+    let polygons = geometry::without_slivers(bite(&area, footprint)?);
     let data = source_data(record);
     let info = outline.as_ref().map(|o| StrokeInfo {
         color: hex8(&o.paint),
