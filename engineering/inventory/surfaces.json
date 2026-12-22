@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "f4f4620e9200fdd173ed3bec096f6d26a24821e6",
-  "describe": "f4f4620e9"
+  "head": "883ab33f89c0fd4ec291ea000922bdcd2e898860",
+  "describe": "883ab33f8"
  },
- "inputsDigest": "2defbb2e546e385b31574afdeec4f8d7ed0ad2950b042270a610f491e10d0ab8",
+ "inputsDigest": "2fe14867a15a75abf82e34d2870ce313d25780aeee94ed88aa7b583986f027cd",
  "states": [
   "inventoried",
   "characterized",
@@ -4874,7 +4874,7 @@
     "via": "variable b",
     "references": [
      "src/js/adapters/native-component-layer-edit.js:172 shy()",
-     "src/js/adapters/native-object-ui.js:379 setShyMode()",
+     "src/js/adapters/native-object-ui.js:375 setShyMode()",
      "src/js/motion.js:13217 setAppMode()",
      "src/js/timeline.js:1072 toggleLayerShy()"
     ]
