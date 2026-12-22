@@ -177,7 +177,16 @@
     const areaOf = (e) => { const area = win.document.getElementById('canvas-area'); return area && e.target && area.contains(e.target) ? area : null; };
     const consume = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
     function worldOf(e, map) { try { const w = map.api.point(e, map); return finite(w.x) && finite(w.y) ? w : null; } catch (_) { return null; } }
-    function cancel() { if (drag) { drag = null; signature = ''; paint(); } }
+    // The drawing follows the pointer: each move shows the batch the release would send (native-held-edit.js).
+    const hold = (entry) => (win.NemoNativeHeldEdit ? win.NemoNativeHeldEdit.begin(win, entry.proof.session) : null);
+    const editsOf = (entry, values) => entries(values, entry.proof.selector.contextId, entry.proof.selector.frame);
+    function show() {
+      const edits = editsOf(drag.entry, drag.values);
+      if (edits.length > MAX_EDITS) return;
+      if (!drag.held) drag.held = hold(drag.entry);
+      if (drag.held) drag.held.show('command.document.object.property.batch', edits.length ? { command: 'object.property.batch', edits } : null);
+    }
+    function cancel() { if (drag) { if (drag.held) drag.held.cancel(); drag = null; signature = ''; paint(); } }
     // The baseline order: the Rotate ring (a band about the circumference), then the corner squares, then anywhere inside the union box.
     function hitMode(box, world, ppu) {
       const tol = 1 / ppu;
@@ -193,7 +202,7 @@
       const ppu = pxPerUnit(map), ls = layoutsOf(entry, ppu), box = ls && union(ls, ppu), mode = box && hitMode(box, world, ppu);
       if (!mode) return;
       consume(e);
-      drag = { entry, map, mode, box, ppu, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, values: null };
+      drag = { entry, map, mode, box, ppu, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, values: null, held: null };
     }
     function onMove(e) {
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -205,6 +214,7 @@
       if (!to) return;
       drag.values = solve(drag.mode, drag.entry.items.map((i) => i), drag.box, drag.from, to, { shift: !!e.shiftKey, pxPerUnit: drag.ppu });
       paint();
+      show();
     }
     function proven(entry) {
       const P = win.NemoNativePresentationWait, W = widgets();
@@ -216,7 +226,7 @@
     async function write(done) {
       const { entry, values } = done, proof = entry.proof, pin = {};
       PIN.forEach((k) => { pin[k] = proof.info[k]; });
-      const edits = entries(values, proof.selector.contextId, proof.selector.frame);
+      const edits = editsOf(entry, values);
       if (!edits.length) return false;
       if (edits.length > MAX_EDITS) { toast(TOO_MANY); return false; }
       busy = true;
@@ -235,8 +245,9 @@
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
       consume(e);
       const done = drag; drag = null; signature = ''; paint();
-      if (!done.armed || !done.values || !done.entry.proof.current() || cached !== done.entry) return;
-      write(done);
+      if (!done.armed || !done.values || !done.entry.proof.current() || cached !== done.entry) { if (done.held) done.held.cancel(); return; }
+      const written = write(done);
+      if (done.held) done.held.settle(written);
     }
     function onKey(e) { if (drag && e.key === 'Escape') { consume(e); cancel(); } }
     function install() {

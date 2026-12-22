@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..', 'src', 'js', 'adapters');
-const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-motion-multi.js'];
+const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-held-edit.js', 'native-motion-multi.js'];
 const CURVE = path.join(__dirname, '..', 'src', 'js', 'animation', 'curve.js');
 const PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
 const BASE = { bounds: [100, 100, 300, 200], position: [0, 0], anchor: [0, 0], rotation: [0], scale: [100, 100] };
@@ -48,6 +48,8 @@ function harness(options) {
       return { ok: true, result: { applied: true, historyEntriesAdded: 1 } };
     },
   };
+  const held = []; // what the canvas is asked to show before the release
+  session.heldPreview = { shown: () => (busyQueue ? null : session.readPresentedObjectSession().presentation), show: async (edit) => { held.push(edit); }, restore: async () => { held.push('committed'); } };
   if (o.component) sandbox.NemoNativeComponentContext = { presented: () => ({ contextId: 'comp-a', totalFrames: 12, fps: 12 }), layers: () => [Object.assign({ layerUid: 'in-1', visible: true, locked: false }, o.row)] };
   sandbox.NemoNativeObjectProject = { desktop: () => session };
   sandbox.NemoNativeViewportUnderlay = { canvasMapping: Object.freeze({ bounds: () => ({ left: 0, top: 0, width: 960, height: 540 }), matchesView: () => true,
@@ -71,7 +73,7 @@ function harness(options) {
   };
   const at = (x, y, extra) => Object.assign({ clientX: x + pan.dx, clientY: y + pan.dy }, extra);
   const overlay = () => sandbox.document.body.children.find((c) => c.attrs['data-native-motion-multi'] !== undefined);
-  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
+  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, held, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
     ready: async () => { await ctl.refresh(); flush(); },
     drag: async (from, to, extra, up) => { const d = fire('pointerdown', at(from[0], from[1], extra)); fire('pointermove', at(to[0], to[1], extra)); const u = up === false ? null : fire('pointerup', at(to[0], to[1], extra)); await new Promise((r) => setTimeout(r, 0)); return { d, u }; } };
 }
@@ -168,4 +170,17 @@ test('the union-box overlay sits under the start screen and the modals, like the
   await h.ready();
   const z = Number(h.overlay().style.zIndex);
   assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});
+test('every selected layer follows the drag: the held picture is the batch the release sends, and Escape shows the committed one', async () => {
+  const h = harness({ perLayer: TWO }); await h.ready();
+  h.fire('pointerdown', h.at(200, 150)); h.fire('pointermove', h.at(230, 160)); h.fire('pointermove', h.at(260, 170));
+  h.flush(); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([h.held.length, h.edits.length], [1, 0]);
+  h.fire('pointerup', h.at(260, 170)); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(plain(h.held[0]), { operation: 'command.document.object.property.batch', payload: batch(h)[0] });
+  assert.equal(h.edits.length, 1);
+  const c = harness({ perLayer: TWO }); await c.ready();
+  c.fire('pointerdown', c.at(200, 150)); c.fire('pointermove', c.at(260, 170)); c.flush(); await new Promise((r) => setTimeout(r, 0));
+  c.fire('keydown', { key: 'Escape' }); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([c.held.length, c.held[1], c.edits.length], [2, 'committed', 0]);
 });
