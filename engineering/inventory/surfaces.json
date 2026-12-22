@@ -3,8 +3,8 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "8cd51fbd54b2bd32109186f44b07a3193090520f",
-  "describe": "8cd51fbd5"
+  "head": "54c886c1ebf1d6efa82ac30c51126f72eb4ee28f",
+  "describe": "54c886c1e"
  },
  "inputsDigest": "8b1abf0c3e5e3b42d969c3d4166571bf2ac96a91c5f2ff7d44f6cd6035d20282",
  "states": [
