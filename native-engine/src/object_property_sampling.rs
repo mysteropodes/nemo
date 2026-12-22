@@ -271,7 +271,7 @@ pub(crate) mod index {
         retained_mesh: Vec<bool>,
         /// Layers of the first scene-root context of the composition order, when the document has one.
         scene_order: Option<std::collections::HashSet<String>>,
-        motion_targets: Mutex<HashMap<(String, bool), bool>>,
+        motion_targets: Mutex<HashMap<(String, bool, bool), bool>>,
         flags: Mutex<HashMap<&'static str, bool>>,
     }
 
@@ -421,9 +421,9 @@ pub(crate) mod index {
             value
         }
 
-        /// A pure per-layer answer of this revision, computed once.
-        pub(crate) fn motion_target(&self, layer_uid: &str, three_d: bool, compute: impl FnOnce() -> bool) -> bool {
-            let key = (layer_uid.to_owned(), three_d);
+        /// A pure per-layer answer of this revision, computed once (`ancestor`: the layer judged as a parent).
+        pub(crate) fn motion_target(&self, layer_uid: &str, three_d: bool, ancestor: bool, compute: impl FnOnce() -> bool) -> bool {
+            let key = (layer_uid.to_owned(), three_d, ancestor);
             if let Some(known) = self.motion_targets.lock().ok().and_then(|m| m.get(&key).copied()) {
                 return known;
             }
