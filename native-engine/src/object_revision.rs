@@ -164,7 +164,11 @@ pub(crate) struct ObjectRevisionOwner {
     document_id: String,
     content_revision: u64,
     snapshots: BTreeMap<u64, Arc<ProjectRevisionValue>>,
+    /// Set only on the transient owner of a held edit: its snapshots can never be named like a revision of the document.
+    held: Option<u64>,
 }
+#[cfg(feature = "history")]
+static NEXT_HELD_EDIT: AtomicU64 = AtomicU64::new(1);
 
 #[cfg(feature = "history")]
 impl ObjectRevisionOwner {
@@ -174,7 +178,19 @@ impl ObjectRevisionOwner {
             document_id: snapshot.document_id,
             content_revision: 0,
             snapshots: BTreeMap::from([(0, snapshot.value)]),
+            held: None,
         }
+    }
+    /// A transient owner over the current revision only, sharing its immutable value. What it publishes stays in it.
+    pub(crate) fn hold(&self) -> Option<Self> {
+        let value = self.snapshots.get(&self.content_revision)?;
+        Some(Self {
+            instance_id: self.instance_id.clone(),
+            document_id: self.document_id.clone(),
+            content_revision: self.content_revision,
+            snapshots: BTreeMap::from([(self.content_revision, Arc::clone(value))]),
+            held: Some(NEXT_HELD_EDIT.fetch_add(1, Ordering::Relaxed)),
+        })
     }
     pub(crate) fn instance_id(&self) -> &str {
         &self.instance_id
@@ -189,7 +205,10 @@ impl ObjectRevisionOwner {
         self.snapshots.get(&revision).map(|value| ObjectSnapshot {
             instance_id: self.instance_id.clone(),
             document_id: self.document_id.clone(),
-            snapshot_id: format!("native-object:{}:{revision}", self.document_id),
+            snapshot_id: match self.held {
+                None => format!("native-object:{}:{revision}", self.document_id),
+                Some(held) => format!("native-object:{}:{revision}:held-{held}", self.document_id),
+            },
             content_revision: revision,
             value: Arc::clone(value),
         })

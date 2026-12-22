@@ -228,6 +228,22 @@
       clearWanted: function () { wanted = null; }
     });
   }
+  // The picture of a drag before its release (native-held-edit.js): the frame `of` presents, as the unsent command `edit` would leave it. It
+  // goes beside the queue and is never recorded as a presentation, so everything that proves the committed picture stays current; the native
+  // owner refuses it once `of` is no longer the document's revision. `restore` shows the committed frame again unless something newer did.
+  function heldPreview(ports){
+    return Object.freeze({
+      shown:ports.shown,
+      show:async function(edit,of){
+        var now=ports.shown();
+        if(!of||!now||!['instanceId','documentId','contentRevision','documentSnapshotId','lifecycleGeneration','contextId','frame'].every(function(k){return of[k]===now[k];}))return null;
+        var request=ports.frameRequest(of.frame);requestView(request,ports.readView());
+        if(ports.surface)request=ports.surface(request);
+        return ports.invoke(Object.assign({},request,{heldEdit:edit}));
+      },
+      restore:function(of){return of&&ports.shown()===of?ports.render(of.frame):Promise.resolve(null);}
+    });
+  }
   function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo,wantedReview){
     if(!ownerMatches)return {failure:'owner'};
     if(!receipt)return {failure:'receipt'};
@@ -363,5 +379,5 @@
     }
     return Object.freeze({arm:arm,isArmed:function(){return armed;}});
   }
-  return Object.freeze({create:create,occlusionWake:occlusionWake,inspectReceipt:inspectReceipt,presentedFrame:presentedFrame,viewMode:viewMode,matchesView:matchesView,navigation:navigation,requestView:requestView,sameView:sameView,previewScheduling:previewScheduling});
+  return Object.freeze({create:create,occlusionWake:occlusionWake,inspectReceipt:inspectReceipt,presentedFrame:presentedFrame,viewMode:viewMode,matchesView:matchesView,navigation:navigation,requestView:requestView,sameView:sameView,previewScheduling:previewScheduling,heldPreview:heldPreview});
 }));

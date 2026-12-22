@@ -2,10 +2,10 @@
 //! object_command_dispatch.rs (#2106). The common envelope, replay and revision checks already ran
 //! there, so only the typed preparation and the sealed commit of each operation remain.
 use crate::history::object_history::object_command_dispatch::{
-    MAX_SAFE_REVISION, OP_PROPERTY_TRACK_EDIT,
+    MAX_SAFE_REVISION, OP_OBJECT_VECTOR, OP_PROPERTY_EDIT, OP_PROPERTY_TRACK_EDIT,
 };
 use crate::history::NativeObjectHistory;
-use crate::request_receipts::{DispatchErrorCode, OpacityRequest};
+use crate::request_receipts::{DispatchErrorCode, OpacityRequest, APPLICATION_API_VERSION};
 use crate::transaction::{CompactResult, RetainedDisposition};
 
 // These field-specific namespaces share preparation/commit, not action shapes.
@@ -38,7 +38,50 @@ pub(super) fn is_project_settings_operation(operation: &str) -> bool {
     )
 }
 
+/// The commands a drag or a scrub commits on release: Motion values, the Motion box over several targets, stroke geometry.
+const HELD_OPERATIONS: [&str; 3] = [
+    OP_PROPERTY_EDIT,
+    "command.document.object.property.batch",
+    OP_OBJECT_VECTOR,
+];
+
 impl NativeObjectHistory {
+    /// What the current revision becomes under `operation`, in a transient owner the caller evaluates and drops. The
+    /// command runs through the dispatcher its commit uses, so the held picture is the one the commit gives. `self` is
+    /// only read: no revision, history entry or receipt is added to it, and nothing the result publishes can reach it.
+    pub fn held_edit(&self, operation: &str, payload: serde_json::Value) -> Result<Self, String> {
+        if !HELD_OPERATIONS.contains(&operation) {
+            return Err("this command cannot be held".into());
+        }
+        let mut held = Self {
+            owner: self
+                .owner
+                .hold()
+                .ok_or("held edit revision is unavailable")?,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            labels: Default::default(),
+            receipts: Default::default(),
+        };
+        let request = OpacityRequest {
+            api_version: APPLICATION_API_VERSION,
+            request_id: "held-edit".into(),
+            instance_id: self.instance_id().into(),
+            document_id: self.document_id().into(),
+            expected_revision: Some(self.content_revision()),
+            operation: operation.into(),
+            payload,
+            cancelled_before_dispatch: false,
+        };
+        let reply = held
+            .try_dispatch_object_command(&request)
+            .map_err(|code| format!("held edit refused: {code:?}"))?
+            .ok_or("held edit has no owner")?;
+        match reply.error {
+            None => Ok(held),
+            Some(error) => Err(format!("held edit refused: {}", error.message)),
+        }
+    }
     /// Raster-item / text-block edit: the typed preparation, the response-bound preflight and the sealed commit.
     pub(super) fn dispatch_item_edit_command(
         &mut self,

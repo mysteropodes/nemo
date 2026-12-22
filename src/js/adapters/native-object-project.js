@@ -263,6 +263,9 @@
     var occlusion=typeof ports.subscribeWindowOcclusion==='function'?Exposure.occlusionWake(ports.subscribeWindowOcclusion,function(){
       if(active()&&!openingRequested)renderPreview(ports.frame?ports.frame():0);}):null;
     var renderPreview = previewScheduling.renderPreview;
+    var heldPreview=Exposure.heldPreview({shown:function(){return active()&&!openingRequested&&!synchronizing?presentation:null;},
+      frameRequest:frameRequest,readView:function(){return view.read(requireActive());},surface:ports.surface,render:renderPreview,
+      invoke:function(request){return raw('nemo_native_object_preview',request);}});
     // #2256: the lease a revision publication rides while the project queue is held (an entered component re-reads itself through it).
     function lease(){return {dispatch:function(request){return raw('nemo_native_dispatch',request);}};}
     function changed(){return ports.changed?ports.changed(info,lease()):undefined;}
@@ -366,10 +369,7 @@
       });
     }
     async function acquirePin(request){
-      requireActive();var value=await inspect(request.requestId);
-      if(request.operation!=='query.document.project.info'||request.instanceId!==value.instanceId||request.documentId!==value.documentId||request.payload.atRevision!==value.contentRevision)throw new Error('Native save pin changed');
-      return {apiVersion:2,requestId:request.requestId,instanceId:value.instanceId,documentId:value.documentId,contentRevision:value.contentRevision,ok:true,
-        result:{atRevision:value.contentRevision,documentSnapshotId:value.documentSnapshotId,documentDigest:value.documentDigest,byteCount:value.byteCount}};
+      requireActive();return Entry.savePin(request,await inspect(request.requestId));
     }
     function presentedSession(onRefusal){
       var reason=!active()?'inactive':synchronizing?'synchronizing':
@@ -429,7 +429,7 @@
       beginViewportNavigation:function(kind,point){return active()&&!openingRequested&&!synchronizing&&presentation&&same(info,presentation)&&(!ports.projectionReady||ports.projectionReady(info))&&(!ports.subscriptionActive||ports.subscriptionActive())?view.begin(presentation,info,ports.frame(),ports.mapping(info),presentationBounds,kind,point):(openDiagnostic('navigation-begin','owner-unavailable'),null);},updateViewportNavigation:function(token,point,factor,target){try{if(!active()||openingRequested||synchronizing||!presentation||!same(info,presentation)||ports.projectionReady&&!ports.projectionReady(info)||ports.subscriptionActive&&!ports.subscriptionActive())throw new Error('Native navigation owner is unavailable');view.update(token,info,ports.frame(),ports.mapping(info),point,factor,target);openDiagnostic('navigation-update','view-updated');return renderPreview(ports.frame());}catch(error){openDiagnostic('navigation-update','rejected');return Promise.reject(error);}},presentPreview:presentPreview,renderPreview:renderPreview,exportPng:exporter('png'),exportSvg:exporter('svg'),exportLottie:exporter('lottie'),exportRive:exporter('rive'),readPresentedObjectSession:presentedSession,
       captureSaveSession:capturePresentationSession,capturePresentationSession:capturePresentationSession,acquirePin:acquirePin,savePinned:function(request){return raw('nemo_native_object_save_as',request);},
       getNativeIdentity:function(){if(phase==='idle')return null;var pin=requireActive();return {documentId:pin.documentId,generation:pin.lifecycleGeneration};},
-      identity:requireActive,requestRelease:function(){return false;},releaseCurrent:function(){return false;},
+      identity:requireActive,heldPreview:heldPreview,requestRelease:function(){return false;},releaseCurrent:function(){return false;},
       persistenceJSON:function(){throw new Error('Native project files must be saved through the native file command');}});
   }
   var desktops=new WeakMap(),uiBindings=new WeakMap();

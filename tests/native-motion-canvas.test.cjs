@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..', 'src', 'js', 'adapters');
-const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-motion-effector.js', 'native-motion-text-bounds.js', 'native-motion-canvas.js'];
+const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-motion-effector.js', 'native-motion-text-bounds.js', 'native-held-edit.js', 'native-motion-canvas.js'];
 const CURVE = path.join(__dirname, '..', 'src', 'js', 'animation', 'curve.js');
 const LAYER = 'native-layer:1:0', PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
 const BASE = { bounds: [100, 100, 300, 200], position: [0, 0], anchor: [0, 0], rotation: [0], scale: [100, 100] };
@@ -46,6 +46,8 @@ function harness(options) {
       return { ok: true, result: { applied: true, historyEntriesAdded: 1 } };
     },
   };
+  const held = []; // what the canvas is asked to show before the release
+  session.heldPreview = { shown: () => (busyQueue ? null : session.readPresentedObjectSession().presentation), show: async (edit) => { held.push(edit); }, restore: async () => { held.push('committed'); } };
   // A text layer (C-motion-canvas-4): the hit-test listing of the layer, which the text-bounds fallback reads after the typed refusal.
   if (o.textItems) sandbox.NemoSelectCanvasIntent = { layerList: (w, pin) => pin.layers, presented: async () => ({ pin: info(), frame: sandbox.state.currentFrame, items: o.textItems, layerMatrix: o.textPose || [1, 0, 0, 1, 0, 0] }) };
   if (o.component) sandbox.NemoNativeComponentContext = { presented: () => ({ contextId: 'comp-a', totalFrames: 12, fps: 12 }), layers: () => [Object.assign({ layerUid: 'in-1', visible: true, locked: false }, o.row)] };
@@ -71,7 +73,7 @@ function harness(options) {
   };
   const at = (x, y, extra) => Object.assign({ clientX: x + pan.dx, clientY: y + pan.dy }, extra);
   const overlay = () => sandbox.document.body.children.find((c) => c.attrs['data-native-motion-canvas'] !== undefined);
-  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
+  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, held, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
     ready: async () => { await ctl.refresh(); flush(); },
     drag: async (from, to, extra, up) => { const d = fire('pointerdown', at(from[0], from[1], extra)); fire('pointermove', at(to[0], to[1], extra)); const u = up === false ? null : fire('pointerup', at(to[0], to[1], extra)); await new Promise((r) => setTimeout(r, 0)); return { d, u }; } };
 }
@@ -319,4 +321,23 @@ test('the Motion gizmo overlay sits under the start screen and the modals, like 
   await h.ready();
   const z = Number(h.overlay().style.zIndex);
   assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});
+test('the drawing follows the drag: each held picture is the command the release sends, and Escape shows the committed one', async () => {
+  const cases = [['position', 0, [200, 150], [260, 170]], ['rotation', 0, [236, 150], [200, 186]], ['scale', 0, [300, 200], [400, 250]], ['anchor', 10, [200, 150], [220, 160], { altKey: true }]];
+  for (const [property, turn, from, to, extra] of cases) {
+    const h = harness({ values: { rotation: [turn] } }); await h.ready();
+    h.fire('pointerdown', h.at(from[0], from[1], extra));
+    h.fire('pointermove', h.at((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, extra));
+    h.fire('pointermove', h.at(to[0], to[1], extra));
+    h.flush(); await new Promise((r) => setTimeout(r, 0));
+    assert.equal(h.held.length, 1, 'two moves in one refresh are one picture');
+    assert.equal(h.edits.length, 0, 'nothing is written before the release');
+    h.fire('pointerup', h.at(to[0], to[1], extra)); await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(h.edits.map((e) => e.payload.property), [property], 'one edit for the gesture');
+    assert.deepEqual(plain(h.held[0]), { operation: 'command.document.object.property.edit', payload: plain(h.edits[0].payload) });
+  }
+  const c = harness(); await c.ready();
+  c.fire('pointerdown', c.at(200, 150)); c.fire('pointermove', c.at(260, 170)); c.flush(); await new Promise((r) => setTimeout(r, 0));
+  c.fire('keydown', { key: 'Escape' }); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([c.held.length, c.held[1], c.edits.length], [2, 'committed', 0]);
 });

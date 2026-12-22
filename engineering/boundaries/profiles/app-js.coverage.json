@@ -5242,6 +5242,18 @@
       ]
     },
     {
+      "path": "src/js/adapters/native-held-edit.js",
+      "moduleId": "app.native.motion.properties.adapter",
+      "executionClass": "document-classic",
+      "loadSites": [
+        {
+          "path": "src/index.html",
+          "line": 2497,
+          "scriptOrdinal": 170
+        }
+      ]
+    },
+    {
       "path": "src/js/adapters/native-motion-canvas.js",
       "moduleId": "app.native.motion.properties.adapter",
       "executionClass": "document-classic",

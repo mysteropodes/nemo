@@ -303,3 +303,70 @@ impl NativeObjectHost {
         }
     }
 }
+
+/// The parts of the preview owner a held frame may use but not keep.
+struct CommittedPreview {
+    history: native_engine::history::NativeObjectHistory,
+    motion_control: native_engine::application::ObjectMotionFrameControl,
+    presented_vectors: Option<ObjectCompositionWitness>,
+    presented_mesh_view: Option<native_engine::desktop_viewport::PresentationReceipt>,
+}
+
+impl NativeObjectHost {
+    /// Present what the current revision becomes under `operation` while a drag holds it. The owner stands on the
+    /// transient document for this one synchronous `present` only, inside the caller's native and revision locks: no
+    /// other client, export, save or history read can meet it. The committed document, its Motion effects and its
+    /// hit-test geometry are back before this returns, on success, refusal and unwind alike.
+    pub(crate) fn with_held_object_edit<T>(
+        &mut self,
+        expected: &ObjectFrameSelector<'_>,
+        operation: &str,
+        payload: &serde_json::Value,
+        present: impl FnOnce(&mut Self, &ObjectFrameSelector<'_>) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if self.preview.prepared.is_some() {
+            return Err("native object preview preparation is already borrowed".into());
+        }
+        let current = self
+            .history
+            .acquire_snapshot(self.history.content_revision())
+            .ok_or("native object preview snapshot is unavailable")?;
+        if current.content_revision() != expected.content_revision
+            || current.snapshot_id() != expected.document_snapshot_id
+        {
+            return Err("held edit revision is stale".into());
+        }
+        let held = self.history.held_edit(operation, payload.clone())?;
+        let snapshot = held
+            .acquire_snapshot(held.content_revision())
+            .ok_or("held edit snapshot is unavailable")?;
+        let selector = ObjectFrameSelector {
+            content_revision: snapshot.content_revision(),
+            document_snapshot_id: snapshot.snapshot_id(),
+            ..expected.clone()
+        };
+        let committed = CommittedPreview {
+            history: std::mem::replace(&mut self.history, held),
+            motion_control: std::mem::take(&mut self.preview.motion_control),
+            presented_vectors: self.preview.presented_vectors.take(),
+            presented_mesh_view: self.preview.presented_mesh_view.take(),
+        };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            present(self, &selector)
+        }));
+        self.history = committed.history;
+        self.preview.motion_control = committed.motion_control;
+        self.preview.presented_vectors = committed.presented_vectors;
+        self.preview.presented_mesh_view = committed.presented_mesh_view;
+        // A surface that was not ready leaves no work behind: the next move, or the release, presents again.
+        let settled = if self.preview.blocked.is_none() {
+            self.preview.cancel_pending()
+        } else {
+            Ok(())
+        };
+        match result {
+            Ok(result) => settled.and(result),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    }
+}

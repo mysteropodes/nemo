@@ -113,3 +113,84 @@ fn gpu_the_viewport_presents_a_declared_component_context_within_its_own_frames(
         .unwrap();
     assert_eq!(scene.status(), &ViewportStatus::Presented);
 }
+
+/// A drag holds an edit over the committed revision: `native_object_preview_prepare.rs` `with_held_object_edit`.
+fn held_owner() -> (
+    NativeObjectHost,
+    native_engine::object_snapshot::ObjectSnapshot,
+    Value,
+) {
+    let document = decode_storage_project(world().to_string().as_bytes()).unwrap();
+    let layer = world()["layers"][0]["layerUid"].clone();
+    let owner = NativeObjectHost::new("held-owner".into(), document).unwrap();
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let payload = json!({"command":"object.property.edit","target":{"contextId":"scene-root","layerUid":layer},
+        "property":"position","action":{"kind":"setValue","frame":0,"values":[21, 34]}});
+    (owner, snapshot, payload)
+}
+const HELD: &str = "command.document.object.property.edit";
+fn untouched(owner: &NativeObjectHost) -> bool {
+    owner.history.content_revision() == 0
+        && owner.history.history_depths() == (0, 0)
+        && owner.history.acquire_snapshot(1).is_none()
+}
+
+#[test]
+fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
+    let (mut owner, snapshot, payload) = held_owner();
+    let pins = selector(&snapshot, "scene-root", 0);
+    for _ in 0..100 {
+        owner
+            .with_held_object_edit(&pins, HELD, &payload, |owner, held| {
+                assert_eq!(held.content_revision, owner.history.content_revision());
+                assert_eq!(held.content_revision, 1);
+                assert_ne!(held.document_snapshot_id, "native-object:held-owner:1");
+                Ok(())
+            })
+            .unwrap();
+    }
+    assert!(untouched(&owner));
+    let refused: Result<(), String> =
+        owner.with_held_object_edit(&pins, HELD, &payload, |_, _| Err("no surface".into()));
+    assert_eq!(refused.unwrap_err(), "no surface");
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        owner.with_held_object_edit(&pins, HELD, &payload, |_, _| -> Result<(), String> {
+            panic!("surface lost")
+        })
+    }));
+    assert!(unwound.is_err() && untouched(&owner));
+    let stale = native_engine::object_frame_packet::ObjectFrameSelector {
+        content_revision: 1,
+        ..pins.clone()
+    };
+    assert!(owner
+        .with_held_object_edit(&stale, HELD, &payload, |_, _| Ok(()))
+        .is_err());
+    let undo = json!({"command":"object.undo"});
+    assert!(owner
+        .with_held_object_edit(&pins, "command.document.object.undo", &undo, |_, _| Ok(()))
+        .is_err());
+    assert!(untouched(&owner));
+}
+
+#[test]
+fn gpu_a_held_edit_is_presented_and_the_committed_frame_still_presents_after_it() {
+    let mut gpu = Compositor::new().unwrap();
+    let (mut owner, snapshot, payload) = held_owner();
+    let (mut view, _trace) = viewport(&gpu, 64);
+    // The scene's last frame, as above: its first one places a component that needs the expression runtime.
+    let pins = selector(&snapshot, "scene-root", 23);
+    for _ in 0..3 {
+        let held = owner
+            .with_held_object_edit(&pins, HELD, &payload, |owner, held| {
+                owner.present_object_preview(held, output(), &mut gpu, &mut view)
+            })
+            .unwrap();
+        assert_eq!(held.status(), &ViewportStatus::Presented);
+        assert!(untouched(&owner));
+        let committed = owner
+            .present_object_preview(&pins, output(), &mut gpu, &mut view)
+            .unwrap();
+        assert_eq!(committed.status(), &ViewportStatus::Presented);
+    }
+}

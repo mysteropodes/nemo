@@ -226,7 +226,9 @@
     const areaOf = (e) => { const area = win.document.getElementById('canvas-area'); return area && e.target && area.contains(e.target) ? area : null; };
     const consume = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
     function worldOf(e, map) { try { const w = map.api.point(e, map); return Number.isFinite(w.x) && Number.isFinite(w.y) ? w : null; } catch (_) { return null; } }
-    function cancel() { if (drag) { drag = null; signature = ''; paint(); } }
+    // The drawing follows the pointer: each move shows the command the release would send (native-held-edit.js).
+    const hold = (entry) => (win.NemoNativeHeldEdit ? win.NemoNativeHeldEdit.begin(win, entry.proof.session) : null);
+    function cancel() { if (drag) { if (drag.held) drag.held.cancel(); drag = null; signature = ''; paint(); } }
     function onDown(e) {
       const st = win.state;
       if (drag || busy || !motion() || !active() || (e.button !== undefined && e.button !== 0) || st.spaceDown || st.isPanning || !areaOf(e)) return;
@@ -249,7 +251,7 @@
       if (!found && l && st.tool === 'select') found = probe(true); // the body of the box is the last grab, as the layer move of select-bridge is
       if (!found) return;
       consume(e);
-      drag = { entry, map, mode: found, layout: l, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, preview: null };
+      drag = { entry, map, mode: found, layout: l, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, preview: null, held: null };
     }
     function onMove(e) {
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -268,6 +270,9 @@
       const out = drag.mode.type === 'axis3d' || drag.mode.type === 'ring3d' ? Giz.drag(drag.mode, to) : Math2.drag(drag.mode, drag.layout, drag.from, to, { shift: !!e.shiftKey });
       drag.preview = out && out.values ? out : null;
       paint();
+      if (drag.preview && drag.preview.effector) return; // an effector's handle is a duplicator edit: its box moves, the copies at the release
+      if (!drag.held) drag.held = hold(drag.entry);
+      if (drag.held) drag.held.show('command.document.object.property.edit', drag.preview && payloadOf(drag.entry, drag.preview));
     }
     function proven(entry) {
       const P = win.NemoNativePresentationWait, W = widgets();
@@ -293,16 +298,19 @@
         return false;
       } finally { busy = false; signature = ''; refresh(); }
     }
-    async function write(done) {
-      if (done.preview.effector) return writeEffector(done);
-      const { entry, preview } = done, proof = entry.proof, pin = {};
-      PIN.forEach((k) => { pin[k] = proof.info[k]; });
-      const keyed = preview.frame !== undefined, values = preview.values.map(round);
+    function payloadOf(entry, preview) {
+      const proof = entry.proof, keyed = preview.frame !== undefined, values = preview.values.map(round);
       // A handle drag edits one handle of the key at its own frame; a key diamond is a setKey; the rest write at the playhead.
       const action = preview.handle ? { kind: 'setKeyHandle', frame: preview.frame, handle: preview.handle, values }
         : { kind: keyed ? 'setKey' : 'setValue', frame: keyed ? preview.frame : proof.selector.frame, values };
       if (preview.keepPose) action.keepPose = true;
-      const payload = { command: 'object.property.edit', target: { contextId: proof.selector.contextId, layerUid: entry.layer.layerUid }, property: preview.property, action };
+      return { command: 'object.property.edit', target: { contextId: proof.selector.contextId, layerUid: entry.layer.layerUid }, property: preview.property, action };
+    }
+    async function write(done) {
+      if (done.preview.effector) return writeEffector(done);
+      const { entry, preview } = done, proof = entry.proof, pin = {};
+      PIN.forEach((k) => { pin[k] = proof.info[k]; });
+      const payload = payloadOf(entry, preview);
       busy = true;
       try {
         if (!(await proven(entry))) return false;
@@ -319,8 +327,9 @@
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
       consume(e);
       const done = drag; drag = null; signature = ''; paint();
-      if (!done.armed || !done.preview || !done.entry.proof.current() || cached !== done.entry) return;
-      write(done);
+      if (!done.armed || !done.preview || !done.entry.proof.current() || cached !== done.entry) { if (done.held) done.held.cancel(); return; }
+      const written = write(done);
+      if (done.held) done.held.settle(written);
     }
     function onKey(e) { if (drag && e.key === 'Escape') { consume(e); cancel(); } }
     function install() {

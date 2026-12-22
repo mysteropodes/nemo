@@ -121,9 +121,22 @@ pub(crate) struct ObjectPreviewRequest {
     #[serde(default)]
     pub(crate) ghosts: Option<GhostUnderlayRequest>,
     pub(crate) revision_sync: Option<PreviewRevisionProof>,
+    /// The edit a drag holds: this frame shows the document as that command would leave it. Nothing is committed.
+    #[serde(default)]
+    pub(crate) held_edit: Option<HeldEdit>,
     #[serde(default)]
     pub(crate) cancelled_before_dispatch: bool,
 }
+
+/// The command the release of the drag will send, unsent.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct HeldEdit {
+    pub(crate) operation: String,
+    pub(crate) payload: serde_json::Value,
+}
+/// A held edit carries its command's payload, which its own dispatcher bounds; an ordinary preview keeps `MAX_BYTES`.
+const MAX_HELD_BYTES: usize = 65_536 + MAX_BYTES;
 impl ObjectPreviewRequest {
     fn selector(&self) -> ObjectFrameSelector<'_> {
         ObjectFrameSelector {
@@ -143,7 +156,7 @@ pub(crate) fn valid_solo(layers: &[String]) -> bool {
     layers.len() <= MAX_SOLO_LAYERS && layers.iter().all(|id| bounded_id(id)) && layers.windows(2).all(|pair| pair[0] < pair[1])
 }
 pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPreviewRequest> {
-    if raw.len() > MAX_BYTES || !raw.trim_start().starts_with('{') {
+    if raw.len() > MAX_HELD_BYTES || !raw.trim_start().starts_with('{') {
         return Err(host_error(
             "invalid_request",
             "object preview requires bounded original JSON bytes",
@@ -151,6 +164,12 @@ pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPrevi
     }
     let shape: serde_json::Value = serde_json::from_str(raw)
         .map_err(|_| host_error("invalid_request", "invalid raw object preview request"))?;
+    if raw.len() > MAX_BYTES && !shape.get("heldEdit").is_some_and(serde_json::Value::is_object) {
+        return Err(host_error(
+            "invalid_request",
+            "object preview requires bounded original JSON bytes",
+        ));
+    }
     if let Some(proof) = shape.get("revisionSync") {
         if !proof.is_object() || !proof.get("event").is_some_and(serde_json::Value::is_object) {
             return Err(host_error(
@@ -182,6 +201,12 @@ pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPrevi
             "cancelled_before_dispatch",
             "object preview was cancelled",
         ));
+    }
+    // A held edit is a drag over a settled revision, never the proof that a new one was presented.
+    if request.held_edit.as_ref().is_some_and(|held| {
+        !bounded_id(&held.operation) || !held.payload.is_object() || request.revision_sync.is_some()
+    }) {
+        return Err(host_error("invalid_request", "invalid held edit"));
     }
     if let Some(proof) = &request.revision_sync {
         let event = &proof.event;
@@ -322,28 +347,34 @@ pub(crate) fn preview_with_target(
                 // #2371: the Solo view holds from the packet's preparation through its presentation, so a layer the Solo
                 // view shows is built into the packet even when its eye is off (baseline `layerIsEffectivelyVisible`).
                 let _solo_view = native_engine::object_frame_packet::solo_view::enter(selector.context_id, &request.solo_layers);
-                let consume = |owner: &mut NativeObjectHost| {
-                    Ok(target(ObjectPreviewConsumer {
-                        owner,
-                        selector: selector.clone(),
-                        display_filter: request.display_filter,
-                        alpha_checker: request.alpha_checker.then(|| request.viewport.display_scale()),
-                        current_outline: request.current_outline.then(|| request.viewport.display_scale()),
-                        hide_shadow_guides: request.hide_shadow_guides,
-                        solo_layers: request.solo_layers.clone(),
-                        review: request.review.clone().map(|review| (review, request.viewport.display_scale())),
-                        supersample,
-                    }))
+                let present = |owner: &mut NativeObjectHost, selector: &ObjectFrameSelector<'_>| {
+                    let consume = |owner: &mut NativeObjectHost| {
+                        Ok(target(ObjectPreviewConsumer {
+                            owner,
+                            selector: selector.clone(),
+                            display_filter: request.display_filter,
+                            alpha_checker: request.alpha_checker.then(|| request.viewport.display_scale()),
+                            current_outline: request.current_outline.then(|| request.viewport.display_scale()),
+                            hide_shadow_guides: request.hide_shadow_guides,
+                            solo_layers: request.solo_layers.clone(),
+                            review: request.review.clone().map(|review| (review, request.viewport.display_scale())),
+                            supersample,
+                        }))
+                    };
+                    owner.with_prepared_object_preview_for_navigation(
+                        selector,
+                        output,
+                        request.view_mode,
+                        request.navigation,
+                        request.ghosts.clone(),
+                        revision_sync.is_some(),
+                        consume,
+                    )
                 };
-                owner.with_prepared_object_preview_for_navigation(
-                    &selector,
-                    output,
-                    request.view_mode,
-                    request.navigation,
-                    request.ghosts.clone(),
-                    revision_sync.is_some(),
-                    consume,
-                )
+                match &request.held_edit {
+                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, present),
+                    None => present(owner, &selector),
+                }
             },
         )
         .map_err(|message| host_error("unavailable", message))??;
