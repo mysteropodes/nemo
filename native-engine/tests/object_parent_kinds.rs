@@ -259,11 +259,14 @@ fn brushed(mut doc: Doc, uid: &str) -> Doc {
     doc.element(uid, &format!("b{uid}"), 1);
     doc
 }
-/// The layer is copied by a duplicator and holds an image beside its drawing.
-fn copied_image(mut doc: Doc, uid: &str) -> Doc {
-    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"img","x":50,"y":50,"width":100,"height":60,"opacity":1}}));
-    doc.element(uid, &format!("b{uid}"), 1);
-    doc.duplicators.push(grid(uid));
+/// The layer holds a bitmap-brush stroke on its drawing of frame 3: it can neither follow nor pose, and frame 0 draws no ink.
+fn inked_later(mut doc: Doc, uid: &str) -> Doc {
+    let at = doc.layers.iter().position(|l| l["layerUid"] == uid).unwrap();
+    doc.layers[at]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
+    let mut ink = brushed(Doc::default(), uid).raster.remove(0);
+    ink["target"]["frameScope"]["frame"] = json!(3);
+    doc.raster.push(ink);
+    doc.later.push(json!({"layerUid":uid,"strokeId":format!("b{uid}"),"naturalPosition":0,"order":{}}));
     doc
 }
 /// What still cannot follow or be followed is refused when the link is made, and the page keeps drawing.
@@ -271,11 +274,18 @@ fn copied_image(mut doc: Doc, uid: &str) -> Doc {
 fn a_link_that_could_not_be_drawn_is_refused() {
     use crate::request_receipts::DispatchErrorCode::Unavailable;
     let apart = || Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
-    let (brushed, copied) = (|uid: &str| brushed(apart(), uid), |uid: &str| copied_image(apart(), uid));
-    for (what, doc) in [("a brushed child", brushed("C")), ("a brushed parent", brushed("P")), ("copied images as child", copied("C")), ("copied images as parent", copied("P"))] {
-        // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
-        assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{what}, unlinked");
-        assert_eq!(link(&doc), Err(Unavailable), "{what}");
+    for uid in ["C", "P"] {
+        for (what, doc) in [("brushed", brushed(apart(), uid)), ("inked later", inked_later(apart(), uid))] {
+            // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
+            assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{uid} {what}, unlinked");
+            assert_eq!(link(&doc), Err(Unavailable), "{uid} {what}");
+        }
+        // Copies of an image are not drawn yet, with or without a link.
+        let mut doc = apart();
+        doc.raster.push(json!({"target":target(uid, "copy"),"item":{"assetId":"img","x":50,"y":50,"width":100,"height":60,"opacity":1}}));
+        doc.element(uid, "copy", 1);
+        doc.duplicators.push(grid(uid));
+        assert_eq!(link(&doc), Err(Unavailable), "{uid} copied images");
     }
 }
 
@@ -283,7 +293,7 @@ fn a_link_that_could_not_be_drawn_is_refused() {
 /// not the page: the layer is drawn where it stands without a parent, the other links still work, and the box read says so.
 #[test]
 fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
-    // A layer that copies an image cannot have Motion of its own yet, parent or not: it stays at rest here.
+    // A layer that holds ink cannot have Motion of its own, parent or not: it stays at rest here.
     let page = |parent: Option<&'static str>, uid: &str| {
         let doc = Doc::of(&[("C", "vector", parent), ("P", "vector", None), ("D", "vector", Some("N")), ("N", "null", None), ("E", "vector", Some("C"))])
             .pose("N", &POSED);
@@ -291,11 +301,11 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
         if uid == "C" { doc } else { doc.pose("C", &OWN) }
     };
     for uid in ["C", "P"] {
-        let drawn = copied_image(page(Some("P"), uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied: {e}"));
-        let unlinked = copied_image(page(None, uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied, unlinked: {e}"));
-        // E follows C, which cannot pose it either when it copies an image.
+        let drawn = inked_later(page(Some("P"), uid), uid).draw().unwrap_or_else(|e| panic!("{uid} inked later: {e}"));
+        let unlinked = inked_later(page(None, uid), uid).draw().unwrap_or_else(|e| panic!("{uid} inked later, unlinked: {e}"));
+        // E follows C, which cannot pose it either when it holds ink.
         for layer in 0..5 {
-            assert_points(&format!("{uid} copied, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
+            assert_points(&format!("{uid} inked later, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
         }
         let rest = Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", None)]).draw().unwrap();
         let want: Vec<Point> = rest.points(2).into_iter().map(|p| POSED.apply([650., 55.], p)).collect();
@@ -303,16 +313,17 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
         // The brush runtime draws bitmap ink, not this scene join: what a link could break is the frame packet.
         let ink = brushed(page(Some("P"), uid), uid).draw();
         assert!(!ink.as_ref().is_err_and(|e| e.starts_with("packet")), "{uid} brushed: {:?}", ink.err());
-        for doc in [copied_image(page(Some("P"), uid), uid), brushed(page(Some("P"), uid), uid)] {
+        for doc in [inked_later(page(Some("P"), uid), uid), brushed(page(Some("P"), uid), uid)] {
             assert_eq!(doc.box_affine(), Err("the frame is drawn without this parent link"), "{uid}");
         }
     }
     let whole = page(Some("P"), "");
     assert!(whole.box_affine().is_ok(), "a link that is drawn keeps its box");
     // A page that already holds such a link still refuses to make another one.
-    let mut held = copied_image(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");
+    let mut held = inked_later(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");
     assert_eq!(link(&held), Err(crate::request_receipts::DispatchErrorCode::Unavailable));
-    held.duplicators.clear();
+    held.raster.clear();
+    held.later.clear();
     assert_eq!(link(&held), Ok(true));
 }
 

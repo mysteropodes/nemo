@@ -1,6 +1,6 @@
-//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink, or one that duplicates an image or Text, as the child
-//! or as the parent.
-//! The link command refuses them, but a saved document can hold one, and a stroke or a duplicator can be added to a layer that is
+//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink, as the child or as the parent (one that duplicates an
+//! image or Text is not drawn at all yet, linked or not).
+//! The link command refuses them, but a saved document can hold one, and a stroke can be added to a layer that is
 //! already linked. One such layer must not leave the whole page undrawn: the frame is prepared from the same revision with only
 //! those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The Motion box
 //! read answers a refusal for it (`cut_above`), which shows the notice of a layer that has no box yet.

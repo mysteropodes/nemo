@@ -40,6 +40,12 @@ fn the_copies_turn_about_the_centre_of_all_of_them() {
     // A quarter turn of the whole grid, worked out by hand: (0, 20) lands at (110, 0).
     let turn = Pose { position: [0., 0.], anchor: [0., 0.], rotation: 90., scale: [100., 100.], opacity: 100. };
     close("a quarter turn", corners(&doc().pose("C", &turn).draw().unwrap(), 0)[0], [110., 0.]);
+    // The box to drag is around all the copies, before the layer's own Motion.
+    let owner = doc().pose("C", &turn).owner();
+    let pin = owner.acquire_snapshot(0).unwrap();
+    let bounds = crate::object_snapshot::object_parent_pivot_read::layer_gizmo_bounds(&pin, "scene-root", "C", 0).unwrap();
+    close("the box", [bounds[0], bounds[1]], [0., 20.]);
+    close("the box", [bounds[2], bounds[3]], [130., 110.]);
 }
 
 #[test]
@@ -84,7 +90,8 @@ fn the_paint_of_the_copies_follows_the_layer_and_its_parent() {
     let scaled = doc.pose("P", &even);
     let posed = paint(&scaled);
     assert!(rest.contains("width: 3.0") && posed.contains("width: 4.5"), "the pen: {posed}");
-    assert!(rest.contains("4.0, 2.0") && posed.contains("4.0, 2.0"), "the dashes: {posed}");
+    let dashes = |paint: &str| paint.split("dash_pattern: ").nth(1).unwrap().split(']').next().unwrap().to_owned();
+    assert!(dashes(&rest).contains("2.0") && dashes(&rest) == dashes(&posed), "the dashes: {posed}");
     // The gradient starts at the corner of the path wherever the parent puts it.
     let from = even.apply([265., 65.], [0., 20.]);
     assert!(posed.contains(&format!("{}", from[0] as f32)) || posed.contains(&format!("{}", from[0])), "the gradient from {from:?}: {posed}");

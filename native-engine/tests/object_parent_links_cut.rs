@@ -1,7 +1,7 @@
 //! The frame drawn without the parent links no join can draw (`render_vector_eval_links.rs`): it survives undo and redo, holds for
 //! chains of any kind of layer, is judged once per layer, and is the frame the parent and grouping commands measure.
 use super::fixture::{Doc, Drawn, Point, MOVED, POSED};
-use super::{assert_points, brushed, centre, copied_image, link};
+use super::{assert_points, brushed, centre, inked_later, link};
 use crate::history::NativeObjectHistory;
 use crate::object_snapshot::object_parent_pivot_read::layers_world_union;
 use serde_json::json;
@@ -16,7 +16,7 @@ fn rename(owner: &mut NativeObjectHistory, name: &str) {
 #[test]
 fn a_page_with_a_cut_link_draws_after_an_edit_an_undo_and_a_redo() {
     let page = || Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None), ("D", "vector", None)]);
-    for (what, doc) in [("C copied", copied_image(page().pose("P", &POSED), "C")), ("P copied", copied_image(page(), "P")),
+    for (what, doc) in [("C inked later", inked_later(page().pose("P", &POSED), "C")), ("P inked later", inked_later(page(), "P")),
         ("C brushed", brushed(page().pose("P", &POSED), "C")), ("P brushed", brushed(page(), "P"))]
     {
         let mut owner = doc.owner();
@@ -71,7 +71,7 @@ fn many_long_chains_are_cut_where_each_one_needs_it() {
         spec.extend((0..50).map(|n| (chain[n].as_str(), "vector", n.checked_sub(1).map(|p| chain[p].as_str()))));
     }
     let doc = |posed: bool| {
-        let doc = copied_image(Doc::of(&spec), "c3n10");
+        let doc = inked_later(Doc::of(&spec), "c3n10");
         if posed { doc.pose("c3n0", &MOVED).pose("c4n0", &MOVED) } else { doc }
     };
     let (rest, drawn) = (doc(false).draw().unwrap(), doc(true).draw().unwrap());
@@ -85,7 +85,7 @@ fn many_long_chains_are_cut_where_each_one_needs_it() {
 #[test]
 fn a_cut_link_can_be_removed() {
     for uid in ["C", "P"] {
-        let doc = copied_image(Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None)]), uid);
+        let doc = inked_later(Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None)]), uid);
         let doc = if uid == "C" { doc.pose("P", &POSED) } else { doc };
         let mut owner = doc.owner();
         let before = Drawn::of(&owner).unwrap().points(0);
@@ -102,7 +102,7 @@ fn a_cut_link_can_be_removed() {
 /// A Null or folder put around the layer is centred on what the page shows of it.
 #[test]
 fn a_group_is_centred_on_the_layer_as_it_is_drawn() {
-    let page = |parent| copied_image(Doc::of(&[("C", "vector", parent), ("P", "vector", None)]).pose("P", &POSED), "C");
+    let page = |parent| inked_later(Doc::of(&[("C", "vector", parent), ("P", "vector", None)]).pose("P", &POSED), "C");
     let union = |doc: &Doc| {
         let owner = doc.owner();
         layers_world_union(&owner.acquire_snapshot(0).unwrap(), "scene-root", &["C"], 0).unwrap()
@@ -114,7 +114,7 @@ fn a_group_is_centred_on_the_layer_as_it_is_drawn() {
 #[test]
 fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where_they_stand() {
     for child in ["component", "copied"] {
-        let page = |parent| copied_image(Doc::of(&[("C", child, parent), ("P", "vector", None)]), "P");
+        let page = |parent| inked_later(Doc::of(&[("C", child, parent), ("P", "vector", None)]), "P");
         let drawn = page(Some("P")).draw().unwrap_or_else(|e| panic!("{child}: {e}"));
         assert_points(child, &drawn.points(0), &page(None).draw().unwrap().points(0));
         assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"), "{child}");
