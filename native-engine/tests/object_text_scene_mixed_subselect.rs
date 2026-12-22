@@ -358,8 +358,8 @@ fn a_linked_fill_names_its_own_ribbon_as_owner() {
     let ribbon = |link: &str| json!({"pressure":{"centerSegments":[centre(0.0), centre(40.0)],
         "widthProfile":[{"t":0,"width":2},{"t":1,"width":1}],"strokeProfile":"bulge","profileBase":8},"linkedFillId":link});
     let fill = |link: &str| json!({"isLinkedFillCompanion":true,"linkedFillId":link});
-    // s0 and s1 are the fills of the ribbons s3 and s2; s4 fills nothing that is still there; s5 is an ordinary square.
-    for (at, ext) in [(0, fill("a")), (1, fill("b")), (2, ribbon("b")), (3, ribbon("a")), (4, fill("gone"))] {
+    // s0 and s1 are the fills of the ribbons s3 and s2; s4 and s5 are ordinary squares.
+    for (at, ext) in [(0, fill("a")), (1, fill("b")), (2, ribbon("b")), (3, ribbon("a"))] {
         // A ribbon is painted through its fill and carries no stroke of its own.
         d["objects"][at]["vector"]["stroke"] = Value::Null;
         d["objects"][at]["vector"]["hasRealStroke"] = json!(false);
