@@ -385,3 +385,6 @@ fn dashes_scale_as_the_baseline_draws_them() {
 
 #[path = "object_component_parent_kinds.rs"]
 mod entered;
+
+#[path = "object_parent_links_cut.rs"]
+mod cut;

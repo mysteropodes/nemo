@@ -152,6 +152,9 @@ pub(super) fn world_union(
     layer_uids: &[&str],
     frame: u32,
 ) -> Option<[f64; 4]> {
+    // A link the frame leaves out moves nothing.
+    let drawn = crate::evaluation::object_vector_kernels::render_vector_eval::links::drawn_revision(snapshot);
+    let snapshot = drawn.as_ref().unwrap_or(snapshot);
     let layers = context_layers(snapshot, context_id)?;
     let mut union: Option<[f64; 4]> = None;
     for uid in layer_uids {

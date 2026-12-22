@@ -1498,6 +1498,7 @@
         "object_property_public_read.rs",
         "object_component_parent_kinds.rs",
         "object_parent_kinds.rs",
+        "object_parent_links_cut.rs",
         "object_parent_kinds_fixture.rs",
         "object_property_layer_bounds.rs",
         "object_property_pose_edit.rs",

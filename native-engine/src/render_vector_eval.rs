@@ -492,7 +492,7 @@ pub(crate) fn evaluate_record(
 mod pose;
 pub(crate) use pose::{
     ancestor_layer_motion_target, ancestor_motion_target_at, common_layer_motion_target, common_layer_motion_target_at, evaluate_record_rest_with_pose,
-    evaluate_record_with_pose,
+    evaluate_record_with_pose, layer_joins,
     has_unjoined_parent_blend, parent_blend_holder, plain_empty_layer, three_d_joins_batch,
 };
 

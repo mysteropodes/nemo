@@ -405,25 +405,30 @@ pub(crate) fn plan_parent_in(
             return Err(cycle(uid));
         }
     }
-    let current = layers[index].parent_layer_uid.value().and_then(Option::as_deref);
-    if current == parent {
+    let parent_in = |layers: &[ObjectLayer]| layers[index].parent_layer_uid.value().cloned().flatten();
+    if parent_in(layers).as_deref() == parent {
         return Ok(LifecyclePlan::unchanged(document, None));
     }
-    let old = chain_of(layers, current).ok_or(LifecycleError::PoseUnavailable(
+    // The pose to keep is the one on screen: a link the frame leaves out moves nothing, so removing it writes no Motion.
+    let drawn = crate::object_snapshot::drawn_revision(snapshot);
+    let posed = drawn.as_ref().unwrap_or(snapshot);
+    let shown = component_layers(posed.document(), context_id).unwrap_or(&posed.document().layers);
+    let current = parent_in(shown);
+    let old = chain_of(shown, current.as_deref()).ok_or(LifecycleError::PoseUnavailable(
         "the stored parent chain is not a chain",
     ))?;
-    let new = chain_of(layers, parent).unwrap_or_default();
+    let new = chain_of(shown, parent).unwrap_or_default();
     let mut candidate = document.clone();
     if old != new {
-        let before = pose::translation(snapshot, context_id, &old, frame)?;
-        let after = pose::translation(snapshot, context_id, &new, frame)?;
+        let before = pose::translation(posed, context_id, &old, frame)?;
+        let after = pose::translation(posed, context_id, &new, frame)?;
         if let (Some(before), Some(after)) = (before, after) {
             let shift = [before[0] - after[0], before[1] - after[1]];
             if shift[0].abs() > 1e-9 || shift[1].abs() > 1e-9 {
-                shift_position(snapshot, &mut candidate, context_id, layer_uid, frame, shift)?;
+                shift_position(posed, &mut candidate, context_id, layer_uid, frame, shift)?;
             }
         } else {
-            keep_affine(snapshot, &mut candidate, (context_id, layer_uid, frame), [&old, &new])?;
+            keep_affine(posed, &mut candidate, (context_id, layer_uid, frame), [&old, &new])?;
         }
     }
     let stack = match inner {
