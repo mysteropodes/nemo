@@ -36,7 +36,7 @@ fn chain_of<'a>(document: &'a ObjectDocument, start: Option<&'a str>) -> Option<
             .layers
             .iter()
             .find(|layer| layer.layer_uid == uid)
-            .and_then(|layer| layer.parent_layer_uid.value().and_then(Option::as_deref));
+            .and_then(|layer| layer.pose_parent());
     }
     Some(chain)
 }
@@ -390,7 +390,7 @@ pub(crate) fn plan_parent_in(
             return Err(cycle(uid));
         }
     }
-    let parent_in = |document: &ObjectDocument| document.layers[index].parent_layer_uid.value().cloned().flatten();
+    let parent_in = |document: &ObjectDocument| document.layers[index].pose_parent().map(str::to_owned);
     if parent_in(document).as_deref() == parent {
         return Ok(LifecyclePlan::unchanged(document, None));
     }

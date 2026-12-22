@@ -100,10 +100,7 @@ pub(super) fn ordinary_root_layer(document: &ObjectDocument, target: &PropertyHo
                 && !layer.is_effect_layer()
                 && !layer.is_folder_layer()
                 && layer.widget.value().is_none()
-                && layer
-                    .parent_layer_uid
-                    .value()
-                    .is_none_or(|parent| parent.is_none())
+                && layer.pose_parent().is_none()
         })
 }
 
@@ -162,7 +159,7 @@ fn vector_layer_holder_consumed(document: &ObjectDocument, holder: &PropertyHold
 /// True when another layer reads this layer's pose or paint: a parent, a matte or effect source, or a follow-path
 /// target. Such a layer's transform reaches the frame through its dependents, so it is not free to ignore.
 pub(super) fn layer_is_referenced(document: &ObjectDocument, uid: &str) -> bool {
-    document.layers().iter().any(|other| other.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid))
+    document.layers().iter().any(|other| other.pose_parent() == Some(uid))
         || layer_is_sourced(document, uid)
 }
 
@@ -274,7 +271,7 @@ pub(crate) fn scene_consumer_uses_layer(
                     return false;
                 }
                 used |= uid == target.layer_uid();
-                next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+                next = layer.pose_parent();
             }
             used
         })

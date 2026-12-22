@@ -62,7 +62,7 @@ fn parented_components(packet: &ObjectFramePacket) -> Vec<usize> {
     };
     let layers = packet.source_layers();
     let parented = |layer: &crate::object_document::ObjectLayer| {
-        layer.parent_layer_uid.value().is_some_and(Option::is_some)
+        layer.pose_parent().is_some()
             && crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, layer)
             && set.instance(packet.context_id(), layer.layer_uid()).is_some()
     };
@@ -105,9 +105,7 @@ pub(super) fn capture(
                 .get(index)
                 .ok_or(ObjectFrameError::InvalidSource)?;
             next = source
-                .parent_layer_uid
-                .value()
-                .and_then(Option::as_deref)
+                .pose_parent()
                 .map(|uid| positions.get(uid).copied().ok_or(ObjectFrameError::InvalidSource))
                 .transpose()?;
         }

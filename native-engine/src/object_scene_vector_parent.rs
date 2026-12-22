@@ -77,7 +77,7 @@ pub(crate) fn chain<'a>(
         .source_layers()
         .get(start)
         .ok_or("parent source layer is unavailable")?;
-    let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+    let mut next = layer.pose_parent();
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
     let lookup = SnapshotIndex::of(packet.snapshot());
@@ -166,7 +166,7 @@ pub(crate) fn chain<'a>(
             }
             chain.push(ChainEntry { mat, pivot });
         }
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     Ok(chain)
 }

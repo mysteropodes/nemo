@@ -35,7 +35,7 @@ fn text_layers(packet: &ObjectFramePacket) -> BTreeSet<&str> {
 pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
     let layers = packet.source_layers();
     let mut media = BTreeSet::new();
-    if packet.context_id() != "scene-root" || !layers.iter().any(|l| l.parent_layer_uid.value().is_some_and(Option::is_some)) {
+    if packet.context_id() != "scene-root" || !layers.iter().any(|l| l.pose_parent().is_some()) {
         return media;
     }
     let instances = packet.snapshot().document().component_set().map_or(&[][..], |set| &set.instances);
@@ -53,7 +53,7 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
         if layers[start].three_d.value() == Some(&true) {
             continue;
         }
-        let mut next = layers[start].parent_layer_uid.value().and_then(Option::as_deref);
+        let mut next = layers[start].pose_parent();
         let mut depth = 0;
         while let Some(at) = next.and_then(|uid| index.layer(uid)) {
             depth += 1;
@@ -64,7 +64,7 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
             if holds && posed(packet, at) {
                 media.insert(at);
             }
-            next = layers[at].parent_layer_uid.value().and_then(Option::as_deref);
+            next = layers[at].pose_parent();
         }
     }
     media
