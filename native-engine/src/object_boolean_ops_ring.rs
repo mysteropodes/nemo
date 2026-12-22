@@ -30,7 +30,7 @@ const MIN_STORED_SEGMENTS: usize = 2;
 /// `REVISIT_TOL`: two ring vertices this close are the same junction.
 const REVISIT_TOL: f64 = 1.5;
 /// `MIN_LOOP_FRAC`: a loop above this share of the bounding box is real geometry.
-const MIN_LOOP_FRAC: f64 = 0.002;
+pub(crate) const MIN_LOOP_FRAC: f64 = 0.002;
 /// `path.simplify(2.5)`.
 const REFIT_TOLERANCE: f64 = 2.5;
 /// Farthest (document units) a vertex dropped to fit the storage cap may lie from the stored outline. Kept at
@@ -70,7 +70,8 @@ pub(crate) fn set_clockwise(points: &mut [Point], clockwise: bool) {
     }
 }
 
-fn plain(points: &[Point]) -> Vec<RingSeg> {
+/// A straight-edged ring as path segments.
+pub(crate) fn plain_ring(points: &[Point]) -> Vec<RingSeg> {
     points
         .iter()
         .map(|&point| RingSeg {
@@ -170,7 +171,7 @@ pub(crate) fn erase_degenerate_self_loops(
             return (fitted, true);
         }
     }
-    (plain(&points), false)
+    (plain_ring(&points), false)
 }
 
 /// `flattenBooleanResult(_polygonsToPaperItem(polygons), preserve)`.
@@ -199,7 +200,7 @@ pub(crate) fn flatten_polygons(
         if !any_hole {
             islands.push(Island {
                 build: IslandBuild::Flat,
-                segments: plain(&ring),
+                segments: plain_ring(&ring),
                 refit: false,
             });
             continue;
