@@ -184,10 +184,9 @@ pub(super) fn plan_erase(
                     "island count differs from the topology plan",
                 ));
             }
-            // `_eraseDegenerateSelfLoops` folds a sliver narrower than its 1.5 px onto one or two anchors: a path that paints
-            // nothing in the baseline (two anchors under an outline still draw their line). There is no such drawing to store.
-            let least = if !brush && outline.is_some() { 2 } else { 3 };
-            islands.retain(|island| island.segments.len() >= least);
+            // `_eraseDegenerateSelfLoops` folds a sliver with under 1 px of area onto one anchor: a path that paints nothing in
+            // the baseline. There is no such drawing to store.
+            islands.retain(|island| island.segments.len() >= 3);
             if islands.is_empty() {
                 return delete_target(document, scope, record, index, paint, revision);
             }

@@ -372,20 +372,12 @@ fn a_bite_that_leaves_a_collapsed_sliver_deletes_the_target_as_the_baseline_show
 }
 
 #[test]
-fn a_sliver_folded_onto_a_line_stays_only_under_an_outline_and_the_next_bite_removes_it() {
-    // 1.1 px of a bar is left over 20 px: narrower than the 1.5 px fold, so two anchors.
-    let bar = rect(0.0, 0.0, 30.0, 20.0);
-    let bite = rect(-5.0, -5.0, 33.9, 30.0);
-    let mut plain = owner_of(&document(2, vec![legacy("L0", "t", 0, &bar, RED)], None, None));
-    assert_eq!(apply(&mut plain, "erase", &erase("L0", 0, "t", &bite)), Ok(true));
-    assert!(frame_records(&state(&plain), "L0", 0).is_empty(), "a line with no outline paints nothing");
+fn a_closed_line_with_no_area_goes_when_the_eraser_touches_it_and_stays_when_it_does_not() {
     let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
-    let mut owner = owner_of(&document(2, vec![vector("L0", "t", 0, &bar, &outlined)], None, None));
-    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &bite)), Ok(true));
-    let line = frame_records(&state(&owner), "L0", 0);
-    assert_eq!((ids_of(&line), ring_points(&line[0]).len()), (vec!["t".to_string()], 2));
-    let beside = square(100.0, 100.0, 10.0);
-    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &beside)), Ok(false));
-    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(20.0, 5.0, 15.0))), Ok(true));
+    let line = [(26.0, 0.0), (30.0, 0.0)];
+    let mut owner = owner_of(&document(2, vec![vector("L0", "t", 0, &line, &outlined)], None, None));
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(100.0, 100.0, 10.0))), Ok(false));
+    assert_eq!(ids_of(&frame_records(&state(&owner), "L0", 0)), ["t"]);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(27.0, -5.0, 15.0))), Ok(true));
     assert!(frame_records(&state(&owner), "L0", 0).is_empty(), "nothing with an area is left to cut");
 }
