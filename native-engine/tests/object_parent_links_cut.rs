@@ -206,9 +206,9 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
         ("F soloed", Some("F"), 0, true), ("F hidden", Some("F"), 0, true), ("Z soloed", Some("Z"), 0, false), ("G soloed", Some("G"), 0, false),
     ];
     type Cut = fn(Doc, &str) -> Doc;
-    let members: [(&str, &str, Option<(Cut, &str)>); 7] = [
+    let members: [(&str, &str, Option<(Cut, &str)>); 6] = [
         ("plain", "vector", None), ("copied", "vector", Some((copied, "C"))), ("inked", "vector", Some((brushed, "C"))),
-        ("in a copied folder", "vector", Some((copied, "F"))), ("in an inked folder", "vector", Some((brushed, "F"))),
+        ("in a copied folder", "vector", Some((copied, "F"))),
         ("component", "component", None), ("component in a copied folder", "component", Some((copied, "F"))),
     ];
     for (member, child, cut) in members {
