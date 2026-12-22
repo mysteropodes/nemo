@@ -67,8 +67,9 @@ pub(super) fn prepare(
             .push(source);
     }
     let mut result = VectorBatches::default();
+    let ancestors = parent::Ancestors::default();
     for (index, sources) in layers {
-        match prepare_layer(packet, index, &sources, poses, chains) {
+        match prepare_layer(packet, index, &sources, poses, chains, &ancestors) {
             Ok(Some(vectors)) => {
                 for vector in vectors {
                     result
@@ -85,12 +86,13 @@ pub(super) fn prepare(
     result
 }
 
-fn prepare_layer(
-    packet: &ObjectFramePacket,
+fn prepare_layer<'a>(
+    packet: &'a ObjectFramePacket,
     index: usize,
     sources: &[ObjectFrameRecord<'_>],
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
     chains: Option<&SceneParentChains>,
+    ancestors: &parent::Ancestors<'a>,
 ) -> Result<Option<Vec<PreparedVector>>, &'static str> {
     if packet.context_id() != "scene-root" {
         return Ok(None);
@@ -156,7 +158,7 @@ fn prepare_layer(
     let parents = match &item_chain {
         Some(chain) => chain[usize::from(own_in_chain).min(chain.len())..].to_vec(),
         None if three_d => Vec::new(),
-        None => parent::chain(packet, index, poses)?,
+        None => parent::chain(packet, index, poses, ancestors)?,
     };
     // Keep the original no-geometry-Motion route and its per-record refusal/order behavior.
     // New expanded/defaulted holder shapes still need their actual receipt-backed consumer.

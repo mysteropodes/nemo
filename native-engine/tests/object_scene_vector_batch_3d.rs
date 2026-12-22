@@ -132,9 +132,19 @@ fn animated_drawing(strokes: usize, per_layer: usize, element: bool) -> Value {
 #[test]
 #[ignore = "timing benchmark"]
 fn playback_cost_per_frame_of_animated_vector_documents() {
-    let cases = [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true), (500, 500, true), (2000, 2000, true)];
-    for (strokes, per_layer, element) in cases {
-        let o = owner(&animated_drawing(strokes, per_layer, element));
+    let flat = [(500, 1, false), (2000, 1, false), (500, 10, true), (2000, 10, true), (500, 500, true), (2000, 2000, true)];
+    let parented = [(500, "one parent"), (2000, "one parent"), (500, "chains of 5"), (2000, "chains of 5")];
+    let cases = flat.map(|(n, per_layer, element)| (n, per_layer, element, "no parent"));
+    for (strokes, per_layer, element, parents) in cases.into_iter().chain(parented.map(|(n, p)| (n, 1, false, p))) {
+        let mut source = animated_drawing(strokes, per_layer, element);
+        for (i, layer) in source["layers"].as_array_mut().unwrap().iter_mut().enumerate() {
+            match parents {
+                "one parent" if i > 0 => layer["parentLayerUid"] = json!("L0"),
+                "chains of 5" if i % 5 > 0 => layer["parentLayerUid"] = json!(format!("L{}", i - 1)),
+                _ => {}
+            }
+        }
+        let o = owner(&source);
         let s = o.acquire_snapshot(0).unwrap();
         let cold = std::time::Instant::now();
         let _ = plan(&packet(&o, &s, 0));
@@ -147,7 +157,7 @@ fn playback_cost_per_frame_of_animated_vector_documents() {
         }
         assert_eq!(commands, strokes * 24);
         let ms = started.elapsed().as_secs_f64() * 1000. / 24.;
-        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}: {ms:.2} ms/frame, first {cold:.1} ms");
+        println!("playback {strokes} strokes, {per_layer}/layer, element motion {element}, {parents}: {ms:.2} ms/frame, first {cold:.1} ms");
     }
 }
 
@@ -188,6 +198,11 @@ fn mixed_owner(level: u8) -> NativeObjectHistory {
             text = text.replace(&format!("\"s{layer}-"), "\"s-");
         }
         source = serde_json::from_str(&text).unwrap();
+        // One stroke id that only a reference-scope record holds: no authored record answers for it.
+        let mut reference = source["objects"][0].clone();
+        reference["target"]["strokeId"] = json!("reference-only");
+        reference["target"]["frameScope"]["kind"] = json!("reference");
+        source["objects"].as_array_mut().unwrap().push(reference);
     }
     let mut o = owner(&source);
     if level >= 3 {
@@ -355,6 +370,7 @@ fn revision_index_record_lookups_match_the_document_scans_with_shared_stroke_ids
     let document = s.document();
     let shared = document.objects().iter().filter(|r| r.target.stroke_id == "s-1").count();
     assert!(shared > 2, "{shared} records share one stroke id");
+    assert!(document.objects().iter().any(|r| r.target.frame_scope.kind == FrameScopeKind::Reference));
     let mut targets = vec![];
     for record in document.objects() {
         for layer in document.layers().iter().map(|l| l.layer_uid()).chain([record.target.layer_uid.as_str()]) {
@@ -432,4 +448,65 @@ fn source_layer_lookups_match_the_scans(s: &ObjectSnapshot, packet: &ObjectFrame
     }
     assert!(found > 0 && found < uids.len(), "{found} of {} uids are the packet's layers", uids.len());
     packet.context_id().to_owned()
+}
+
+/// A child turns about the middle of what its parent shows at the held key: not the parent's later drawing, and a posed
+/// stroke as posed. The parent's reference drawing of the same frame is not part of its rest geometry either.
+#[test]
+fn a_parent_pivots_about_its_held_and_posed_drawing_only() {
+    use super::super::batch::parent::{chain, rest, Ancestors};
+    use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::{PosedSegment, PosedStroke, RigPoseEvaluation};
+    let mut source = animated_drawing(2, 1, false);
+    source["layers"][1]["parentLayerUid"] = json!("L0");
+    source["layers"][0]["timing"]["keys"] = json!([{"frame":0},{"frame":12}]);
+    let mut later = source["objects"][0].clone();
+    later["target"]["strokeId"] = json!("later");
+    later["target"]["frameScope"]["frame"] = json!(12);
+    for s in later["geometry"]["segments"].as_array_mut().unwrap() {
+        s["point"]["x"] = json!(s["point"]["x"].as_f64().unwrap() + 300.);
+    }
+    source["objects"].as_array_mut().unwrap().push(later);
+    source["compositionOrder"]["contexts"][0]["scopes"].as_array_mut().unwrap().push(json!({"frameScope":{"kind":"authored","frame":12},
+        "elements":[{"layerUid":"L0","strokeId":"later","naturalPosition":0,"order":{}}]}));
+    let o = owner(&source);
+    let s = o.acquire_snapshot(0).unwrap();
+    // The drawing spans [0,0]-[100,60]; L0 keys no Anchor.
+    let mut poses = std::collections::BTreeMap::new();
+    let pivot = |poses: &_, frame| chain(&packet(&o, &s, frame), 1, poses, &Ancestors::default()).unwrap()[0].pivot;
+    assert_eq!([pivot(&poses, 5), pivot(&poses, 13)], [[50., 30.], [350., 30.]]);
+    let posed = s.document().objects()[0].geometry.segments.iter().map(|s| PosedSegment {
+        point: [s.point.x.as_f64().unwrap() + 40., s.point.y.as_f64().unwrap()],
+        handle_in: [0., 0.],
+        handle_out: [0., 0.],
+    });
+    let stroke = PosedStroke { stroke_id: "s0-0".into(), closed: true, segments: posed.collect() };
+    poses.insert(0, Ok(RigPoseEvaluation { instance_id: String::new(), document_id: String::new(), content_revision: 0,
+        snapshot_id: String::new(), layer_uid: "L0".into(), frame: 5, source_frame: 0, binds: vec![], strokes: vec![stroke], meshes: vec![] }));
+    assert_eq!(pivot(&poses, 5), [90., 30.]);
+    // A layer holding a reference drawing takes no Motion yet, so this one reads the rest geometry itself.
+    let mut source = animated_drawing(1, 1, false);
+    source["propertyHolders"] = json!([]);
+    let mut reference = source["objects"][0].clone();
+    reference["target"]["frameScope"]["kind"] = json!("reference");
+    source["objects"].as_array_mut().unwrap().push(reference);
+    let o = owner(&source);
+    let s = o.acquire_snapshot(0).unwrap();
+    assert_eq!(rest(&packet(&o, &s, 5), 0, &Default::default(), &Ancestors::default()).unwrap().len(), 1);
+}
+
+/// A duplicator copy of a stroke with its own keys carries them: the same drawing without element keys sits 3 px higher.
+#[test]
+fn duplicator_geometry_carries_the_element_position() {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::duplicator_geometry;
+    let points = |element: bool| {
+        let mut source = animated_drawing(1, 1, element);
+        // Layer Rotation keys have no duplicator route: keep only the element holder.
+        source["propertyHolders"].as_array_mut().unwrap().retain(|h| !h["target"]["strokeId"].is_null());
+        let o = owner(&source);
+        let s = o.acquire_snapshot(0).unwrap();
+        let (segments, _) = duplicator_geometry(&packet(&o, &s, 23), &s.document().objects()[0], 0).unwrap();
+        segments.into_iter().map(|s| s.point).collect::<Vec<_>>()
+    };
+    let moved: Vec<_> = points(false).into_iter().map(|[x, y]| [x, y + 3.]).collect();
+    assert_eq!(points(true), moved);
 }

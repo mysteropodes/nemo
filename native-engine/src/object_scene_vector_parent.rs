@@ -9,10 +9,48 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
     is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
-use crate::object_frame_packet::{ObjectFramePacket, SnapshotIndex};
+use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, SnapshotIndex};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// What the parent chains of one packet share, each part computed on first use: a parent's rest base serves all its
+/// children. Valid for a single packet and its `poses`.
+#[derive(Default)]
+pub(crate) struct Ancestors<'a> {
+    /// The first selected record of each document object, as `records().find` returned it.
+    selected: OnceCell<Vec<Option<ObjectFrameRecord<'a>>>>,
+    bases: RefCell<BTreeMap<usize, Result<[f64; 2], &'static str>>>,
+}
+
+impl<'a> Ancestors<'a> {
+    fn selected(&self, packet: &'a ObjectFramePacket, object_index: usize) -> Option<ObjectFrameRecord<'a>> {
+        let selected = self.selected.get_or_init(|| {
+            let mut slots = vec![None; packet.snapshot().document().objects().len()];
+            for source in packet.records() {
+                if let Some(slot) = slots.get_mut(source.source_object_index()) {
+                    slot.get_or_insert(source);
+                }
+            }
+            slots
+        });
+        selected.get(object_index).copied().flatten()
+    }
+
+    fn base(
+        &self,
+        layer_index: usize,
+        compute: impl FnOnce() -> Result<[f64; 2], &'static str>,
+    ) -> Result<[f64; 2], &'static str> {
+        if let Some(known) = self.bases.borrow().get(&layer_index) {
+            return *known;
+        }
+        let base = compute();
+        self.bases.borrow_mut().insert(layer_index, base);
+        base
+    }
+}
 
 /// The position of `uid` among `packet`'s source layers. The index maps the document's own layers; a component context
 /// keeps the scan of its layers.
@@ -24,10 +62,11 @@ pub(crate) fn source_layer_index(packet: &ObjectFramePacket, lookup: &SnapshotIn
     }
 }
 
-pub(super) fn chain(
-    packet: &ObjectFramePacket,
+pub(crate) fn chain<'a>(
+    packet: &'a ObjectFramePacket,
     start: usize,
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+    ancestors: &Ancestors<'a>,
 ) -> Result<Vec<ChainEntry>, &'static str> {
     let layer = packet
         .source_layers()
@@ -89,9 +128,9 @@ pub(super) fn chain(
         ) {
             let base = match null_base {
                 Some(base) => base,
-                None => {
-                    let vectors = rest(packet, index, poses)?;
-                    if vectors.is_empty() {
+                None => ancestors.base(index, || {
+                    let vectors = rest(packet, index, poses, ancestors)?;
+                    Ok(if vectors.is_empty() {
                         // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
                         [0., 0.]
                     } else {
@@ -99,8 +138,8 @@ pub(super) fn chain(
                             .map_err(|_| "ordinary parent cubic bounds are unavailable")?
                             .ok_or("ordinary parent has no retained geometry pivot")?;
                         [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.]
-                    }
-                }
+                    })
+                })?,
             };
             let pivot = [base[0] + mat.ax, base[1] + mat.ay];
             if !pivot.iter().all(|v| v.is_finite()) {
@@ -113,10 +152,11 @@ pub(super) fn chain(
     Ok(chain)
 }
 
-fn rest(
-    packet: &ObjectFramePacket,
+pub(crate) fn rest<'a>(
+    packet: &'a ObjectFramePacket,
     layer_index: usize,
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+    ancestors: &Ancestors<'a>,
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
     let frame = packet
@@ -133,11 +173,6 @@ fn rest(
     let mut result = Vec::new();
     let document = packet.snapshot().document();
     let lookup = SnapshotIndex::of(packet.snapshot());
-    // The first selected record of each source object, as `records().find` returned it.
-    let mut selected = std::collections::HashMap::new();
-    for source in packet.records() {
-        selected.entry(source.source_object_index()).or_insert(source);
-    }
     for (index, record) in lookup
         .layer_object_indices(packet.context_id(), layer.layer_uid())
         .iter()
@@ -152,7 +187,7 @@ fn rest(
                 .find(|s| s.stroke_id == record.target.stroke_id)
         });
         let vector = if is_vector_record(record) {
-            match selected.get(&index).copied() {
+            match ancestors.selected(packet, index) {
                 Some(source) => evaluate_record_rest_with_pose(packet, source, pose),
                 None => evaluate_vector_rest(packet.snapshot(), index, packet.frame()),
             }
