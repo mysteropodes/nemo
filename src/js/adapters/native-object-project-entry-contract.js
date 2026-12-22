@@ -103,5 +103,11 @@
       return ports.readPresented(onRefusal);
     };
   }
-  return Object.freeze({target:target,request:request,receipt:receipt,installed:installed,candidate:candidate,capturePresentation:capturePresentation});
+  // The pin a save asked for, answered from the owner as `value` just read it.
+  function savePin(request,value){
+    if(request.operation!=='query.document.project.info'||request.instanceId!==value.instanceId||request.documentId!==value.documentId||request.payload.atRevision!==value.contentRevision)throw new Error('Native save pin changed');
+    return {apiVersion:2,requestId:request.requestId,instanceId:value.instanceId,documentId:value.documentId,contentRevision:value.contentRevision,ok:true,
+      result:{atRevision:value.contentRevision,documentSnapshotId:value.documentSnapshotId,documentDigest:value.documentDigest,byteCount:value.byteCount}};
+  }
+  return Object.freeze({savePin:savePin,target:target,request:request,receipt:receipt,installed:installed,candidate:candidate,capturePresentation:capturePresentation});
 }));

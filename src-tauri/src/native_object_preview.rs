@@ -376,7 +376,7 @@ impl NativeObjectHost {
             .map_err(|e| format!("preview solo hit-test source: {e:?}"))?;
         let composition = media.witness(expected.frame, composition)?;
         // #2358 GHOST-UNDER: onion / Ghost All composed UNDER the live frame (preview witness only, never an export).
-        let (composition, ghost_receipt) = prepare::attach_ghosts(composition, ghosts.as_ref(), &snapshot, expected.frame)?;
+        let (composition, ghost_receipt) = prepare::attach_ghosts(composition, ghosts.as_ref(), expected.frame)?;
         // #2373 checker / #2372 outline: view-only aids of this viewport witness (never the retained hit-test source).
         let composition = prepare::attach_view_aids(composition, key.output_spec().dimensions(), alpha_checker, current_outline, hide_shadow_guides, solo_layers, review)?;
         let key = if media.draws_video(expected.frame) {

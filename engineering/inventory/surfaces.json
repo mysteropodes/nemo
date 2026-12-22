@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "c8a791d203b1ae683d26d0a6603eecb55a970c26",
-  "describe": "c8a791d20-dirty"
+  "head": "e4d548f8b9e77a48bddf8c584a10216c80503907",
+  "describe": "e4d548f8b-dirty"
  },
- "inputsDigest": "06b2eefb8401112140222892f150f2b76bcf96fdb011272d9dc07a7b1e4b6c7e",
+ "inputsDigest": "ac11e4c29eb6e799fe971b0a52206b9acfe9bf4f62c7725561cd7fe22489be42",
  "states": [
   "inventoried",
   "characterized",
@@ -454,7 +454,7 @@
     "container": "app-topbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 114,
+    "functionsVisited": 115,
     "via": "variable btn",
     "references": []
    },
@@ -2531,7 +2531,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 32,
+    "functionsVisited": 41,
     "via": "helper el()",
     "references": []
    },
@@ -4743,7 +4743,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 72,
+    "functionsVisited": 73,
     "via": "chain",
     "references": []
    },
@@ -11027,7 +11027,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 38,
+    "functionsVisited": 45,
     "via": "helper el()",
     "references": [
      "src/js/image-mesh-bridge.js:141 setDensity()",
@@ -11116,7 +11116,7 @@
     "container": "p-imagemesh-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 28,
+    "functionsVisited": 32,
     "via": "helper el()",
     "references": [
      "src/js/image-mesh-bridge.js:168 paintPanel()"
@@ -11161,7 +11161,7 @@
     "container": "p-imagemesh-body",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 38,
+    "functionsVisited": 45,
     "via": "helper el()",
     "references": [
      "src/js/image-mesh-bridge.js:141 setDensity()",
@@ -33140,7 +33140,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 456
+    "functionsVisited": 462
    },
    "fixtures": [
     "media",
