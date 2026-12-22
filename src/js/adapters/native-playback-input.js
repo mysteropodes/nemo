@@ -13,7 +13,7 @@
   else root.NemoNativePlaybackInput = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var LIMIT_MS = 10000, STEP_MS = 4, runs = new WeakMap();
+  var LIMIT_MS = 10000, STEP_MS = 4, QUIET_STEPS = 25, runs = new WeakMap();
   function delay(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
   function sessionOf(root) {
     try { return root.NemoNativeObjectProject.desktop(root); } catch (_) { return null; }
@@ -22,15 +22,15 @@
     return !!a && !!b && ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (key) { return a[key] === b[key]; });
   }
   // `scheduler` is the play clock (native-opacity-motion-surface.js createPlaybackScheduler). A click that still waits from before a
-  // Stop holds the new clock too, and so does an edit made with playback stopped that is not over yet (`watch`) or whose frame is not
-  // drawn yet. With none, the frame is on screen and the clock runs from the start: a hold would let its time pass and drop the first
-  // frames.
+  // Stop holds the new clock too, and so does an edit made with playback stopped that is not over yet (`watch`) or whose frame is on its
+  // way. With none, the clock runs from the start: a hold would let its time pass and drop the first frames, and a frame that could not
+  // be drawn is not coming.
   function begin(root, scheduler) {
     var run = runOf(root);
     run.scheduler = scheduler;
     run.last = { watched: false }; // the stop of this playback, to come
     if (run.waiting) run.release = scheduler.hold();
-    else if (run.watched || !shows(root, sessionOf(root))) holdUntilShown(root, scheduler.hold(), run.watched);
+    else if (run.watched || busy(sessionOf(root))) holdUntilShown(root, scheduler.hold(), run.watched);
   }
   function runOf(root) {
     var run = runs.get(root);
@@ -57,6 +57,7 @@
     var shown = session && session.readPresentedObjectSession();
     return !!shown && shown.presentation.frame === root.state.currentFrame;
   }
+  function busy(session) { return !!session && (!session.busy || session.busy()); }
   // Playing, or stopped with the last frame still on its way.
   function active(root) {
     var run = runs.get(root);
@@ -73,13 +74,16 @@
     return true;
   }
   // Resolves true once the committed frame is on screen and the project queue is idle, false once the document is another one. Idle twice
-  // in a row: a frame that has just landed wakes the panels one turn later, and what they read takes the queue again.
+  // in a row: a frame that has just landed wakes the panels one turn later, and what they read takes the queue again. A queue that stays
+  // idle with no such frame has nothing on its way (the picture failed): there is nothing to wait for.
   async function settled(root, session, origin) {
-    var idle = 0;
+    var idle = 0, quiet = 0;
     for (var end = Date.now() + LIMIT_MS; Date.now() < end; await delay(STEP_MS)) {
       if (sessionOf(root) !== session || !session.isActive() || !sameDocument(origin, session.info())) return false;
       idle = shows(root, session) ? idle + 1 : 0;
       if (idle === 2) return true;
+      quiet = idle || busy(session) ? 0 : quiet + 1;
+      if (quiet === QUIET_STEPS) break;
     }
     throw new Error('The played frame did not settle');
   }
@@ -91,7 +95,8 @@
     var session = sessionOf(root), origin = session && session.info();
     if (!origin) return null;
     if (line.waiting++ === 0) line.release = line.scheduler.hold();
-    var work = line.line.then(async function () {
+    var before = line.watched, work = line.line.then(async function () {
+      await Promise.resolve(before).catch(function () {}); // one edit at a time, also after one made with playback stopped
       if (!await settled(root, session, origin)) throw Object.assign(new Error('Another document is open'), { code: 'stale_origin' });
       var result;
       line.editing = true;

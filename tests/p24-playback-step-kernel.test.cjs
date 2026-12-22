@@ -218,7 +218,7 @@ async function playUnderClock({ fixedClock, waOut, loop = false, ping = false, d
   const owner = { isActive: () => true, blocksLegacy: () => true,
     identity: () => ({ instanceId: '00000000-0000-4000-8000-000000000002', documentId, contentRevision: 0, ...extra }) };
   // As in the installed page: the frame at the playhead is on screen when Play begins.
-  const session = { isActive: () => true, info: owner.identity, readPresentedObjectSession: () => ({ presentation: { frame: state.currentFrame } }) };
+  const session = { isActive: () => true, busy: () => false, info: owner.identity, readPresentedObjectSession: () => ({ presentation: { frame: state.currentFrame } }) };
   const window = { NemoTestPlayObserver: observer, NemoNativeOpacityCutover: owner, state,
     NemoNativePlaybackInput: input, NemoNativeObjectProject: { desktop: () => session },
     SMAudio: { onPlayStart() {}, onLoop() {} },

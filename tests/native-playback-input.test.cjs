@@ -73,6 +73,7 @@ async function playing(ms, fps = 24) {
       await drawing;
       r.inFlight--;
       const nav = q.navigation;
+      if (r.refuse && q.contentRevision === r.refuse.revision) { const status = r.refuse.status; r.refuse = null; return { status }; }
       if (q.contentRevision !== revision) return { status: 'stale-discarded' };
       r.shown.push({ frame: q.frame, zoom: nav ? nav.zoom : 1, revision: q.contentRevision });
       return Object.assign({ status: 'presented', workId: 'w' + (++work), viewGeneration: work }, q.alphaChecker ? { alphaChecker: true } : {}, nav ? { view: projected(nav) } : {});
@@ -291,6 +292,44 @@ test('a click that waits when another document is opened is said, not lost in si
   r.root.NemoNativeObjectProject.desktop = desktop;
   assert.deepEqual(r.toasts, ['Native layer visibility was not confirmed.', 'Native layer policy was not confirmed.']);
   assert.deepEqual(r.commands, []);
+});
+for (const status of ['failed-validation', 'deferred-timeout', 'stale-discarded']) {
+  test(`Play starts at once after a click whose picture was answered with ${status}`, async (t) => {
+    const r = await playing(20);
+    t.after(r.stop);
+    for (const name of ['eye', 'lock']) {
+      await r.stop();
+      const commands = r.commands.length;
+      r.refuse = { status, revision: commands + 1 };
+      r.button(1, name).click();
+      await until(() => r.commands.length === commands + 1 && !r.refuse, name + ' and its failed picture');
+      await wait(200);
+      assert.equal(r.session.readPresentedObjectSession(), null, 'nothing is on screen and nothing is on its way');
+      const from = r.shown.length, start = Date.now();
+      r.root.startPlay();
+      await until(() => r.shown.length > from, name + ': a frame');
+      assert.ok(Date.now() - start < 1000, name + ': ' + (Date.now() - start) + ' ms');
+      r.toasts.length = 0;
+    }
+  });
+}
+test('a click right after a click, Play and Stop is applied too', async (t) => {
+  const r = await playing(45);
+  t.after(r.stop);
+  for (const [play, stop, click] of [[0, 0, 0], [0, 0, 20], [5, 0, 0], [5, 10, 50], [5, 30, 20], [20, 0, 20]]) {
+    await r.stop();
+    const commands = r.commands.length, was = r.layer(1);
+    r.button(1, 'lock').click();
+    if (play) await wait(play);
+    r.root.startPlay();
+    if (stop) await wait(stop);
+    r.root.stopPlay();
+    if (click) await wait(click);
+    r.button(1, '3d').click();
+    await until(() => r.commands.length === commands + 2, 'both, ' + [play, stop, click]);
+    await r.stop();
+    assert.deepEqual([r.layer(1).locked === true, r.layer(1).threeD === true, r.toasts], [was.locked !== true, was.threeD !== true, []], String([play, stop, click]));
+  }
 });
 test('a view change while the picture of a click is being drawn does not make the click report a failure', async (t) => {
   const r = await playing(45);
