@@ -1,7 +1,7 @@
 //! The frame drawn without the parent links no join can draw (`render_vector_eval_links.rs`): it survives undo and redo, holds for
 //! chains of any kind of layer, is judged once per layer, and is the frame the parent and grouping commands measure.
 use super::fixture::{Doc, Drawn, Point, MOVED, POSED};
-use super::{assert_points, brushed, centre, inked_later, link};
+use super::{assert_points, brushed, centre, grid, inked_later, link};
 use crate::history::NativeObjectHistory;
 use crate::object_frame_packet::solo_view;
 use crate::object_snapshot::object_parent_pivot_read::{layer_ancestor_affine, layers_world_union};
@@ -207,9 +207,14 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
         ("G out of range", None, 0, false), ("G out of range", None, 3, true), ("G hidden", None, 0, true),
         ("F soloed", Some("F"), 0, true), ("F hidden", Some("F"), 0, true), ("Z soloed", Some("Z"), 0, false), ("G soloed", Some("G"), 0, false),
     ];
-    type Cut = fn(Doc, &str) -> Doc;
-    let members: [(&str, &str, Option<(Cut, &str)>); 7] = [
+    type Change = fn(Doc, &str) -> Doc;
+    let copied: Change = |mut doc, uid| {
+        doc.duplicators.push(grid(uid));
+        doc
+    };
+    let members: [(&str, &str, Option<(Change, &str)>); 8] = [
         ("plain", "vector", None), ("copied", "vector", Some((copied, "C"))), ("inked", "vector", Some((brushed, "C"))),
+        ("inked later", "vector", Some((inked_later, "C"))),
         ("in a copied folder", "vector", Some((copied, "F"))), ("in an inked folder", "vector", Some((brushed, "F"))),
         ("component", "component", None), ("component in a copied folder", "component", Some((copied, "F"))),
     ];
@@ -225,4 +230,5 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
     let plain = ranks(page("vector", "shown"));
     assert!(plain.as_ref().is_some_and(|ranks| ranks[&0].0 == 2), "painted at the folder's place: {plain:?}");
     assert_eq!(ranks(copied(page("vector", "shown"), "C")), plain);
+    assert_eq!(ranks(inked_later(page("vector", "shown"), "C")), plain);
 }

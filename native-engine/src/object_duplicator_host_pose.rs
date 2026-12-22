@@ -40,7 +40,7 @@ impl HostPose {
             .sampled_motion_values(&target)
             .map_err(|_| "duplicated layer Motion values are unavailable")?;
         let own = layer_chain_entry(copies, &motion).map_err(|_| "duplicated layer Motion refused its numeric inputs")?;
-        let parents = if layer.parent_layer_uid.value().is_some_and(Option::is_some) {
+        let parents = if layer.pose_parent().is_some() {
             parent::chain(packet, layer_index, &packet_poses(packet), chains, ancestors)?
         } else {
             Vec::new()

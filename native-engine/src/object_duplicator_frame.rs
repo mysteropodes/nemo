@@ -110,7 +110,7 @@ pub(super) fn prepare(
     let mut copies = FrameCopies { shown: expand(packet, exposure, evaluated_motion, &shown)?, hidden: Vec::new() };
     for index in hidden {
         let uid = layers[index].layer_uid();
-        if layers.iter().any(|l| l.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid)) {
+        if layers.iter().any(|l| l.pose_parent() == Some(uid)) {
             match expand(packet, exposure, evaluated_motion, &[index]) {
                 Ok(mut made) => copies.hidden.extend(made.pop().map(|made| (index, Some(made)))),
                 Err(_) => copies.hidden.push((index, None)),
