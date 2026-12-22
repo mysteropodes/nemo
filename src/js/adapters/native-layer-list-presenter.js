@@ -142,6 +142,23 @@
     if(typeof context.rowEdit==='function')context.rowEdit(layer,i,node);
     return node;
   }
+  // The layer selection a modified row click makes (Cmd/Ctrl toggles, Shift extends from the anchor).
+  function rowSelection(root,count,index,mode){
+    function valid(value){return Number.isInteger(value)&&value>=0&&value<count;}
+    var prior=Array.isArray(root._layerSel)?root._layerSel:[],selection=prior.filter(function(value,i){return valid(value)&&prior.indexOf(value)===i;});
+    var anchor=root._layerSelAnchor,active=root.state.activeLayerIdx;
+    if(mode==='toggle'){
+      if(valid(active)&&selection.indexOf(active)<0)selection.push(active);
+      var position=selection.indexOf(index);
+      if(position>=0)selection.splice(position,1);else selection.push(index);
+      anchor=index;
+    }else{
+      var start=valid(anchor)?anchor:selection.length?selection[0]:valid(active)?active:index;
+      selection=[];
+      for(var i=Math.min(start,index);i<=Math.max(start,index);i++)selection.push(i);
+    }
+    return {selection:selection,anchor:anchor};
+  }
   function render(list,context){
     if(!context||!context.info||!Array.isArray(context.info.layers)||!context.document)throw new TypeError('Layer-list context is incomplete');
     // Slots are shared down the list like the baseline's (icons must not shift by row): the folder-arrow slot once any layer is a
@@ -173,6 +190,6 @@
     try{header(context.document,rows);}catch(_){}
     return rows;
   }
-  var api=Object.freeze({render:render,mountRows:mountRows,hiddenByFolder:hiddenByFolder});
+  var api=Object.freeze({render:render,mountRows:mountRows,hiddenByFolder:hiddenByFolder,rowSelection:rowSelection});
   return api;
 }));

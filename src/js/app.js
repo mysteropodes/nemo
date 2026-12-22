@@ -5098,11 +5098,13 @@ function goToFrame(idx){
       commit:function(frame){state.currentFrame=frame;window._curFrame=frame;try{var observer=window.NemoTestPlayObserver;if(observer)observer.uiPublication(state.currentFrame,window._curFrame);}catch(_){}},
       // While playing, a frame moves the playhead only, as the baseline's updatePlayhead branch below does.
       paint:function(){var tick=window.NemoNativePlaybackTick;if(!(tick&&tick.paint(window)))updateUI(true);},
-      syncInput:function(){var input=document.getElementById('tl-cf');input.value=state.currentFrame+1;try{var observer=window.NemoTestPlayObserver;if(observer)observer.inputPublication(input.value,state.currentFrame,window._curFrame);}catch(_){}},
+      // While playing, a number being typed in the frame field stays, as in the baseline's updatePlayhead.
+      syncInput:function(){var input=document.getElementById('tl-cf');if(state.playing&&document.activeElement===input)return;input.value=state.currentFrame+1;try{var observer=window.NemoTestPlayObserver;if(observer)observer.inputPublication(input.value,state.currentFrame,window._curFrame);}catch(_){}},
       fail:function(){showToast('Could not display this frame');},
       controller:function(){return window.NemoNativeOpacityCutover;}
     });
-    return _nativeFrameNavigator.navigate(nativeOpacity,idx);
+    var go=function(){return _nativeFrameNavigator.navigate(nativeOpacity,idx);};
+    return window.NemoNativePlaybackInput?NemoNativePlaybackInput.move(window,go):go();
   }
   if(idx<0||idx>=state.totalFrames)return;
   // Already on this frame (e.g. a live-scrub tick that re-dispatched 'change'

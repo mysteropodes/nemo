@@ -290,7 +290,8 @@
             !sameIdentity(requestedIdentity, controller.identity())) { observe('navigationSuperseded', diagnostic); observe('navigationReturn', diagnostic, false); return false; }
         var prior = ports.frame();
         try {
-          var receipt = await controller.presentPreview(frame);
+          // A zoom or view change that lands while this frame is drawn does not refuse it: that change repaints the frame itself.
+          var receipt = await controller.presentPreview(frame, true);
           if (request !== intent) { observe('navigationSuperseded', diagnostic); observe('navigationReturn', diagnostic, false); return false; } // Newer intent re-presents.
           if (ports.controller() !== controller || !controller.isActive() ||
               !sameIdentity(requestedIdentity, controller.identity()) ||
@@ -346,7 +347,7 @@
     if (!ports || methods.some(function (name) { return typeof ports[name] !== 'function'; })) {
       throw new TypeError('native playback ports are unavailable');
     }
-    var generation = 0, controller = null, identity = null, raf = null;
+    var generation = 0, controller = null, identity = null, raf = null, holds = 0;
     function sameIdentity(a, b) {
       return !!a && !!b && a.instanceId === b.instanceId &&
         a.documentId === b.documentId && a.contentRevision === b.contentRevision;
@@ -367,7 +368,7 @@
           typeof initial.documentId !== 'string' || !initial.documentId ||
           !Number.isSafeInteger(initial.contentRevision) || initial.contentRevision < 0 ||
           !Number.isFinite(ports.fps()) || ports.fps() <= 0) return false;
-      controller = owner; identity = initial;
+      controller = owner; identity = initial; holds = 0;
       var run = ++generation, frameMs = 1000 / ports.fps(), clock = ports.now();
       var pending = false;
       // Where the next request of a late frame waits for the work its presentation queued (zoom value, camera panel): that work reads the
@@ -375,7 +376,7 @@
       var later = typeof ports.later === 'function' ? ports.later : function (fn) { setTimeout(fn, 0); };
       // Ask for the frame the wall clock is at, one request in flight at a time; false once this run has ended here.
       function advanceIfDue(now) {
-        if (pending) return true;
+        if (pending || holds) return true;
         var steps = Math.floor((now - clock) / frameMs);
         if (steps <= 0) return true;
         if (steps > ports.fps() * 2) { steps = 1; clock = now; }
@@ -410,6 +411,7 @@
       }
       function step(now) {
         raf = null;
+        if (run === generation && holds && ports.playing()) { raf = ports.request(step); return; }
         if (!current(run)) { if (run === generation && ports.playing()) ports.stop(); return; }
         if (!advanceIfDue(now)) return;
         raf = ports.request(step);
@@ -418,6 +420,22 @@
       catch (_) { ++generation; controller = null; identity = null; return false; }
       observe('schedulerState', 'play-start', run, identity);
       return true;
+    }
+    // No new frame is asked for until the returned function is called; the frame on its way still lands. An edit made meanwhile moves the
+    // revision of the same document, and playback goes on from there.
+    function hold() {
+      var run = generation, held = !!controller;
+      if (held) holds++;
+      return function () {
+        if (!held || run !== generation || !controller) return;
+        held = false;
+        if (--holds) return;
+        try {
+          var now = controller.identity();
+          if (now.instanceId === identity.instanceId && now.documentId === identity.documentId &&
+              now.contentRevision > identity.contentRevision) identity = now;
+        } catch (_) { /* The next step finds no owner and stops. */ }
+      };
     }
     function stop() {
       var wasNative = !!controller, restore = false, owner = controller, origin = identity;
@@ -436,7 +454,7 @@
         catch (_) { return false; }
       } });
     }
-    return Object.freeze({ start: start, stop: stop });
+    return Object.freeze({ start: start, stop: stop, hold: hold });
   }
   function requireAvailable(value) {
     var methods = ['owns', 'read', 'detachedElementView', 'detachedExpressionView', 'expressionSnapshot',
