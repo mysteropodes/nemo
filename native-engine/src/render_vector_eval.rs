@@ -30,7 +30,7 @@ use crate::evaluation::object_vector_kernels::object_path_effects_kernel::{
     apply as apply_path_fx, has_any, PathFxEntry, PathFxError, PathFxStroke, PathSegment,
 };
 use crate::object_document::{
-    ObjectLayer, ObjectRecord, VECTOR_FAMILY,
+    ObjectLayer, ObjectPoint, ObjectRecord, ObjectSegment, VECTOR_FAMILY,
 };
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, PropertySampleError};
 use crate::revision::ObjectSnapshot;

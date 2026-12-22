@@ -346,7 +346,8 @@ impl SceneParentChains {
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // What a duplicated layer holds is its copies, not the drawing they are made of.
         let mut copied = BTreeSet::new();
-        for layer in self.needed.clone().into_iter().filter(|&layer| self.needs_bounds(layer)) {
+        let posed: Vec<usize> = self.needed.iter().copied().filter(|&layer| self.needs_bounds(layer)).collect();
+        for layer in posed {
             let copies = crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest(&self.packet, layer)
                 .map_err(|_| (layer, ChainUnavailable::VectorGeometry))?;
             let Some(copies) = copies else { continue };

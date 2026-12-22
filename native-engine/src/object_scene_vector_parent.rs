@@ -247,7 +247,7 @@ pub(crate) fn rest<'a>(
     Ok(result)
 }
 
-pub(super) fn apply(
+pub(crate) fn apply(
     vectors: &[EvaluatedVector],
     chain: &[ChainEntry],
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
