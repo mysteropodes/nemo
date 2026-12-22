@@ -199,7 +199,7 @@ fn motion_target(
             stroke_id: crate::object_document::Presence::Missing,
         };
         // Original3D suppresses its single-parent affine; retain that existing boundary. The target's own 3D layer also
-        // takes still images (their rect is projected); an ancestor never does.
+        // takes still images on their own (their rect is projected), and a clone host.
         let ancestor = uid != target.layer_uid() || target_as_ancestor;
         let own_three_d = !ancestor && (assume_three_d || layer.three_d.value() == Some(&true));
         // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).

@@ -153,7 +153,23 @@ fn context_layers<'a>(snapshot: &'a ObjectSnapshot, context_id: &str) -> Option<
     snapshot.document().component_set().and_then(|set| set.component(context_id)).map(|c| c.layers())
 }
 
-/// The union of the display rectangles (rotation included) of the image and raster records a layer shows at `frame`.
+/// Whether the record is one the layer at `index` holds at the packet's frame, shown or hidden.
+#[cfg(feature = "evaluation")]
+fn holds(packet: &crate::object_frame_packet::ObjectFramePacket, index: usize, target: &crate::object_frame_packet::text::ObjectTarget) -> bool {
+    target.context_id() == packet.context_id()
+        && target.layer_uid() == packet.source_layers()[index].layer_uid()
+        && target.scope_kind() == packet.scope_kind()
+        && packet.source_frame_for_layer(index) == Some(target.frame())
+}
+
+#[cfg(feature = "evaluation")]
+fn holds_text(packet: &crate::object_frame_packet::ObjectFramePacket, index: usize) -> bool {
+    let items = packet.snapshot().document().item_records();
+    items.is_some_and(|items| items.text_entries().iter().any(|e| holds(packet, index, &e.target)))
+}
+
+/// The union of the display rectangles (rotation included) of the image and raster items the layer holds at `frame`, its eye on or
+/// off: the renderer pivots the children of a hidden layer about them too (`images`, object_scene_vector_parent.rs).
 #[cfg(feature = "evaluation")]
 pub(crate) fn raster_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str, frame: u32) -> Option<[f64; 4]> {
     use crate::object_frame_packet::{FrameScopeKind, ObjectFrameSelector};
@@ -169,8 +185,9 @@ pub(crate) fn raster_rect(snapshot: &ObjectSnapshot, context_id: &str, uid: &str
     let packet = crate::object_frame_packet::prepare_object_rest_geometry_frame(snapshot, &selector).ok()?;
     let index = packet.source_layers().iter().position(|l| l.layer_uid() == uid)?;
     let mut union: Option<[f64; 4]> = None;
-    for record in packet.raster_records().filter(|r| r.layer_index() == index) {
-        let r = record.entry().item.display_rect();
+    let entries = snapshot.document().item_records().map_or(&[][..], |items| items.raster_entries());
+    for entry in entries.iter().filter(|e| holds(&packet, index, &e.target)) {
+        let r = entry.item.display_rect();
         let (s, c) = r.rotation.to_radians().sin_cos();
         let (hw, hh) = (r.width / 2.0, r.height / 2.0);
         let (ex, ey) = (c.abs() * hw + s.abs() * hh, s.abs() * hw + c.abs() * hh);
@@ -326,7 +343,7 @@ fn bases(
             vectors.push(vector);
         }
         // The layer pivots about everything it draws: its images count too, and Text is known to the render scene alone.
-        if strict && packet.text_records().any(|r| r.layer_index() == index) {
+        if strict && holds_text(&packet, index) {
             return Err("the layer has no complete native pivot (its Text bounds come from the render scene)");
         }
         let images = if strict { raster_rect(snapshot, context_id, uid, frame) } else { None };

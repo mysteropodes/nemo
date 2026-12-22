@@ -1,6 +1,6 @@
 //! The ancestors' part of the evaluated pivot read (`object_parent_pivot_read.rs`): the point each ancestor's Motion turns about,
 //! the affine a whole parent chain applies, and the posed world union of layers that follow parents. Read only.
-use crate::object_snapshot::object_parent_pivot_read::{any_rect, context_layers};
+use crate::object_snapshot::object_parent_pivot_read::{any_rect, context_layers, holds_text};
 use crate::evaluation::object_component_kernels::object_component_extent;
 use crate::revision::ObjectSnapshot;
 
@@ -68,7 +68,7 @@ fn ancestor_base(snapshot: &ObjectSnapshot, context_id: &str, layer: &crate::obj
     }
     // The pivot of a layer that draws paths or images beside its Text is their union with the glyphs, so the paths alone never answer.
     if let (Ok(p), Some(i)) = (packet.as_ref(), index) {
-        if p.text_records().any(|r| r.layer_index() == i) {
+        if holds_text(p, i) {
             return Err("an ancestor's pivot is not available to this read (its Text bounds come from the render scene)");
         }
     }

@@ -214,6 +214,24 @@ fn a_parent_with_nothing_shown_at_the_frame_turns_about_the_origin() {
     }
 }
 
+/// Only the image the parent holds at the frame counts, not the ones it shows later.
+#[test]
+fn an_image_parent_turns_about_the_image_it_holds_at_the_frame() {
+    let spec = [("C", "vector", Some("P")), ("P", "image", None)];
+    let rest = Doc::of(&spec).draw().unwrap();
+    let mut doc = Doc::of(&spec).pose("P", &POSED);
+    let mut later = doc.raster[0].clone();
+    later["target"]["frameScope"]["frame"] = json!(3);
+    later["item"]["x"] = json!(900);
+    doc.raster.push(later);
+    doc.layers[1]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
+    doc.later = vec![json!({"layerUid":"P","strokeId":"aP","naturalPosition":0,"order":{}})];
+    let pivot = centre(&rest, 1, "image");
+    let want: Vec<Point> = rest.points(0).into_iter().map(|p| POSED.apply(pivot, p)).collect();
+    assert_points("the held image", &doc.draw().unwrap().points(0), &want);
+    box_agrees("the held image", &doc.box_affine().unwrap(), |p| POSED.apply(pivot, p));
+}
+
 /// `object.layer.parent.set`, C to P, on a document where they are not linked yet.
 fn link(doc: &Doc) -> Result<bool, crate::request_receipts::DispatchErrorCode> {
     let owner = doc.owner();
