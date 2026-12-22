@@ -80,7 +80,7 @@
     var sel = (root.selectedPaths || []).filter(function (p) { return p && p.data && p.data.nativeStableTarget; }), cursor = '', edge = null;
     try {
       var shown = I && sel.length && !e.altKey && root.state && root.state.tool === 'select' && I.presentedState(root);
-      var box = shown && O && O.selectionContext(root) === I.pickContext(root) ? O.boxOf(root, sel) : null;
+      var box = shown && O && (O.grabContext || O.selectionContext)(root) === I.pickContext(root) ? O.boxOf(root, sel) : null;
       if (box) {
         var world = function (x, y) { return I.worldPoint(root, x, y, shown.pin, shown.presentation); };
         var p = world(e.clientX, e.clientY), q = world(e.clientX + 1, e.clientY), wpp = Math.hypot(q.x - p.x, q.y - p.y) || p.perPixel;

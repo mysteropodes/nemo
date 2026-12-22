@@ -128,15 +128,10 @@
   // The baseline moves the items themselves, so its box is in place, ready for the next drag, at the release. Reading a large selection back takes
   // a moment: until then the selection is the one that was sent, moved by the matrix the engine applied.
   function land(root, sel, m, angle) {
-    var O = root.NemoNativeSelectOverlay, Matrix = root.Matrix || (root.paper && root.paper.Matrix);
+    var O = root.NemoNativeSelectOverlay;
     if (!O || typeof O.hold !== 'function') return;
-    if (!Matrix || !stands(root, sel)) { O.preview(root, null); return; }
-    root.selectedPaths = sel.map(function (p) {
-      var own = typeof m === 'function' ? m(p) : m, c = p.clone({ insert: false });
-      c.data = Object.assign({}, p.data, angle ? { boxAngle: ((p.data.boxAngle || 0) + angle) % 360 } : {});
-      if (own) c.transform(new Matrix(own[0], own[1], own[2], own[3], own[4], own[5]));
-      return c;
-    });
+    if (!stands(root, sel)) { O.preview(root, null); return; }
+    root.selectedPaths = O.moved(root, sel, m, angle);
     O.show(root, true);
   }
   // The committed strokes as fresh presented paths (the old transient ones hold the geometry from before). A vector record's box angle comes
@@ -152,6 +147,7 @@
     if (!fresh && O && typeof O.holding === 'function' && O.holding(root) > 1) return; // a later edit of it is on its way: that one reads it back
     root.selectedPaths = fresh ? fresh.paths.map(function (p) { if (angles[p.data.strokeId] && (p.data.nativeRole === 'raster' || p.data.nativeRole === 'text')) p.data.boxAngle = angles[p.data.strokeId] % 360; return p; }) : [];
     root.state.selectedStrokeIndices = [];
+    if (O && typeof O.hold === 'function') O.show(root);
   }
   // ONE native batch of reshapes for the whole selection `sel` (its items may sit on several layers: every step names its own layer), the world
   // affine `m` in each record's own space, against the document `o.pin` names. Used by the drag release and by the inspector's Transform fields
@@ -188,7 +184,11 @@
     var ctx = I.pickContext(root), O = root.NemoNativeSelectOverlay, hold = function (on) { if (O && typeof O.hold === 'function') O.hold(root, on); };
     hold(true);
     try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, Object.assign({ select: true, inherit: !!root.state && root.state.appMode === 'motion' }, owner)) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
-    if (!result || result.status !== 'applied') { hold(false); notice(root, 'The transform could not be applied.'); return 'failed'; }
+    if (!result || result.status !== 'applied') {
+      if (O && typeof O.grabContext === 'function' && O.grabContext(root) && !O.selectionContext(root)) await reselect(root, sel, 0, ctx); // the move before it still has to be read back
+      hold(false); notice(root, 'The transform could not be applied.');
+      return 'failed';
+    }
     try {
       if (left(root, sel, ctx)) return 'applied';
       land(root, sel, m, o.angle);
@@ -331,14 +331,8 @@
       g.matrix = g.kind === 'skew' ? root.NemoNativeSelectSkew.matrix(g, at, !!g.last.ctrlKey) : matrixOf(g, at, !!g.last.shiftKey, !!g.last.altKey);
       var cannot = unstorable(root, g.sel, g.matrix);
       if (cannot) { g.kind = 'none'; letGo(); if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot); return; }
-      var m = new Matrix(g.matrix[0], g.matrix[1], g.matrix[2], g.matrix[3], g.matrix[4], g.matrix[5]);
       var box = many(g) && O.carried(g.whole = g.whole || g.box || O.boxOf(root, g.sel), g.matrix, g.kind === 'rotate' ? g.angle : 0);
-      O.preview(root, box ? { paths: g.sel, by: g.matrix, box: box } : { paths: g.sel.map(function (p) {
-        var c = p.clone({ insert: false });
-        c.data = Object.assign({}, p.data, g.kind === 'rotate' ? { boxAngle: (((p.data.boxAngle || 0) + g.angle) % 360) } : {});
-        c.transform(m);
-        return c;
-      }) });
+      O.preview(root, box ? { paths: g.sel, by: g.matrix, box: box } : { paths: O.moved(root, g.sel, g.matrix, g.kind === 'rotate' ? g.angle : 0) });
       g.previewed = true;
       hold();
     }

@@ -16,7 +16,7 @@
   function state(root) {
     var s = states.get(root);
     if (!s) {
-      s = { svg: null, sel: null, hov: null, prev: null, sig: '', scheduled: false, busy: false, next: null }; states.set(root, s);
+      s = { svg: null, sel: null, hov: null, prev: null, sig: '', scheduled: false, busy: false, next: null, waiting: [] }; states.set(root, s);
       // A window resize moves the canvas rectangle; it is an event, not something to poll for (#2372 REV-7).
       if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { notify(root); });
     }
@@ -129,7 +129,7 @@
     if (s.sel && ((ctx !== s.sel.ctx && !held) || s.sel.paths !== paths || s.sel.count !== paths.length)) {
       // Kept for follow() only when the document revision alone moved under this very selection (an Undo/Redo restore or a commit).
       s.lost = s.sel.paths === paths && s.sel.count === paths.length && sameScope(s.sel.ctx, ctx) ? s.sel : null;
-      s.sel = null; force = true;
+      s.sel = null; force = true; readBack(s);
       // The context the selection was drawn for ended (frame, layer, tool): an edit of it still waiting in the style panel commits now (RV6-STYLE).
       var style = root.NemoNativeSelectionStyle;
       if (style && typeof style.flush === 'function') style.flush(root);
@@ -229,16 +229,43 @@
     var s = state(root);
     s.holds = Math.max(0, (s.holds || 0) + (on ? 1 : -1)); // a next drag may be sent before the last one is read back
     if (on) s.hold = ctxNow(root);
-    else if (!s.holds) { s.hold = null; refresh(root, false); }
+    else if (!s.holds) { s.hold = null; refresh(root, false); readBack(s); }
   }
   // How many edits of the drawn selection are on their way.
   function holding(root) { return state(root).holds || 0; }
+  // While an edit of the drawn selection is on its way or not read back yet, a promise of the end of that; null otherwise. The paths of a landed
+  // selection are where they should be, but what their records say (key, style, gradient ends, shape settings) is from before the move: an edit
+  // that uses it waits, then starts over.
+  function settled(root) {
+    var s = state(root);
+    if (!s.holds && !(s.sel && s.sel.landed && s.sel.paths === root.selectedPaths)) return null;
+    return new Promise(function (done) { s.waiting.push(done); });
+  }
+  function readBack(s) { if (!s.holds && !(s.sel && s.sel.landed)) s.waiting.splice(0).forEach(function (done) { done(); }); }
+  // Runs `edit` on the selection as native has it: now, or once it has been read back. `lost` when another one took its place meanwhile.
+  function whenRead(root, edit, lost) {
+    var ids = function () { return (root.selectedPaths || []).map(function (p) { return p && p.data && p.data.strokeId; }).join('|'); }, before = ids(), wait = settled(root);
+    if (!wait) return edit();
+    return wait.then(function () { return ids() === before ? whenRead(root, edit, lost) : lost(); });
+  }
+  // Copies of `paths` moved by the world affine `m` (one, or a function of the path) and turned by `angle` degrees.
+  function moved(root, paths, m, angle) {
+    var Matrix = root.Matrix || root.paper.Matrix;
+    return paths.map(function (p) {
+      var own = typeof m === 'function' ? m(p) : m, c = p.clone({ insert: false });
+      c.data = Object.assign({}, p.data, angle ? { boxAngle: ((p.data.boxAngle || 0) + angle) % 360 } : {});
+      if (own) c.transform(new Matrix(own[0], own[1], own[2], own[3], own[4], own[5]));
+      return c;
+    });
+  }
   // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing. `landed`: the paths are the selection moved
   // here by its own commit, not yet read back. They are drawn and can be dragged again; the panels wait for the read (selectionContext).
   function show(root, landed) {
     var s = state(root), paths = root.selectedPaths, ctx = ctxNow(root);
+    var still = !!s.holds && !!s.sel && s.sel.landed && s.sel.paths === paths; // the edit after it reads it back
     s.lost = null;
-    s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx, landed: landed === true } : null; // kept while the presentation is unreadable; refresh draws it when it is
+    s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx, landed: landed === true || still } : null; // kept while the presentation is unreadable; refresh draws it when it is
+    readBack(s);
     s.hov = null; if (landed) s.prev = s.lines = null; // the preview it takes over from
     if (root.NemoNativeSelectPivot) root.NemoNativeSelectPivot.restore(root); // the picked stroke's remembered pivot comes back
     refresh(root, true);
@@ -248,7 +275,7 @@
   // The same for a drag, which reads the selection again before it writes: a landed selection counts.
   function grabContext(root) { var s = state(root); return s.sel && s.sel.paths === root.selectedPaths && s.sel.count === (root.selectedPaths || []).length ? s.sel.ctx : null; }
   function clear(root) {
-    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s);
+    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s); readBack(s);
     s.lost = null; // nothing is left for follow() to bring back
   }
   // A drag in flight (#2372): `spec` is { paths } (the transformed copies of the selection, drawn with their box and handles)
@@ -293,5 +320,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, whenRead: whenRead, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));

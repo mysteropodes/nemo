@@ -66,8 +66,15 @@
     if (!shown) { notice(root, 'The shape settings are not available right now.'); return { status: 'unavailable' }; }
     return { I: I, p: p, V: V, t: t, pin: shown.pin };
   }
+  // A selection that was just moved lists its key and its settings from before the move until it is read back: the edit waits for that.
+  function whenRead(root, run) {
+    var O = root.NemoNativeSelectOverlay;
+    if (!O || typeof O.whenRead !== 'function') return run();
+    return O.whenRead(root, run, function () { notice(root, 'The selection no longer applies here — select the shape again.'); return { status: 'unavailable' }; });
+  }
   const where = (t) => ({ layerUid: t.layerUid, frame: t.frameScope.frame, strokeId: t.strokeId });
-  async function commit(root, field, raw, linked) {
+  function commit(root, field, raw, linked) { return whenRead(root, function () { return commitNow(root, field, raw, linked); }); }
+  async function commitNow(root, field, raw, linked) {
     var p = shape(root), body = p && next(p.data.paramShape, field, raw, linked);
     var g = ready(root, p, function () { return body ? null : (notice(root, 'That setting does not belong to this shape.'), { status: 'invalid' }); });
     if (!g.V) return g;
@@ -113,7 +120,11 @@
   }
   // Serialised behind any panel edit still in flight, like edit().
   function convert(root, path) {
-    var run = (chains.get(root) || Promise.resolve()).then(function () { return convertNow(root, path); }, function () { return convertNow(root, path); });
+    var next = function () {
+      var picked = !!root.selectedPaths && root.selectedPaths[0] === path; // the read back gives the same shape as a new path
+      return whenRead(root, function () { return convertNow(root, picked ? root.selectedPaths[0] : path); });
+    };
+    var run = (chains.get(root) || Promise.resolve()).then(next, next);
     chains.set(root, run.then(function () {}, function () {}));
     return run.catch(function () { notice(root, 'The shape could not be changed.'); return { status: 'unavailable' }; });
   }

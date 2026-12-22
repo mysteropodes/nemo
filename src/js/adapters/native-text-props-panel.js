@@ -90,7 +90,13 @@
     if (root.SMEngineBridge && typeof root.SMEngineBridge.renderNow === 'function') root.SMEngineBridge.renderNow();
   }
   var REFUSALS = { blank: 'Text cannot be empty.', font: 'That font is not available for native text.', number: 'Enter a valid number.', color: 'Enter a color as #rrggbb.', value: 'That setting is not valid.', field: 'That setting does not belong to text.' };
-  async function commit(root, field, raw) {
+  // A block that was just moved lists its key from before the move until it is read back: the edit waits for that.
+  function commit(root, field, raw) {
+    var O = root.NemoNativeSelectOverlay, run = function () { return commitNow(root, field, raw); };
+    if (!O || typeof O.whenRead !== 'function') return run();
+    return O.whenRead(root, run, function () { notice(root, 'The selection no longer applies here — select the text again.'); return { status: 'unavailable' }; });
+  }
+  async function commitNow(root, field, raw) {
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, p = block(root), W = writer(root), s = session(root);
     if (!p || !W || !s || !I) { notice(root, 'The text settings are not available right now.'); return { status: 'unavailable' }; }
     var ctx = I.pickContext(root);

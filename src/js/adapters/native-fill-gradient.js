@@ -66,7 +66,18 @@
       return r;
     });
   }
-  function change(root, edit) {
+  // Runs `edit` once a selection that was just moved has been read back: until then its gradient ends are the ones from before the move.
+  function whenRead(root, edit) {
+    var O = root.NemoNativeSelectOverlay;
+    if (!O || typeof O.whenRead !== 'function') return edit();
+    return O.whenRead(root, edit, function () {
+      notice(root, 'The selection changed — nothing was restyled.');
+      if (typeof root.renderGradientPanel === 'function') root.renderGradientPanel();
+      return { status: 'stale' };
+    });
+  }
+  function change(root, edit) { return whenRead(root, function () { return changeNow(root, edit); }); }
+  function changeNow(root, edit) {
     var p = pathOf(root), g = p && current(root, p);
     if (!p) { explain(root); return Promise.resolve({ status: 'unavailable' }); }
     if (!g) return Promise.resolve({ status: 'noop' });
@@ -76,7 +87,8 @@
     return write(root, p, next);
   }
   // The checkbox / button: turning it on stores the default gradient, turning it off returns to the flat fill. One restyle each.
-  function toggle(root, on) {
+  function toggle(root, on) { return whenRead(root, function () { return toggleNow(root, on); }); }
+  function toggleNow(root, on) {
     var p = pathOf(root);
     if (!p) { explain(root); if (typeof root.renderGradientPanel === 'function') root.renderGradientPanel(); return Promise.resolve({ status: 'unavailable' }); }
     var g = current(root, p);
@@ -171,7 +183,8 @@
   }
   // Drawn by native-select-overlay.js inside its svg: `c` = { V, pin, bounds } (world to canvas units), `shown` the paths it outlines.
   function draw(root, svg, c, shown) {
-    var p = pathOf(root), s = st(root);
+    var p = pathOf(root), s = st(root), O = root.NemoNativeSelectOverlay;
+    if (O && typeof O.selectionContext === 'function' && !O.selectionContext(root)) return; // moved, not read back: as in the drag, no gizmo at the ends from before
     if (!p || shown.length !== 1 || shown[0] !== p) return;
     var g = s.drag ? s.drag.grad : current(root, p), m = matrixOf(p);
     if (!g || !m || !Array.isArray(g.from) || !Array.isArray(g.to)) return;

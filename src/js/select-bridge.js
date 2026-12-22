@@ -576,7 +576,7 @@
   function nativePaperRotateRingPress(e) {
     var I = window.NemoSelectCanvasIntent, O = window.NemoNativeSelectOverlay, G = window.NemoNativeSelectGesture, P = window.NemoNativeSelectPivot;
     try {
-      if (e.button !== 0 || state.spaceDown || state.appMode === 'motion' || !I || !O || !G || !P || !I.objectProject(window) || O.selectionContext(window) !== I.pickContext(window)) return false;
+      if (e.button !== 0 || state.spaceDown || state.appMode === 'motion' || !I || !O || !G || !P || !I.objectProject(window) || (O.grabContext || O.selectionContext)(window) !== I.pickContext(window)) return false;
       var paths = (selectedPaths || []).filter(function (p) { return p && p.data && p.data.nativeStableTarget; });
       if (!paths.length || paths.length !== selectedPaths.length) return false;
       var shown = I.presentedState(window), box = O.boxOf(window, paths);

@@ -44,10 +44,11 @@
   function idsOf(paths) { return paths.map(function (p) { return p.data.strokeId; }); }
   function same(a, b) { return a.length === b.length && a.every(function (id, at) { return id === b[at]; }); }
   function route(root) { var L = root.NemoNativeObjectLabs; return L && typeof L.desktop === 'function' ? L.desktop(root) : null; }
-  // True while the overlay draws the selection for the context the app is in now.
+  // True while the overlay draws the selection for the context the app is in now. One moved here by its own commit counts before it is read back
+  // (grabContext): its paths are in place, and commitMatrix reads the strokes again before it writes.
   function owns(root) {
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay;
-    return !!(I && O && typeof O.selectionContext === 'function' && O.selectionContext(root) === I.pickContext(root));
+    return !!(I && O && typeof O.selectionContext === 'function' && (O.grabContext || O.selectionContext)(root) === I.pickContext(root));
   }
   function dropSelection(root) {
     var O = root.NemoNativeSelectOverlay;
