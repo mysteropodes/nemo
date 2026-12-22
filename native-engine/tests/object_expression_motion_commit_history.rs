@@ -261,3 +261,62 @@ fn atomic_seal_cannot_publish_a_partial_disable_or_a_foreign_candidate() {
 
 #[path = "object_expression_motion_commit_revision.rs"]
 mod revision_tests;
+
+#[test]
+fn a_frame_evaluated_ahead_is_admitted_once_by_its_own_source_and_frame_only() {
+    let o = owner(fixture("[frame,0]"));
+    let s = o.acquire_snapshot(0).unwrap();
+    let mut here = ObjectMotionFrameControl::default();
+    let expected = x_values(&prepare(&o, &s, 2, &mut here).unwrap());
+
+    let mut control = ObjectMotionFrameControl::default();
+    let ahead = control.evaluate_ahead(&o, &s, &pins(&s, 2)).unwrap();
+    assert_eq!(x_values(ahead.ahead_packet().unwrap()), expected);
+    assert!(!ahead.has_pending() && !control.has_pending());
+    control.adopt_ahead(ahead);
+    let entered = calls();
+    let packet = prepare(&o, &s, 2, &mut control).unwrap();
+    assert_eq!(calls(), entered, "the presenting turn runs no expression");
+    assert!(!control.retire_ahead(), "the admitted evaluation is spent");
+    assert_eq!(x_values(&packet), expected);
+    assert_eq!(control.pending_frames(), here.pending_frames());
+    assert_eq!(control.requires_revision(), here.requires_revision());
+    // A frame the control already holds is only replayed there, so no guest runs for it again.
+    assert!(control.evaluate_ahead(&o, &s, &pins(&s, 2)).is_none());
+    assert_eq!(calls(), entered);
+
+    let mut fresh = ObjectMotionFrameControl::default();
+    fresh.adopt_ahead(fresh.evaluate_ahead(&o, &s, &pins(&s, 3)).unwrap());
+    let packet = prepare(&o, &s, 2, &mut fresh).unwrap();
+    assert!(fresh.retire_ahead(), "another frame's evaluation is unused");
+    assert_eq!(x_values(&packet), expected);
+    assert_eq!(fresh.pending_frames(), here.pending_frames());
+}
+
+#[test]
+fn a_frame_refused_ahead_runs_its_expressions_once_and_keeps_every_effect_of_the_refusal() {
+    // A pending job cannot finish inside the evaluation; a loop is retired by its deadline, which disables the expression and
+    // leaves a frame that only the owner's turn refuses.
+    for (code, refused_ahead) in [("(async()=>{await 0;})(); return [1,2];", true), ("while(true){}", false)] {
+        let (here, there) = (owner(fixture(code)), owner(fixture(code)));
+        let (s, t) = (here.acquire_snapshot(0).unwrap(), there.acquire_snapshot(0).unwrap());
+        let mut own = ObjectMotionFrameControl::default();
+        let start = calls();
+        let refusal = prepare(&here, &s, 2, &mut own).unwrap_err();
+        let once = calls() - start;
+        assert!(once > 0, "{code}");
+
+        let mut control = ObjectMotionFrameControl::default();
+        let start = calls();
+        let ahead = control.evaluate_ahead(&there, &t, &pins(&t, 2)).unwrap();
+        assert_eq!(ahead.ahead_packet().is_none(), refused_ahead, "{code}");
+        control.adopt_ahead(ahead);
+        let adopted = prepare(&there, &t, 2, &mut control).unwrap_err();
+        assert_eq!(calls() - start, once, "{code}: no second run");
+        assert!(!control.retire_ahead());
+        let head = |text: &str| text.split("; owner=").next().unwrap().to_owned();
+        assert_eq!(head(&adopted), head(&refusal), "{code}");
+        assert_eq!(control.pending_frames(), own.pending_frames());
+        assert_eq!(control.requires_revision(), own.requires_revision());
+    }
+}

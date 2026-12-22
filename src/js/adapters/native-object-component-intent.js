@@ -161,6 +161,34 @@
           throw error;
         }
       },
+      // Several commands as ONE action of that queue: each is dispatched at the revision the one before it left, and the project is reconciled (metadata,
+      // rows, preview) once at the end instead of after every command. `run(submit)` gets the raw pinned dispatch; every command still carries its own
+      // `expectedRevision`, so an edit of another client in between is refused by the owner, never overwritten.
+      async batch(run) {
+        let started = false;
+        const route = routeOf(session);
+        try {
+          return await route(async (ctx) => {
+            started = true;
+            let first = null, revision = null, clean = true;
+            const submit = async (request) => {
+              if (first === null) first = revision = request.expectedRevision;
+              let response;
+              try { response = await ctx.dispatch(request); } catch (error) { clean = false; throw error; }
+              if (response && response.ok === true && response.requestId === request.requestId && safeRevision(response.contentRevision)) revision = response.contentRevision;
+              else clean = false;
+              return response;
+            };
+            try { return await run(submit); } finally {
+              // Nothing changed and nothing is in doubt: the presented canvas is still the current one.
+              if (!clean) await ctx.reconcile(); else if (revision !== first) await ctx.reconcile(revision);
+            }
+          });
+        } catch (error) {
+          if (!started) throw Object.assign(new Error(String(error && error.message || error)), { notSent: true, reason: 'native_project_busy' });
+          throw error;
+        }
+      },
     };
   }
   return Object.freeze({ createIntentRunner, portsFromSession, routeOf, layerIds, stale, failure, MAX_REQUEST_BYTES });

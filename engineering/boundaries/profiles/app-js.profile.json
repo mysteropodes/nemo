@@ -2956,6 +2956,8 @@
         "native-object-project.js",
         "native-object-project-desktop.js",
         "native-object-project-reads.js",
+        "native-presented-strokes-pages.js",
+        "native-project-read-memo.js",
         "native-object-project-properties.js",
         "native-object-open-exposure.js",
         "native-object-project-export.js",
@@ -3147,6 +3149,18 @@
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [
         "native-flip-preview.js"
+      ]
+    },
+    {
+      "id": "app.native.playback-tick.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-playback-tick.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-playback-tick.js"
       ]
     },
     {
@@ -4115,7 +4129,8 @@
         "native-layer-motion-pose.js",
         "native-object-perspective-snap.js",
         "native-object-pen-continue.js",
-        "native-object-eraser-tool.js"
+        "native-object-eraser-tool.js",
+        "native-eraser-sweep.js"
       ],
       "sizeProfile": "Platform/engine adapter",
       "publicApi": [

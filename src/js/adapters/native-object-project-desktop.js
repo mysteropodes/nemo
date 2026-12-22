@@ -6,6 +6,21 @@
 }(typeof globalThis==='object'?globalThis:this,function(){
   'use strict';
   var openLogs=new WeakMap(),settingsLogs=new WeakMap(),uiCompositions=new WeakMap();
+  // What every presentation, revision or view move reports. A whole-file rewrite for each made ordinary drawing pay for a log nobody reads: these rows stay in
+  // memory and reach the disk with the next event that says something (an intent, a refusal, an export), or at once in validation mode.
+  var ROUTINE=['metadata','acknowledged','preview-presented','camera-presented','navigation-begin','navigation-update'];
+  // A single coalesced writer per log; `render()` gives the current ring. Storage can fail or hang without delaying the caller.
+  function persist(root,log,event,name,render){
+    if(ROUTINE.includes(event)&&typeof root.__NEMO_P38_FIXTURE_OPEN_DIAGNOSTIC__!=='function')return;
+    log.pending=true;if(log.writing)return;log.writing=true;
+    (async function(){try{
+      var api=root.__TAURI__,base=await api.path.appDataDir(),dir=base.replace(/[\\/]+$/,'')+'/diagnostics';
+      await api.fs.mkdir(dir,{recursive:true});
+      while(log.pending){log.pending=false;
+        await api.fs.writeTextFile(dir+'/'+name+'.pending.json',JSON.stringify(render()));
+        await api.fs.rename(dir+'/'+name+'.pending.json',dir+'/'+name+'.json');}
+    }catch(_){log.pending=false;}finally{log.writing=false;}})();
+  }
   // Read-only chronology for ordinary settings and their native pins. Storage is
   // bounded and fire-and-forget; a missing, failed or hung sink cannot gate work.
   function settingsDiagnostic(root,event,value){
@@ -25,17 +40,9 @@
       var kind=own('kind'),status=own('status');
       if(['setCanvasSize','setFps','setCanvasBackground','setWorkArea','setTotalFrames','trimToWorkArea','user','native-settings-intent','native-settings-publication'].includes(kind))row.kind=kind;
       if(['applied-presented','unchanged','superseded','unavailable','unconfirmed','applied-unconfirmed','succeeded','failed','cancelled'].includes(status))row.status=status;
-      var log=settingsLogs.get(root);if(!log){log={startedAt:Date.now(),serial:0,events:[],writing:false,pending:null};settingsLogs.set(root,log);}
+      var log=settingsLogs.get(root);if(!log){log={startedAt:Date.now(),serial:0,events:[],writing:false,pending:false};settingsLogs.set(root,log);}
       row.sequence=++log.serial;row.at=Date.now();log.events.push(row);log.events=log.events.slice(-128);
-      log.pending=JSON.stringify({schemaVersion:1,kind:'native-settings-diagnostic',startedAt:log.startedAt,events:log.events});
-      if(log.writing)return;log.writing=true;
-      (async function(){try{
-        var api=root.__TAURI__,base=await api.path.appDataDir(),dir=base.replace(/[\\/]+$/,'')+'/diagnostics';
-        await api.fs.mkdir(dir,{recursive:true});
-        while(log.pending!==null){var bytes=log.pending;log.pending=null;
-          await api.fs.writeTextFile(dir+'/native-settings.pending.json',bytes);
-          await api.fs.rename(dir+'/native-settings.pending.json',dir+'/native-settings.json');}
-      }catch(_){log.pending=null;}finally{log.writing=false;}})();
+      persist(root,log,event,'native-settings',function(){return {schemaVersion:1,kind:'native-settings-diagnostic',startedAt:log.startedAt,events:log.events};});
     }catch(_){}
   }
   function bindUIComposition(root,compose){
@@ -148,24 +155,11 @@
       'bootstrap-dispatched','bootstrap-resolved','bootstrap-rejected','post-bootstrap-failed','revision-stage','revision-failed','bpm-settings-refused',
       'guide-entry-refused','guide-release-refused','guide-edit-refused','navigation-begin','navigation-update','camera-control','camera-presented','tab-capture-refused'].includes(event))return;
     try{
-      var log=openLogs.get(root);if(!log){log={startedAt:Date.now(),events:[],serial:0,attempt:0,writing:false,pending:null};openLogs.set(root,log);}
+      var log=openLogs.get(root);if(!log){log={startedAt:Date.now(),events:[],serial:0,attempt:0,writing:false,pending:false};openLogs.set(root,log);}
       if(event==='file-open-started'||event==='file-new-started')log.attempt++;
       log.events.push({sequence:++log.serial,attempt:log.attempt,event:event,code:safeCode(event,code)});
       log.events=log.events.slice(-32);
-      log.pending=JSON.stringify({schemaVersion:1,kind:'native-open-diagnostic',startedAt:log.startedAt,updatedAt:Date.now(),events:log.events});
-      if(!log.writing){
-        log.writing=true;
-        (async function(){
-          try{
-            var api=root.__TAURI__,base=await api.path.appDataDir(),dir=base.replace(/[\\/]+$/,'')+'/diagnostics';
-            await api.fs.mkdir(dir,{recursive:true});
-            while(log.pending!==null){var bytes=log.pending;log.pending=null;
-              await api.fs.writeTextFile(dir+'/native-open.pending.json',bytes);
-              await api.fs.rename(dir+'/native-open.pending.json',dir+'/native-open.json');}
-          }catch(_){log.pending=null;}
-          finally{log.writing=false;}
-        })();
-      }
+      persist(root,log,event,'native-open',function(){return {schemaVersion:1,kind:'native-open-diagnostic',startedAt:log.startedAt,updatedAt:Date.now(),events:log.events};});
     }catch(_){}
     // Preserve the existing optional fixture observer; it is never required to collect production evidence.
     try{if(typeof root.__NEMO_P38_FIXTURE_OPEN_DIAGNOSTIC__==='function')root.__NEMO_P38_FIXTURE_OPEN_DIAGNOSTIC__(event,
@@ -267,6 +261,8 @@
   }
   function createPorts(root){
     var nativeInvoke=root.__TAURI__.core.invoke.bind(root.__TAURI__.core),transport=null,presentationVersion=0,widgetRevision=null,widgetPending=null,widgetTries=0;
+    // Settings an erase cannot change are not read again after each of its revisions.
+    var memo=root.NemoNativeProjectReadMemo?root.NemoNativeProjectReadMemo.create():null;
     function invokeProjectObserved(command,args){
       var pin;
       if(command==='nemo_native_object_export')try{pin=JSON.parse(args.requestJson);settingsDiagnostic(root,'export-request',pin);}catch(_){}
@@ -361,7 +357,7 @@
         if(request.operation==='command.document.object.project.settings.edit')
           settingsDiagnostic(root,'dispatch',Object.assign({},request,{kind:request.payload.action.kind}));
         if(request.operation==='command.document.object.layer.policy.edit'){if(typeof client.editLayerPolicy!=='function')throw new Error('Native public layer policy SDK is unavailable');return client.editLayerPolicy(request);}
-        var response=client.dispatch(request),gate=root.NemoNativeSettingsValidationGate;
+        var response=memo?memo.dispatch(request,function(sent){return client.dispatch(sent);}):client.dispatch(request),gate=root.NemoNativeSettingsValidationGate;
         return gate&&request.operation==='command.document.object.project.settings.edit'?
           gate.hold(root,'settings-response',request,response):response;
       },
@@ -372,7 +368,7 @@
         if(!stamp)return;
         // Let the completed resource's promise continuations publish their caches
         // before another controller enters the same native queue.
-        setTimeout(function(){try{
+        function settled(){try{
           if(version!==presentationVersion)return;
           var current=presentationStamp(info);
           if(!current||current.session!==stamp.session||current.info!==stamp.info||current.ticket!==stamp.ticket||
@@ -382,6 +378,10 @@
           if(shown&&root.state&&root.state.playing!==true)settingsDiagnostic(root,'preview-presented',shown);
           settingsNotice('presented',info);
           renderCameraViewLock(root);
+          // While playing, the baseline refreshes nothing below per frame. Stop presents the committed frame again (stopPlay ->
+          // goToFrame) with `playing` already false, and that presentation runs all of it once; a document replaced during Play is
+          // not presented by Stop but by its own opening.
+          if(root.state&&root.state.playing===true)return;
           // A timing read refused while this queue was busy needs the settled
           // presentation signal; its existing readiness pin deduplicates reads.
           if(shown&&root.state&&shown.frame===root.state.currentFrame&&
@@ -402,7 +402,10 @@
           if(shown&&root.state&&root.state.appMode==='motion'&&shown.frame===root.state.currentFrame)
             refreshMotionInspector(root);
           if(shown)openDiagnostic(root,'camera-presented',cameraPresentedCode(shown));
-        }catch(_){}},0);
+        }catch(_){}}
+        // While playing, the scheduler asks for the next frame in a later turn of the same line (native-playback-tick.js).
+        var tick=root.state&&root.state.playing===true&&root.NemoNativePlaybackTick;
+        if(tick)tick.turn(root,settled);else setTimeout(settled,0);
       },
       changed:function(info,lease){if(root.NemoNativeObjectProjectFile&&root.NemoNativeObjectProjectFile.hasProjection(root))return publishRevision(info,lease);
         else{if(root.SMReference)root.SMReference.refreshNative();if(root.SMProject)root.SMProject.refreshActiveTabDirtyDot();}},
