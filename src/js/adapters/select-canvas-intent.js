@@ -332,7 +332,8 @@
     var s = presentedSession(root), idx = layerIndex === undefined ? root.state.activeLayerIdx : layerIndex, info = s && layerList(root, s.pin)[idx];
     if (!info || info.locked === true || info.visible === false) return null;
     var layers = await presented(root, idx, wanted, 0, centres, carry);
-    if (layers) layers.paths.forEach(function (p) { withFill(p, layers.items); p.data.nativeLayerIndex = idx; p.data.nativeLayerUid = layers.layerUid; });
+    var fills = layers && layers.items.filter(function (i) { return i.role === 'fill' && i.owner; });
+    if (layers) layers.paths.forEach(function (p) { withFill(p, fills); p.data.nativeLayerIndex = idx; p.data.nativeLayerUid = layers.layerUid; });
     return layers;
   }
   // The items of EVERY visible unlocked layer whose painted bounds meet the world rectangle [x0, y0, x1, y1] (the baseline marquee's
@@ -357,21 +358,20 @@
   // those of the first path's layer: the batch route needs one, every step names its own layer. `centres` adds a ribbon's centreline.
   async function reread(root, paths, centres) { for (var n = 0, out = null, W = root.NemoNativePresentationWait; n < 2 && !out; n++) { if (W && !presentedSession(root)) await W.await(root, { read: function () { return presentedSession(root); } }); out = await rereadOnce(root, paths, centres); } return out; } // a commit's own repaint keeps the native queue busy, and can re-present mid-read, for a few frames: the read waits (bounded, whatever revision the commit lands on) and is tried twice instead of answering null, on which the callers drop the selection.
   async function rereadOnce(root, paths, centres) {
-    var groups = [], fresh = [], first = null, complete = true;
+    var wanted = new Map(), fresh = new Map(), first = null, key = function (p) { return p.data.nativeLayerIndex + '|' + p.data.strokeId; };
     paths.forEach(function (p) {
-      var idx = p.data.nativeLayerIndex, g = groups.find(function (x) { return x.idx === idx; });
-      if (!g) groups.push(g = { idx: idx, ids: [] });
-      g.ids.push(p.data.strokeId);
+      var idx = p.data.nativeLayerIndex;
+      if (!wanted.has(idx)) wanted.set(idx, new Set());
+      wanted.get(idx).add(p.data.strokeId);
     });
-    for (var n = 0; n < groups.length; n++) {
-      var g = groups[n], layers = await layerPaths(root, function (item) { return g.ids.indexOf(item.stableTarget.strokeId) >= 0; }, !!centres, g.idx);
+    for (var entry of wanted) {
+      var layers = await layerPaths(root, function (item) { return entry[1].has(item.stableTarget.strokeId); }, !!centres, entry[0]);
       if (!layers) return null;
-      first = first || layers; complete = complete && layers.paths.length === g.ids.length;
-      fresh = fresh.concat(layers.paths);
+      first = first || layers;
+      layers.paths.forEach(function (p) { fresh.set(key(p), p); });
     }
-    var key = function (p) { return p.data.nativeLayerIndex + '|' + p.data.strokeId; }, order = paths.map(key);
-    fresh.sort(function (a, b) { return order.indexOf(key(a)) - order.indexOf(key(b)); });
-    return first && { paths: fresh, layerUid: first.layerUid, frame: first.frame, pin: first.pin, complete: complete };
+    var found = paths.map(function (p) { return fresh.get(key(p)); }).filter(Boolean);
+    return first && { paths: found, layerUid: first.layerUid, frame: first.frame, pin: first.pin, complete: fresh.size === paths.length };
   }
 
   // #2362 Labs sculpt: a drag over the active layer's presented strokes (a ribbon with its world centreline). Moves wait

@@ -30,7 +30,7 @@
   // ensureKeyframe()); the engine re-derives linked fills. `native` is the gesture's route, `saved` the presented
   // geometry before the gesture's first touch, restored when the batch is not applied.
   var native = null, saved = [];
-  var MAX_NATIVE_STEPS = 64;
+  var MAX_NATIVE_STEPS = 16384; // the engine's batch bound
   function nativeRoute() { return window.NemoNativeObjectLabs && NemoNativeObjectLabs.desktop(window); }
   function remember(p) {
     if (!native) return;

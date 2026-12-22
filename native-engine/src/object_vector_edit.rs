@@ -19,9 +19,11 @@ use crate::object_document::{
     VECTOR_FAMILY,
 };
 use crate::object_snapshot::ObjectSnapshot;
+use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 
 #[path = "object_mask_edit.rs"]
 mod mask_edit;
@@ -41,8 +43,8 @@ use create_ops::{create, create_many, Placement};
 use crate::object_document::object_group_kernels::object_fill_trace_ops::regenerate::regenerate;
 use order::OrderEditError;
 
-/// Operation-specific bound on the FULL serialized request envelope of the vector edit operation only
-/// (identifiers and metadata included). Every other object operation keeps its 4096-byte bound.
+/// Bound on the FULL serialized request envelope of the image-mesh and Fill Brush edits (identifiers and metadata included). A vector
+/// edit takes the message budget of the commands over a whole selection (`frame_clipboard_transport`).
 pub(crate) const MAX_VECTOR_REQUEST_BYTES: usize = 65_536;
 pub(super) const MAX_SAFE_REVISION: u64 = 9_007_199_254_740_991;
 /// Bound on one atomic multi-create (symmetry copies): enough for an 8-way radial with mirrors.
@@ -220,27 +222,12 @@ pub(super) fn is_vector_record(record: &ObjectRecord) -> bool {
 mod same;
 pub(super) use same::{same_record, same_value};
 
-/// `replace` against a document being edited (an `object.vector.batch` step).
-pub(super) fn replace_in(source: &ObjectDocument, record: ObjectRecord) -> Result<Edit, DispatchErrorCode> {
-    if !is_vector_record(&record) {
-        return Err(DispatchErrorCode::InvalidRequest);
-    }
-    check_target(source, &record.target)?;
-    let index = source
-        .objects
-        .iter()
-        .position(|existing| existing.target == record.target)
-        .ok_or(DispatchErrorCode::NotFound)?;
-    if !is_vector_record(&source.objects[index]) {
-        return Err(DispatchErrorCode::Unavailable);
-    }
-    check_drawing_layer(source, &record.target)?;
+/// `replace` of one record.
+fn replace_in(source: &ObjectDocument, record: ObjectRecord) -> Result<Edit, DispatchErrorCode> {
+    let index = source.objects.iter().position(|existing| existing.target == record.target);
     let stroke_id = record.target.stroke_id.clone();
     let mut document = source.clone();
-    let changed = !same_record(&document.objects[index], &record);
-    if changed {
-        document.objects[index] = record;
-    }
+    let changed = replace_at(&mut document, index, record)?;
     Ok(Edit {
         document,
         kind: VectorEditKind::Replace,
@@ -251,47 +238,30 @@ pub(super) fn replace_in(source: &ObjectDocument, record: ObjectRecord) -> Resul
     })
 }
 
-/// Property holders identify an element across frames (context, layer, strokeId). Removing the last drawing
-/// of an element that a holder still animates would orphan the holder; that is refused, never silently
-/// dropped (undo would restore it, but a refused edit loses nothing).
-fn holder_depends(document: &ObjectDocument, target: &ObjectTarget) -> bool {
-    document
-        .property_holders()
-        .into_iter()
-        .flatten()
-        .any(|holder| {
-            holder.target.context_id == target.context_id
-                && holder.target.layer_uid == target.layer_uid
-                && holder.target.stroke_id.value() == Some(&target.stroke_id)
-        })
+/// `replace` of the record stored at `index` of the document being edited; whether it changed.
+pub(super) fn replace_at(document: &mut ObjectDocument, index: Option<usize>, record: ObjectRecord) -> Result<bool, DispatchErrorCode> {
+    if !is_vector_record(&record) {
+        return Err(DispatchErrorCode::InvalidRequest);
+    }
+    check_target(document, &record.target)?;
+    let index = index.ok_or(DispatchErrorCode::NotFound)?;
+    if !is_vector_record(&document.objects[index]) {
+        return Err(DispatchErrorCode::Unavailable);
+    }
+    check_drawing_layer(document, &record.target)?;
+    let changed = !same_record(&document.objects[index], &record);
+    if changed {
+        document.objects[index] = record;
+    }
+    Ok(changed)
 }
 
-/// `delete` against a document being edited (an `object.vector.batch` step).
-pub(super) fn delete_in(source: &ObjectDocument, target: ObjectTarget) -> Result<Edit, DispatchErrorCode> {
-    check_target(source, &target)?;
-    let index = source
-        .objects
-        .iter()
-        .position(|existing| existing.target == target)
-        .ok_or(DispatchErrorCode::NotFound)?;
-    if !is_vector_record(&source.objects[index]) {
-        return Err(DispatchErrorCode::Unavailable);
-    }
-    check_drawing_layer(source, &target)?;
+/// `delete` of one record. Property holders identify an element across frames (context, layer, strokeId): removing the last drawing of an
+/// element that a holder still animates would orphan the holder; that is refused, never silently dropped (undo would restore it, but a
+/// refused edit loses nothing).
+fn delete_in(source: &ObjectDocument, target: ObjectTarget) -> Result<Edit, DispatchErrorCode> {
     let mut document = source.clone();
-    document.objects.remove(index);
-    let element_remains = document.objects.iter().any(|record| {
-        record.target.frame_scope.kind == FrameScopeKind::Authored
-            && record.target.context_id == target.context_id
-            && record.target.layer_uid == target.layer_uid
-            && record.target.stroke_id == target.stroke_id
-    });
-    if !element_remains && holder_depends(&document, &target) {
-        return Err(DispatchErrorCode::Unavailable);
-    }
-    if let Presence::Present(plan) = &mut document.composition_order {
-        order::remove_element(plan, &target).map_err(order_code)?;
-    }
+    batch_ops::delete::run(&mut document, &batch_ops::Places::default(), std::slice::from_ref(&target), &mut Vec::new())?;
     Ok(Edit {
         document,
         kind: VectorEditKind::Delete,
@@ -310,7 +280,7 @@ impl ObjectFillOwner {
         &self,
         bytes: &[u8],
     ) -> Result<PreparedVectorEdit, DispatchErrorCode> {
-        if bytes.len() > MAX_VECTOR_REQUEST_BYTES {
+        if bytes.len() > MESSAGE_BYTES {
             return Err(DispatchErrorCode::InvalidRequest);
         }
         let payload: VectorPayload =
@@ -407,9 +377,11 @@ impl ObjectFillOwner {
                 if let Some((owner, rule)) = &review {
                     // The records the steps wrote: a step's own stroke (never a linked fill, a dab or a regenerated fill,
                     // which the receipt does not name) that is new or differs from the origin.
-                    let picked: Vec<ObjectTarget> = edit.document.objects.iter()
-                        .filter(|r| edit.stroke_ids.contains(&r.target.stroke_id)
-                            && base.objects.iter().find(|b| b.target == r.target).is_none_or(|b| !same_record(b, r)))
+                    let named: HashSet<&str> = edit.stroke_ids.iter().map(String::as_str).collect();
+                    let written = || edit.document.objects.iter().filter(|r| named.contains(r.target.stroke_id.as_str()));
+                    let before = batch_ops::Cells::of(base, written().map(|r| &r.target));
+                    let picked: HashSet<ObjectTarget> = written()
+                        .filter(|r| before.get(&r.target).is_none_or(|b| !same_record(b, r)))
                         .map(|r| r.target.clone())
                         .collect();
                     edit.changed |= crate::object_document::apply_review_owner_where(&mut edit.document, owner, *rule, |r| picked.contains(&r.target));

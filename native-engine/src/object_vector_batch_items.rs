@@ -20,8 +20,10 @@ use crate::object_document::object_raster_asset_kernels::object_raster_asset_ite
 use crate::object_document::object_text_layout_kernels::object_text_layout_record::TextBlockRecord;
 use crate::object_document::{ObjectDocument, ObjectTarget};
 use crate::request_receipts::DispatchErrorCode;
+use crate::commands::object_fill_owner::vector_edit::batch_ops::style::dabs::Cells;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::style::{num as style_num, Checked};
 use serde_json::{Map, Number, Value};
+use std::collections::HashMap;
 
 /// The edited item and the stored entry it replaces (named by its own target: the DESTINATION cell, which is the held
 /// cell's new key when a `frame` retargets the step, exactly as a vector record is).
@@ -88,17 +90,14 @@ fn at(m: &[f64; 6], x: f64, y: f64) -> (f64, f64) {
 /// the item stored at `target` and lands on the same item in the cell of `frame` (default: `target`'s own), the cell a copy key
 /// has just made of a held frame: the source key and every hold of it are never touched.
 pub(super) fn transform(
-    document: &ObjectDocument,
+    cells: &Cells<'_>,
     target: &ObjectTarget,
     frame: Option<u32>,
     m: [f64; 6],
 ) -> Result<Option<ItemSwap>, DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
-    let Some(items) = document.item_records() else {
-        return Ok(None);
-    };
-    let raster = items.raster_entries().iter().find(|e| &e.target == target);
-    let text = items.text_entries().iter().find(|e| &e.target == target);
+    let document = cells.source;
+    let (raster, text) = (cells.raster(target), cells.text(target));
     if raster.is_none() && text.is_none() {
         return Ok(None);
     }
@@ -281,16 +280,13 @@ pub(super) fn transform(
 /// colour, an opacity is its alpha (baseline: the alpha of the fill paint). A stroke and a width have nothing to change on an item. The
 /// Select pivot (`style.pivot`, an edit of its own) is stored as the item's `xformAnchorKey` / `xformAnchorCustom`.
 pub(super) fn restyle(
-    document: &ObjectDocument,
+    cells: &Cells<'_>,
     target: &ObjectTarget,
     frame: Option<u32>,
     style: &Checked,
 ) -> Result<Option<ItemSwap>, DispatchErrorCode> {
-    let Some(items) = document.item_records() else {
-        return Ok(None);
-    };
-    let raster = items.raster_entries().iter().find(|e| &e.target == target);
-    let text = items.text_entries().iter().find(|e| &e.target == target);
+    let document = cells.source;
+    let (raster, text) = (cells.raster(target), cells.text(target));
     if raster.is_none() && text.is_none() {
         return Ok(None);
     }
@@ -346,32 +342,38 @@ impl ItemSwap {
     }
 }
 
-/// Store the edited item in `document`; whether anything differs.
+/// Store the edited items of consecutive steps in `document`; whether anything differs.
 pub(super) fn apply(
     document: &mut ObjectDocument,
-    swap: ItemSwap,
+    swaps: Vec<ItemSwap>,
 ) -> Result<bool, DispatchErrorCode> {
     let (mut raster, mut text) = lists(document);
-    let changed = match swap {
-        ItemSwap::Raster(target, item) => {
-            let entry = raster
-                .iter_mut()
-                .find(|e| e.target == target)
-                .ok_or(DispatchErrorCode::NotFound)?;
-            let same = entry.item.encode().ok() == item.encode().ok();
+    let mut wanted: HashMap<ObjectTarget, ItemSwap> = swaps
+        .into_iter()
+        .map(|swap| (swap.target().clone(), swap))
+        .collect();
+    let mut changed = false;
+    for entry in &mut raster {
+        if !matches!(wanted.get(&entry.target), Some(ItemSwap::Raster(..))) {
+            continue;
+        }
+        if let Some(ItemSwap::Raster(_, item)) = wanted.remove(&entry.target) {
+            changed |= entry.item.encode().ok() != item.encode().ok();
             entry.item = item;
-            !same
         }
-        ItemSwap::Text(target, block) => {
-            let entry = text
-                .iter_mut()
-                .find(|e| e.target == target)
-                .ok_or(DispatchErrorCode::NotFound)?;
-            let same = entry.block.encode().ok() == block.encode().ok();
+    }
+    for entry in &mut text {
+        if !matches!(wanted.get(&entry.target), Some(ItemSwap::Text(..))) {
+            continue;
+        }
+        if let Some(ItemSwap::Text(_, block)) = wanted.remove(&entry.target) {
+            changed |= entry.block.encode().ok() != block.encode().ok();
             entry.block = block;
-            !same
         }
-    };
+    }
+    if !wanted.is_empty() {
+        return Err(DispatchErrorCode::NotFound);
+    }
     store(document, raster, text);
     Ok(changed)
 }

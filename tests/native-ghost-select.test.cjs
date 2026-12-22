@@ -298,7 +298,7 @@ test('a document that moved on after the selection writes nothing', async () => 
   assert.deepEqual(h.sent, []);
   assert.equal(h.toasts.length, 1);
   // Too many items is refused before any read.
-  const many = Array.from({ length: 65 }, (_, i) => ({ data: { strokeId: 'x' + i, nativeGhostFrame: 4, nativeRole: 'plain' } }));
+  const many = Array.from({ length: 16385 }, (_, i) => ({ data: { strokeId: 'x' + i, nativeGhostFrame: 4, nativeRole: 'plain' } }));
   assert.equal(await Ghost.commitMatrix(h.root, many, [1, 0, 0, 1, 1, 0], {}), 'refused');
   assert.deepEqual(h.sent, []);
 });

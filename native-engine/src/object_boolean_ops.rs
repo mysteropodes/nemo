@@ -50,7 +50,7 @@ pub(crate) use fit::simplify_closed;
 #[allow(unused_imports)]
 pub(crate) use ring::{
     erase_degenerate_self_loops, fit_stored, flatten_polygons, is_clockwise,
-    merge_hole_into_exterior, set_clockwise, signed_area, Island,
+    merge_hole_into_exterior, plain_ring, set_clockwise, signed_area, Island, MIN_LOOP_FRAC,
 };
 
 /// One vertex of a ring.

@@ -70,11 +70,13 @@
   }
   // The baseline rule (groupSelection): the LARGEST group whose every leaf is selected counts as one unit, any other shape as one.
   function unitCount(info, ids) {
-    var seen = {}, n = 0;
+    var seen = {}, n = 0, held = new Set(ids), whole = {};
     ids.forEach(function (id) {
       var path = info.pathOf[id] || [], key = id;
       for (var k = path.length - 1; k >= 0; k--) {
-        if (!info.members[path[k].id].every(function (m) { return ids.indexOf(m) >= 0; })) break;
+        var gid = path[k].id;
+        if (whole[gid] === undefined) whole[gid] = info.members[gid].every(function (m) { return held.has(m); });
+        if (!whole[gid]) break;
         key = 'g:' + path[k].id;
       }
       if (!seen[key]) { seen[key] = true; n++; }
@@ -87,8 +89,8 @@
     var path = ids.length ? info.pathOf[ids[0]] || [] : [], gid = path.length ? path[path.length - 1].id : null;
     if (!gid || info.modes[gid] === 'none') return null;
     if (ids.length === 1) return gid;
-    var all = info.members[gid];
-    return all.length === ids.length && all.every(function (id) { return ids.indexOf(id) >= 0; }) ? gid : null;
+    var all = info.members[gid], held = new Set(ids);
+    return all.length === ids.length && all.every(function (id) { return held.has(id); }) ? gid : null;
   }
 
   // ---- reads and edits -------------------------------------------------------------------------------------------------------------------------
@@ -101,13 +103,13 @@
     var paths = selected(host);
     if (paths.length !== shown.length) return fail(host, 'refused', 'Select shapes on the canvas first.');
     if (paths.some(function (p) { return p.data.nativeLayerIndex !== paths[0].data.nativeLayerIndex; })) return fail(host, 'refused', 'Select shapes on one layer to group them.');
-    var intent = intentFor(host, s), pin = livePin(s), want = idsOf(paths), layers = null;
+    var intent = intentFor(host, s), pin = livePin(s), want = new Set(idsOf(paths)), layers = null;
     if (!intent) return fail(host, 'unavailable', 'Grouping is not available right now.');
     try {
       await I.presentedSettled(host);
-      layers = await I.layerPaths(host, function (item) { return want.indexOf(item.stableTarget.strokeId) >= 0; }, false, paths[0].data.nativeLayerIndex);
+      layers = await I.layerPaths(host, function (item) { return want.has(item.stableTarget.strokeId); }, false, paths[0].data.nativeLayerIndex);
     } catch (_) { layers = null; }
-    if (!layers || layers.paths.length !== want.length || !samePin(layers.pin, pin) || !samePin(livePin(s), pin)) return fail(host, 'stale', 'The selection changed — nothing was changed.');
+    if (!layers || layers.paths.length !== want.size || !samePin(layers.pin, pin) || !samePin(livePin(s), pin)) return fail(host, 'stale', 'The selection changed — nothing was changed.');
     return { I: I, intent: intent, original: paths, layers: layers, ids: idsOf(layers.paths), info: groupsInfo(layers.items), context: I.heldId(host), layerIdx: paths[0].data.nativeLayerIndex };
   }
   async function commit(host, call, what) {
