@@ -1284,7 +1284,8 @@
   // release. Their first movement snapshots pre-gesture undo; subsequent
   // handlers see _scrubLiveActive and cannot add duplicate history entries.
   // Native opacity and other native fields (data-native-scrub="commit") skip those
-  // events; their final change makes one Rust history entry.
+  // events; their final change makes one Rust history entry. A field marked
+  // data-native-scrub-live also hears each value of the drag, to show it only.
   var scrubChangeRaf=0,scrubLiveDirty=false;
   function dispatchLiveChange(){
     scrubLiveDirty=true;
@@ -1297,6 +1298,9 @@
         scrubState.el.dispatchEvent(new Event('change',{bubbles:true}));
       }
     });
+  }
+  function tellNativeScrub(field,name){
+    if(field.dataset.nativeScrubLive==='true')field.dispatchEvent(new Event(name));
   }
   document.addEventListener('pointermove',function(e){
     if(!scrubState||e.pointerId!==scrubState.pointerId)return;
@@ -1323,6 +1327,7 @@
     var decimals=(String(step).split('.')[1]||'').length;
     scrubState.el.value=decimals?raw.toFixed(decimals):Math.round(raw);
     if(!scrubState.nativeOpacity)dispatchLiveChange();
+    else tellNativeScrub(scrubState.el,'native-scrub');
   });
   function endScrub(e){
     if(!scrubState||(e&&e.pointerId!==undefined&&e.pointerId!==scrubState.pointerId))return;
@@ -1333,6 +1338,7 @@
       nativeField.classList.remove('scrubbing');
       try{
         if(e.type!=='pointercancel'&&nativeField.isConnected!==false)nativeField.dispatchEvent(new Event('change',{bubbles:true}));
+        else tellNativeScrub(nativeField,'native-scrub-cancel');
       }finally{
         nativeField.value=nativeStart;
         window._scrubLiveActive=false;
@@ -1362,6 +1368,7 @@
     if(scrubState&&scrubState.nativeOpacity) {
       scrubState.el.value=scrubState.startVal;
       scrubState.el.classList.remove('scrubbing');
+      tellNativeScrub(scrubState.el,'native-scrub-cancel');
     }
     scrubLiveDirty=false;scrubState=null;window._scrubLiveActive=false;
   });

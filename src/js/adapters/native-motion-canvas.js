@@ -28,7 +28,7 @@
   const UNBOXED_COMPONENT = 'The Motion box of a component is not available on a native project yet. Use the property fields.';
 
   function create(win) {
-    let cached = null, noticed = '', serial = 0, drag = null, busy = false, overlay = null, queued = false, watching = false, signature = '';
+    let cached = null, noticed = '', serial = 0, drag = null, busy = false, overlay = null, queued = false, watching = false, signature = '', retried = { key: null, times: 0 };
     const widgets = () => win.NemoNativeObjectWidgetUI;
     const toast = (m) => { try { if (win.showToast) win.showToast(m, 'warn'); } catch (_) { /* presentation only */ } };
     const motion = () => !!win.state && win.state.appMode === 'motion' && win.state.playing !== true;
@@ -100,6 +100,13 @@
       if (!error || error.code !== 'unavailable' || noticed === layer.layerUid) return;
       noticed = layer.layerUid; toast(layer.kind === 'component' ? UNBOXED_COMPONENT : UNBOXED);
     }
+    // A read overtaken by a later presentation of the same revision (the pictures that follow a release) says nothing about the layer:
+    // the next frame of `watch` reads again, a few times at most, or the gizmo would stay away until the playhead moves.
+    function overtaken(entry, error) {
+      if (error && error.code === 'unavailable') return;
+      retried = retried.key === entry.key ? { key: entry.key, times: retried.times + 1 } : { key: entry.key, times: 1 };
+      if (retried.times <= 5) entry.key = null;
+    }
     const keyOf = (proof, layer) => JSON.stringify([PIN.map((k) => proof.info[k]), proof.selector.contextId, proof.selector.frame, layer.layerUid]);
     function refresh() {
       const W = widgets(), held = heldNow(), proof = W && active() && motion() ? W.proofNow(win, 'readProperty', held ? held.contextId : undefined) : null;
@@ -112,7 +119,7 @@
       const token = serial, entry = { key, proof, layer, read: null, promise: null };
       cached = entry;
       entry.promise = load(proof, layer).then((read) => { if (token === serial && cached === entry) { entry.read = read; paint(); } return token === serial ? read : null; },
-        (error) => { if (token === serial && cached === entry) { entry.read = null; unboxed(error, layer); paint(); } return null; }).then((r) => { if (cached === entry) entry.promise = null; return r; });
+        (error) => { if (token === serial && cached === entry) { entry.read = null; overtaken(entry, error); unboxed(error, layer); paint(); } return null; }).then((r) => { if (cached === entry) entry.promise = null; return r; });
       return entry.promise;
     }
     function watch() {
@@ -226,7 +233,9 @@
     const areaOf = (e) => { const area = win.document.getElementById('canvas-area'); return area && e.target && area.contains(e.target) ? area : null; };
     const consume = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
     function worldOf(e, map) { try { const w = map.api.point(e, map); return Number.isFinite(w.x) && Number.isFinite(w.y) ? w : null; } catch (_) { return null; } }
-    function cancel() { if (drag) { drag = null; signature = ''; paint(); } }
+    // The drawing follows the pointer: each move shows the command the release would send (native-held-edit.js).
+    const hold = (entry) => (win.NemoNativeHeldEdit ? win.NemoNativeHeldEdit.begin(win, entry.proof.session) : null);
+    function cancel() { if (drag) { if (drag.held) drag.held.cancel(); drag = null; signature = ''; paint(); } }
     function onDown(e) {
       const st = win.state;
       if (drag || busy || !motion() || !active() || (e.button !== undefined && e.button !== 0) || st.spaceDown || st.isPanning || !areaOf(e)) return;
@@ -249,7 +258,7 @@
       if (!found && l && st.tool === 'select') found = probe(true); // the body of the box is the last grab, as the layer move of select-bridge is
       if (!found) return;
       consume(e);
-      drag = { entry, map, mode: found, layout: l, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, preview: null };
+      drag = { entry, map, mode: found, layout: l, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, preview: null, held: null };
     }
     function onMove(e) {
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -268,6 +277,9 @@
       const out = drag.mode.type === 'axis3d' || drag.mode.type === 'ring3d' ? Giz.drag(drag.mode, to) : Math2.drag(drag.mode, drag.layout, drag.from, to, { shift: !!e.shiftKey });
       drag.preview = out && out.values ? out : null;
       paint();
+      if (drag.preview && drag.preview.effector) return; // an effector's handle is a duplicator edit: its box moves, the copies at the release
+      if (!drag.held) drag.held = hold(drag.entry);
+      if (drag.held) drag.held.show('command.document.object.property.edit', drag.preview && payloadOf(drag.entry, drag.preview));
     }
     function proven(entry) {
       const P = win.NemoNativePresentationWait, W = widgets();
@@ -293,16 +305,19 @@
         return false;
       } finally { busy = false; signature = ''; refresh(); }
     }
-    async function write(done) {
-      if (done.preview.effector) return writeEffector(done);
-      const { entry, preview } = done, proof = entry.proof, pin = {};
-      PIN.forEach((k) => { pin[k] = proof.info[k]; });
-      const keyed = preview.frame !== undefined, values = preview.values.map(round);
+    function payloadOf(entry, preview) {
+      const proof = entry.proof, keyed = preview.frame !== undefined, values = preview.values.map(round);
       // A handle drag edits one handle of the key at its own frame; a key diamond is a setKey; the rest write at the playhead.
       const action = preview.handle ? { kind: 'setKeyHandle', frame: preview.frame, handle: preview.handle, values }
         : { kind: keyed ? 'setKey' : 'setValue', frame: keyed ? preview.frame : proof.selector.frame, values };
       if (preview.keepPose) action.keepPose = true;
-      const payload = { command: 'object.property.edit', target: { contextId: proof.selector.contextId, layerUid: entry.layer.layerUid }, property: preview.property, action };
+      return { command: 'object.property.edit', target: { contextId: proof.selector.contextId, layerUid: entry.layer.layerUid }, property: preview.property, action };
+    }
+    async function write(done) {
+      if (done.preview.effector) return writeEffector(done);
+      const { entry, preview } = done, proof = entry.proof, pin = {};
+      PIN.forEach((k) => { pin[k] = proof.info[k]; });
+      const payload = payloadOf(entry, preview);
       busy = true;
       try {
         if (!(await proven(entry))) return false;
@@ -319,8 +334,9 @@
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
       consume(e);
       const done = drag; drag = null; signature = ''; paint();
-      if (!done.armed || !done.preview || !done.entry.proof.current() || cached !== done.entry) return;
-      write(done);
+      if (!done.armed || !done.preview || !done.entry.proof.current() || cached !== done.entry) { if (done.held) done.held.cancel(); return; }
+      const written = write(done);
+      if (done.held) done.held.settle(written);
     }
     function onKey(e) { if (drag && e.key === 'Escape') { consume(e); cancel(); } }
     function install() {
@@ -329,6 +345,7 @@
       doc.addEventListener('pointermove', (e) => { if (drag) onMove(e); else if (!watching && motion() && active()) { refresh(); watch(); } }, capture);
       doc.addEventListener('pointerup', onUp, capture);
       doc.addEventListener('pointercancel', cancel, capture);
+      if (typeof win.addEventListener === 'function') win.addEventListener('blur', cancel); // the release would go to another window, as for a Select drag
       doc.addEventListener('keydown', onKey, capture);
       if (typeof win.setInterval === 'function') win.setInterval(() => { if (motion() && active()) { refresh(); watch(); } else if (cached) refresh(); }, 250);
       return api;
