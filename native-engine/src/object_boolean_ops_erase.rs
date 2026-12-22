@@ -12,38 +12,42 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     find_record, hex8, stack_of, ResultStyle, Scope,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    erase_difference, flatten_polygons, fold_multi, guard_result, multi_area, ring_area, BoolOp,
-    MultiPolygon, Point,
+    dedupe_ring, erase_difference, flatten_polygons, fold_multi, guard_result,
+    merge_hole_into_exterior, multi_area, plain_ring, ring_area, set_clockwise, BoolOp, Island,
+    MultiPolygon, Point, MIN_LOOP_FRAC,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::{
     erase_stroke_info, plan_erase_polygons, DataValue, EraseOutcome, EraseTarget, StrokeIdAction,
     StrokeInfo,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::Polygon;
-use crate::object_document::{ObjectDocument, SolidFill};
+use crate::object_document::{ObjectDocument, ObjectRecord, SolidFill};
 #[path = "object_boolean_ops_erase_geometry.rs"]
 mod geometry;
 
-fn extent(points: &[Point]) -> [f64; 4] {
-    let mut out = [
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-    ];
-    for p in points {
-        out[0] = out[0].min(p[0]);
-        out[1] = out[1].min(p[1]);
-        out[2] = out[2].max(p[0]);
-        out[3] = out[3].max(p[1]);
+/// The island as it is stored. The folding pairs up the two long sides of a strip thinner than its junction tolerance and
+/// can leave fewer than three anchors of it: a sliver no larger than the folding's own noise limit is dropped (the
+/// baseline kept one anchor there, which paints nothing), anything larger keeps its exact polygon.
+fn stored_island(island: Island, polygon: &Polygon) -> Option<Island> {
+    if island.segments.len() >= 3 {
+        return Some(island);
     }
-    out
-}
-
-/// The two boxes share no point (touching boxes are not apart).
-fn boxes_apart(a: &[Point], b: &[Point]) -> bool {
-    let (a, b) = (extent(a), extent(b));
-    a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
+    let [left, top, right, bottom] = geometry::extent(&polygon.exterior);
+    let noise = ((right - left) * (bottom - top) * MIN_LOOP_FRAC).max(1.0);
+    if multi_area(std::slice::from_ref(polygon)) <= noise {
+        return None;
+    }
+    let mut ring = polygon.exterior.clone();
+    for hole in &polygon.holes {
+        let mut hole = hole.clone();
+        set_clockwise(&mut ring, true);
+        set_clockwise(&mut hole, false);
+        ring = merge_hole_into_exterior(&ring, &hole);
+    }
+    Some(Island {
+        segments: plain_ring(&ring),
+        ..island
+    })
 }
 
 /// The target area minus the footprint. One ring is the module's usual eraser difference; several (an open stroke united
@@ -61,6 +65,48 @@ fn bite(area: &MultiPolygon, footprint: &[Point]) -> Result<MultiPolygon, PlanEr
     let result = fold_multi(BoolOp::Subtract, &[area.clone(), eraser]).map_err(PlanError::Ops)?;
     guard_result(multi_area(area), multi_area(&result), ring_area(footprint)).map_err(PlanError::Ops)?;
     Ok(result)
+}
+
+/// Nothing is left of the target: it leaves its frame, and its groups when no other frame draws it.
+fn delete_target(
+    document: &ObjectDocument,
+    scope: &Scope,
+    record: &ObjectRecord,
+    index: usize,
+    paint: SolidFill,
+    revision: u64,
+) -> Result<BooleanPlan, PlanError> {
+    let stroke = record.target.stroke_id.as_str();
+    let removed = vec![stroke.to_string()];
+    let still_drawn = document.objects.iter().any(|other| {
+        other.target.context_id == scope.context_id
+            && other.target.layer_uid == scope.layer_uid
+            && other.target.stroke_id == stroke
+            && !scope.owns(&other.target)
+    });
+    let base = if still_drawn {
+        document.clone()
+    } else {
+        detach(document.clone(), scope, &removed)?
+    };
+    let style = ResultStyle {
+        source: record,
+        fill: paint,
+        opacity: opacity_of(record),
+        outline: None,
+        box_angle: box_angle(record),
+        keep_source_stroke_style: false,
+    };
+    finish(
+        base,
+        scope,
+        &removed,
+        Some(index),
+        &[],
+        stroke,
+        &style,
+        revision,
+    )
 }
 
 pub(super) fn plan_erase(
@@ -87,7 +133,7 @@ pub(super) fn plan_erase(
     // expanded to an area, united with its fill (baseline: ribbon / closed-clone machinery for an open path).
     let area: MultiPolygon = if record.geometry.closed || brush {
         vec![Polygon {
-            exterior: geometry::closed_ring(record)?,
+            exterior: geometry::closed_ring(record),
             holes: Vec::new(),
         }]
     } else {
@@ -96,17 +142,21 @@ pub(super) fn plan_erase(
             None => return Ok(unchanged(document)),
         }
     };
-    // A footprint whose box misses the target's box cannot change it: nothing is rewritten
-    // (the baseline replaced the target with an identical copy).
-    if area.iter().all(|polygon| boxes_apart(&polygon.exterior, footprint)) {
+    // A footprint that does not meet the target cannot change it: nothing is rewritten (the baseline eraser only bites
+    // what its own hit test found).
+    if !area.iter().any(|polygon| geometry::meets(&polygon.exterior, footprint)) {
         return Ok(unchanged(document));
     }
-    let polygons = bite(&area, footprint)?;
     let stack = stack_of(document, scope);
     let index = stack
         .iter()
         .position(|id| id == stroke)
         .ok_or(PlanError::Internal("target missing from its frame stack"))?;
+    // A leftover with no area under the footprint: the baseline removes the target before it inserts what is left of it, nothing.
+    if area.iter().all(|polygon| dedupe_ring(&polygon.exterior).len() < 3) {
+        return delete_target(document, scope, record, index, paint, revision);
+    }
+    let polygons = bite(&area, footprint)?;
     let data = source_data(record);
     let info = outline.as_ref().map(|o| StrokeInfo {
         color: hex8(&o.paint),
@@ -125,38 +175,7 @@ pub(super) fn plan_erase(
     let decision = plan_erase_polygons(&target, &polygons).map_err(PlanError::Topology)?;
     match decision.outcome {
         EraseOutcome::Unchanged => Ok(unchanged(document)),
-        EraseOutcome::DeleteTarget => {
-            let removed = vec![stroke.to_string()];
-            let still_drawn = document.objects.iter().any(|other| {
-                other.target.context_id == scope.context_id
-                    && other.target.layer_uid == scope.layer_uid
-                    && other.target.stroke_id == stroke
-                    && !scope.owns(&other.target)
-            });
-            let base = if still_drawn {
-                document.clone()
-            } else {
-                detach(document.clone(), scope, &removed)?
-            };
-            let style = ResultStyle {
-                source: record,
-                fill: paint,
-                opacity: opacity_of(record),
-                outline: None,
-                box_angle: box_angle(record),
-                keep_source_stroke_style: false,
-            };
-            finish(
-                base,
-                scope,
-                &removed,
-                Some(index),
-                &[],
-                stroke,
-                &style,
-                revision,
-            )
-        }
+        EraseOutcome::DeleteTarget => delete_target(document, scope, record, index, paint, revision),
         EraseOutcome::Replace(insert) => {
             // The baseline bite ran through the pinned WASM `erase_at_point`, whose rings come back closed with
             // their first point repeated: `_eraseDegenerateSelfLoops` keeps that whole-area revisit and so never
@@ -168,6 +187,15 @@ pub(super) fn plan_erase(
                 return Err(PlanError::Internal(
                     "island count differs from the topology plan",
                 ));
+            }
+            let drawn = polygons.iter().filter(|polygon| polygon.exterior.len() >= 3);
+            let islands: Vec<Island> = islands
+                .into_iter()
+                .zip(drawn)
+                .filter_map(|(island, polygon)| stored_island(island, polygon))
+                .collect();
+            if islands.is_empty() {
+                return delete_target(document, scope, record, index, paint, revision);
             }
             let first = insert
                 .islands

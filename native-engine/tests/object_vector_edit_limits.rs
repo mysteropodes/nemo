@@ -1,12 +1,12 @@
-//! L01-F request-envelope bound: 64 KiB for the vector edit operation only (identifiers and metadata
-//! included, counted in UTF-8 bytes), 4096 unchanged for every other object operation. A refusal is a typed
+//! L01-F request-envelope bound: the message budget of the commands over a whole selection for the vector edit (identifiers and
+//! metadata included, counted in UTF-8 bytes), 4096 unchanged for the operations that name one target. A refusal is a typed
 //! error with no mutation, no history entry and an intact receipt store.
 use super::support::*;
 use crate::history::NativeObjectHistory;
 use crate::request_receipts::OpacityRequest;
 use serde_json::{json, Value};
 
-const VECTOR_LIMIT: usize = 65_536;
+const VECTOR_LIMIT: usize = crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 const OLD_LIMIT: usize = 4096;
 
 /// Exact byte length of the request as the dispatcher serializes it (the typed struct, not the Value).

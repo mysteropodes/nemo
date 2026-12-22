@@ -15,7 +15,7 @@
   else root.NemoNativeSelectionOrder = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 64, MAX_BYTES = 60000, busy = new WeakSet();
+  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 16384, MAX_BYTES = 4800000, busy = new WeakSet();
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
   function say(host, s, vars) { var v = s; try { var r = host.SM && typeof host.SM.t === 'function' ? host.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }

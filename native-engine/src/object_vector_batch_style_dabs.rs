@@ -9,12 +9,96 @@
 use crate::commands::object_fill_owner::vector_edit::batch_ops::detail;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::style::num;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::BatchOp;
-use crate::object_document::{ObjectDocument, ObjectRecord, ObjectTarget, Presence, SolidFill};
+use crate::object_document::{
+    FrameScope, ObjectDocument, ObjectRecord, ObjectTarget, Presence, RasterEntry, SolidFill, TextEntry,
+};
 use crate::request_receipts::DispatchErrorCode;
 use serde_json::Number;
+use std::collections::{HashMap, HashSet};
 
-fn same_cell(a: &ObjectTarget, b: &ObjectTarget) -> bool {
-    a.context_id == b.context_id && a.layer_uid == b.layer_uid && a.frame_scope == b.frame_scope
+/// What ties a record to its companions: the linked-fill id a ribbon shares with its fill, or the brush group an anchor shares with its dabs.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Tie<'a> {
+    Fill(&'a str),
+    Group(&'a str),
+}
+fn ties(record: &ObjectRecord) -> impl Iterator<Item = Tie<'_>> {
+    let ext = record.vector_ext.value();
+    let fill = ext.and_then(|e| e.linked_fill_id.value()).map(|id| Tie::Fill(id));
+    let group = ext
+        .and_then(|e| e.brush_texture.value())
+        .and_then(|t| t.brush_group_id.value())
+        .map(|id| Tie::Group(id));
+    fill.into_iter().chain(group)
+}
+
+/// The records and items of the cells a batch names, found by their target, and each record's companions: a selection of thousands of strokes
+/// then reads the document once, not once per step.
+pub(in crate::commands::object_fill_owner::vector_edit) struct Cells<'a> {
+    pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) source: &'a ObjectDocument,
+    at: HashMap<&'a ObjectTarget, usize>,
+    tied: HashMap<(&'a FrameScope, &'a str, Tie<'a>), Vec<usize>>,
+    rasters: HashMap<&'a ObjectTarget, &'a RasterEntry>,
+    texts: HashMap<&'a ObjectTarget, &'a TextEntry>,
+}
+impl<'a> Cells<'a> {
+    pub(in crate::commands::object_fill_owner::vector_edit) fn of<'n>(
+        source: &'a ObjectDocument,
+        named: impl Iterator<Item = &'n ObjectTarget>,
+    ) -> Self {
+        let cells: HashSet<(&FrameScope, &str, &str)> = named
+            .map(|t| (&t.frame_scope, t.layer_uid.as_str(), t.context_id.as_str()))
+            .collect();
+        let frames: HashSet<u32> = cells.iter().map(|(scope, ..)| scope.frame).collect();
+        // A document has many more cells than a gesture: the frame alone turns almost every record away.
+        let only = frames.iter().next().copied().filter(|_| frames.len() == 1);
+        let holds = |t: &ObjectTarget| {
+            only.map_or_else(|| frames.contains(&t.frame_scope.frame), |f| f == t.frame_scope.frame)
+                && cells.contains(&(&t.frame_scope, t.layer_uid.as_str(), t.context_id.as_str()))
+        };
+        let (mut at, mut tied) = (HashMap::new(), HashMap::<_, Vec<usize>>::new());
+        for (index, record) in source.objects.iter().enumerate().filter(|(_, r)| holds(&r.target)) {
+            at.entry(&record.target).or_insert(index);
+            for tie in ties(record) {
+                let key = (&record.target.frame_scope, record.target.layer_uid.as_str(), tie);
+                tied.entry(key).or_default().push(index);
+            }
+        }
+        let items = source.item_records();
+        let rasters = items.into_iter().flat_map(|i| i.raster_entries()).filter(|e| holds(&e.target));
+        let texts = items.into_iter().flat_map(|i| i.text_entries()).filter(|e| holds(&e.target));
+        Self {
+            source,
+            at,
+            tied,
+            rasters: rasters.map(|e| (&e.target, e)).collect(),
+            texts: texts.map(|e| (&e.target, e)).collect(),
+        }
+    }
+    pub(in crate::commands::object_fill_owner::vector_edit) fn get(&self, target: &ObjectTarget) -> Option<&'a ObjectRecord> {
+        self.at.get(target).map(|&index| &self.source.objects[index])
+    }
+    pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn raster(&self, target: &ObjectTarget) -> Option<&'a RasterEntry> {
+        self.rasters.get(target).copied()
+    }
+    pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn text(&self, target: &ObjectTarget) -> Option<&'a TextEntry> {
+        self.texts.get(target).copied()
+    }
+    /// The other records of `record`'s cell that share its linked fill or its brush group, in the document's order.
+    pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn kin(&self, record: &ObjectRecord) -> Vec<&'a ObjectRecord> {
+        let mut found: Vec<usize> = ties(record)
+            .filter_map(|tie| self.tied.get(&(&record.target.frame_scope, record.target.layer_uid.as_str(), tie)))
+            .flatten()
+            .copied()
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+            .into_iter()
+            .map(|index| &self.source.objects[index])
+            .filter(|r| r.target.context_id == record.target.context_id && r.target != record.target)
+            .collect()
+    }
 }
 /// The texture group a record belongs to and whether it is one of its stored dabs.
 fn group(record: &ObjectRecord) -> Option<(&str, bool)> {
@@ -27,27 +111,24 @@ fn group(record: &ObjectRecord) -> Option<(&str, bool)> {
 
 /// True when the stored dab `copy` has its anchor (a record of its group that is not a dab) in the same cell.
 pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn has_anchor(
-    source: &ObjectDocument,
+    cells: &Cells<'_>,
     copy: &ObjectRecord,
 ) -> bool {
     let Some((id, _)) = group(copy) else {
         return false;
     };
-    source
-        .objects
-        .iter()
-        .any(|r| same_cell(&r.target, &copy.target) && group(r) == Some((id, false)))
+    cells.kin(copy).into_iter().any(|r| group(r) == Some((id, false)))
 }
 
 /// The stored dabs of `anchor`'s group in its cell.
-pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn copies(source: &ObjectDocument, anchor: &ObjectRecord) -> Vec<ObjectTarget> {
+pub(in crate::commands::object_fill_owner::vector_edit::batch_ops) fn copies(cells: &Cells<'_>, anchor: &ObjectRecord) -> Vec<ObjectTarget> {
     let Some((id, false)) = group(anchor) else {
         return Vec::new();
     };
-    source
-        .objects
-        .iter()
-        .filter(|r| same_cell(&r.target, &anchor.target) && group(r) == Some((id, true)))
+    cells
+        .kin(anchor)
+        .into_iter()
+        .filter(|r| group(r) == Some((id, true)))
         .map(|r| r.target.clone())
         .collect()
 }

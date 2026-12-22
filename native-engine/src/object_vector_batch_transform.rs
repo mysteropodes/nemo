@@ -13,7 +13,7 @@ use crate::commands::object_fill_owner::parametric_edit;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::style::dabs;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::ribbon;
 use crate::commands::object_fill_owner::vector_edit::is_vector_record;
-use crate::object_document::{CenterSegment, ObjectDocument, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectTarget, Presence, VectorExt};
+use crate::object_document::{CenterSegment, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectTarget, Presence};
 use crate::request_receipts::DispatchErrorCode;
 use serde_json::Number;
 
@@ -90,25 +90,22 @@ fn map_bitmap_profile(record: &mut ObjectRecord, m: &[f64; 6]) -> Result<(), Dis
     }
     Ok(())
 }
-fn same_cell(a: &ObjectRecord, t: &ObjectTarget) -> bool {
-    a.target.context_id == t.context_id && a.target.layer_uid == t.layer_uid && a.target.frame_scope == t.frame_scope
-}
 
 /// The records `target` and its companions become under `m` (`x' = m0 x + m2 y + m4`, `y' = m1 x + m3 y + m5`, record
 /// space), the named record first.
-pub(super) fn transform(source: &ObjectDocument, target: &ObjectTarget, m: [f64; 6]) -> Result<Vec<ObjectRecord>, DispatchErrorCode> {
+pub(super) fn transform(cells: &dabs::Cells<'_>, target: &ObjectTarget, m: [f64; 6]) -> Result<Vec<ObjectRecord>, DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
     let det = m[0] * m[3] - m[1] * m[2];
     if !m.iter().all(|v| v.is_finite()) || !det.is_finite() || det.abs() < 1e-12 {
         return Err(InvalidRequest);
     }
-    let existing = source.objects.iter().find(|r| &r.target == target).ok_or(DispatchErrorCode::NotFound)?;
+    let existing = cells.get(target).ok_or(DispatchErrorCode::NotFound)?;
     if !is_vector_record(existing) {
         return Err(InvalidRequest);
     }
     let ext = existing.vector_ext.value();
     let texture = ext.and_then(|e| e.brush_texture.value());
-    if texture.is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true)) && dabs::has_anchor(source, existing) {
+    if texture.is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true)) && dabs::has_anchor(cells, existing) {
         // The anchor moves its dabs; a dab named on its own would part from it.
         return Err(InvalidRequest);
     }
@@ -126,7 +123,7 @@ pub(super) fn transform(source: &ObjectDocument, target: &ObjectTarget, m: [f64;
                 .map(|c| Ok(CenterSegment { point: apply(&m, &c.point, true)?, handle_in: apply(&m, &c.handle_in, false)?,
                     handle_out: apply(&m, &c.handle_out, false)?, width: num(c.width.as_f64().ok_or(InvalidRequest)? * k)? }))
                 .collect::<Result<Vec<_>, DispatchErrorCode>>()?;
-            let (mut ribbon, fill) = ribbon::rebuild(source, existing, moved)?;
+            let (mut ribbon, fill) = ribbon::rebuild(cells, existing, moved)?;
             map_gradient(&mut ribbon, &m)?;
             turn_box(&mut ribbon, &m)?;
             out.push(ribbon);
@@ -160,7 +157,7 @@ pub(super) fn transform(source: &ObjectDocument, target: &ObjectTarget, m: [f64;
     let link = ext.and_then(|e| e.linked_fill_id.value());
     // Only an anchor brings the dabs of its group; a dab without its anchor moves alone.
     let group = texture.filter(|t| t.is_brush_texture_copy.value() != Some(&true)).and_then(|t| t.brush_group_id.value());
-    for record in source.objects.iter().filter(|r| same_cell(r, target) && r.target != *target && is_vector_record(r)) {
+    for record in cells.kin(existing).into_iter().filter(|r| is_vector_record(r)) {
         let other = record.vector_ext.value();
         let fill = !fill_done && link.is_some() && other.is_some_and(|e| e.is_linked_fill_companion.value() == Some(&true) && e.linked_fill_id.value() == link);
         let copy = group.is_some() && other.and_then(|e| e.brush_texture.value()).is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true) && t.brush_group_id.value() == group);

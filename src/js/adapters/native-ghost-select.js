@@ -17,7 +17,7 @@
   else root.NemoNativeGhostSelect = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 64, MAX_BYTES = 60000, ID = [1, 0, 0, 1, 0, 0];
+  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 16384, MAX_BYTES = 4800000, ID = [1, 0, 0, 1, 0, 0];
   var UNRESOLVED = 'Some items on other keys cannot be edited together on native projects yet.';
   var SPANS = 'This edit is not available for a selection that spans several keys on native projects yet.';
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
@@ -207,7 +207,7 @@
   async function remove(root, sel) {
     var why = editRefusal(root, sel), route = routeOf(root), I = intent(root);
     if (why) { notice(root, why); return 'refused'; }
-    if (sel.length > MAX_STEPS / 2) { notice(root, say(root, 'Too many items to delete at once ({max} at most).').split('{max}').join(MAX_STEPS / 2)); return 'refused'; }
+    if (sel.length > MAX_STEPS) { notice(root, say(root, 'Too many items to delete at once ({max} at most).').split('{max}').join(MAX_STEPS)); return 'refused'; }
     if (!route || !I) { notice(root, 'Deleting is not available right now.'); return 'refused'; }
     var before = I.presentedState(root) || await I.presentedSettled(root), fresh = before && await again(root, sel, before.pin);
     if (!fresh) { notice(root, 'The document changed — nothing was deleted.'); return 'stale'; }

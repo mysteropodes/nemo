@@ -7,6 +7,7 @@ use super::object_group_ops_tests::{
     send, set_mode, table_of, ungroup,
 };
 use super::*;
+use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 use serde_json::{json, Value};
 
 fn primed() -> NativeObjectHistory {
@@ -91,16 +92,16 @@ fn malformed_raw_payloads_are_invalid_requests_and_change_nothing() {
 fn payload_size_selection_and_text_bounds_sit_exactly_on_their_limits() {
     let owner = primed();
     let before = frozen(&owner);
-    // 65536 bytes are read, 65537 are not.
+    // The message budget of a selection command is read, one byte more is not.
     let mut padded = rename("g1", "z").to_string();
-    padded.push_str(&" ".repeat(65_536 - padded.len()));
+    padded.push_str(&" ".repeat(MESSAGE_BYTES - padded.len()));
     assert_eq!(prepare_raw(&owner, "rename", padded.as_bytes()), Ok(()));
     padded.push(' ');
     assert_eq!(
         prepare_raw(&owner, "rename", padded.as_bytes()),
         Err(DispatchErrorCode::InvalidRequest)
     );
-    // 1024 selected strokes are looked up (and are absent), 1025 are refused.
+    // 16384 selected strokes are looked up (and are absent), 16385 are refused.
     let ids = |n: usize| -> Vec<String> { (0..n).map(|k| format!("z{k}")).collect() };
     let many = |n: usize| {
         let ids = ids(n);
@@ -108,11 +109,11 @@ fn payload_size_selection_and_text_bounds_sit_exactly_on_their_limits() {
         ungroup(&refs).to_string()
     };
     assert_eq!(
-        prepare_raw(&owner, "ungroup", many(1024).as_bytes()),
+        prepare_raw(&owner, "ungroup", many(16_384).as_bytes()),
         Err(DispatchErrorCode::NotFound)
     );
     assert_eq!(
-        prepare_raw(&owner, "ungroup", many(1025).as_bytes()),
+        prepare_raw(&owner, "ungroup", many(16_385).as_bytes()),
         Err(DispatchErrorCode::InvalidRequest)
     );
     // 128 byte ids and 256 byte names are admitted, one more is not.
