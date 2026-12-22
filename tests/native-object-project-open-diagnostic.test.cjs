@@ -31,6 +31,19 @@ test('settings chronology is bounded, correlated, sanitized and independent of t
   assert.equal(getterCalls,0);assert.doesNotMatch(last,/PRIVATE|Users|private document/);
   assert.ok(writes.every(path=>path.endsWith('.pending.json')));
 });
+test('an ordinary presentation rewrites no log: its row is kept and written with the next event that says something',async()=>{
+  const files=new Map();let writes=0;const root={__TAURI__:{path:{appDataDir:async()=>'/isolated/'},fs:{mkdir:async()=>{},
+    writeTextFile:async(path,bytes)=>{writes++;files.set(path,bytes);},rename:async(from,to)=>{files.set(to,files.get(from));}}}};
+  const present=()=>{Desktop.settingsDiagnostic(root,'metadata',{contentRevision:1});Desktop.settingsDiagnostic(root,'preview-presented',{contentRevision:1});Desktop.openDiagnostic(root,'camera-presented','canvas');};
+  for(let i=0;i<20;i++){present();await turn();}
+  assert.equal(writes,0);
+  Desktop.settingsDiagnostic(root,'intent',{kind:'setFps'});Desktop.openDiagnostic(root,'camera-control','native-refused');await turn();await turn();
+  assert.equal(writes,2);
+  assert.equal(JSON.parse(files.get('/isolated/diagnostics/native-settings.json')).events.length,41);
+  assert.equal(JSON.parse(files.get('/isolated/diagnostics/native-open.json')).events.length,21);
+  root.__NEMO_P38_FIXTURE_OPEN_DIAGNOSTIC__=()=>{};present();await turn();await turn();
+  assert.equal(writes,4,'validation mode still writes at once');
+});
 test('settings diagnostic missing, failing and hung sinks never delay or throw to the caller',async()=>{
   for(const fail of['missing','throw','reject','hang']){
     let writes=0;const root=fail==='missing'?{}:{__TAURI__:{path:{appDataDir:async()=>'/isolated'},fs:{mkdir:async()=>{},
