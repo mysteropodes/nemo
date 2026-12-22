@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "7d62bbb7eb17bf918720b2347ba6ee7185d226a9",
-  "describe": "7d62bbb7e"
+  "head": "a208d287d8c2e8af5fb9cdbc5f5b8d26437a33b2",
+  "describe": "a208d287d"
  },
- "inputsDigest": "79e4aaa5a95a3b842d55a2002ca827f0fb161d58dd0ca3115814df8c336322e0",
+ "inputsDigest": "9a769beea2fd889117f3adbb92f3d70bab0311425c11fe080389db0602041999",
  "states": [
   "inventoried",
   "characterized",
@@ -52,13 +52,13 @@
    "storyboard": 17
   },
   "byConsumer": {
-   "native": 246,
+   "native": 245,
    "export": 6,
    "animation": 400,
    "history": 358,
-   "selection": 391,
+   "selection": 392,
    "render": 464,
-   "persist": 402
+   "persist": 403
   }
  },
  "fixturesByArea": {
@@ -585,7 +585,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 157,
+    "functionsVisited": 156,
     "via": "variable input",
     "references": []
    },
@@ -623,7 +623,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 37,
+    "functionsVisited": 36,
     "via": "chain",
     "references": []
    },
@@ -1007,7 +1007,7 @@
    "capability": "Add a key",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:237 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:243 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1051,7 +1051,7 @@
    "capability": "Edit easing curve…",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:242 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:248 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1093,7 +1093,7 @@
    "capability": "Camera layer — framing keys (zoom/pan) interpolated with Bézier curves",
    "area": "project-lifecycle-integrations",
    "handler": [
-    "src/js/adapters/native-object-project-desktop.js:210 bindCameraUI()"
+    "src/js/adapters/native-object-project-desktop.js:216 bindCameraUI()"
    ],
    "events": [
     "click"
@@ -1104,7 +1104,7 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 3,
+    "native": 2,
     "selection": 3,
     "persist": 3,
     "history": 3,
@@ -1120,10 +1120,10 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 130,
+    "functionsVisited": 138,
     "via": "variable button",
     "references": [
-     "src/js/adapters/native-object-project-desktop.js:196 renderCameraViewLock()",
+     "src/js/adapters/native-object-project-desktop.js:202 renderCameraViewLock()",
      "src/js/motion.js:7288 action()"
     ]
    },
@@ -1560,7 +1560,7 @@
     "container": "comp-instance-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 135,
+    "functionsVisited": 134,
     "via": "chain",
     "references": []
    },
@@ -1605,7 +1605,7 @@
     "container": "comp-instance-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 108,
+    "functionsVisited": 107,
     "via": "chain",
     "references": []
    },
@@ -1741,7 +1741,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 165,
+    "functionsVisited": 164,
     "via": "variable cyc",
     "references": [
      "src/js/adapters/native-frame-cell-selection.js:54 cycle()"
@@ -1877,7 +1877,7 @@
     "container": "duplicator-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 209,
+    "functionsVisited": 204,
     "via": "chain",
     "references": []
    },
@@ -2015,7 +2015,7 @@
     "container": "layer-ctrls",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 138,
+    "functionsVisited": 137,
     "via": "chain",
     "references": []
    },
@@ -2449,7 +2449,7 @@
     "container": "p-grad-addstop-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 257,
+    "functionsVisited": 252,
     "via": "chain",
     "references": []
    },
@@ -2579,7 +2579,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 212,
+    "functionsVisited": 211,
     "via": "chain",
     "references": [
      "src/js/timeline.js:9040 action()"
@@ -2662,7 +2662,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 268,
+    "functionsVisited": 263,
     "via": "chain",
     "references": [
      "src/js/images.js:705",
@@ -3092,7 +3092,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 98,
+    "functionsVisited": 97,
     "via": "variable bVid",
     "references": []
    },
@@ -3270,7 +3270,7 @@
     "container": "assets-view-presets",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 51,
+    "functionsVisited": 46,
     "via": "chain",
     "references": []
    },
@@ -3684,7 +3684,7 @@
     "container": "swatches-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 84,
+    "functionsVisited": 79,
     "via": "variable newBtn",
     "references": [
      "src/js/adapters/native-palette-ui.js:249 render()",
@@ -4067,7 +4067,7 @@
     "container": "ref-pop",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 52,
+    "functionsVisited": 51,
     "via": "variable btn",
     "references": []
    },
@@ -4326,7 +4326,7 @@
     "container": "rig-assign-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 295,
+    "functionsVisited": 294,
     "via": "chain",
     "references": []
    },
@@ -4374,7 +4374,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 176,
+    "functionsVisited": 175,
     "via": "chain",
     "references": []
    },
@@ -4569,7 +4569,7 @@
     "container": "rig-opts-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 298,
+    "functionsVisited": 297,
     "via": "chain",
     "references": []
    },
@@ -5007,7 +5007,7 @@
     "container": "text-split-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 104,
+    "functionsVisited": 103,
     "via": "chain",
     "references": []
    },
@@ -5053,7 +5053,7 @@
     "container": "tl-toolbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 149,
+    "functionsVisited": 145,
     "via": "variable trigger",
     "references": []
    },
@@ -5081,7 +5081,8 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 2
+    "selection": 2,
+    "native": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -5093,7 +5094,7 @@
     "container": "p-toolpreset-row",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 83,
+    "functionsVisited": 93,
     "via": "variable saveBtn",
     "references": []
    },
@@ -5225,7 +5226,7 @@
     "container": "footage-track-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 70,
+    "functionsVisited": 69,
     "via": "helper el()",
     "references": []
    },
@@ -5268,7 +5269,7 @@
     "container": "media-statusbar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 49,
+    "functionsVisited": 48,
     "via": "chain",
     "references": []
    },
@@ -5313,7 +5314,7 @@
     "container": "tween-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 248,
+    "functionsVisited": 247,
     "via": "chain",
     "references": []
    },
@@ -5549,7 +5550,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 452,
+    "functionsVisited": 451,
     "via": "variable delBtn",
     "references": [
      "src/js/timeline.js:7752 openCommentPopover()"
@@ -5781,7 +5782,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 484,
+    "functionsVisited": 480,
     "via": "variable saveBtn",
     "references": []
    },
@@ -5810,7 +5811,8 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 2
+    "native": 2,
+    "persist": 3
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -5822,7 +5824,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 99,
+    "functionsVisited": 100,
     "via": "variable saveFbBtn",
     "references": []
    },
@@ -6138,7 +6140,7 @@
     "container": "easing-sec",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 70,
+    "functionsVisited": 65,
     "via": "variable savePresetBtn",
     "references": []
    },
@@ -7012,7 +7014,7 @@
     "container": "dup-source-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 64,
+    "functionsVisited": 59,
     "via": "variable addSel",
     "references": []
    },
@@ -7605,7 +7607,7 @@
     "container": "fb-dash-filters",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 49,
+    "functionsVisited": 48,
     "via": "variable refreshBtn",
     "references": []
    },
@@ -7713,7 +7715,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 47,
+    "functionsVisited": 46,
     "via": "variable pullBtn",
     "references": []
    },
@@ -7899,7 +7901,7 @@
     "container": "legacy-project-actions",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 51,
+    "functionsVisited": 50,
     "via": "chain",
     "references": [
      "src/js/project.js:221 openDialog()"
@@ -9647,7 +9649,7 @@
     "container": "effects-stack-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 75,
+    "functionsVisited": 74,
     "via": "variable addBtn",
     "references": [
      "src/js/tutorial.js:1310 check()"
@@ -13414,7 +13416,7 @@
     "container": "p-textanim-add-row",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 73,
+    "functionsVisited": 72,
     "via": "helper el()",
     "references": [
      "src/js/adapters/native-text-animator-desktop.js:56 draw()",
@@ -14093,7 +14095,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 37,
+    "functionsVisited": 36,
     "via": "variable addBtn",
     "references": []
    },
@@ -14291,7 +14293,7 @@
     "container": "path-fx-sec",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 68,
+    "functionsVisited": 67,
     "via": "variable add",
     "references": []
    },
@@ -14809,7 +14811,7 @@
     "container": "project-tabs-bar",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 251,
+    "functionsVisited": 246,
     "via": "chain",
     "references": [
      "src/js/adapters/native-object-project-tabs-ui.js:142 render()",
@@ -15190,7 +15192,7 @@
     "container": "render-manager-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 32,
+    "functionsVisited": 27,
     "via": "variable addBtn",
     "references": [
      "src/js/render-manager.js:233 setToolbarBusy()"
@@ -16081,7 +16083,7 @@
     "container": "settings-modal",
     "modal": true,
     "hiddenAtLoad": true,
-    "functionsVisited": 39,
+    "functionsVisited": 38,
     "via": "variable checkBtn",
     "references": []
    },
@@ -16270,7 +16272,7 @@
     "container": "text-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 535,
+    "functionsVisited": 534,
     "via": "variable save",
     "references": []
    },
@@ -17552,10 +17554,10 @@
     "container": "canvas-zoom-pills",
     "modal": false,
     "hiddenAtLoad": false,
-    "functionsVisited": 251,
+    "functionsVisited": 250,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-object-project-desktop.js:376 presented()",
+     "src/js/adapters/native-object-project-desktop.js:380 presented()",
      "src/js/app.js:536 updZoom()",
      "src/js/tools.js:7086 show()"
     ]
@@ -18119,7 +18121,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 39,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18158,7 +18160,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 39,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18197,7 +18199,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 39,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -18236,7 +18238,7 @@
     "container": "comment-fb-tags",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 39,
+    "functionsVisited": 34,
     "via": "callback btn",
     "references": []
    },
@@ -21828,7 +21830,7 @@
    "nextGate": "R03/R18.6: decide ship, keep as Labs, or retire; Labs are not release surfaces",
    "source": "src/js/labs/multiframe-draw.js:34",
    "meta": {
-    "functionsVisited": 87
+    "functionsVisited": 86
    },
    "fixtures": []
   },
@@ -22324,7 +22326,7 @@
    "nextGate": "R03/R18.6: decide ship, keep as Labs, or retire; Labs are not release surfaces",
    "source": "src/js/labs/view-filter.js:46",
    "meta": {
-    "functionsVisited": 12
+    "functionsVisited": 13
    },
    "fixtures": []
   },
@@ -22764,17 +22766,16 @@
    "sdk": "none",
    "consumers": {
     "render": 2,
-    "native": 3,
     "selection": 3,
     "animation": 3
    },
-   "platforms": "desktop (native bridge); browser degrades or is gated",
+   "platforms": "browser and desktop",
    "status": "inventoried",
    "nextGate": "R12/R13: characterize against a fixture and diagnostics",
    "source": "src/js/adapters/native-select-menu.js:75",
    "meta": {
     "i18n": null,
-    "functionsVisited": 56
+    "functionsVisited": 66
    },
    "fixtures": []
   },
@@ -23136,7 +23137,7 @@
    "source": "src/js/labs/command-palette.js:34",
    "meta": {
     "i18n": "labsCmdDuplicateLayer",
-    "functionsVisited": 103
+    "functionsVisited": 102
    },
    "fixtures": []
   },
@@ -23168,7 +23169,7 @@
    "source": "src/js/labs/command-palette.js:31",
    "meta": {
     "i18n": "labsCmdInsertFrame",
-    "functionsVisited": 32
+    "functionsVisited": 31
    },
    "fixtures": []
   },
@@ -23259,7 +23260,7 @@
    "source": "src/js/labs/command-palette.js:33",
    "meta": {
     "i18n": "labsCmdNewLayer",
-    "functionsVisited": 17
+    "functionsVisited": 16
    },
    "fixtures": []
   },
@@ -24093,7 +24094,7 @@
    "source": "src/js/layer-inout.js:1572",
    "meta": {
     "i18n": null,
-    "functionsVisited": 43
+    "functionsVisited": 38
    },
    "fixtures": [
     "static-props",
@@ -24135,7 +24136,7 @@
    "source": "src/js/layer-inout.js:1555",
    "meta": {
     "i18n": null,
-    "functionsVisited": 415
+    "functionsVisited": 414
    },
    "fixtures": [
     "static-props",
@@ -24362,7 +24363,7 @@
    "source": "src/js/markers.js:310",
    "meta": {
     "i18n": null,
-    "functionsVisited": 22
+    "functionsVisited": 21
    },
    "fixtures": [
     "static-props",
@@ -24399,7 +24400,7 @@
    "source": "src/js/markers.js:311",
    "meta": {
     "i18n": null,
-    "functionsVisited": 23
+    "functionsVisited": 22
    },
    "fixtures": [
     "static-props",
@@ -24664,7 +24665,7 @@
    "source": "src/js/media-library.js:536",
    "meta": {
     "i18n": "ctxInsertCopyOnActiveLayer",
-    "functionsVisited": 105
+    "functionsVisited": 104
    },
    "fixtures": [
     "mesh",
@@ -25493,7 +25494,7 @@
    "source": "src/js/motion.js:9088",
    "meta": {
     "i18n": "exprExRemapOther",
-    "functionsVisited": 42
+    "functionsVisited": 41
    },
    "fixtures": [
     "static-props",
@@ -25781,7 +25782,7 @@
    "source": "src/js/motion.js:11542",
    "meta": {
     "i18n": "ctxExprControlsEllipsis",
-    "functionsVisited": 35
+    "functionsVisited": 34
    },
    "fixtures": [
     "static-props",
@@ -25821,7 +25822,7 @@
    "source": "src/js/motion.js:362",
    "meta": {
     "i18n": "ctrlMenuAddEllipsis",
-    "functionsVisited": 165
+    "functionsVisited": 164
    },
    "fixtures": [
     "static-props",
@@ -25896,7 +25897,7 @@
    "source": "src/js/motion.js:7910",
    "meta": {
     "i18n": null,
-    "functionsVisited": 163
+    "functionsVisited": 162
    },
    "fixtures": [
     "static-props",
@@ -25971,7 +25972,7 @@
    "source": "src/js/motion.js:7925",
    "meta": {
     "i18n": "matteMenuRemove",
-    "functionsVisited": 159
+    "functionsVisited": 158
    },
    "fixtures": [
     "static-props",
@@ -26046,7 +26047,7 @@
    "source": "src/js/motion.js:7919",
    "meta": {
     "i18n": null,
-    "functionsVisited": 159
+    "functionsVisited": 158
    },
    "fixtures": [
     "static-props",
@@ -26088,7 +26089,7 @@
    "source": "src/js/motion.js:8266",
    "meta": {
     "i18n": "menuRemoveThisParent",
-    "functionsVisited": 529
+    "functionsVisited": 528
    },
    "fixtures": [
     "static-props",
@@ -26128,7 +26129,7 @@
    "source": "src/js/motion.js:7835",
    "meta": {
     "i18n": null,
-    "functionsVisited": 163
+    "functionsVisited": 162
    },
    "fixtures": [
     "static-props",
@@ -26203,7 +26204,7 @@
    "source": "src/js/motion.js:7859",
    "meta": {
     "i18n": "matteMenuRemove",
-    "functionsVisited": 159
+    "functionsVisited": 158
    },
    "fixtures": [
     "static-props",
@@ -26278,7 +26279,7 @@
    "source": "src/js/motion.js:7852",
    "meta": {
     "i18n": null,
-    "functionsVisited": 159
+    "functionsVisited": 158
    },
    "fixtures": [
     "static-props",
@@ -26320,7 +26321,7 @@
    "source": "src/js/motion.js:10533",
    "meta": {
     "i18n": "ctxDeleteThisKey",
-    "functionsVisited": 540
+    "functionsVisited": 539
    },
    "fixtures": [
     "static-props",
@@ -26362,7 +26363,7 @@
    "source": "src/js/motion.js:9877",
    "meta": {
     "i18n": "elementsDelete",
-    "functionsVisited": 588
+    "functionsVisited": 587
    },
    "fixtures": [
     "static-props",
@@ -26443,7 +26444,7 @@
    "source": "src/js/motion.js:9875",
    "meta": {
     "i18n": "elementsRename",
-    "functionsVisited": 464
+    "functionsVisited": 463
    },
    "fixtures": [
     "static-props",
@@ -26565,7 +26566,7 @@
    "source": "src/js/motion.js:9832",
    "meta": {
     "i18n": "elementsUngroup",
-    "functionsVisited": 547
+    "functionsVisited": 546
    },
    "fixtures": [
     "static-props",
@@ -26637,7 +26638,7 @@
    "source": "src/js/motion.js:7339",
    "meta": {
     "i18n": "ctxAddMarkerOnLayer",
-    "functionsVisited": 22
+    "functionsVisited": 21
    },
    "fixtures": [
     "static-props",
@@ -26679,7 +26680,7 @@
    "source": "src/js/motion.js:7287",
    "meta": {
     "i18n": "ctxBreakApartComponent",
-    "functionsVisited": 173
+    "functionsVisited": 172
    },
    "fixtures": [
     "static-props",
@@ -26801,7 +26802,7 @@
    "source": "src/js/motion.js:7321",
    "meta": {
     "i18n": "ctxExprControlsEllipsis",
-    "functionsVisited": 35
+    "functionsVisited": 34
    },
    "fixtures": [
     "static-props",
@@ -26913,7 +26914,7 @@
    "source": "src/js/motion.js:7350",
    "meta": {
     "i18n": "ctxMergeSelectedLayers",
-    "functionsVisited": 132
+    "functionsVisited": 131
    },
    "fixtures": [
     "static-props",
@@ -26955,7 +26956,7 @@
    "source": "src/js/motion.js:7351",
    "meta": {
     "i18n": "ctxObjectDuplicatorEllipsis",
-    "functionsVisited": 172
+    "functionsVisited": 171
    },
    "fixtures": [
     "static-props",
@@ -26997,7 +26998,7 @@
    "source": "src/js/motion.js:7313",
    "meta": {
     "i18n": "ctxParentInTimeLinkTimeEllipsis",
-    "functionsVisited": 415
+    "functionsVisited": 414
    },
    "fixtures": [
     "static-props",
@@ -27150,7 +27151,7 @@
    "source": "src/js/motion.js:7329",
    "meta": {
     "i18n": "ctxWidgetSettingsEllipsis",
-    "functionsVisited": 53
+    "functionsVisited": 52
    },
    "fixtures": [
     "static-props",
@@ -27273,7 +27274,7 @@
    "source": "src/js/motion.js:10968",
    "meta": {
     "i18n": "ctxAddKeyHere",
-    "functionsVisited": 534
+    "functionsVisited": 533
    },
    "fixtures": [
     "static-props",
@@ -27354,7 +27355,7 @@
    "source": "src/js/motion.js:10965",
    "meta": {
     "i18n": "ctxDeleteThisKey",
-    "functionsVisited": 287
+    "functionsVisited": 286
    },
    "fixtures": [
     "static-props",
@@ -27396,7 +27397,7 @@
    "source": "src/js/motion.js:11001",
    "meta": {
     "i18n": "ctxDistributeEvenly",
-    "functionsVisited": 283
+    "functionsVisited": 282
    },
    "fixtures": [
     "static-props",
@@ -27550,7 +27551,7 @@
    "source": "src/js/motion.js:10974",
    "meta": {
     "i18n": "ctxEditEaseCurve",
-    "functionsVisited": 141
+    "functionsVisited": 140
    },
    "fixtures": [
     "static-props",
@@ -27592,7 +27593,7 @@
    "source": "src/js/motion.js:11002",
    "meta": {
     "i18n": "ctxFlipOrder",
-    "functionsVisited": 283
+    "functionsVisited": 282
    },
    "fixtures": [
     "static-props",
@@ -27630,7 +27631,7 @@
    "source": "src/js/motion.js:11021",
    "meta": {
     "i18n": "ctxInvertSelection",
-    "functionsVisited": 125
+    "functionsVisited": 120
    },
    "fixtures": [
     "static-props",
@@ -27668,7 +27669,7 @@
    "source": "src/js/motion.js:11016",
    "meta": {
     "i18n": "ctxKeepRandomEllipsis",
-    "functionsVisited": 51
+    "functionsVisited": 50
    },
    "fixtures": [
     "static-props",
@@ -27748,7 +27749,7 @@
    "source": "src/js/motion.js:11031",
    "meta": {
     "i18n": "ctxParentInTimeLinkTimeEllipsis",
-    "functionsVisited": 415
+    "functionsVisited": 414
    },
    "fixtures": [
     "static-props",
@@ -27866,7 +27867,7 @@
    "source": "src/js/motion.js:11003",
    "meta": {
     "i18n": "ctxSubdivideMidpoint",
-    "functionsVisited": 552
+    "functionsVisited": 547
    },
    "fixtures": [
     "static-props",
@@ -29024,7 +29025,7 @@
    "source": "src/js/shapes-panel.js:739",
    "meta": {
     "i18n": "elementsSelect",
-    "functionsVisited": 93
+    "functionsVisited": 92
    },
    "fixtures": [
     "static-props",
@@ -29135,7 +29136,7 @@
    "source": "src/js/shapes-panel.js:853",
    "meta": {
     "i18n": "elementsSelectMembers",
-    "functionsVisited": 93
+    "functionsVisited": 92
    },
    "fixtures": [
     "static-props",
@@ -29173,7 +29174,7 @@
    "source": "src/js/shapes-panel.js:861",
    "meta": {
     "i18n": "elementsSelectMembers",
-    "functionsVisited": 93
+    "functionsVisited": 92
    },
    "fixtures": [
     "static-props",
@@ -29306,7 +29307,7 @@
    "source": "src/js/storyboard.js:1209",
    "meta": {
     "i18n": null,
-    "functionsVisited": 20
+    "functionsVisited": 19
    },
    "fixtures": [
     "components"
@@ -29565,7 +29566,7 @@
    "source": "src/js/storyboard.js:970",
    "meta": {
     "i18n": null,
-    "functionsVisited": 41
+    "functionsVisited": 40
    },
    "fixtures": [
     "components"
@@ -29685,7 +29686,7 @@
    "source": "src/js/storyboard.js:1030",
    "meta": {
     "i18n": null,
-    "functionsVisited": 29
+    "functionsVisited": 28
    },
    "fixtures": [
     "components"
@@ -29715,7 +29716,7 @@
    "source": "src/js/storyboard.js:1025",
    "meta": {
     "i18n": null,
-    "functionsVisited": 21
+    "functionsVisited": 20
    },
    "fixtures": [
     "components"
@@ -29745,7 +29746,7 @@
    "source": "src/js/storyboard.js:1029",
    "meta": {
     "i18n": null,
-    "functionsVisited": 24
+    "functionsVisited": 23
    },
    "fixtures": [
     "components"
@@ -30171,7 +30172,7 @@
    "source": "src/js/timeline.js:6819",
    "meta": {
     "i18n": "ctxBreakApartComponent",
-    "functionsVisited": 135
+    "functionsVisited": 134
    },
    "fixtures": [
     "keyed-props",
@@ -30210,7 +30211,7 @@
    "source": "src/js/timeline.js:6831",
    "meta": {
     "i18n": "ctxBreakApartGroup",
-    "functionsVisited": 135
+    "functionsVisited": 134
    },
    "fixtures": [
     "keyed-props",
@@ -30363,7 +30364,7 @@
    "source": "src/js/timeline.js:6800",
    "meta": {
     "i18n": "ctxDuplicateLayer",
-    "functionsVisited": 103
+    "functionsVisited": 102
    },
    "fixtures": [
     "keyed-props",
@@ -30401,7 +30402,7 @@
    "source": "src/js/timeline.js:6827",
    "meta": {
     "i18n": "ctxEditFill",
-    "functionsVisited": 108
+    "functionsVisited": 107
    },
    "fixtures": [
     "keyed-props",
@@ -30439,7 +30440,7 @@
    "source": "src/js/timeline.js:6826",
    "meta": {
     "i18n": "ctxEditLine",
-    "functionsVisited": 108
+    "functionsVisited": 107
    },
    "fixtures": [
     "keyed-props",
@@ -30477,7 +30478,7 @@
    "source": "src/js/timeline.js:6828",
    "meta": {
     "i18n": "ctxEditShadow",
-    "functionsVisited": 108
+    "functionsVisited": 107
    },
    "fixtures": [
     "keyed-props",
@@ -30582,7 +30583,7 @@
    "source": "src/js/timeline.js:6787",
    "meta": {
     "i18n": "ctxInsertLayer",
-    "functionsVisited": 17
+    "functionsVisited": 16
    },
    "fixtures": [
     "keyed-props",
@@ -30851,7 +30852,7 @@
    "source": "src/js/timeline.js:6861",
    "meta": {
     "i18n": "ctxMatteSource",
-    "functionsVisited": 400
+    "functionsVisited": 399
    },
    "fixtures": [
     "keyed-props",
@@ -30921,7 +30922,7 @@
    "source": "src/js/timeline.js:6786",
    "meta": {
     "i18n": "ctxMenuInsert",
-    "functionsVisited": 20
+    "functionsVisited": 19
    },
    "fixtures": [
     "keyed-props",
@@ -30996,7 +30997,7 @@
    "source": "src/js/timeline.js:6814",
    "meta": {
     "i18n": "ctxMenuOrganise",
-    "functionsVisited": 133
+    "functionsVisited": 132
    },
    "fixtures": [
     "keyed-props",
@@ -31035,7 +31036,7 @@
    "source": "src/js/timeline.js:6815",
    "meta": {
     "i18n": "ctxMergeSelectedLayers",
-    "functionsVisited": 132
+    "functionsVisited": 131
    },
    "fixtures": [
     "keyed-props",
@@ -31074,7 +31075,7 @@
    "source": "src/js/timeline.js:6806",
    "meta": {
     "i18n": "ctxObjectDuplicatorEllipsis",
-    "functionsVisited": 172
+    "functionsVisited": 171
    },
    "fixtures": [
     "keyed-props",
@@ -31113,7 +31114,7 @@
    "source": "src/js/timeline.js:6829",
    "meta": {
     "i18n": "ctxPropagateFillOtherFrames",
-    "functionsVisited": 123
+    "functionsVisited": 122
    },
    "fixtures": [
     "keyed-props",
@@ -31152,7 +31153,7 @@
    "source": "src/js/timeline.js:6830",
    "meta": {
     "i18n": "ctxPropagateShadowOtherFrames",
-    "functionsVisited": 123
+    "functionsVisited": 122
    },
    "fixtures": [
     "keyed-props",
@@ -31191,7 +31192,7 @@
    "source": "src/js/timeline.js:6816",
    "meta": {
     "i18n": "ctxRemoveFromFolder",
-    "functionsVisited": 399
+    "functionsVisited": 398
    },
    "fixtures": [
     "keyed-props",
@@ -31335,7 +31336,7 @@
    "source": "src/js/timeline.js:6824",
    "meta": {
     "i18n": "ctxUnlinkFromLFSGroup",
-    "functionsVisited": 400
+    "functionsVisited": 399
    },
    "fixtures": [
     "keyed-props",
@@ -31371,7 +31372,7 @@
    "source": "src/js/timeline.js:6799",
    "meta": {
     "i18n": "ctxWidgetSettingsEllipsis",
-    "functionsVisited": 53
+    "functionsVisited": 52
    },
    "fixtures": [
     "keyed-props",
@@ -31555,7 +31556,7 @@
    "source": "src/js/timeline.js:5534",
    "meta": {
     "i18n": "elementsRename",
-    "functionsVisited": 464
+    "functionsVisited": 463
    },
    "fixtures": [
     "keyed-props",
@@ -31668,7 +31669,7 @@
    "source": "src/js/timeline.js:5505",
    "meta": {
     "i18n": "elementsUngroup",
-    "functionsVisited": 547
+    "functionsVisited": 546
    },
    "fixtures": [
     "keyed-props",
@@ -31707,7 +31708,7 @@
    "source": "src/js/timeline.js:5536",
    "meta": {
     "i18n": "fxDelete",
-    "functionsVisited": 588
+    "functionsVisited": 587
    },
    "fixtures": [
     "keyed-props",
@@ -31855,7 +31856,7 @@
    "source": "src/js/timeline.js:5247",
    "meta": {
     "i18n": "ctxCut",
-    "functionsVisited": 104
+    "functionsVisited": 103
    },
    "fixtures": [
     "keyed-props",
@@ -32002,7 +32003,7 @@
    "source": "src/js/timeline.js:5251",
    "meta": {
     "i18n": "ctxInsertFrame",
-    "functionsVisited": 32
+    "functionsVisited": 31
    },
    "fixtures": [
     "keyed-props",
@@ -32073,7 +32074,7 @@
    "source": "src/js/timeline.js:11093",
    "meta": {
     "i18n": "ctxInsertLayer",
-    "functionsVisited": 17
+    "functionsVisited": 16
    },
    "fixtures": [
     "keyed-props",
@@ -32343,7 +32344,7 @@
    "source": "src/js/timeline.js:5263",
    "meta": {
     "i18n": "ctxRegenerateTween",
-    "functionsVisited": 248
+    "functionsVisited": 247
    },
    "fixtures": [
     "keyed-props",
@@ -32671,7 +32672,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:433",
    "meta": {
-    "functionsVisited": 379
+    "functionsVisited": 378
    },
    "fixtures": [
     "media",
@@ -32706,7 +32707,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:442",
    "meta": {
-    "functionsVisited": 376
+    "functionsVisited": 375
    },
    "fixtures": [
     "media",
@@ -32792,7 +32793,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:545",
    "meta": {
-    "functionsVisited": 13
+    "functionsVisited": 12
    },
    "fixtures": [
     "media",
@@ -32820,7 +32821,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:522",
    "meta": {
-    "functionsVisited": 14
+    "functionsVisited": 13
    },
    "fixtures": [
     "media",
@@ -32934,7 +32935,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:218",
    "meta": {
-    "functionsVisited": 66
+    "functionsVisited": 65
    },
    "fixtures": [
     "media",
@@ -33046,7 +33047,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:213",
    "meta": {
-    "functionsVisited": 8
+    "functionsVisited": 7
    },
    "fixtures": [
     "media",
@@ -33139,7 +33140,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:468",
    "meta": {
-    "functionsVisited": 456
+    "functionsVisited": 455
    },
    "fixtures": [
     "media",
@@ -33228,7 +33229,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:239",
    "meta": {
-    "functionsVisited": 141
+    "functionsVisited": 140
    },
    "fixtures": [
     "media",
@@ -33258,7 +33259,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:377",
    "meta": {
-    "functionsVisited": 25
+    "functionsVisited": 24
    },
    "fixtures": [
     "media",
@@ -33354,7 +33355,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:286",
    "meta": {
-    "functionsVisited": 372
+    "functionsVisited": 371
    },
    "fixtures": [
     "media",
@@ -33423,7 +33424,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:261",
    "meta": {
-    "functionsVisited": 155
+    "functionsVisited": 154
    },
    "fixtures": [
     "media",
@@ -33632,7 +33633,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:146",
    "meta": {
-    "functionsVisited": 79
+    "functionsVisited": 74
    },
    "fixtures": [
     "media",
@@ -33760,7 +33761,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:60",
    "meta": {
-    "functionsVisited": 372
+    "functionsVisited": 371
    },
    "fixtures": [
     "media",
@@ -33856,7 +33857,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:393",
    "meta": {
-    "functionsVisited": 152
+    "functionsVisited": 151
    },
    "fixtures": [
     "media",
@@ -33923,7 +33924,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:52",
    "meta": {
-    "functionsVisited": 372
+    "functionsVisited": 371
    },
    "fixtures": [
     "media",
@@ -33991,7 +33992,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:64",
    "meta": {
-    "functionsVisited": 393
+    "functionsVisited": 392
    },
    "fixtures": [
     "media",
@@ -34087,7 +34088,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:130",
    "meta": {
-    "functionsVisited": 28
+    "functionsVisited": 27
    },
    "fixtures": [
     "media",
@@ -34115,7 +34116,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:362",
    "meta": {
-    "functionsVisited": 27
+    "functionsVisited": 26
    },
    "fixtures": [
     "media",
@@ -34336,7 +34337,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:56",
    "meta": {
-    "functionsVisited": 372
+    "functionsVisited": 371
    },
    "fixtures": [
     "media",
@@ -34478,7 +34479,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:564",
    "meta": {
-    "functionsVisited": 25
+    "functionsVisited": 24
    },
    "fixtures": [
     "media",
@@ -34666,7 +34667,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:603",
    "meta": {
-    "functionsVisited": 371
+    "functionsVisited": 370
    },
    "fixtures": [
     "media",
@@ -34729,7 +34730,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:590",
    "meta": {
-    "functionsVisited": 450
+    "functionsVisited": 449
    },
    "fixtures": [
     "media",
@@ -34822,7 +34823,7 @@
    "nextGate": "R14: expose through the MCP adapter with the same handler",
    "source": "src/js/nemo-script.js:459",
    "meta": {
-    "functionsVisited": 8
+    "functionsVisited": 7
    },
    "fixtures": [
     "media",
