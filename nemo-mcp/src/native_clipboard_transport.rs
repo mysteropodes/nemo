@@ -15,8 +15,6 @@ pub(crate) const WRAPPER_BYTES: usize = 4096;
 // Authenticated TCP and MCP ingress only; SDK structured stdout duplicates/escapes
 // the native reply and has separately derived resource accounting, not this cap.
 pub(crate) const FRAME_BYTES: usize = MESSAGE_BYTES + WRAPPER_BYTES;
-/// A bulk page of a layer's listing; the engine keeps every other read of `query.document.object` at 4096.
-pub(crate) const READ_BYTES: usize = 524_288;
 /// The most shapes one command names: everything the presented listing can select.
 pub(crate) const MAX_SELECTION: usize = 16_384;
 /// The commands that name every shape of a selection, each in one request, one revision and one undo entry (the engine's own list).
@@ -46,9 +44,7 @@ pub(crate) fn owns(op: &str) -> bool {
     ) || selects(op)
 }
 pub(crate) fn response_limit(op: &str) -> usize {
-    if op == "query.document.object" {
-        READ_BYTES
-    } else if matches!(
+    if matches!(
         op,
         "command.document.object.frames.clipboard.copy"
             | "command.document.object.frames.clipboard.cut"
@@ -61,6 +57,18 @@ pub(crate) fn response_limit(op: &str) -> usize {
 }
 pub fn native_response_byte_limit(operation: &str) -> usize {
     response_limit(operation)
+}
+/// A bulk page of a layer's strokes; every other object read keeps 4096.
+const PAGE_BYTES: usize = 524_288;
+/// The byte bound of the reply to `request`: its operation's, or a page's when it asks for a bulk page of a layer.
+pub(crate) fn native_reply_limit(request: &NativeApplicationRequest) -> usize {
+    let view = &request.payload["view"];
+    let bulk = view["limit"].as_u64().is_some_and(|limit| limit > 8) || view["outlines"] == true;
+    if request.operation == "query.document.object" && view["kind"] == "subselect" && bulk {
+        PAGE_BYTES
+    } else {
+        response_limit(&request.operation)
+    }
 }
 pub(crate) fn data_admitted(cells: &Value) -> bool {
     let Some(cells) = cells.as_array() else {

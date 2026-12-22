@@ -351,8 +351,10 @@
       await settle(o);const entry=presentedEntry(o,selector);let items;
       if(entry.items)items=entry.items.map(i=>Object.assign({},i));
       else{
-        const listed=await Subselect.readItems(listing(o,selector,{hitTest:true}));items=listed.items;
-        requireCurrent(o);entry.items=items.map(i=>Object.assign({},i));entry.pose=listed.pose;
+        // A hover and the refresh of a selection ask for the same listing at the same moment: it is read once.
+        const reading=entry.reading||(entry.reading=Subselect.readItems(listing(o,selector,{hitTest:true})).finally(()=>{entry.reading=null;}));
+        const listed=await reading;items=listed.items.map(i=>Object.assign({},i));
+        requireCurrent(o);entry.items=listed.items;entry.pose=listed.pose;
       }
       const geometryOf=async(item,center)=>{
         const k=stable(item.stableTarget)+(center?(centres==='motion'?'|c-motion':'|c'):''),hit=entry.geometry.get(k);if(hit)return hit;

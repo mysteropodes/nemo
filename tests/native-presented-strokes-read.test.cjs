@@ -174,6 +174,11 @@ test('a vertex preview asks for the page of its stroke, not for every page befor
   f.at(1);await f.preview(strokes[20].stableTarget);
   assert.deepEqual(f.cursors.slice(asked+1),[0,8,16],'another revision is looked through from its start');
 });
+test('two reads of a layer at the same moment list it once, and neither sees the other\'s changes',async()=>{
+  const f=crowded(2000),[a,b]=await Promise.all([f.read('L',i=>i.stableTarget.strokeId.length===2),f.read()]);
+  assert.equal(f.pages,4+1,'one listing and one page of outlines');
+  assert.deepEqual([a.items[3].segments.length,b.items[3].segments],[4,undefined]);
+});
 test('the listings kept from earlier revisions are bounded by their items, not only by their number',async()=>{
   const f=crowded(16000),cost=async revision=>{f.at(revision);const before=f.pages;await f.read();return f.pages-before;};
   for(let revision=0;revision<4;revision++)assert.equal(await cost(revision),32,`revision ${revision} is listed`);
@@ -185,4 +190,15 @@ test('the listing being read is never the one put out',async()=>{
   const f=crowded({A:10,B:16000,C:16000,D:16000}),cost=async layer=>{const before=f.pages;await f.read(layer);return f.pages-before;};
   assert.deepEqual([await cost('A'),await cost('B'),await cost('C'),await cost('D')],[1,32,32,32]);
   assert.equal(await cost('A'),0,'the oldest listing is held while it is read, whatever the later ones add up to');
+});
+test('the application client lets a page of strokes through whole and keeps every other object read at 4,096 bytes',async()=>{
+  const SDK=require('../src/js/adapters/native-application.js'),pin={instanceId:'i',documentId:'d'},at={atRevision:0,documentSnapshotId:'native-object:d:0'};
+  const target=n=>({contextId:'scene-root',layerUid:'L',strokeId:(n===20?'data:':'s')+n,frameScope:{kind:'authored',frame:0}}),view={kind:'subselect',contextId:'scene-root',layerUid:'L',frame:0,workId:'w',viewGeneration:1,cursor:0};
+  const items=Array.from({length:300},(_,n)=>({stableTarget:target(n),closed:false,outline:[[0,0,0,0,0,0],[n,n,0,0,0,0]]}));
+  const ask=(payload,result)=>SDK.createNativeApplicationAdapter('ui',{dispatch:async q=>({apiVersion:2,requestId:q.requestId,...pin,contentRevision:0,ok:true,result})}).dispatch({apiVersion:2,requestId:'q',...pin,operation:'query.document.object',payload});
+  const form={...view,hitTest:true,outlines:true},page={...at,...form,total:300,nextCursor:null,preview:false,items};
+  assert.ok(JSON.stringify(page).length>4096);
+  assert.equal((await ask({...at,view:{...form,limit:300}},page)).result.items.length,300);
+  const big={atRevision:0,documentSnapshotId:'x'.repeat(4097),subselect:{stableTarget:target(1),closed:false,total:1,cursor:0,nextCursor:null,preview:false,segments:[{point:[0,0],handleIn:[0,0],handleOut:[0,0]}]}};
+  await assert.rejects(ask({...at,stableTarget:target(1),subselect:{cursor:0,limit:16}},big),/response exceeds 4096 encoded bytes/);
 });

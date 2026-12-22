@@ -33,6 +33,7 @@ function harness(items, options = {}) {
   const store = items.map((i) => JSON.parse(JSON.stringify(i)));
   const session = { info: () => pin, isActive: () => true, blocksLegacy: () => true, readPresentedObjectSession: () => (busy ? null : { presentation: { ...pin, frame: 0 } }),
     async readPresentedStrokes(_selector, _pin, wanted, centres) {
+      if (options.reading) await options.reading();
       return { items: store.map((item) => { const { segments, center, ...rest } = item; return wanted(rest) ? { ...rest, segments, ...(centres && center ? { center } : {}) } : rest; }) };
     } };
   const root = { NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'anim2d', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
@@ -110,6 +111,60 @@ test('Shift extends the selection with a marquee; an unshifted marquee replaces 
   assert.deepEqual(h.ids(), ['A', 'B']);
   h.press(150, 5); h.drag(180, 30); await settle(); await h.release(180, 30); await settle();
   assert.deepEqual(h.ids(), []);
+});
+
+// The left and the right of the drawn box; null when none is drawn.
+const boxAt = (h, pick) => { const b = h.svg() && h.svg().children.find((c) => c.tag === 'polygon'); return b ? Math.round(pick(...b.attrs.points.split(' ').map((p) => Number(p.split(',')[0])))) : null; };
+const boxLeft = (h) => boxAt(h, Math.min), boxRight = (h) => boxAt(h, Math.max);
+
+test('the box stays where the drag left it while the moved shapes are read back, and can be dragged again meanwhile', async () => {
+  let open = null; const waits = [], options = { reading: () => (open ? new Promise((done) => waits.push(done)) : null) }, h = harness([BIG, FAR], options);
+  await h.select(70, 70);
+  h.press(70, 70); h.drag(90, 80); h.drag(100, 85);
+  const applied = h.root.NemoNativeObjectLabs.desktop; // from the write on, every read waits
+  h.root.NemoNativeObjectLabs.desktop = () => { const route = applied(); return { batchStrokes: async (...a) => { const r = await route.batchStrokes(...a); open = h.batches.length === 1; return r; } }; };
+  const first = h.release(100, 85); await settle(); h.runFrames();
+  assert.equal(h.batches.length, 1); assert.ok(waits.length > 0, 'the shapes are still being read');
+  assert.equal(boxLeft(h), 50, 'the box is at its new place');
+  h.busy(true); h.runFrames(); h.runFrames(); assert.equal(boxLeft(h), 50, 'and stays there while the canvas cannot be read'); h.busy(false);
+  assert.equal(Overlay.selectionContext(h.root), null, 'a panel waits for the read');
+  const [x, y] = [150, 135]; // its bottom right handle: grabbed without a read
+  h.press(x, y); h.drag(x + 10, y + 10); h.drag(x + 20, y + 20);
+  assert.deepEqual(h.ids(), ['A']); assert.deepEqual([boxLeft(h), boxRight(h)], [50, 170], 'the next drag starts from there');
+  open = null; waits.splice(0).forEach((done) => done()); await first;
+  assert.equal(boxRight(h), 170, 'the end of the first does not disturb it');
+  await h.release(x + 20, y + 20); await settle();
+  assert.equal(h.batches.length, 2); assert.deepEqual(h.store[0].segments.map((q) => q.point.map(Math.round)), [[50, 35], [170, 35], [170, 155], [50, 155]], 'both edits are applied, once each');
+  assert.equal(boxRight(h), 170); assert.notEqual(Overlay.selectionContext(h.root), null);
+});
+test('a refused move puts the box back', async () => {
+  const h = harness([BIG, FAR], { refuse: true });
+  await h.select(70, 70);
+  h.press(70, 70); h.drag(90, 80); h.drag(100, 85); await settle(); assert.equal(boxLeft(h), 50);
+  await h.release(100, 85); await settle();
+  assert.equal(boxLeft(h), 20);
+});
+test('a drag of many shapes moves their outlines as one group, and its box is the box of the moved shapes', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => quad('s' + i, 10 + i, 10 + i, 60 + i, 60 + i)), h = harness(many);
+  await h.root.NemoNativeSelectGesture.selectAll();
+  assert.equal(h.ids().length, 40);
+  const box = () => Overlay.boxOf(h.root, h.root.selectedPaths), group = () => h.svg().children.filter((c) => c.tag === 'g');
+  h.press(50, 50); h.drag(60, 55); h.drag(70, 60); await settle();
+  const drawn = group()[0];
+  assert.deepEqual([group().length, drawn.children.length, drawn.attrs.transform], [1, 40, 'matrix(1 0 0 1 20 10)']);
+  assert.equal(boxLeft(h), 30);
+  h.drag(75, 60); assert.equal(group()[0], drawn, 'the outlines are not drawn again'); assert.equal(boxLeft(h), 35);
+  assert.equal(h.svg().children.filter((c) => c.tag === 'rect').length, 8, 'one set of handles');
+  h.key('Escape'); assert.equal(group().length, 0); assert.equal(boxLeft(h), 10, 'Escape puts the box back');
+  assert.equal(h.batches.length, 0);
+  const near = (a, b) => a.flat().forEach((v, i) => assert.ok(Math.abs(v - b.flat()[i]) < 1e-6));
+  for (const [m, turn] of [[[1, 0, 0, 1, 7, -3], 0], [[2, 0, 0, 0.5, 4, 5], 0], [[0, 1, -1, 0, 100, 0], 90]]) {
+    const moved = h.root.selectedPaths.map((p) => { const c = p.clone({ insert: false }); c.data = { ...p.data, boxAngle: turn }; c.transform(new h.root.Matrix(...m)); return c; });
+    const whole = Overlay.boxOf(h.root, moved), quick = Overlay.carried(box(), m, turn);
+    near(quick.corners, whole.corners); near(quick.handles, whole.handles); near([[quick.width, quick.height]], [[whole.width, whole.height]]);
+  }
+  assert.equal(Overlay.carried(box(), [1, 0, 0.5, 1, 0, 0], 0), null, 'a skewed box is measured again');
+  assert.equal(Overlay.carried(box(), [-1, 0, 0, 1, 0, 0], 0), null, 'and a mirrored one');
 });
 
 test('dragging a selected shape previews its outline and sends one batch with the exact delta on release', async () => {
