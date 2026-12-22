@@ -38,7 +38,7 @@ mod subselect_read;
 #[path = "object_subselect_view.rs"]
 mod subselect_view;
 pub use subselect_view::SubselectReadProjection;
-pub(crate) use subselect_view::SubselectReadItem;
+pub(crate) use subselect_view::{Listing, Listings, SubselectReadItem};
 #[path = "object_project_metadata_dispatch.rs"]
 mod project_metadata_dispatch;
 #[cfg(all(test, feature = "test-commands"))]

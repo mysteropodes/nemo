@@ -6799,19 +6799,19 @@
           "cursor": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1024
+            "maximum": 16384
           },
           "total": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1024
+            "maximum": 16384
           },
           "nextCursor": {
             "oneOf": [
               {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 1024
+                "maximum": 16384
               },
               {
                 "type": "null"

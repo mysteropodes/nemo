@@ -236,3 +236,196 @@ fn a_layer_of_only_non_editable_records_keeps_its_whole_layer_refusal() {
         assert!(view(&doc, true).is_ok(), "the hit-test listing still lists it");
     }
 }
+
+/// `count` filled ten-unit squares on layer `L0`, twenty units apart in rows of a hundred: `s0` is painted first.
+fn crowded(count: usize) -> Value {
+    let mut d = drawing();
+    d.as_object_mut().unwrap().remove("items");
+    let mut square = edit_support::record_at("A", "L0", 0, "s");
+    square["fill"] = json!({"kind":"solid","r":1,"g":0,"b":0,"a":1});
+    square["geometry"]["closed"] = json!(true);
+    let corner = |x: usize, y: usize| json!({"point":{"x":x,"y":y},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
+    let (mut objects, mut elements) = (Vec::with_capacity(count), Vec::with_capacity(count));
+    for i in 0..count {
+        let (x, y, id) = (i % 100 * 20, i / 100 * 20, format!("s{i}"));
+        let mut r = square.clone();
+        r["target"] = support::target("L0", &id);
+        r["geometry"]["segments"] = json!([corner(x, y), corner(x + 10, y), corner(x + 10, y + 10), corner(x, y + 10)]);
+        objects.push(r);
+        elements.push(json!({"layerUid":"L0","strokeId":id,"naturalPosition":i,"order":{}}));
+    }
+    d["objects"] = json!(objects);
+    d["compositionOrder"]["contexts"][0]["scopes"][0]["elements"] = json!(elements);
+    d
+}
+/// The presented witness of `snapshot`, the one every page of a listing is read from.
+fn presented(snapshot: &ObjectSnapshot) -> crate::object_render_scene::ObjectCompositionWitness {
+    prepare_object_viewport_composition(&plan(snapshot, 0), &selector(snapshot, 0), None).unwrap()
+}
+/// Every hit-test item of `L0`, page after page as a client reads them; `read` gives the listing each page is cut from.
+fn all_pages(snapshot: &ObjectSnapshot, mut read: impl FnMut() -> crate::object_snapshot::SubselectReadProjection) -> Vec<Value> {
+    let (mut items, mut cursor) = (Vec::new(), 0);
+    loop {
+        let projection = read().with_presentation("native-work-1".into(), 1).unwrap();
+        let request = json!({"apiVersion":2,"requestId":"crowded","instanceId":snapshot.instance_id(),"documentId":snapshot.document_id(),
+            "operation":"query.document.object","payload":{"atRevision":snapshot.content_revision(),
+            "documentSnapshotId":snapshot.snapshot_id(),"view":{"kind":"subselect","contextId":"scene-root","layerUid":"L0","frame":0,
+            "workId":"native-work-1","viewGeneration":1,"cursor":cursor,"limit":8,"hitTest":true}}});
+        let response = snapshot.dispatch_with_subselect_view(serde_json::from_value(request).unwrap(), Ok(&projection)).unwrap();
+        let mut response = serde_json::to_value(response).unwrap();
+        assert_eq!(response["ok"], true, "{response}");
+        items.append(response["result"]["items"].as_array_mut().unwrap());
+        match response["result"]["nextCursor"].as_u64() {
+            Some(next) => cursor = next,
+            None => return items,
+        }
+    }
+}
+/// The topmost listed item under a world point (these layers have no pose, so bounds are world boxes).
+fn hit_at(items: &[Value], x: f64, y: f64) -> Option<&str> {
+    let inside = |b: &Value| b[0].as_f64().unwrap() <= x && x <= b[2].as_f64().unwrap() && b[1].as_f64().unwrap() <= y && y <= b[3].as_f64().unwrap();
+    items.iter().rev().find(|i| inside(&i["bounds"])).map(|i| i["stableTarget"]["strokeId"].as_str().unwrap())
+}
+
+#[test]
+fn a_layer_above_1024_items_is_listed_hit_and_erased() {
+    // Before, a layer of 1,025 items refused its whole listing: the eraser and Select found nothing on it.
+    for count in [1_025, 5_000] {
+        let mut owner = owner(&crowded(count));
+        let snapshot = support::head(&owner);
+        let witness = presented(&snapshot);
+        let items = all_pages(&snapshot, || witness.subselect_read_projection("L0", None, true).unwrap());
+        assert_eq!(items.len(), count);
+        assert!(items.iter().enumerate().all(|(i, item)| item["stableTarget"]["strokeId"] == format!("s{i}")), "in paint order, none twice");
+        let last = count - 1;
+        let (x, y) = ((last % 100 * 20) as f64, (last / 100 * 20) as f64);
+        let id = format!("s{last}");
+        assert_eq!(hit_at(&items, x + 5.0, y + 5.0), Some(id.as_str()));
+        assert_eq!(hit_at(&items, x + 15.0, y + 5.0), None);
+
+        let bar = json!([[x + 4.0, y - 1.0], [x + 6.0, y - 1.0], [x + 6.0, y + 11.0], [x + 4.0, y + 11.0]]);
+        let request = json!({"apiVersion":2,"requestId":"bite","instanceId":owner.instance_id(),"documentId":owner.document_id(),
+            "expectedRevision":owner.content_revision(),"operation":"command.document.object.boolean.erase",
+            "payload":{"command":"object.boolean.erase","layerUid":"L0","contextId":"scene-root","frame":0,"strokeId":id,"footprint":bar}});
+        let response = owner.try_dispatch_object_command(&serde_json::from_value(request).unwrap()).unwrap().unwrap();
+        assert!(response.ok, "{response:?}");
+
+        // The erased revision is another presentation with its own listing: one more item, and a gap where the eraser went.
+        let after = support::head(&owner);
+        let shown = presented(&after);
+        let items = all_pages(&after, || shown.subselect_read_projection("L0", None, true).unwrap());
+        assert_eq!(items.len(), count + 1, "the square is cut in two");
+        assert_eq!(hit_at(&items, x + 5.0, y + 5.0), None);
+        assert_eq!(hit_at(&items, x + 2.0, y + 5.0), Some(id.as_str()));
+        // The former revision's listing never answers for the new one.
+        let stale = witness.subselect_read_projection("L0", None, true).unwrap().with_presentation("native-work-1".into(), 1).unwrap();
+        let request = json!({"apiVersion":2,"requestId":"stale","instanceId":after.instance_id(),"documentId":after.document_id(),
+            "operation":"query.document.object","payload":{"atRevision":after.content_revision(),"documentSnapshotId":after.snapshot_id(),
+            "view":{"kind":"subselect","contextId":"scene-root","layerUid":"L0","frame":0,"workId":"native-work-1","viewGeneration":1,
+            "cursor":0,"limit":8,"hitTest":true}}});
+        assert!(!after.dispatch_with_subselect_view(serde_json::from_value(request).unwrap(), Ok(&stale)).unwrap().ok);
+    }
+}
+#[test]
+fn a_layer_above_the_listing_bound_is_still_refused() {
+    let snapshot = support::head(&owner(&crowded(16_385)));
+    let refused = presented(&snapshot).subselect_read_projection("L0", None, true).map(|_| ());
+    assert_eq!(refused, Err("Subselect layer exceeds the selection bound"));
+}
+#[test]
+fn the_pages_of_one_presentation_share_one_built_listing() {
+    let snapshot = support::head(&owner(&crowded(20)));
+    let witness = presented(&snapshot);
+    let read = |preview: Option<&Value>, hit_test: bool| witness.subselect_read_projection("L0", preview, hit_test).unwrap();
+    let (hit, editable) = (read(None, true), read(None, false));
+    assert!(read(None, true).shares_items_with(&hit), "a second page reuses the listing");
+    assert!(read(None, false).shares_items_with(&editable));
+    assert!(!hit.shares_items_with(&editable), "the hit-test and the editable listing stay apart");
+    let drag = |x: i32| json!({"stableTarget":support::target("L0", "s0"),"intent":{"kind":"move","indices":[0],"delta":[x,0]}});
+    let first = read(Some(&drag(1)), false);
+    assert!(read(Some(&drag(1)), false).shares_items_with(&first));
+    for x in 2..12 {
+        assert!(!read(Some(&drag(x)), false).shares_items_with(&first), "another preview is another listing");
+    }
+    assert!(read(None, true).shares_items_with(&hit), "a drag does not push the settled listings out");
+    assert!(!read(Some(&drag(1)), false).shares_items_with(&first), "only the last preview is kept");
+    assert!(!witness.clone().subselect_read_projection("L0", None, true).unwrap().shares_items_with(&hit), "a clone builds its own");
+}
+#[test]
+fn a_kept_listing_answers_only_for_its_own_layer() {
+    let mut d = crowded(6);
+    let mut above = d["layers"][0].clone();
+    above["layerUid"] = json!("L1");
+    d["layers"].as_array_mut().unwrap().push(above);
+    let context = &mut d["compositionOrder"]["contexts"][0];
+    context["layers"].as_array_mut().unwrap().push(json!({"layerUid":"L1","naturalPosition":1,"order":{}}));
+    for (position, element) in context["scopes"][0]["elements"].as_array_mut().unwrap()[4..].iter_mut().enumerate() {
+        element["layerUid"] = json!("L1");
+        element["naturalPosition"] = json!(position);
+    }
+    for id in 4..6 {
+        d["objects"][id]["target"] = support::target("L1", &format!("s{id}"));
+    }
+    let snapshot = support::head(&owner(&d));
+    let witness = presented(&snapshot);
+    for hit_test in [true, false] {
+        let read = |layer: &str| {
+            let mut request = json!({"apiVersion":2,"requestId":"layers","instanceId":snapshot.instance_id(),"documentId":snapshot.document_id(),
+                "operation":"query.document.object","payload":{"atRevision":snapshot.content_revision(),"documentSnapshotId":snapshot.snapshot_id(),
+                "view":{"kind":"subselect","contextId":"scene-root","layerUid":layer,"frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":0,"limit":8}}});
+            if hit_test {
+                request["payload"]["view"]["hitTest"] = json!(true);
+            }
+            let listing = witness.subselect_read_projection(layer, None, hit_test).unwrap().with_presentation("native-work-1".into(), 1).unwrap();
+            let response = snapshot.dispatch_with_subselect_view(serde_json::from_value(request).unwrap(), Ok(&listing)).unwrap();
+            let response = serde_json::to_value(response).unwrap();
+            assert_eq!(response["ok"], true, "{response}");
+            strokes(&response["result"]).iter().map(|s| s.to_string()).collect::<Vec<_>>()
+        };
+        // Twice each, so the second round is answered from what was kept.
+        for _ in 0..2 {
+            assert_eq!(read("L0"), ["s0", "s1", "s2", "s3"]);
+            assert_eq!(read("L1"), ["s4", "s5"]);
+        }
+    }
+}
+#[test]
+fn a_linked_fill_names_its_own_ribbon_as_owner() {
+    let mut d = crowded(6);
+    let centre = |x: f64| json!({"point":{"x":x,"y":0},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":4});
+    let ribbon = |link: &str| json!({"pressure":{"centerSegments":[centre(0.0), centre(40.0)],
+        "widthProfile":[{"t":0,"width":2},{"t":1,"width":1}],"strokeProfile":"bulge","profileBase":8},"linkedFillId":link});
+    let fill = |link: &str| json!({"isLinkedFillCompanion":true,"linkedFillId":link});
+    // s0 and s1 are the fills of the ribbons s3 and s2; s4 and s5 are ordinary squares.
+    for (at, ext) in [(0, fill("a")), (1, fill("b")), (2, ribbon("b")), (3, ribbon("a"))] {
+        // A ribbon is painted through its fill and carries no stroke of its own.
+        d["objects"][at]["vector"]["stroke"] = Value::Null;
+        d["objects"][at]["vector"]["hasRealStroke"] = json!(false);
+        d["objects"][at]["vectorExt"] = ext;
+    }
+    let listing = view(&d, true).unwrap();
+    let owners: Vec<_> = listing["items"].as_array().unwrap().iter().map(|i| i["owner"].as_str()).collect();
+    assert_eq!(owners, [Some("s3"), Some("s2"), None, None, None, None], "{listing}");
+}
+/// Not a check: prints the time of the first full read of a layer, building the listing for every page (as before) and once.
+/// `cargo test … --lib first_full_read_time -- --ignored --nocapture`
+#[test]
+#[ignore = "timing report"]
+fn first_full_read_time() {
+    for count in [200, 2_000, 10_000] {
+        let snapshot = support::head(&owner(&crowded(count)));
+        let witness = presented(&snapshot);
+        let start = std::time::Instant::now();
+        assert_eq!(all_pages(&snapshot, || witness.subselect_read_projection("L0", None, true).unwrap()).len(), count);
+        let once = start.elapsed();
+        // A clone starts without listings, so its first read is one build. Ten of them stand for the page count of the old read.
+        let fresh: Vec<_> = (0..10).map(|_| witness.clone()).collect();
+        let start = std::time::Instant::now();
+        for w in &fresh {
+            w.subselect_read_projection("L0", None, true).unwrap();
+        }
+        let build = start.elapsed() / 10;
+        println!("{count} items: one build {build:?}; {} pages, listing built once {once:?}, built per page about {:?}",
+            count.div_ceil(8), once + build * (count.div_ceil(8) as u32 - 1));
+    }
+}
