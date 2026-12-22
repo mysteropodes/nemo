@@ -12,8 +12,9 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     find_record, hex8, stack_of, ResultStyle, Scope,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    dedupe_ring, erase_difference, flatten_polygons, fold_multi, guard_result, multi_area,
-    ring_area, BoolOp, MultiPolygon, Point,
+    dedupe_ring, erase_difference, flatten_polygons, fold_multi, guard_result,
+    merge_hole_into_exterior, multi_area, plain_ring, ring_area, set_clockwise, BoolOp, Island,
+    MultiPolygon, Point, MIN_LOOP_FRAC,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::{
     erase_stroke_info, plan_erase_polygons, DataValue, EraseOutcome, EraseTarget, StrokeIdAction,
@@ -24,26 +25,29 @@ use crate::object_document::{ObjectDocument, ObjectRecord, SolidFill};
 #[path = "object_boolean_ops_erase_geometry.rs"]
 mod geometry;
 
-fn extent(points: &[Point]) -> [f64; 4] {
-    let mut out = [
-        f64::INFINITY,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        f64::NEG_INFINITY,
-    ];
-    for p in points {
-        out[0] = out[0].min(p[0]);
-        out[1] = out[1].min(p[1]);
-        out[2] = out[2].max(p[0]);
-        out[3] = out[3].max(p[1]);
+/// The island as it is stored. The folding pairs up the two long sides of a strip thinner than its junction tolerance and
+/// can leave fewer than three anchors of it: a sliver no larger than the folding's own noise limit is dropped (the
+/// baseline kept one anchor there, which paints nothing), anything larger keeps its exact polygon.
+fn stored_island(island: Island, polygon: &Polygon) -> Option<Island> {
+    if island.segments.len() >= 3 {
+        return Some(island);
     }
-    out
-}
-
-/// The two boxes share no point (touching boxes are not apart).
-fn boxes_apart(a: &[Point], b: &[Point]) -> bool {
-    let (a, b) = (extent(a), extent(b));
-    a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
+    let [left, top, right, bottom] = geometry::extent(&polygon.exterior);
+    let noise = ((right - left) * (bottom - top) * MIN_LOOP_FRAC).max(1.0);
+    if multi_area(std::slice::from_ref(polygon)) <= noise {
+        return None;
+    }
+    let mut ring = polygon.exterior.clone();
+    for hole in &polygon.holes {
+        let mut hole = hole.clone();
+        set_clockwise(&mut ring, true);
+        set_clockwise(&mut hole, false);
+        ring = merge_hole_into_exterior(&ring, &hole);
+    }
+    Some(Island {
+        segments: plain_ring(&ring),
+        ..island
+    })
 }
 
 /// The target area minus the footprint. One ring is the module's usual eraser difference; several (an open stroke united
@@ -138,9 +142,9 @@ pub(super) fn plan_erase(
             None => return Ok(unchanged(document)),
         }
     };
-    // A footprint whose box misses the target's box cannot change it: nothing is rewritten
-    // (the baseline replaced the target with an identical copy).
-    if area.iter().all(|polygon| boxes_apart(&polygon.exterior, footprint)) {
+    // A footprint that does not meet the target cannot change it: nothing is rewritten (the baseline eraser only bites
+    // what its own hit test found).
+    if !area.iter().any(|polygon| geometry::meets(&polygon.exterior, footprint)) {
         return Ok(unchanged(document));
     }
     let stack = stack_of(document, scope);
@@ -178,15 +182,18 @@ pub(super) fn plan_erase(
             // reaches `simplify(2.5)` (as `tween_ghost_geometry` notes for the same provider). Refitting here
             // turned a straight rectangle into a puffy curve on the first bite, which later bites then pierced
             // instead of cutting.
-            let mut islands = flatten_polygons(&polygons, true).map_err(PlanError::Topology)?;
+            let islands = flatten_polygons(&polygons, true).map_err(PlanError::Topology)?;
             if islands.len() != insert.islands.len() {
                 return Err(PlanError::Internal(
                     "island count differs from the topology plan",
                 ));
             }
-            // `_eraseDegenerateSelfLoops` folds a sliver with under 1 px of area onto one anchor: a path that paints nothing in
-            // the baseline. There is no such drawing to store.
-            islands.retain(|island| island.segments.len() >= 3);
+            let drawn = polygons.iter().filter(|polygon| polygon.exterior.len() >= 3);
+            let islands: Vec<Island> = islands
+                .into_iter()
+                .zip(drawn)
+                .filter_map(|(island, polygon)| stored_island(island, polygon))
+                .collect();
             if islands.is_empty() {
                 return delete_target(document, scope, record, index, paint, revision);
             }
