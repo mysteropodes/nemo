@@ -259,6 +259,9 @@ pub struct ObjectLayer {
     pub(crate) color: Presence<String>,
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) parent_layer_uid: Presence<Option<String>>,
+    /// Never stored: the frame is drawn without the pose of this layer's parent (`render_vector_eval_links.rs`).
+    #[serde(skip)]
+    pub(crate) parent_pose_left_out: bool,
     /// Original content-free Null role and rest marker. Missing/null are kept on wire.
     #[serde(skip_serializing_if = "Presence::missing")]
     pub(crate) is_null_layer: Presence<Option<bool>>,
@@ -367,7 +370,7 @@ object_deserialize!(ObjectLayer { layer_uid: String, #[serde(default)] name: Pre
     #[serde(default)] visible: Presence<bool>, #[serde(default)] locked: Presence<bool>,
     #[serde(default)] key_lock: Presence<Option<KeyLockMode>>,
     #[serde(default)] color: Presence<String>,
-    #[serde(default)] parent_layer_uid: Presence<Option<String>>,
+    #[serde(default)] parent_layer_uid: Presence<Option<String>>, #[serde(skip)] parent_pose_left_out: bool,
     #[serde(default)] is_null_layer: Presence<Option<bool>>,
     #[serde(default)] null_pos: Presence<Option<[serde_json::Number; 2]>>,
     #[serde(default)] is_guide_layer: Presence<bool>,
@@ -432,6 +435,11 @@ impl ObjectDocument {
     }
 }
 impl ObjectLayer {
+    /// The layer whose pose this one follows: its parent, unless the frame leaves that pose out. What a folder gives its
+    /// members (eye, Solo, time range, place in the stack) reads `parent_layer_uid` itself.
+    pub(crate) fn pose_parent(&self) -> Option<&str> {
+        self.parent_layer_uid.value().and_then(Option::as_deref).filter(|_| !self.parent_pose_left_out)
+    }
     pub(crate) fn is_null_layer(&self) -> bool {
         self.is_null_layer.value() == Some(&Some(true))
     }

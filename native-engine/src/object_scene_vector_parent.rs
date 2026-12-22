@@ -11,8 +11,9 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::{
 use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, SnapshotIndex};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
+use crate::object_render_scene::object_scene_producer_contour::batch::geometry_active;
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
-use crate::object_render_scene::text_scene::parent_chain::turned_rect;
+use crate::object_render_scene::text_scene::parent_chain::{turned_rect, SceneParentChains};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use vello::kurbo::Rect;
@@ -64,17 +65,20 @@ pub(crate) fn source_layer_index(packet: &ObjectFramePacket, lookup: &SnapshotIn
     }
 }
 
+/// `chains`, the scene's chain owner, knows the bounds of an ancestor's Text and placed component items; it is the same for every
+/// call that shares `ancestors`.
 pub(crate) fn chain<'a>(
     packet: &'a ObjectFramePacket,
     start: usize,
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+    chains: Option<&SceneParentChains>,
     ancestors: &Ancestors<'a>,
 ) -> Result<Vec<ChainEntry>, &'static str> {
     let layer = packet
         .source_layers()
         .get(start)
         .ok_or("parent source layer is unavailable")?;
-    let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+    let mut next = layer.pose_parent();
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
     let lookup = SnapshotIndex::of(packet.snapshot());
@@ -142,8 +146,11 @@ pub(crate) fn chain<'a>(
                                 .ok_or("ordinary parent has no retained geometry pivot")?,
                         )
                     };
-                    // Baseline Paper bounds of the ancestor take its images as well as its paths (the item chain's union).
-                    Ok(match (drawn, images(packet, index)) {
+                    // Baseline Paper bounds of the ancestor take its images, glyphs and placed component items as well as its paths
+                    // (the item chain's union).
+                    let media = SceneParentChains::media_bounds(chains, packet, index)?;
+                    let items = images(packet, index).into_iter().chain(media).reduce(|a, b| a.union(b));
+                    Ok(match (drawn, items) {
                         (Some(b), None) => [b.x + b.width / 2., b.y + b.height / 2.],
                         (drawn, Some(r)) => {
                             let r = drawn.map_or(r, |b| r.union(Rect::new(b.x, b.y, b.x + b.width, b.y + b.height)));
@@ -160,7 +167,7 @@ pub(crate) fn chain<'a>(
             }
             chain.push(ChainEntry { mat, pivot });
         }
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     Ok(chain)
 }
@@ -195,9 +202,10 @@ pub(crate) fn rest<'a>(
     ancestors: &Ancestors<'a>,
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
-    let frame = packet
-        .source_frame_for_layer(layer_index)
-        .ok_or("ordinary parent held source is unavailable")?;
+    // Before its first key the ancestor shows nothing: empty Paper bounds, as for a blank frame.
+    let Some(frame) = packet.source_frame_for_layer(layer_index) else {
+        return Ok(Vec::new());
+    };
     let posed = match poses.get(&layer_index) {
         Some(Ok(pose)) => Some(pose),
         Some(Err(reason)) => return Err(*reason),
@@ -273,4 +281,42 @@ pub(super) fn apply(
             Ok(result)
         })
         .collect()
+}
+
+/// The opacity a parented layer of an ENTERED component draws with, its own times its ancestors'; `None` without a parent.
+/// The baseline swaps the component's layers in for the scene's (`enterSymbol`), so `parentChainMats` applies there too. A
+/// component stores layer opacity and no other Motion (`component_holder_consumed`), so an ancestor that would move the
+/// drawing is refused. The placed instance reads no inner parent and does not come here.
+pub(super) fn entered_opacity(packet: &ObjectFramePacket, index: usize) -> Result<Option<f64>, &'static str> {
+    let layers = packet.source_layers();
+    let lookup = SnapshotIndex::of(packet.snapshot());
+    let mut next = layers.get(index).and_then(|l| l.pose_parent());
+    if next.is_none() {
+        return Ok(None);
+    }
+    let mut opacity = packet.layer_opacity(index).map_err(|_| "raw layer opacity is unavailable")?;
+    let mut seen = BTreeSet::from([index]);
+    while let Some(uid) = next {
+        let at = source_layer_index(packet, &lookup, uid).ok_or("component parent target is unavailable")?;
+        if !seen.insert(at) || seen.len() > CHAIN_NODE_LIMIT + 1 {
+            return Err("component parent chain is cyclic or exceeds 64 ancestors");
+        }
+        let target = PropertyHolderTarget {
+            context_id: packet.context_id().to_owned(),
+            layer_uid: uid.to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        let values = packet
+            .sampled_motion_values(&target)
+            .map_err(|_| "pinned component parent Motion values are unavailable")?;
+        if geometry_active(&values) {
+            return Err("component parent geometry Motion awaits its entered-component consumer");
+        }
+        opacity *= (values.opacity / 100.).max(0.);
+        next = layers[at].pose_parent();
+    }
+    if !opacity.is_finite() {
+        return Err("parent opacity product is not finite");
+    }
+    Ok(Some(opacity))
 }

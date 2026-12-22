@@ -472,7 +472,7 @@ fn a_parent_pivots_about_its_held_and_posed_drawing_only() {
     let s = o.acquire_snapshot(0).unwrap();
     // The drawing spans [0,0]-[100,60]; L0 keys no Anchor.
     let mut poses = std::collections::BTreeMap::new();
-    let pivot = |poses: &_, frame| chain(&packet(&o, &s, frame), 1, poses, &Ancestors::default()).unwrap()[0].pivot;
+    let pivot = |poses: &_, frame| chain(&packet(&o, &s, frame), 1, poses, None, &Ancestors::default()).unwrap()[0].pivot;
     assert_eq!([pivot(&poses, 5), pivot(&poses, 13)], [[50., 30.], [350., 30.]]);
     let posed = s.document().objects()[0].geometry.segments.iter().map(|s| PosedSegment {
         point: [s.point.x.as_f64().unwrap() + 40., s.point.y.as_f64().unwrap()],

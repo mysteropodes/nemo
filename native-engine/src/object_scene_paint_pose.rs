@@ -4,7 +4,8 @@
 //! baseline (`buildSceneJson`, src/js/engine-bridge.js) moves two more things through the same chain, and this value
 //! carries exactly those to the typed item style:
 //! * `strokeScale`: the product over the chain of `(|sx| + |sy|) / 2`, multiplied into the stroke width only
-//!   (`(c.strokeWidth || 1) * strokeScale`); the dash pattern is never scaled on that route;
+//!   (`(c.strokeWidth || 1) * strokeScale`); the dash pattern is scaled only on the
+//!   baseline's other route, see `riding_dashes`;
 //! * `transformedGradientPoint`: each gradient endpoint goes through the same `transformSegments` chain as a path point.
 //!
 //! A pose that is not `carried` (no batch ran for the record) leaves the old raw-Position-only paint untouched.
@@ -14,6 +15,7 @@ use crate::evaluation::motion_parent_chain::{transform_segments, ChainEntry, Seg
 pub(crate) struct PaintPose {
     carried: bool,
     stroke_scale: f64,
+    dash_scale: f64,
     /// The layer's own entry, absent when its Motion is the identity.
     layer: Option<ChainEntry>,
     /// Its ancestors, immediate parent first; identity entries are absent.
@@ -27,6 +29,7 @@ impl Default for PaintPose {
         Self {
             carried: false,
             stroke_scale: 1.0,
+            dash_scale: 1.0,
             layer: None,
             parents: Vec::new(),
             pinned: false,
@@ -47,6 +50,7 @@ impl PaintPose {
         Self {
             carried: true,
             stroke_scale,
+            dash_scale: 1.0,
             layer,
             parents: parents.to_vec(),
             pinned: false,
@@ -59,6 +63,7 @@ impl PaintPose {
         Self {
             carried: true,
             stroke_scale: 1.0,
+            dash_scale: 1.0,
             layer: None,
             parents: Vec::new(),
             pinned: true,
@@ -75,6 +80,20 @@ impl PaintPose {
 
     pub(crate) fn stroke_scale(&self) -> f64 {
         self.stroke_scale
+    }
+
+    /// The pose of a path the baseline keeps registered and strokes through one affine (`pathTransform`): its dashes scale with the
+    /// pen. A chain with an uneven scale takes the inline route (`motionChainUniform`), which leaves the pattern alone.
+    pub(crate) fn riding_dashes(mut self) -> Self {
+        let even = |entry: &ChainEntry| (entry.mat.sx - entry.mat.sy).abs() <= 1e-9;
+        if self.layer.iter().chain(&self.parents).all(even) {
+            self.dash_scale = self.stroke_scale;
+        }
+        self
+    }
+
+    pub(crate) fn dash_scale(&self) -> f64 {
+        self.dash_scale
     }
 
     /// True when a gradient endpoint needs the chain: translation alone is still the raw Position offset.

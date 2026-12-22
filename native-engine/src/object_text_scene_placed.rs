@@ -9,18 +9,13 @@ use crate::object_frame_packet::{ObjectFramePacket, ObjectLayer};
 use crate::object_render_scene::text_scene::{unavailable, TextSources};
 use crate::object_render_scene::ObjectSceneError;
 
-/// Append the held block of raster-table-relative text entry `entry` to `sources`; its index.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn placed(
-    packet: &ObjectFramePacket,
+/// The held block at text-table entry `entry`, once its layer and animators are admitted.
+fn held<'a>(
+    packet: &'a ObjectFramePacket,
     layer: &ObjectLayer,
     entry: usize,
     source_index: usize,
-    host: usize,
-    chain: &[[f64; 6]],
-    item_opacity: f64,
-    sources: &mut TextSources,
-) -> Result<usize, ObjectSceneError> {
+) -> Result<&'a crate::object_frame_packet::text::TextEntry, ObjectSceneError> {
     let text = packet
         .snapshot()
         .document()
@@ -43,6 +38,48 @@ pub(crate) fn placed(
             "component Text animators are unavailable",
         ));
     }
+    Ok(text)
+}
+
+/// The union of the block's contours through `chain`, `None` for a block without ink: what the host pivots about.
+pub(crate) fn bounds(
+    packet: &ObjectFramePacket,
+    layer: &ObjectLayer,
+    entry: usize,
+    source_index: usize,
+    chain: &[[f64; 6]],
+) -> Result<Option<vello::kurbo::Rect>, ObjectSceneError> {
+    let text = held(packet, layer, entry, source_index)?;
+    #[cfg(feature = "font_asset_admission")]
+    {
+        use vello::kurbo::Shape;
+        let (item, _) = laid_out(packet, text, source_index, chain, 1.0)?;
+        let boxes = item.painted().map(|(contour, _)| contour.contour.path().bounding_box());
+        Ok(boxes.reduce(|a, b| a.union(b)))
+    }
+    #[cfg(not(feature = "font_asset_admission"))]
+    {
+        let _ = (text, chain);
+        Err(unavailable(
+            source_index,
+            "native font parser is unavailable",
+        ))
+    }
+}
+
+/// Append the held block of raster-table-relative text entry `entry` to `sources`; its index.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn placed(
+    packet: &ObjectFramePacket,
+    layer: &ObjectLayer,
+    entry: usize,
+    source_index: usize,
+    host: usize,
+    chain: &[[f64; 6]],
+    item_opacity: f64,
+    sources: &mut TextSources,
+) -> Result<usize, ObjectSceneError> {
+    let text = held(packet, layer, entry, source_index)?;
     #[cfg(feature = "font_asset_admission")]
     {
         fonted(
@@ -57,7 +94,7 @@ pub(crate) fn placed(
     }
     #[cfg(not(feature = "font_asset_admission"))]
     {
-        let _ = (host, chain, item_opacity, sources);
+        let _ = (text, host, chain, item_opacity, sources);
         Err(unavailable(
             source_index,
             "native font parser is unavailable",
@@ -66,25 +103,24 @@ pub(crate) fn placed(
 }
 
 #[cfg(feature = "font_asset_admission")]
-fn fonted(
+fn laid_out(
     packet: &ObjectFramePacket,
     text: &crate::object_frame_packet::text::TextEntry,
     source_index: usize,
-    host: usize,
     chain: &[[f64; 6]],
     item_opacity: f64,
-    sources: &mut TextSources,
-) -> Result<usize, ObjectSceneError> {
+) -> Result<
+    (
+        crate::object_render_scene::object_scene_producer_text::TextSceneItem,
+        crate::object_render_scene::text_scene::fonts::PreparedFont,
+    ),
+    ObjectSceneError,
+> {
     use crate::object_render_scene::object_scene_producer_text::{
         prepare_block, TextBlockTarget, TextFontProvider,
     };
-    use crate::object_render_scene::scene_effect_kernels::object_scene_resource_set::{
-        SceneResourceEntry, SceneResourceKind,
-    };
     use crate::object_render_scene::text_glyph_scene_kernels::text_glyph_scene::GeometryAdmission;
-    use crate::object_render_scene::text_scene::{fonts, TextSource};
-    use crate::object_render_scene::ObjectSceneResourceSet;
-    use std::sync::Arc;
+    use crate::object_render_scene::text_scene::fonts;
     let mut bundled = fonts::BundledInputs::default();
     bundled.include(&text.block, source_index)?;
     let font = fonts::prepare(packet.snapshot(), &text.block, &bundled, source_index)?;
@@ -107,8 +143,7 @@ fn fonted(
         },
     )
     .map_err(|_| unavailable(source_index, "component Text layout is unavailable"))?;
-    let id = format!("font:{}", font.key);
-    if raw.font_resource() != id {
+    if raw.font_resource() != format!("font:{}", font.key) {
         return Err(unavailable(
             source_index,
             "Text resolved font identity mismatch",
@@ -117,6 +152,28 @@ fn fonted(
     let item = raw
         .placed_by(chain, GeometryAdmission::DropCoincidentCurves)
         .map_err(|error| unavailable(source_index, error.reason()))?;
+    Ok((item, font))
+}
+
+#[cfg(feature = "font_asset_admission")]
+fn fonted(
+    packet: &ObjectFramePacket,
+    text: &crate::object_frame_packet::text::TextEntry,
+    source_index: usize,
+    host: usize,
+    chain: &[[f64; 6]],
+    item_opacity: f64,
+    sources: &mut TextSources,
+) -> Result<usize, ObjectSceneError> {
+    use crate::object_render_scene::scene_effect_kernels::object_scene_resource_set::{
+        SceneResourceEntry, SceneResourceKind,
+    };
+    use crate::object_render_scene::text_scene::TextSource;
+    use crate::object_render_scene::ObjectSceneResourceSet;
+    use std::sync::Arc;
+    let (item, font) = laid_out(packet, text, source_index, chain, item_opacity)?;
+    let version = font.resource.version();
+    let id = format!("font:{}", font.key);
     match sources.resources.get(&id) {
         Some(held) if held.version() != version => {
             return Err(unavailable(

@@ -425,7 +425,7 @@ fn the_scene_reports_whether_the_stored_project_camera_has_keys() {
 }
 
 /// #2256 review: a layers page carries the facts the drawing gates read (hidden, locked, parented, 3D, Motion-transformed), for a component's
-/// layers as for the scene's, straight from the stored layer (the admission refuses a stored parent link, so it reads null).
+/// layers as for the scene's, straight from the stored layer (none of these layers stores a parent link, so it reads null).
 #[test]
 fn a_layers_page_carries_the_drawing_gate_facts_of_each_layer() {
     let mut doc = world("D");

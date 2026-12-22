@@ -353,14 +353,19 @@ fn retained_project_snapshot_provides_real_nested_comp_alias_metadata_without_pu
 }
 
 #[test]
-fn component_parent_links_remain_an_explicit_unsupported_storage_provider() {
+fn a_component_parent_link_between_its_own_layers_is_stored_and_one_to_a_scene_layer_is_not() {
     let mut value = golden_value();
     value["componentTables"]["components"]["components"][0]["layers"][1]["parentLayerUid"] =
         json!("ly_comp_ia");
+    let admitted = admit(&value).expect("the baseline parents layers inside an entered component").into_storage();
+    let layers = admitted.component_set().unwrap().components[0].layers();
+    assert_eq!(layers[1].parent_layer_uid.value(), Some(&Some("ly_comp_ia".to_owned())));
+    value["componentTables"]["components"]["components"][0]["layers"][1]["parentLayerUid"] =
+        json!("ly_comp_loop");
     let error = admit(&value).unwrap_err();
     assert_eq!(
         error.kind(),
-        crate::object_codec::ObjectCodecErrorKind::Unsupported
+        crate::object_codec::ObjectCodecErrorKind::Invalid
     );
 }
 
