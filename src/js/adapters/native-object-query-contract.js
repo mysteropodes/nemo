@@ -306,7 +306,9 @@
   ['result.subselect.stableTarget.contextId','result.subselect.stableTarget.layerUid','result.subselect.stableTarget.strokeId',
     'payload.view.preview.stableTarget.contextId','payload.view.preview.stableTarget.layerUid','payload.view.preview.stableTarget.strokeId'].forEach(p=>paths.add(p));
   const knownPath = paths.has.bind(paths);
-  paths.has = p => knownPath(p) || /^result\.items\.[0-7]\.stableTarget\.(contextId|layerUid|strokeId)$/.test(p) || /^result\.items\.[0-3]\.layerUid$/.test(p) ||
+  paths.has = p => knownPath(p) || /^result\.items\.\d+\.stableTarget\.(contextId|layerUid|strokeId)$/.test(p) || /^result\.items\.[0-3]\.layerUid$/.test(p) ||
     /^result\.items\.\d+\.(boneId|strokeId|meshId|endKey|(root|joint|end)\.boneId)$/.test(p) || /^result\.items\.\d+\.sourceId$/.test(p);
-  return Object.freeze({ payload, result, correlate, paths });
+  // A page of a layer's strokes may hold many of them; every other object read keeps 4096. The reader checks a page against what it asked for.
+  const responseByteLimit = (value) => (object(value) && value.kind === 'subselect' && value.preview === false ? Subselect.PAGE_BYTES : 4096);
+  return Object.freeze({ payload, result, correlate, paths, responseByteLimit });
 }));

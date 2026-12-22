@@ -228,6 +228,7 @@ impl ObjectCompositionWitness {
                 group_path: None,
                 shape_name: None,
                 vertex_offsets,
+                outline: record::outline(r, hit_test),
             });
         }
         flush(&mut items, usize::MAX)?;
@@ -285,6 +286,7 @@ fn mask_item(r: &crate::object_frame_packet::ObjectRecord, matrix: [f64; 6], fea
         group_path: None,
         shape_name: None,
         vertex_offsets: None,
+        outline: record::outline(r, true),
     }
 }
 
@@ -438,6 +440,7 @@ fn hit_item(
         group_path: None,
         shape_name: None,
         vertex_offsets: None,
+        outline: None,
     }
 }
 

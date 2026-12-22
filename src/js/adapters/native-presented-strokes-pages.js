@@ -1,5 +1,7 @@
-/* How the hit-test listing of one presented layer is paged. Pure: `page(cursor, limit)` is the caller's own validated, revision-pinned query.
- *   list(page)    the whole listing. The first page tells the total; the rest is read in a few lanes at once instead of one round trip after another.
+/* The hit-test listings of the presented layers: what a client holds of them, and how a held one follows the client's own erases. `page(cursor, limit)`
+ * is the caller's own validated, revision-pinned query.
+ *   cache(ports)  the listings held, one per revision, presentation, layer and frame.
+ *   lanes(values, job)   a few jobs at once instead of one round trip after another.
  *   carry(page, prior, change)   the listing after a client's own erases, from the one it already holds: an erase replaces its record IN PLACE by its
  *       islands and touches nothing else, so only the pages around each erased record are read. Every step is checked against what native answers (the
  *       neighbours, the matrices, the layer pose, the total); anything else - a held cell that was keyed, a linked fill, a textured brush, a pivot that
@@ -10,33 +12,13 @@
   else root.NemoNativePresentedStrokesPages = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  const PAGE = 8, LANES = 6, PAGES = 12;
-  function fault(message) { const e = new Error(message); e.code = 'uncorrelated'; return e; }
+  const PAGE = 8, LANES = 6, PAGES = 12, HELD = 24, ITEMS = 32768;
   // Runs `job(value)` over `values`, at most LANES at a time, in order; the first failure rejects the whole.
   async function lanes(values, job) {
     const out = new Array(values.length); let next = 0;
     const lane = async () => { while (next < values.length) { const at = next++; out[at] = await job(values[at]); } };
     await Promise.all(Array.from({ length: Math.min(LANES, values.length) }, lane));
     return out;
-  }
-  async function list(page) {
-    const first = await page(0, PAGE), total = first.total;
-    let pose = first.layerMatrix || null;
-    if (first.nextCursor === null) return { items: first.items, pose: pose };
-    const rest = total - first.nextCursor, span = PAGE * Math.ceil(rest / PAGE / LANES), starts = [];
-    for (let at = first.nextCursor; at < total; at += span) starts.push(at);
-    const parts = await lanes(starts, async (start) => {
-      const end = Math.min(total, start + span); let cursor = start, items = [];
-      while (cursor < end) {
-        const r = await page(cursor, Math.min(PAGE, end - cursor));
-        if (r.total !== total) throw fault('Presented strokes changed between pages');
-        if (r.layerMatrix) pose = r.layerMatrix;
-        items = items.concat(r.items); cursor += r.items.length;
-        if (r.nextCursor === null && cursor < end || !r.items.length) throw fault('Presented strokes page made no progress');
-      }
-      return items;
-    });
-    return { items: parts.reduce((all, items) => all.concat(items), first.items), pose: pose };
   }
   const text = (v) => JSON.stringify(v);
   const alike = (a, b) => !!a && !!b && text(a) === text(b);
@@ -74,5 +56,46 @@
     for (; from < old.length; from++) out.push(old[from]);
     return out.length === total ? { items: out, pose: prior.pose || null } : null;
   }
-  return Object.freeze({ list: list, carry: carry, lanes: lanes });
+  // ports: { same(pinA, pinB), stable(target), list(page) } - the whole listing read from native is `list`.
+  // The listing of one layer (and the geometry paged for its records) is a pure function of the pinned revision, the presentation (work id, view
+  // generation), the layer and the frame, so a hover that walks every visible layer on each move reads each unchanged layer once; any commit or
+  // re-presentation changes the key and reads afresh. An outline's own query names no view: a mere repaint keeps it.
+  // At most HELD listings, and ITEMS items besides the one being read: oldest out.
+  function cache(ports) {
+    const held = new Map();
+    function entry(o, selector) {
+      const id = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
+        o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
+      let others = 0;
+      for (const [old, e] of Array.from(held).reverse()) {
+        if (old === id) continue;
+        others += e.items ? e.items.length : 0;
+        if (others > ITEMS) held.delete(old);
+      }
+      if (!held.has(id)) {
+        const same = Array.from(held.values()).find((e) => ports.same(e.info, o.info) && e.layerUid === selector.layerUid && e.frame === selector.frame);
+        if (held.size >= HELD) held.delete(held.keys().next().value);
+        held.set(id, { items: null, pose: null, geometry: same ? same.geometry : new Map(), reading: null, info: o.info, layerUid: selector.layerUid, frame: selector.frame });
+      }
+      return held.get(id);
+    }
+    // The listing held for the revision a client's own erases started from (`change.revision`), or undefined.
+    function before(now, change) {
+      return Array.from(held.values()).reverse().find((e) => e.items && e.layerUid === now.layerUid && e.frame === now.frame && e.info.contentRevision === change.revision &&
+        ['instanceId', 'documentId', 'lifecycleGeneration'].every((k) => e.info[k] === now.info[k]));
+    }
+    // `change` ({ revision, strokeIds }) is the caller's proof that nothing but its own erases of these strokes happened since that revision: the other
+    // records keep their listing and their paged geometry (`carry` checks it page by page, and declines when it cannot).
+    async function list(now, page, change) {
+      const prior = change && before(now, change), moved = prior && await carry(page, prior, { frame: now.frame, strokeIds: change.strokeIds });
+      if (!moved) return ports.list(page);
+      moved.items.filter((i) => !change.strokeIds.includes(i.stableTarget.strokeId)).forEach((i) => ['', '|c', '|c-motion'].forEach((end) => {
+        const k = ports.stable(i.stableTarget) + end;
+        if (prior.geometry.has(k)) now.geometry.set(k, prior.geometry.get(k));
+      }));
+      return moved;
+    }
+    return Object.freeze({ entry: entry, list: list });
+  }
+  return Object.freeze({ cache: cache, carry: carry, lanes: lanes });
 }));

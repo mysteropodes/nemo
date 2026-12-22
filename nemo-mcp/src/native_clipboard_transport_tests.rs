@@ -70,6 +70,21 @@ fn exact_full_original_request_frontiers_preserve_old_4096_and_unrelated_4097() 
     assert_eq!(native_response_byte_limit(PASTE), 4096);
 }
 #[test]
+fn only_a_bulk_page_of_a_layer_has_the_larger_reply() {
+    let mut q = request(COPY);
+    q.operation = "query.document.object".into();
+    for (view, bytes) in [
+        (json!({"kind":"subselect","limit":8}), 4096),
+        (json!({"kind":"subselect","limit":9}), 524_288),
+        (json!({"kind":"subselect","limit":1,"outlines":true}), 524_288),
+        (json!({"kind":"cells","limit":512}), 4096),
+        (Value::Null, 4096),
+    ] {
+        q.payload = json!({"view":view});
+        assert_eq!(native_reply_limit(&q), bytes, "{view}");
+    }
+}
+#[test]
 fn actual_typed_request_lengths_and_data_budget_are_independent() {
     let mut q = request(COPY);
     q.payload["selection"] = json!([{"layerUid":"","frame":0}]);

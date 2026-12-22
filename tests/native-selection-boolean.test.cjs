@@ -239,13 +239,16 @@ test('fewer than two shapes, shapes of two layers, images and a selection that m
   for (const h of [one, layers, image, gone]) { assert.equal(h.sent.length, 0); assert.deepEqual(h.legacy, []); }
 });
 
-test('more shapes than one boolean takes is one clear notice and no request; the combine group takes them', async () => {
+test('more shapes than one boolean takes or one combine group takes is one clear notice and no request', async () => {
   const many = Array.from({ length: 1025 }, (_, i) => quad('L1', 's' + i, 10, 10, 40, 40)), h = harness(many);
   await h.select(); assert.equal(h.ids().length, 1025);
   await h.click('unite');
   assert.deepEqual(h.toasts, ['Too many shapes for one boolean operation (1024 at most).']); assert.equal(h.sent.length, 0);
   await h.click('unite', true);
-  assert.equal(h.sent.length, 1); assert.equal(h.sent[0].payload.strokeIds.length, 1025);
+  assert.deepEqual(h.toasts.slice(1), ['Too many shapes for one combine group (1024 at most).']); assert.equal(h.sent.length, 0);
+  h.root.selectedPaths = h.root.selectedPaths.slice(1);
+  await h.click('unite', true);
+  assert.equal(h.sent.length, 1); assert.equal(h.sent[0].payload.strokeIds.length, 1024);
 });
 test('a legacy project keeps the legacy writers byte for byte', async () => {
   const h = harness(SAME_LAYER, { native: false });

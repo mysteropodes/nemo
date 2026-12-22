@@ -6820,53 +6820,109 @@
           },
           "items": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 512,
             "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "stableTarget",
-                "closed",
-                "count",
-                "matrix"
-              ],
-              "properties": {
-                "stableTarget": {
-                  "$ref": "#/$defs/ObjectImageMeshQueryTarget"
-                },
-                "closed": {
-                  "type": "boolean"
-                },
-                "count": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 256
-                },
-                "matrix": {
-                  "type": "array",
-                  "minItems": 6,
-                  "maxItems": 6,
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "paintCount": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 256
-                }
-              },
-              "allOf": [
+              "oneOf": [
                 {
-                  "if": {
-                    "required": [
-                      "paintCount"
-                    ]
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "stableTarget",
+                    "closed",
+                    "count",
+                    "matrix"
+                  ],
+                  "properties": {
+                    "stableTarget": {
+                      "$ref": "#/$defs/ObjectImageMeshQueryTarget"
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 256
+                    },
+                    "matrix": {
+                      "type": "array",
+                      "minItems": 6,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "paintCount": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 256
+                    }
                   },
-                  "then": {
-                    "properties": {
-                      "closed": {
-                        "const": false
+                  "allOf": [
+                    {
+                      "if": {
+                        "required": [
+                          "paintCount"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "closed": {
+                            "const": false
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "stableTarget",
+                    "closed"
+                  ],
+                  "description": "One item of an outlines page: a row is an anchor, its handle in and its handle out. An item without points has no outline.",
+                  "properties": {
+                    "stableTarget": {
+                      "$ref": "#/$defs/ObjectImageMeshQueryTarget"
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "outline": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "type": "array",
+                        "minItems": 6,
+                        "maxItems": 6,
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "pointTypes": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "enum": [
+                          "corner",
+                          "smooth",
+                          "symmetric"
+                        ]
+                      }
+                    },
+                    "paint": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "type": "array",
+                        "minItems": 6,
+                        "maxItems": 6,
+                        "items": {
+                          "type": "number"
+                        }
                       }
                     }
                   }
@@ -6876,6 +6932,9 @@
           },
           "preview": {
             "type": "boolean"
+          },
+          "outlines": {
+            "const": true
           }
         }
       }

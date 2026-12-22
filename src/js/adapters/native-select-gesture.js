@@ -102,30 +102,41 @@
     var la = sx * co * co + sy * si * si, lb = (sx - sy) * co * si, ld = sx * si * si + sy * co * co;
     return [la, lb, lb, ld, ax - la * ax - lb * ay, ay - lb * ax - ld * ay];
   }
-  // True when the world point `p` is inside the oriented selection box (its four corners, in order).
-  function inBox(box, p) {
-    var c = box.corners, sign = 0;
-    for (var i = 0; i < 4; i++) {
-      var a = c[i], b = c[(i + 1) % 4], cross = (b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0]);
-      if (Math.abs(cross) < 1e-9) continue;
-      if (sign && (cross > 0) !== (sign > 0)) return false;
-      sign = cross;
-    }
+  var identity = function (m) { return Math.abs(m[0] - 1) + Math.abs(m[1]) + Math.abs(m[2]) + Math.abs(m[3] - 1) + Math.abs(m[4]) + Math.abs(m[5]) < 1e-9; };
+  function stands(root, sel) {
+    var now = root.selectedPaths || [];
+    return now.length === sel.length && now.every(function (p, at) { return p && p.data && p.data.strokeId === sel[at].data.strokeId; });
+  }
+  // True when the frame, layer, tool or document the edit was sent in (`ctx`) is not shown any more: its selection ends, as in the baseline.
+  function left(root, sel, ctx) {
+    var O = root.NemoNativeSelectOverlay;
+    if (!O || typeof O.sameScope !== 'function' || O.sameScope(ctx, root.NemoSelectCanvasIntent.pickContext(root))) return false;
+    if (stands(root, sel)) { root.selectedPaths = []; root.state.selectedStrokeIndices = []; }
     return true;
   }
-  var identity = function (m) { return Math.abs(m[0] - 1) + Math.abs(m[1]) + Math.abs(m[2]) + Math.abs(m[3] - 1) + Math.abs(m[4]) + Math.abs(m[5]) < 1e-9; };
+  // The baseline moves the items themselves, so its box is in place, ready for the next drag, at the release. Reading a large selection back takes
+  // a moment: until then the selection is the one that was sent, moved by the matrix the engine applied.
+  function land(root, sel, m, angle) {
+    var O = root.NemoNativeSelectOverlay;
+    if (!O || typeof O.hold !== 'function') return;
+    if (!stands(root, sel)) { O.preview(root, null); return; }
+    root.selectedPaths = O.moved(root, sel, m, angle);
+    O.show(root, true);
+  }
   // The committed strokes as fresh presented paths (the old transient ones hold the geometry from before). A vector record's box angle comes
   // back from the engine's listing (the turn was stored in the same batch); an image or text block has no stored one, so it keeps the session's.
-  async function reselect(root, sel, angle) {
-    var I = root.NemoSelectCanvasIntent, angles = {}, fresh = null;
+  async function reselect(root, sel, angle, ctx) {
+    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, angles = {}, fresh = null;
     sel.forEach(function (p) { angles[p.data.strokeId] = (p.data.boxAngle || 0) + (angle || 0); });
     for (var tries = 0; tries < 2 && !fresh; tries++) {
       if (tries) await new Promise(function (done) { (root.setTimeout || setTimeout)(done, 120); });
       try { fresh = await I.reread(root, sel, false); } catch (_) { fresh = null; }
     }
-    var now = root.selectedPaths || []; if (now.length !== sel.length || !now.every(function (p, at) { return p && p.data && p.data.strokeId === sel[at].data.strokeId; })) return; // the user picked something else while the read waited: their selection stands
+    if (!stands(root, sel) || left(root, sel, ctx)) return; // the user picked something else while the read waited: their selection stands
+    if (!fresh && O && typeof O.holding === 'function' && O.holding(root) > 1) return; // a later edit of it is on its way: that one reads it back
     root.selectedPaths = fresh ? fresh.paths.map(function (p) { if (angles[p.data.strokeId] && (p.data.nativeRole === 'raster' || p.data.nativeRole === 'text')) p.data.boxAngle = angles[p.data.strokeId] % 360; return p; }) : [];
     root.state.selectedStrokeIndices = [];
+    if (O && typeof O.hold === 'function') O.show(root);
   }
   // ONE native batch of reshapes for the whole selection `sel` (its items may sit on several layers: every step names its own layer), the world
   // affine `m` in each record's own space, against the document `o.pin` names. Used by the drag release and by the inspector's Transform fields
@@ -159,9 +170,20 @@
     if (o.release) o.release();
     // #2371 slice 2: a canvas drag takes over what another profile owns (select-bridge.js forkIfForeignOwner on move/scale/rotate/distort); the fields and the nudge do not.
     var owner = o.reclaim ? { owner: 'reclaim' } : {};
+    var ctx = I.pickContext(root), O = root.NemoNativeSelectOverlay, hold = function (on) { if (O && typeof O.hold === 'function') O.hold(root, on); };
+    hold(true);
     try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, Object.assign({ select: true, inherit: !!root.state && root.state.appMode === 'motion' }, owner)) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
-    if (!result || result.status !== 'applied') { notice(root, 'The transform could not be applied.'); return 'failed'; }
-    await reselect(root, sel, o.angle);
+    if (!result || result.status !== 'applied') {
+      if (O && typeof O.grabContext === 'function' && O.grabContext(root) && !O.selectionContext(root)) await reselect(root, sel, 0, ctx); // the move before it still has to be read back
+      hold(false); notice(root, 'The transform could not be applied.');
+      return 'failed';
+    }
+    try {
+      if (left(root, sel, ctx)) return 'applied';
+      land(root, sel, m, o.angle);
+      if (o.landed) o.landed();
+      await reselect(root, sel, o.angle, ctx);
+    } finally { hold(false); }
     return 'applied';
   }
   // The batch commitMatrix would send for `m`, handed to `show` unsent, for the picture of a drag before its release. The records are read once, when
@@ -205,7 +227,7 @@
     var current = (root.selectedPaths || []).filter(function (p) { return p && p.data && p.data.nativeStableTarget; });
     // The box, handles and ring exist only while the overlay draws them for THIS context: a selection that outlived a frame, layer or tool
     // change (nothing else clears root.selectedPaths on a native project) has invisible handles, so it is dropped rather than grabbed.
-    if (current.length && !(O && typeof O.selectionContext === 'function' && O.selectionContext(root) === I.pickContext(root))) {
+    if (current.length && !(O && typeof O.selectionContext === 'function' && (O.grabContext || O.selectionContext)(root) === I.pickContext(root))) {
       root.selectedPaths = []; if (st.selectedStrokeIndices) st.selectedStrokeIndices = []; current = [];
       if (O) O.show(root);
     }
@@ -222,7 +244,7 @@
       // The box's own axes. A dynamic shape keeps the world-axis resize its engine kernel (and the baseline) applies: it refuses a skewed one.
       g.axis = current.some(function (p) { return p.data.nativeRole === 'shape'; }) ? 0 : box.angle || 0;
       g.startAngle = Math.atan2(origin.y - (pivot || box.center).y, origin.x - (pivot || box.center).x) * 180 / Math.PI;
-    } else if (g.alt && !motion && current.length && box && inBox(box, origin)) {
+    } else if (g.alt && !motion && current.length && box && O.inBox(box, origin)) {
       // Alt+press inside the selection: the drag moves a copy of it (baseline), whatever lies under the pointer.
       g.kind = 'move'; g.dup = true; g.sel = current; g.ctx = I.pickContext(root);
     } else if (g.alt && !motion && current.length && box && P) {
@@ -289,6 +311,12 @@
       if (motion && !(M && M.isolated(root))) { g.kind = 'none'; return; }
       g.kind = 'move'; g.dup = g.alt && held && !motion; g.sel = (root.selectedPaths || []).filter(function (p) { return p && p.data && p.data.nativeStableTarget; }); g.ctx = I.pickContext(root);
     }
+    // Many items: their drawing is carried as a whole. Items at different angles share an upright box, which a turn does not carry.
+    function many(g) {
+      if (g.sel.length <= 32 || g.motion || typeof O.carried !== 'function') return false;
+      var turn = function (p) { return p.data.boxAngle || 0; };
+      return g.kind !== 'rotate' || g.sel.every(function (p) { return Math.abs(turn(p) - turn(g.sel[0])) <= 0.01; });
+    }
     // The drag's live preview: the selection's transformed copies (box, handles and ring follow) or the marquee rectangle.
     function update() {
       if (g.cancelled || !O) return;
@@ -303,13 +331,8 @@
       g.matrix = g.kind === 'skew' ? root.NemoNativeSelectSkew.matrix(g, at, !!g.last.ctrlKey) : matrixOf(g, at, !!g.last.shiftKey, !!g.last.altKey);
       var cannot = unstorable(root, g.sel, g.matrix);
       if (cannot) { g.kind = 'none'; letGo(); if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot); return; }
-      var m = new Matrix(g.matrix[0], g.matrix[1], g.matrix[2], g.matrix[3], g.matrix[4], g.matrix[5]);
-      O.preview(root, { paths: g.sel.map(function (p) {
-        var c = p.clone({ insert: false });
-        c.data = Object.assign({}, p.data, g.kind === 'rotate' ? { boxAngle: (((p.data.boxAngle || 0) + g.angle) % 360) } : {});
-        c.transform(m);
-        return c;
-      }) });
+      var box = many(g) && O.carried(g.whole = g.whole || g.box || O.boxOf(root, g.sel), g.matrix, g.kind === 'rotate' ? g.angle : 0);
+      O.preview(root, box ? { paths: g.sel, by: g.matrix, box: box } : { paths: O.moved(root, g.sel, g.matrix, g.kind === 'rotate' ? g.angle : 0) });
       g.previewed = true;
       hold();
     }
@@ -384,7 +407,7 @@
         return M.commitMove(root, g.sel, g.matrix, { pin: g.pin, stale: stale, cancelled: function () { return g.cancelled; }, release: function () { listen(false); } });
       }
       return commitMatrix(root, g.sel, g.matrix, { pin: g.pin, stale: stale, cancelled: function () { return g.cancelled; }, release: function () { listen(false); }, angle: g.kind === 'rotate' ? g.angle : 0,
-        reclaim: true });
+        reclaim: true, landed: function () { g.landed = true; } }); // the preview is down already: one up later is the next drag's
     }
     async function end(ev) {
       // A press that never became a drag ends here, except Alt+click inside the selection: the baseline cloned it in place at the press, so the copy stays (selected).
@@ -409,7 +432,7 @@
       } catch (_) { notice(root, 'The transform could not be applied.'); }
       finally {
         listen(false); letGo();
-        if (O) { O.show(root); O.preview(root, null); }
+        if (O) { O.show(root); if (!g.landed) O.preview(root, null); }
         g.cancelled = true;
         if (typeof root.updateUI === 'function') root.updateUI();
         if (root.SMEngineBridge && typeof root.SMEngineBridge.renderNow === 'function') root.SMEngineBridge.renderNow();

@@ -51,6 +51,14 @@ test('SDK: an edit of a selection names up to 16384 shapes in one request and re
   }
 });
 
+test('SDK: a combine names up to 1024 shapes, like a boolean operation: its group is cut one by one when it is drawn', () => {
+  const make = (n) => ({ apiVersion: 2, requestId: 'clip-budget', instanceId: 'instance-A', documentId: 'document-A', expectedRevision: 7, operation: P + 'group.combine',
+    payload: { command: 'object.group.combine', layerUid: 'layer-a', contextId: 'scene-root', groupId: 'g', mode: 'unite', strokeIds: Array.from({ length: n }, (_, k) => 's' + k) } });
+  for (const n of [1, 1024]) assert.doesNotThrow(() => SDK.validateRequest(make(n)), String(n));
+  for (const n of [0, 1025]) assert.throws(() => SDK.validateRequest(make(n)), /strokeIds has an invalid length/, String(n));
+  for (const [name, max] of [['Combine', 1024], ['Create', 16384], ['Ungroup', 16384]]) assert.equal(schema.$defs['ObjectGroup' + name + 'Payload'].properties.strokeIds.maxItems, max, name);
+});
+
 test('SDK: a copy or cut reply is admitted up to 5246976 encoded bytes and refused one byte over; a paste reply is small', () => {
   for (const kind of ['copy', 'cut']) {
     const make = (pad) => reply(kind, pad);

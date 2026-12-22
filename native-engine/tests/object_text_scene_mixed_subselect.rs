@@ -17,30 +17,36 @@ fn view(doc: &Value, hit_test: bool) -> Result<Value, &'static str> {
 }
 /// The same page read from `owner`'s head, optionally while a vertex `preview` of one of its records is in flight.
 fn view_of(owner: &NativeObjectHistory, hit_test: bool, preview: Option<&Value>) -> Result<Value, &'static str> {
+    let mut form = json!({"limit":8});
+    if let Some(preview) = preview {
+        form["preview"] = preview.clone();
+    }
+    let response = page_of(owner, hit_test, form)?;
+    assert_eq!(response["ok"], true, "{response}");
+    Ok(response["result"].clone())
+}
+/// The whole answer to one page of that view: `form` names its limit, and its cursor, preview or outlines when it has one.
+fn page_of(owner: &NativeObjectHistory, hit_test: bool, form: Value) -> Result<Value, &'static str> {
     let snapshot = support::head(owner);
     let p = plan(&snapshot, 0);
     let witness = prepare_object_viewport_composition(&p, &selector(&snapshot, 0), None).unwrap();
     let projection = witness
-        .subselect_read_projection("L0", preview, hit_test)?
+        .subselect_read_projection("L0", form.get("preview"), hit_test)?
         .with_presentation("native-work-1".into(), 1)
         .unwrap();
     let mut v = json!({"kind":"subselect","contextId":"scene-root","layerUid":"L0","frame":0,
-        "workId":"native-work-1","viewGeneration":1,"cursor":0,"limit":8});
+        "workId":"native-work-1","viewGeneration":1,"cursor":0});
     if hit_test {
         v["hitTest"] = json!(true);
     }
-    if let Some(preview) = preview {
-        v["preview"] = preview.clone();
-    }
+    v.as_object_mut().unwrap().extend(form.as_object().unwrap().clone());
     let request = json!({"apiVersion":2,"requestId":"mixed","instanceId":snapshot.instance_id(),"documentId":snapshot.document_id(),
         "operation":"query.document.object","payload":{"atRevision":snapshot.content_revision(),
         "documentSnapshotId":snapshot.snapshot_id(),"view":v}});
     let response = snapshot
         .dispatch_with_subselect_view(serde_json::from_value(request).unwrap(), Ok(&projection))
         .unwrap();
-    let response = serde_json::to_value(response).unwrap();
-    assert_eq!(response["ok"], true, "{response}");
-    Ok(response["result"].clone())
+    Ok(serde_json::to_value(response).unwrap())
 }
 /// The per-item geometry page `readPresentedStrokes` (hit test) or `readSubselect` (editable) fetches for one record.
 fn geometry(doc: &Value, stroke: &str, hit_test: bool) -> Value {
@@ -427,5 +433,67 @@ fn first_full_read_time() {
         let build = start.elapsed() / 10;
         println!("{count} items: one build {build:?}; {} pages, listing built once {once:?}, built per page about {:?}",
             count.div_ceil(8), once + build * (count.div_ceil(8) as u32 - 1));
+    }
+}
+
+#[test]
+fn an_outlines_page_answers_what_each_items_own_geometry_read_answers() {
+    let mut doc = with_uneditable(&mixed(), false, false);
+    doc["objects"][1]["vectorExt"].as_object_mut().unwrap().remove("isFillShape"); // the plain pressure stroke: its centreline is editable
+    let owner = owner(&doc);
+    let rows = |page: &Value| -> Value {
+        let s = page["result"]["subselect"]["segments"].as_array().unwrap();
+        s.iter().map(|a| json!([a["point"][0], a["point"][1], a["handleIn"][0], a["handleIn"][1], a["handleOut"][0], a["handleOut"][1]])).collect()
+    };
+    for hit_test in [true, false] {
+        let listing = view_of(&owner, hit_test, None).unwrap();
+        let bulk = page_of(&owner, hit_test, json!({"limit":512,"outlines":true})).unwrap()["result"].clone();
+        assert_eq!((strokes(&bulk), &bulk["outlines"], &bulk["nextCursor"]), (strokes(&listing), &json!(true), &Value::Null));
+        for item in bulk["items"].as_array().unwrap() {
+            let stroke = item["stableTarget"]["strokeId"].as_str().unwrap();
+            if ["text", "image"].contains(&stroke) {
+                assert!(item.get("outline").is_none(), "{stroke} has no points");
+                continue;
+            }
+            let own = geometry(&doc, stroke, hit_test);
+            assert_eq!((&item["closed"], &item["outline"]), (&own["result"]["subselect"]["closed"], &rows(&own)), "{stroke}");
+            assert_eq!(item.get("pointTypes"), own["result"]["subselect"].get("pointTypes"), "{stroke}");
+            assert_eq!(item.get("paint").is_some(), !hit_test && stroke == "brush", "a pressure stroke's painted outline rides its centreline");
+        }
+    }
+}
+#[test]
+fn a_long_page_is_split_by_its_bytes_and_every_item_is_read_once() {
+    let mut doc = crowded(600);
+    let anchor = |i: usize| (0..6).map(|k| (i * 6 + k) as f64 + 1.0 / 3.0).collect::<Vec<_>>();
+    for r in doc["objects"].as_array_mut().unwrap() {
+        r["geometry"]["segments"] = (0..60).map(anchor).map(|a| json!({"point":{"x":a[0],"y":a[1]},"handleIn":{"x":a[2],"y":a[3]},"handleOut":{"x":a[4],"y":a[5]}})).collect();
+    }
+    let owner = owner(&doc);
+    for form in [json!({"limit":512}), json!({"limit":512,"outlines":true})] {
+        let (mut cursor, mut seen, mut pages) = (0, Vec::new(), 0);
+        loop {
+            let mut form = form.clone();
+            form["cursor"] = json!(cursor);
+            let page = page_of(&owner, true, form).unwrap();
+            assert_eq!(page["ok"], true, "{page}");
+            assert!(serde_json::to_vec(&page).unwrap().len() <= 524_288);
+            seen.extend(strokes(&page["result"]).iter().map(|s| s.to_string()));
+            pages += 1;
+            let Some(next) = page["result"]["nextCursor"].as_u64() else { break };
+            assert_eq!(next as usize, seen.len());
+            cursor = next;
+        }
+        assert_eq!(seen, (0..600).map(|n| format!("s{n}")).collect::<Vec<_>>());
+        assert!(if form.get("outlines").is_some() { pages > 2 } else { pages == 2 }, "dense strokes shorten the page, they are never refused: {pages}");
+    }
+}
+#[test]
+fn a_long_page_never_carries_a_preview_and_stays_inside_its_bound() {
+    let owner = owner(&mixed());
+    let preview = json!({"stableTarget":support::target("L0", "vector"),"intent":{"kind":"move","indices":[0],"delta":[1,1]}});
+    for form in [json!({"limit":513}), json!({"limit":0}), json!({"limit":8,"outlines":false}), json!({"limit":9,"preview":preview}), json!({"limit":8,"outlines":true,"preview":preview})] {
+        let page = page_of(&owner, false, form.clone()).unwrap();
+        assert_eq!((&page["ok"], &page["error"]["code"]), (&json!(false), &json!("invalid_request")), "{form}");
     }
 }

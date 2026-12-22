@@ -56,6 +56,8 @@
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay;
     return !!(I && O && typeof O.selectionContext === 'function' && O.selectionContext(root) === I.pickContext(root));
   }
+  // A moved selection still being read back lists its style and key from before the move: a promise of the end of that, null when there is nothing to wait for.
+  function unread(root) { var O = root.NemoNativeSelectOverlay; return O && typeof O.settled === 'function' ? O.settled(root) : null; }
   function dropSelection(root) {
     var O = root.NemoNativeSelectOverlay;
     root.selectedPaths = []; if (root.state) root.state.selectedStrokeIndices = [];
@@ -78,6 +80,8 @@
   }
   // ONE native batch of restyle steps for the pending edit, against the document the selection was read from.
   async function commit(root, job) {
+    var wait = unread(root);
+    if (wait) await wait;
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, labs = route(root), now = I && (I.presentedState(root) || await I.presentedSettled(root));
     // An edit made while an earlier one of ours was committing was read from the selection before that commit re-read it: it follows the
     // fresh selection of the same items.
@@ -190,6 +194,7 @@
     if (!paths.length || !route(root)) return Promise.resolve({ status: 'unavailable' });
     // A commit in flight re-reads the selection when it ends: this edit follows it instead of reading the one before.
     if (s.inflight) return s.chain.then(function () { return edit(root, members, recolor, own); });
+    if (unread(root)) return root.NemoNativeSelectOverlay.whenRead(root, function () { return edit(root, members, recolor, own); }, function () { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; });
     var I = root.NemoSelectCanvasIntent, ids = paths.map(function (p) { return p.data.strokeId; }), ctx = I && I.pickContext(root), pending = s.pending;
     // The selection must be the one drawn for this frame, layer and tool: a selection that outlived a context change is dropped, never restyled.
     if (!(owns(root) || (pending && pending.ctx === ctx && sameSelection(pending.ids, ids)))) {

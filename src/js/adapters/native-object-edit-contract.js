@@ -116,7 +116,8 @@
     gap: (v, at) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${at} must be a finite number`); },
     selection: selection, name: (v, at) => { if (typeof v !== 'string') fail(`${at} must be a string`); },
     contextId: uid, groupId: uid, strokeId: uid, frame: frame,
-    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2, MAX_ITEMS), // MAX_ITEMS: the operands of one boolean
+    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2, MAX_ITEMS),
+    combined: uids(1, MAX_ITEMS), // MAX_ITEMS: the operands of one boolean or combine
     combineMode: (v, at) => oneOf(v, COMBINE_MODES, at), booleanMode: (v, at) => oneOf(v, BOOLEAN_MODES, at),
     editMode: (v, at) => oneOf(v, EDIT_MODES, at), labels: labels, clip: clip, footprint: footprint,
   };
@@ -131,7 +132,7 @@
     'layer.reorder': ['object.layer.reorder', 'command', [['layerUids', 'layerUids'], ['gap', 'gap'], ['selection', 'selection']], [['contextId', 'contextId']]],
     'group.create': ['object.group.create', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['name', 'groupName'], ['strokeIds', 'strokeIds1']]],
     'group.ungroup': ['object.group.ungroup', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['strokeIds', 'strokeIds1']]],
-    'group.combine': ['object.group.combine', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['mode', 'combineMode'], ['strokeIds', 'strokeIds1']]],
+    'group.combine': ['object.group.combine', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['mode', 'combineMode'], ['strokeIds', 'combined']]],
     'group.mode.set': ['object.group.mode.set', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['mode', 'combineMode']]],
     'group.rename': ['object.group.rename', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['groupId', 'groupId'], ['name', 'groupName']]],
     'group.member.remove': ['object.group.member.remove', 'command', [['layerUid', 'uid'], ['contextId', 'contextId'], ['strokeId', 'strokeId']]],

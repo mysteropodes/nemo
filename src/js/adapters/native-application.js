@@ -418,7 +418,7 @@
     'command.document.object.project.settings.edit', 'command.document.object.layer.policy.edit', editOperation, trackOperation, readOperation, 'query.document.serialize', 'query.document.evaluate', 'query.diagnostics.recent', 'query.reproduction.report'].includes(operation)) {
       const encoded = JSON.stringify(value);
       const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(encoded).length : unescape(encodeURIComponent(encoded)).length;
-      const limit = fontContract && fontContract.responseByteLimit ? fontContract.responseByteLimit(operation) : 4096;
+      const limit = operation === 'query.document.object' && queryContract ? queryContract.responseByteLimit(value.result) : fontContract && fontContract.responseByteLimit ? fontContract.responseByteLimit(operation) : 4096;
       if (bytes > limit) throw new TypeError(`response exceeds ${limit} encoded bytes`);
     }
     exact(value, ['apiVersion', 'requestId', 'instanceId', 'documentId', 'contentRevision', 'ok'], value.ok ? ['result'] : ['error'], 'response');

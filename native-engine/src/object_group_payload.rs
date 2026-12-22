@@ -10,6 +10,8 @@ use serde::Deserialize;
 /// A selection of a few hundred strokes fits; the bounds are this operation's own.
 pub(super) const MAX_ID_BYTES: usize = 128;
 pub(super) const MAX_NAME_BYTES: usize = 256;
+/// The most shapes one combine takes: drawing the group cuts each against the result so far, as a boolean operation does.
+const MAX_OPERANDS: usize = 1024;
 
 #[derive(Debug)]
 pub(super) struct GroupPayload {
@@ -144,4 +146,8 @@ pub(super) fn strokes_ok(strokes: &[String]) -> bool {
     !strokes.is_empty()
         && strokes.len() <= MAX_SELECTION
         && strokes.iter().all(|id| text_ok(id, MAX_ID_BYTES))
+}
+
+pub(super) fn operands_ok(strokes: &[String]) -> bool {
+    strokes.len() <= MAX_OPERANDS && strokes_ok(strokes)
 }

@@ -116,6 +116,16 @@ fn payload_size_selection_and_text_bounds_sit_exactly_on_their_limits() {
         prepare_raw(&owner, "ungroup", many(16_385).as_bytes()),
         Err(DispatchErrorCode::InvalidRequest)
     );
+    // A combine takes 1024 shapes, like a boolean operation.
+    for (count, code) in [
+        (1024, DispatchErrorCode::NotFound),
+        (1025, DispatchErrorCode::InvalidRequest),
+    ] {
+        let ids = ids(count);
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let payload = combine(&refs, "g", "unite").to_string();
+        assert_eq!(prepare_raw(&owner, "combine", payload.as_bytes()), Err(code), "{count}");
+    }
     // 128 byte ids and 256 byte names are admitted, one more is not.
     let long_id = "g".repeat(128);
     let long_name = "n".repeat(256);

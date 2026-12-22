@@ -58,6 +58,18 @@ pub(crate) fn response_limit(op: &str) -> usize {
 pub fn native_response_byte_limit(operation: &str) -> usize {
     response_limit(operation)
 }
+/// A bulk page of a layer's strokes; every other object read keeps 4096.
+const PAGE_BYTES: usize = 524_288;
+/// The byte bound of the reply to `request`: its operation's, or a page's when it asks for a bulk page of a layer.
+pub(crate) fn native_reply_limit(request: &NativeApplicationRequest) -> usize {
+    let view = &request.payload["view"];
+    let bulk = view["limit"].as_u64().is_some_and(|limit| limit > 8) || view["outlines"] == true;
+    if request.operation == "query.document.object" && view["kind"] == "subselect" && bulk {
+        PAGE_BYTES
+    } else {
+        response_limit(&request.operation)
+    }
+}
 pub(crate) fn data_admitted(cells: &Value) -> bool {
     let Some(cells) = cells.as_array() else {
         return false;

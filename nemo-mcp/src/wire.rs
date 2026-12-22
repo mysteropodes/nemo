@@ -255,11 +255,8 @@ pub async fn call_native(
             },
         )
         .await?;
-        let response: NativeApplicationResponse = read_json_bounded(
-            stream,
-            native_response_byte_limit(&response_contract.operation),
-        )
-        .await?;
+        let limit = native_clipboard_transport::native_reply_limit(&response_contract);
+        let response: NativeApplicationResponse = read_json_bounded(stream, limit).await?;
         validate_native_response(&response, &response_contract)?;
         let reports_replacement = response_owner::reports_document(&response_contract, &response);
         if response.api_version != NATIVE_API_VERSION
@@ -279,7 +276,7 @@ pub fn validate_native_response(
     request: &NativeApplicationRequest,
 ) -> io::Result<()> {
     if !serde_json::to_vec(response)
-        .is_ok_and(|bytes| bytes.len() <= native_response_byte_limit(&request.operation))
+        .is_ok_and(|bytes| bytes.len() <= native_clipboard_transport::native_reply_limit(request))
     {
         return Err(io::Error::other(
             "native response exceeds operation encoded byte bound",

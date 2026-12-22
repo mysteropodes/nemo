@@ -74,9 +74,9 @@
   function viewPayload(p){
     const v=p&&p.view;
     if(!exact(p,['atRevision','documentSnapshotId','view'])||!integer(p.atRevision)||typeof p.documentSnapshotId!=='string'||!p.documentSnapshotId||
-      !exact(v,['kind','contextId','layerUid','frame','workId','viewGeneration','cursor','limit'],['preview','hitTest'])||v.kind!=='subselect'||!viewContext(v.contextId)||own(v,'hitTest')&&(v.hitTest!==true||own(v,'preview'))||
+      !exact(v,['kind','contextId','layerUid','frame','workId','viewGeneration','cursor','limit'],['preview','hitTest','outlines'])||v.kind!=='subselect'||!viewContext(v.contextId)||own(v,'hitTest')&&(v.hitTest!==true||own(v,'preview'))||
       typeof v.layerUid!=='string'||!v.layerUid||typeof v.workId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(v.workId)||
-      !integer(v.frame,4294967295)||!integer(v.viewGeneration)||!v.viewGeneration||!integer(v.cursor,16384)||!integer(v.limit,8)||!v.limit||own(v,'preview')&&(!exact(v.preview,['stableTarget','intent'])||!target(v.preview.stableTarget,v.contextId)||!intent(v.preview.intent)))fail('Invalid subselect presentation selector');
+      !integer(v.frame,4294967295)||!integer(v.viewGeneration)||!v.viewGeneration||!integer(v.cursor,16384)||!integer(v.limit,own(v,'preview')?8:512)||!v.limit||own(v,'outlines')&&(v.outlines!==true||own(v,'preview'))||own(v,'preview')&&(!exact(v.preview,['stableTarget','intent'])||!target(v.preview.stableTarget,v.contextId)||!intent(v.preview.intent)))fail('Invalid subselect presentation selector');
   }
   // #2372: a listed dynamic shape is its kind and the finite members that kind owns (never the generator box): the body object.parametric.set takes back.
   const SHAPE_MEMBERS={rect:['tl','tr','br','bl'],ellipse:['startAngle','sweep','innerRadius'],star:['pointCount','innerRatio','cornerRadius']};
@@ -89,11 +89,21 @@
   const groupPath=v=>Array.isArray(v)&&v.length>=1&&v.length<=4&&v.every(g=>exact(g,['id'],['name','mode'])&&typeof g.id==='string'&&g.id.length>0&&bytes(g.id)<=128&&(!own(g,'name')||typeof g.name==='string'&&bytes(g.name)<=256)&&(!own(g,'mode')||COMBINE_MODES.includes(g.mode)));
   // #2372: a renamed element's custom name (the layer's shapeNames entry): one to 256 bytes, no control character.
   const shapeName=v=>typeof v==='string'&&v.length>0&&bytes(v)<=256&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
+  // An `outlines` page: each item's points as rows [x, y, inX, inY, outX, outY]. An image, a text block or a refused geometry has none. The editable
+  // listing adds the type of each vertex, or the painted outline of a pressure stroke.
+  const rows=v=>Array.isArray(v)&&v.length<=256&&v.every(a=>Array.isArray(a)&&a.length===6&&a.every(Number.isFinite));
+  function outlined(i,r){
+    const hit=own(r,'hitTest');
+    return exact(i,['stableTarget','closed'],hit?['outline']:['outline','pointTypes','paint'])&&target(i.stableTarget,r.contextId)&&i.stableTarget.layerUid===r.layerUid&&typeof i.closed==='boolean'&&
+      (own(i,'outline')?rows(i.outline)&&(hit||own(i,'pointTypes')!==own(i,'paint')):!own(i,'pointTypes')&&!own(i,'paint'))&&(!own(i,'paint')||rows(i.paint))&&
+      (!own(i,'pointTypes')||Array.isArray(i.pointTypes)&&i.pointTypes.length===i.outline.length&&i.pointTypes.every(t=>['corner','smooth','symmetric'].includes(t)));
+  }
   function viewResult(r){
-    if(!exact(r,['kind','atRevision','documentSnapshotId','contextId','layerUid','frame','workId','viewGeneration','cursor','total','nextCursor','items','preview'],['hitTest','layerMatrix'])||own(r,'hitTest')&&r.hitTest!==true||own(r,'layerMatrix')&&(!own(r,'hitTest')||!Array.isArray(r.layerMatrix)||r.layerMatrix.length!==6||!r.layerMatrix.every(Number.isFinite)||Math.abs(r.layerMatrix[0]*r.layerMatrix[3]-r.layerMatrix[1]*r.layerMatrix[2])<1e-12)||
-      typeof r.preview!=='boolean'||!integer(r.total,16384)||!integer(r.cursor,r.total)||!Array.isArray(r.items)||r.items.length>8||r.cursor+r.items.length>r.total)fail('Invalid subselect selection page');
+    if(!exact(r,['kind','atRevision','documentSnapshotId','contextId','layerUid','frame','workId','viewGeneration','cursor','total','nextCursor','items','preview'],['hitTest','layerMatrix','outlines'])||own(r,'outlines')&&(r.outlines!==true||r.preview===true)||own(r,'hitTest')&&r.hitTest!==true||own(r,'layerMatrix')&&(!own(r,'hitTest')||!Array.isArray(r.layerMatrix)||r.layerMatrix.length!==6||!r.layerMatrix.every(Number.isFinite)||Math.abs(r.layerMatrix[0]*r.layerMatrix[3]-r.layerMatrix[1]*r.layerMatrix[2])<1e-12)||
+      typeof r.preview!=='boolean'||!integer(r.total,16384)||!integer(r.cursor,r.total)||!Array.isArray(r.items)||r.items.length>(r.preview===true?8:512)||r.cursor+r.items.length>r.total)fail('Invalid subselect selection page');
     viewPayload({atRevision:r.atRevision,documentSnapshotId:r.documentSnapshotId,view:{kind:r.kind,contextId:r.contextId,layerUid:r.layerUid,frame:r.frame,workId:r.workId,viewGeneration:r.viewGeneration,cursor:r.cursor,limit:8}});
-    for(const item of r.items){
+    if(own(r,'outlines')){if(!r.items.every(item=>outlined(item,r)))fail('Invalid native subselect outline');}
+    else for(const item of r.items){
       // A hit-test listing (#2362) gives every painted record its bounds, role and fill flag instead of a paint count; a raster image
       // or text block (#2372) is listed too, its bounds the painted rect/glyph box and its count 0 (no editable geometry).
       if(own(r,'hitTest')?!exact(item,['stableTarget','closed','count','matrix','bounds','role','filled'],['strokeWidth','owner','brush','group','boxAngle','xformAnchorKey','xformAnchorCustom','style','paramShape','groupPath','shapeName','vertexOffsets'])||own(item,'vertexOffsets')&&!(Array.isArray(item.vertexOffsets)&&item.vertexOffsets.length===item.count&&item.vertexOffsets.every(o=>Array.isArray(o)&&o.length===2&&o.every(Number.isFinite)))||own(item,'xformAnchorKey')&&['tl','tc','tr','ml','mc','mr','bl','bc','br'].indexOf(item.xformAnchorKey)<0||own(item,'xformAnchorCustom')&&!(Array.isArray(item.xformAnchorCustom)&&item.xformAnchorCustom.length===2&&item.xformAnchorCustom.every(Number.isFinite))||typeof item.filled!=='boolean'||own(item,'paramShape')&&!paramShape(item.paramShape)||own(item,'groupPath')&&!groupPath(item.groupPath)||own(item,'strokeWidth')&&!(typeof item.strokeWidth==='number'&&Number.isFinite(item.strokeWidth)&&item.strokeWidth>=0)||own(item,'boxAngle')&&!(typeof item.boxAngle==='number'&&Number.isFinite(item.boxAngle))||own(item,'style')&&!listedStyle(item.style)||!Array.isArray(item.bounds)||item.bounds.length!==4||!item.bounds.every(Number.isFinite)||
@@ -107,8 +117,37 @@
   }
   // A page may be shorter than the limit (the engine shortens it to fit the byte cap); the progress check in viewResult requires nextCursor to follow the items actually sent.
   function viewCorrelate(p,r,documentId){viewPayload(p);viewResult(r);
-    if(p.atRevision!==r.atRevision||p.documentSnapshotId!==r.documentSnapshotId||r.preview!==own(p.view,'preview')||own(r,'hitTest')!==own(p.view,'hitTest')||['kind','contextId','layerUid','frame','workId','viewGeneration','cursor'].some(k=>p.view[k]!==r[k])||
+    if(p.atRevision!==r.atRevision||p.documentSnapshotId!==r.documentSnapshotId||r.preview!==own(p.view,'preview')||own(r,'hitTest')!==own(p.view,'hitTest')||own(r,'outlines')!==own(p.view,'outlines')||['kind','contextId','layerUid','frame','workId','viewGeneration','cursor'].some(k=>p.view[k]!==r[k])||
       r.items.length>Math.min(p.view.limit,r.total-r.cursor)||documentId!==undefined&&r.documentSnapshotId!==`native-object:${documentId}:${p.atRevision}`)fail('Subselect presentation origin mismatch');return true;
   }
-  return Object.freeze({EDIT,intent,target,payload,result,correlate,readPayload,readResult,readCorrelate,viewPayload,viewResult,viewCorrelate,bytes,sameTarget});
+  // Bulk reading of one listing. `page(cursor,limit,form)` answers one correlated page of it, always at the same pinned revision.
+  const PAGE=512,PAGE_BYTES=524288;
+  async function readItems(page){
+    let cursor=0,total=null,pose=null;const items=[];
+    while(cursor!==null){
+      const r=await page(cursor,PAGE);
+      if(total!==null&&total!==r.total)throw Object.assign(new Error('Listed items changed between pages'),{code:'uncorrelated'});
+      total=r.total;for(const item of r.items)items.push(item);if(r.layerMatrix)pose=r.layerMatrix.slice();cursor=r.nextCursor;
+    }
+    return {items:items,pose:pose};
+  }
+  // The points of the `wanted` ones of `items` (a whole listing), given to `take` one by one. An item the engine lists without points is left out: its own
+  // read then says why.
+  async function readOutlines(page,items,wanted,take){
+    const points=v=>v.map(a=>({point:[a[0],a[1]],handleIn:[a[2],a[3]],handleOut:[a[4],a[5]]})),keep=new Set(wanted),at=[];
+    items.forEach((item,i)=>{if(keep.has(item))at.push(i);});
+    for(let next=0;next<at.length;){
+      let last=next;while(last+1<at.length&&at[last+1]-at[next]<PAGE)last++;
+      const r=await page(at[next],at[last]-at[next]+1,{outlines:true});
+      if(r.total!==items.length)throw Object.assign(new Error('Listed items changed between pages'),{code:'uncorrelated'});
+      for(;next<at.length&&at[next]<r.cursor+r.items.length;next++){
+        const item=items[at[next]],sent=r.items[at[next]-r.cursor];
+        if(!sameTarget(item.stableTarget,sent.stableTarget))throw Object.assign(new Error('An outline names another item'),{code:'uncorrelated'});
+        if(!sent.outline)continue;
+        const geometry={closed:sent.closed,segments:points(sent.outline)};if(sent.pointTypes)geometry.pointTypes=sent.pointTypes;
+        take(item,geometry,sent.paint&&{closed:true,segments:points(sent.paint)});
+      }
+    }
+  }
+  return Object.freeze({EDIT,PAGE_BYTES,readItems,readOutlines,intent,target,payload,result,correlate,readPayload,readResult,readCorrelate,viewPayload,viewResult,viewCorrelate,bytes,sameTarget});
 }));

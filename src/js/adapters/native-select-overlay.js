@@ -16,7 +16,7 @@
   function state(root) {
     var s = states.get(root);
     if (!s) {
-      s = { svg: null, sel: null, hov: null, prev: null, sig: '', scheduled: false, busy: false, next: null }; states.set(root, s);
+      s = { svg: null, sel: null, hov: null, prev: null, sig: '', scheduled: false, busy: false, next: null, waiting: [] }; states.set(root, s);
       // A window resize moves the canvas rectangle; it is an event, not something to poll for (#2372 REV-7).
       if (typeof root.addEventListener === 'function') root.addEventListener('resize', function () { notify(root); });
     }
@@ -89,6 +89,31 @@
     if (p.closed) { curve(segs[segs.length - 1], segs[0]); d += ' Z'; }
     return d;
   }
+  // The box of a selection carried by the world affine `m` (a turn of `turn` degrees), when it stays a rectangle along its own axes; null otherwise.
+  function carried(box, m, turn) {
+    var to = function (p) { return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; }, c = box.corners.map(to), mid = to([box.center.x, box.center.y]);
+    var ex = c[1][0] - c[0][0], ey = c[1][1] - c[0][1], fx = c[3][0] - c[0][0], fy = c[3][1] - c[0][1], w = Math.hypot(ex, ey), h = Math.hypot(fx, fy);
+    var angle = (box.angle || 0) + (turn || 0), rad = angle * Math.PI / 180;
+    if (m[0] * m[3] - m[1] * m[2] <= 0 || Math.hypot(ex - w * Math.cos(rad), ey - w * Math.sin(rad)) > 1e-6 * (w + 1) || Math.abs(ex * fx + ey * fy) > 1e-6 * (w * h + 1)) return null;
+    return { center: { x: mid[0], y: mid[1] }, width: w, height: h, angle: angle, corners: c, handles: box.handles.map(to) };
+  }
+  // The outlines of a selection of many items under a drag: drawn once and moved as one group, so the drawing keeps up with the pointer.
+  function group(root, s, V, paths, m) {
+    var key = V.join(), d = V[0] * V[3] - V[1] * V[2], g = s.lines;
+    if (!g || g.paths !== paths || g.key !== key) {
+      g = s.lines = { paths: paths, key: key, node: node(root, 'g', {}) };
+      paths.forEach(function (p) { stroke(root, g.node, V, p); });
+    }
+    var mul = function (a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+      a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; };
+    var back = [V[3] / d, -V[1] / d, -V[2] / d, V[0] / d, (V[2] * V[5] - V[3] * V[4]) / d, (V[1] * V[4] - V[0] * V[5]) / d];
+    g.node.setAttribute('transform', 'matrix(' + mul(V, mul(m, back)).join(' ') + ')');
+    return g.node;
+  }
+  function stroke(root, into, V, p) {
+    var d = outline(V, p);
+    if (d) into.appendChild(node(root, 'path', line(root, { d: d, stroke: BLUE, 'stroke-opacity': '0.8', 'stroke-width': '1' })));
+  }
   function polygon(root, V, box, extra) {
     return node(root, 'polygon', line(root, Object.assign({ points: box.corners.map(function (c) { return at(V, c[0], c[1]).join(','); }).join(' ') }, extra)));
   }
@@ -100,24 +125,28 @@
   // The native queue reports no presentation while any command is pending (the pick's own repaint, a hover read): that is
   // "cannot draw yet", never "selection ended" - the parts are kept, the svg is hidden and a bounded retry redraws it once readable.
   function refresh(root, force) {
-    var s = state(root), c = capture(root), paths = root.selectedPaths, ctx = ctxNow(root);
-    if (s.sel && (ctx !== s.sel.ctx || s.sel.paths !== paths || s.sel.count !== paths.length)) {
+    var s = state(root), c = capture(root), paths = root.selectedPaths, ctx = ctxNow(root), held = !!s.hold && sameScope(s.hold, ctx);
+    if (s.sel && ((ctx !== s.sel.ctx && !held) || s.sel.paths !== paths || s.sel.count !== paths.length)) {
       // Kept for follow() only when the document revision alone moved under this very selection (an Undo/Redo restore or a commit).
       s.lost = s.sel.paths === paths && s.sel.count === paths.length && sameScope(s.sel.ctx, ctx) ? s.sel : null;
-      s.sel = null; force = true;
+      s.sel = null; force = true; readBack(s);
       // The context the selection was drawn for ended (frame, layer, tool): an edit of it still waiting in the style panel commits now (RV6-STYLE).
       var style = root.NemoNativeSelectionStyle;
       if (style && typeof style.flush === 'function') style.flush(root);
     }
     if (s.hov && ctx !== s.hov.ctx) { s.hov = null; force = true; }
-    if (s.prev && ctx !== s.prev.ctx) { s.prev = null; force = true; }
+    if (s.prev && ctx !== s.prev.ctx && !held) { s.prev = null; force = true; }
     if (!s.sel && !s.hov && !s.prev) { remove(s); s.retry = 0; return; }
-    if (!c) { remove(s); if ((s.retry = (s.retry || 0) + 1) <= 40) notify(root); return; }
+    if (!c) { if (!held && (force || s.retry >= 40)) remove(s); if (force) s.sig = ''; if ((s.retry = (s.retry || 0) + 1) <= 40) notify(root); return; }
     s.retry = 0;
     var sig = JSON.stringify([c.V, c.bounds, c.pin.canvasW, c.pin.canvasH]);
     if (!force && s.svg && sig === s.sig) return;
-    remove(s); s.sig = sig;
-    var svg = node(root, 'svg', { viewBox: '0 0 ' + c.pin.canvasW + ' ' + c.pin.canvasH, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    // A carried selection keeps its outlines on the page (putting thousands of them back costs a frame or more): only the rest is drawn again.
+    var kept = s.prev && s.prev.by && s.svg && sig === s.sig && s.lines && s.lines.paths === s.prev.paths && s.lines.node.parentNode === s.svg ? s.svg : null;
+    if (kept) Array.from(kept.children).forEach(function (n) { if (n !== s.lines.node) n.remove(); });
+    else remove(s);
+    s.sig = sig;
+    var svg = kept || node(root, 'svg', { viewBox: '0 0 ' + c.pin.canvasW + ' ' + c.pin.canvasH, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
     Object.assign(svg.style, { position: 'fixed', pointerEvents: 'none', zIndex: '20', left: c.bounds.left + 'px', top: c.bounds.top + 'px', width: c.bounds.width + 'px', height: c.bounds.height + 'px' });
     if (s.hov) {
       var hover = orientedBox(root, [s.hov.path]);
@@ -125,11 +154,9 @@
     }
     var shown = s.prev && s.prev.paths ? s.prev.paths : s.sel && s.sel.paths;
     if (shown) {
-      shown.forEach(function (p) {
-        var d = outline(c.V, p);
-        if (d) svg.appendChild(node(root, 'path', line(root, { d: d, stroke: BLUE, 'stroke-opacity': '0.8', 'stroke-width': '1' })));
-      });
-      var box = orientedBox(root, shown), r = HANDLE * c.pin.canvasW / c.bounds.width;
+      var by = s.prev && s.prev.paths && s.prev.by;
+      if (by) { var g = group(root, s, c.V, shown, by); if (g.parentNode !== svg) svg.appendChild(g); } else shown.forEach(function (p) { stroke(root, svg, c.V, p); });
+      var box = by ? s.prev.box : orientedBox(root, shown), r = HANDLE * c.pin.canvasW / c.bounds.width;
       if (box) {
         // The rotate ring (baseline buildTransformBoxItems): centred on the box, 36 screen px at most, 30% of the box otherwise.
         // Motion (#2520/#2525): the shape's box alone - its scale and rotate belong to its Motion properties, not to the geometry handles.
@@ -162,7 +189,8 @@
       var m = s.prev.marquee;
       svg.appendChild(polygon(root, c.V, { corners: [[m[0], m[1]], [m[2], m[1]], [m[2], m[3]], [m[0], m[3]]] }, { fill: 'rgba(74,158,255,0.08)', stroke: BLUE, 'stroke-opacity': '0.9', 'stroke-width': '1' }));
     }
-    root.document.body.appendChild(svg); s.svg = svg;
+    if (!kept) root.document.body.appendChild(svg);
+    s.svg = svg;
   }
   // Something the overlay maps through may have changed (a new presentation or view from the viewport underlay, a UI repaint
   // after a tool, layer, frame or mode change, a window resize): redraw in place, or drop what no longer holds. Event driven
@@ -174,8 +202,12 @@
     s.scheduled = true;
     root.requestAnimationFrame(function () { s.scheduled = false; refresh(root, false); });
   }
-  // The pick context minus the document pins: the tool, mode, frame, layer and entered symbol a selection was made in.
-  function sameScope(a, b) { try { return typeof a === 'string' && typeof b === 'string' && JSON.stringify(JSON.parse(a).slice(0, 5)) === JSON.stringify(JSON.parse(b).slice(0, 5)); } catch (_) { return false; } }
+  // What a selection was made in: the pick context without the revision of its document - the tool, mode, frame, layer, entered symbol and document.
+  function scopeOf(ctx) {
+    var c = JSON.parse(ctx), pin = c[5] || [];
+    return JSON.stringify(c.slice(0, 5).concat(pin[0] || null, pin[1] || null));
+  }
+  function sameScope(a, b) { try { return typeof a === 'string' && typeof b === 'string' && scopeOf(a) === scopeOf(b); } catch (_) { return false; } }
   // #2372: an Undo/Redo or a History jump restores the document under the held selection. The baseline rebound its selection to the restored
   // items (restoreLayersSnapshot -> SMSelectBridge.refreshAfterDocumentRestore), so the panels and the box showed the restored state. Here the
   // selection drawn for this same tool, mode, frame and layer is read again at the new revision: a dynamic shape's panel shows the restored
@@ -191,27 +223,81 @@
     try { show(root); if (typeof root.updateUI === 'function') root.updateUI(); } catch (_) { /* the selection stands; its repaint is a nicety */ }
     return true;
   }
-  // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing.
-  function show(root) {
+  // An edit of the drawn selection is on its way: the revision it makes, and a presentation unreadable meanwhile, leave the drawing in place
+  // until the edit has settled (`on` false). A change of tool, frame, layer or selection still ends it.
+  function hold(root, on) {
+    var s = state(root);
+    s.holds = Math.max(0, (s.holds || 0) + (on ? 1 : -1)); // a next drag may be sent before the last one is read back
+    if (on) s.hold = ctxNow(root);
+    else if (!s.holds) { s.hold = null; refresh(root, false); readBack(s); }
+  }
+  // How many edits of the drawn selection are on their way.
+  function holding(root) { return state(root).holds || 0; }
+  // While an edit of the drawn selection is on its way or not read back yet, a promise of the end of that; null otherwise. The paths of a landed
+  // selection are where they should be, but what their records say (key, style, gradient ends, shape settings) is from before the move: an edit
+  // that uses it waits, then starts over.
+  function settled(root) {
+    var s = state(root);
+    if (!s.holds && !(s.sel && s.sel.landed && s.sel.paths === root.selectedPaths)) return null;
+    return new Promise(function (done) { s.waiting.push(done); });
+  }
+  function readBack(s) { if (!s.holds && !(s.sel && s.sel.landed)) s.waiting.splice(0).forEach(function (done) { done(); }); }
+  // Runs `edit` on the selection as native has it: now, or once it has been read back. `lost` when another one took its place meanwhile.
+  function whenRead(root, edit, lost) {
+    var ids = function () { return (root.selectedPaths || []).map(function (p) { return p && p.data && p.data.strokeId; }).join('|'); }, before = ids(), wait = settled(root);
+    if (!wait) return edit();
+    return wait.then(function () { return ids() === before ? whenRead(root, edit, lost) : lost(); });
+  }
+  // Copies of `paths` moved by the world affine `m` (one, or a function of the path) and turned by `angle` degrees.
+  function moved(root, paths, m, angle) {
+    var Matrix = root.Matrix || root.paper.Matrix;
+    return paths.map(function (p) {
+      var own = typeof m === 'function' ? m(p) : m, c = p.clone({ insert: false });
+      c.data = Object.assign({}, p.data, angle ? { boxAngle: ((p.data.boxAngle || 0) + angle) % 360 } : {});
+      if (own) c.transform(new Matrix(own[0], own[1], own[2], own[3], own[4], own[5]));
+      return c;
+    });
+  }
+  // True when the world point `p` is inside the oriented selection box (its four corners, in order).
+  function inBox(box, p) {
+    var c = box.corners, sign = 0;
+    for (var i = 0; i < 4; i++) {
+      var a = c[i], b = c[(i + 1) % 4], cross = (b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0]);
+      if (Math.abs(cross) < 1e-9) continue;
+      if (sign && (cross > 0) !== (sign > 0)) return false;
+      sign = cross;
+    }
+    return true;
+  }
+  // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing. `landed`: the paths are the selection moved
+  // here by its own commit, not yet read back. They are drawn and can be dragged again; the panels wait for the read (selectionContext).
+  function show(root, landed) {
     var s = state(root), paths = root.selectedPaths, ctx = ctxNow(root);
+    var still = !!s.holds && !!s.sel && s.sel.landed && s.sel.paths === paths; // the edit after it reads it back
     s.lost = null;
-    s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx } : null; // kept while the presentation is unreadable; refresh draws it when it is
-    s.hov = null;
+    s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx, landed: landed === true || still } : null; // kept while the presentation is unreadable; refresh draws it when it is
+    readBack(s);
+    s.hov = null; if (landed) s.prev = s.lines = null; // the preview it takes over from
     if (root.NemoNativeSelectPivot) root.NemoNativeSelectPivot.restore(root); // the picked stroke's remembered pivot comes back
     refresh(root, true);
   }
   // The pick context the drawn selection (box, handles, ring) belongs to, or null when none is drawn for the current selection (#2372).
-  function selectionContext(root) { var s = state(root); return s.sel && s.sel.paths === root.selectedPaths && s.sel.count === (root.selectedPaths || []).length ? s.sel.ctx : null; }
+  function selectionContext(root) { var s = state(root); return s.sel && s.sel.landed ? null : grabContext(root); }
+  // The same for a drag, which reads the selection again before it writes: a landed selection counts.
+  function grabContext(root) { var s = state(root); return s.sel && s.sel.paths === root.selectedPaths && s.sel.count === (root.selectedPaths || []).length ? s.sel.ctx : null; }
   function clear(root) {
-    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s);
+    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s); readBack(s);
     s.lost = null; // nothing is left for follow() to bring back
   }
   // A drag in flight (#2372): `spec` is { paths } (the transformed copies of the selection, drawn with their box and handles)
+  // or { paths, by, box } (the selection as it is, the world affine it is carried by and the box it then has, see carried)
   // and/or { marquee: [x0, y0, x1, y1] } in world space; null ends it. Nothing here writes the document.
   function preview(root, spec) {
-    var s = state(root), ctx = ctxNow(root);
-    s.prev = spec && ctx !== null ? { paths: spec.paths || null, marquee: spec.marquee || null, lasso: spec.lasso || null, ctx: ctx } : null;
-    refresh(root, true);
+    var s = state(root), ctx = ctxNow(root), ends = !spec && !!s.sel && !!s.prev && !!s.prev.paths;
+    s.prev = spec && ctx !== null ? { paths: spec.paths || null, by: spec.by || null, box: spec.box || null, marquee: spec.marquee || null, lasso: spec.lasso || null, ctx: ctx } : null;
+    if (!s.prev || !s.prev.by) s.lines = null;
+    if (ends) s.sig = ''; // the selection's own drawing takes its place, once the canvas can be read: no moment without a box
+    refresh(root, !ends);
   }
   // Hover box of one picked path (null clears). A path already selected shows its selection box instead.
   function hover(root, path) {
@@ -245,5 +331,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, selectionContext: selectionContext, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, inBox: inBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, whenRead: whenRead, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));
