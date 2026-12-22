@@ -105,21 +105,16 @@ fn contours(path: &BezPath) -> Vec<Vec<Point>> {
 }
 
 /// The ring of a closed record: its own points when straight (exactly what the record stores), the flattened curve
-/// otherwise.
-pub(super) fn closed_ring(record: &ObjectRecord) -> Result<Vec<Point>, PlanError> {
-    let stroke_id = record.target.stroke_id.clone();
-    let ring = if straight(record) {
+/// otherwise. Fewer than three points is a leftover with no area.
+pub(super) fn closed_ring(record: &ObjectRecord) -> Vec<Point> {
+    if straight(record) {
         anchors(record).iter().map(|a| a.0).collect()
     } else {
         contours(&bez(record, true))
             .into_iter()
             .next()
-            .unwrap_or_default()
-    };
-    if ring.len() < 3 {
-        return Err(PlanError::Degenerate(stroke_id));
+            .unwrap_or_else(|| anchors(record).iter().map(|a| a.0).collect())
     }
-    Ok(ring)
 }
 
 fn cap_of(name: &str) -> Cap {

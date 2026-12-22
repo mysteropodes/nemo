@@ -352,3 +352,40 @@ fn an_erased_hole_in_an_outlined_rectangle_is_never_stroked_along_its_slit() {
     let middle = corner.midpoint(hole);
     assert!(drawn.segments().all(|piece| piece.nearest(middle, 1e-9).distance_sq > 1.0));
 }
+
+#[test]
+fn a_bite_that_leaves_a_collapsed_sliver_deletes_the_target_as_the_baseline_shows_it() {
+    // The tip of a leftover triangle sticks 0.4 px out of the footprint: the baseline folds its three anchors onto one, which paints nothing.
+    let tip = [(950.768, 477.833), (946.425, 474.138), (951.773, 475.857)];
+    let footprint = stadium((957.955, 470.455), (925.227, 470.455), 7.0);
+    let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+    for target in [legacy("L0", "t", 0, &tip, RED), vector("L0", "t", 0, &tip, &outlined)] {
+        let doc = document(2, vec![target, legacy("L0", "u", 0, &square(0.0, 0.0, 10.0), BLUE)], None, None);
+        let mut owner = owner_of(&doc);
+        let before = bytes(&owner);
+        assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &footprint)), Ok(true));
+        assert_eq!(ids_of(&frame_records(&state(&owner), "L0", 0)), ["u"]);
+        assert_eq!(owner.history_depths(), (1, 0));
+        owner.undo(1).unwrap();
+        assert_eq!(bytes(&owner), before, "one undo brings the leftover back");
+    }
+}
+
+#[test]
+fn a_sliver_folded_onto_a_line_stays_only_under_an_outline_and_the_next_bite_removes_it() {
+    // 1.1 px of a bar is left over 20 px: narrower than the 1.5 px fold, so two anchors.
+    let bar = rect(0.0, 0.0, 30.0, 20.0);
+    let bite = rect(-5.0, -5.0, 33.9, 30.0);
+    let mut plain = owner_of(&document(2, vec![legacy("L0", "t", 0, &bar, RED)], None, None));
+    assert_eq!(apply(&mut plain, "erase", &erase("L0", 0, "t", &bite)), Ok(true));
+    assert!(frame_records(&state(&plain), "L0", 0).is_empty(), "a line with no outline paints nothing");
+    let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+    let mut owner = owner_of(&document(2, vec![vector("L0", "t", 0, &bar, &outlined)], None, None));
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &bite)), Ok(true));
+    let line = frame_records(&state(&owner), "L0", 0);
+    assert_eq!((ids_of(&line), ring_points(&line[0]).len()), (vec!["t".to_string()], 2));
+    let beside = square(100.0, 100.0, 10.0);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &beside)), Ok(false));
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(20.0, 5.0, 15.0))), Ok(true));
+    assert!(frame_records(&state(&owner), "L0", 0).is_empty(), "nothing with an area is left to cut");
+}

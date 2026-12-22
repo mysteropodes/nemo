@@ -12,15 +12,15 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     find_record, hex8, stack_of, ResultStyle, Scope,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    erase_difference, flatten_polygons, fold_multi, guard_result, multi_area, ring_area, BoolOp,
-    MultiPolygon, Point,
+    dedupe_ring, erase_difference, flatten_polygons, fold_multi, guard_result, multi_area,
+    ring_area, BoolOp, MultiPolygon, Point,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::{
     erase_stroke_info, plan_erase_polygons, DataValue, EraseOutcome, EraseTarget, StrokeIdAction,
     StrokeInfo,
 };
 use crate::object_document::object_group_kernels::object_boolean_topology::Polygon;
-use crate::object_document::{ObjectDocument, SolidFill};
+use crate::object_document::{ObjectDocument, ObjectRecord, SolidFill};
 #[path = "object_boolean_ops_erase_geometry.rs"]
 mod geometry;
 
@@ -63,6 +63,48 @@ fn bite(area: &MultiPolygon, footprint: &[Point]) -> Result<MultiPolygon, PlanEr
     Ok(result)
 }
 
+/// Nothing is left of the target: it leaves its frame, and its groups when no other frame draws it.
+fn delete_target(
+    document: &ObjectDocument,
+    scope: &Scope,
+    record: &ObjectRecord,
+    index: usize,
+    paint: SolidFill,
+    revision: u64,
+) -> Result<BooleanPlan, PlanError> {
+    let stroke = record.target.stroke_id.as_str();
+    let removed = vec![stroke.to_string()];
+    let still_drawn = document.objects.iter().any(|other| {
+        other.target.context_id == scope.context_id
+            && other.target.layer_uid == scope.layer_uid
+            && other.target.stroke_id == stroke
+            && !scope.owns(&other.target)
+    });
+    let base = if still_drawn {
+        document.clone()
+    } else {
+        detach(document.clone(), scope, &removed)?
+    };
+    let style = ResultStyle {
+        source: record,
+        fill: paint,
+        opacity: opacity_of(record),
+        outline: None,
+        box_angle: box_angle(record),
+        keep_source_stroke_style: false,
+    };
+    finish(
+        base,
+        scope,
+        &removed,
+        Some(index),
+        &[],
+        stroke,
+        &style,
+        revision,
+    )
+}
+
 pub(super) fn plan_erase(
     document: &ObjectDocument,
     scope: &Scope,
@@ -87,7 +129,7 @@ pub(super) fn plan_erase(
     // expanded to an area, united with its fill (baseline: ribbon / closed-clone machinery for an open path).
     let area: MultiPolygon = if record.geometry.closed || brush {
         vec![Polygon {
-            exterior: geometry::closed_ring(record)?,
+            exterior: geometry::closed_ring(record),
             holes: Vec::new(),
         }]
     } else {
@@ -101,12 +143,16 @@ pub(super) fn plan_erase(
     if area.iter().all(|polygon| boxes_apart(&polygon.exterior, footprint)) {
         return Ok(unchanged(document));
     }
-    let polygons = bite(&area, footprint)?;
     let stack = stack_of(document, scope);
     let index = stack
         .iter()
         .position(|id| id == stroke)
         .ok_or(PlanError::Internal("target missing from its frame stack"))?;
+    // A leftover with no area under the footprint: the baseline removes the target before it inserts what is left of it, nothing.
+    if area.iter().all(|polygon| dedupe_ring(&polygon.exterior).len() < 3) {
+        return delete_target(document, scope, record, index, paint, revision);
+    }
+    let polygons = bite(&area, footprint)?;
     let data = source_data(record);
     let info = outline.as_ref().map(|o| StrokeInfo {
         color: hex8(&o.paint),
@@ -125,49 +171,25 @@ pub(super) fn plan_erase(
     let decision = plan_erase_polygons(&target, &polygons).map_err(PlanError::Topology)?;
     match decision.outcome {
         EraseOutcome::Unchanged => Ok(unchanged(document)),
-        EraseOutcome::DeleteTarget => {
-            let removed = vec![stroke.to_string()];
-            let still_drawn = document.objects.iter().any(|other| {
-                other.target.context_id == scope.context_id
-                    && other.target.layer_uid == scope.layer_uid
-                    && other.target.stroke_id == stroke
-                    && !scope.owns(&other.target)
-            });
-            let base = if still_drawn {
-                document.clone()
-            } else {
-                detach(document.clone(), scope, &removed)?
-            };
-            let style = ResultStyle {
-                source: record,
-                fill: paint,
-                opacity: opacity_of(record),
-                outline: None,
-                box_angle: box_angle(record),
-                keep_source_stroke_style: false,
-            };
-            finish(
-                base,
-                scope,
-                &removed,
-                Some(index),
-                &[],
-                stroke,
-                &style,
-                revision,
-            )
-        }
+        EraseOutcome::DeleteTarget => delete_target(document, scope, record, index, paint, revision),
         EraseOutcome::Replace(insert) => {
             // The baseline bite ran through the pinned WASM `erase_at_point`, whose rings come back closed with
             // their first point repeated: `_eraseDegenerateSelfLoops` keeps that whole-area revisit and so never
             // reaches `simplify(2.5)` (as `tween_ghost_geometry` notes for the same provider). Refitting here
             // turned a straight rectangle into a puffy curve on the first bite, which later bites then pierced
             // instead of cutting.
-            let islands = flatten_polygons(&polygons, true).map_err(PlanError::Topology)?;
+            let mut islands = flatten_polygons(&polygons, true).map_err(PlanError::Topology)?;
             if islands.len() != insert.islands.len() {
                 return Err(PlanError::Internal(
                     "island count differs from the topology plan",
                 ));
+            }
+            // `_eraseDegenerateSelfLoops` folds a sliver narrower than its 1.5 px onto one or two anchors: a path that paints
+            // nothing in the baseline (two anchors under an outline still draw their line). There is no such drawing to store.
+            let least = if !brush && outline.is_some() { 2 } else { 3 };
+            islands.retain(|island| island.segments.len() >= least);
+            if islands.is_empty() {
+                return delete_target(document, scope, record, index, paint, revision);
             }
             let first = insert
                 .islands
