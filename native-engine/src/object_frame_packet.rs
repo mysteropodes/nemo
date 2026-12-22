@@ -219,7 +219,7 @@ pub struct ObjectFramePacket {
     raster_records: Vec<ObjectFrameRasterIndex>,
     text_records: Vec<text::TextIndex>,
     video_records: Vec<video::VideoIndex>,
-    duplicators: Vec<duplicators::LayerCopies>,
+    duplicators: duplicators::FrameCopies,
     source_frames: Vec<Option<u32>>,
     numeric_order: Option<NumericOrderPlan>,
     motion_receipts: Vec<motion_receipts::MotionReceipt>,

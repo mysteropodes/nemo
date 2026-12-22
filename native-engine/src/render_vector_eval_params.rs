@@ -153,10 +153,11 @@ pub(crate) fn null_layer_motion_target(
     motion_only_kind(document, target, true) && holds_nothing(document, target)
 }
 
-/// A drawing layer with nothing on it (no record, item, component instance or duplicator in any frame) may supply an
+/// A drawing layer with nothing on it (no record, item or component instance in any frame) may supply an
 /// ancestor pose like a Null: the baseline `legacyParentChainMats` composes its Motion around its empty Paper bounds, so a
 /// layer parented to a freshly added layer keeps rendering. So does one parented to a layer that never draws (a guide, an effect
-/// layer, a widget: `getEffectiveStrokes` answers an empty list for them). Never a paint item.
+/// layer, a widget: `getEffectiveStrokes` answers an empty list for them). Never a paint item of its own: a duplicated layer without a
+/// drawing shows copies of other layers (Object mode), which its copies' own evaluation places.
 pub(crate) fn empty_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
@@ -164,7 +165,7 @@ pub(crate) fn empty_layer_motion_target(
     empty_drawing_kind(document, target) && holds_nothing(document, target)
 }
 
-/// A layer whose only content is its own records and items: not a Null or folder, no component instance, duplicator or rig.
+/// A layer whose only content is its own records and items: not a Null or folder, no component instance or rig.
 /// When nothing of it is held at a frame, its baseline pivot is the origin (empty Paper bounds); any other kind keeps its own
 /// pivot rule.
 pub(crate) fn empty_drawing_kind(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
@@ -222,16 +223,13 @@ fn motion_only_kind(document: &ObjectDocument, target: &PropertyHolderTarget, nu
         && !layer
             .path_fx()
             .is_some_and(|fx| fx.iter().any(|f| f.enabled_flag() != Some(false)))
-        && !document.duplicator_set().is_some_and(|set| {
-            set.duplicator(target.context_id(), target.layer_uid())
-                .is_some()
-        })
+        && (!null || document.duplicator_set().is_none_or(|set| set.duplicator(target.context_id(), target.layer_uid()).is_none()))
         && !crate::evaluation::object_vector_kernels::render_vector_eval::has_unjoined_parent_blend(
             document, target,
         )
 }
 
-/// An ordinary drawing layer (`empty_drawing_kind`) of which no record and no item is held at the packet's frame: the parent
+/// An ordinary drawing layer (`empty_drawing_kind`) of which no record, copy or item is held at the packet's frame: the parent
 /// chains pivot it about the origin (the baseline empty Paper bounds). Shared by the scene parent chain and the Motion box read.
 pub(crate) fn empty_drawing_at_frame(packet: &crate::object_frame_packet::ObjectFramePacket, layer: usize) -> bool {
     let Some(source) = packet.source_layers().get(layer) else {
@@ -249,6 +247,9 @@ pub(crate) fn empty_drawing_at_frame(packet: &crate::object_frame_packet::Object
             && t.scope_kind() == packet.scope_kind()
             && packet.source_frame_for_layer(layer) == Some(t.frame())
     };
+    if let Ok(Some(copies)) = packet.layer_copies(layer) {
+        return copies.output.copies.is_empty();
+    }
     empty_drawing_kind(document, &target)
         && !document.objects().iter().any(|r| held(r.target()))
         && document.item_records().is_none_or(|items| !items.targets().any(held))
@@ -338,7 +339,7 @@ pub(crate) fn holders_fully_consumed_with_motion(document: &ObjectDocument) -> b
     holders_consumed(document, true)
 }
 fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
-    if !crate::evaluation::object_vector_kernels::render_vector_eval::motion::visible_vector_parents_supported(document) {
+    if !crate::evaluation::object_vector_kernels::render_vector_eval::links::visible_links_drawable(document) {
         return false;
     }
     document.property_holders().is_none_or(|holders| {

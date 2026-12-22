@@ -17,14 +17,45 @@ pub(crate) struct LayerCopies {
     evaluated_motion: bool,
 }
 
+impl LayerCopies {
+    /// Every copy as a record of the host layer `host`, whose Motion it follows, with the document index of its source drawing.
+    pub(crate) fn records<'a>(&'a self, host: &'a str) -> impl Iterator<Item = (crate::object_frame_packet::ObjectRecord, usize)> + 'a {
+        self.output.copies.iter().zip(&self.source_indices).map(move |(copy, &source)| {
+            let mut record = copy.record.clone();
+            record.target.layer_uid = host.to_owned();
+            (record, source)
+        })
+    }
+}
+
+/// What the duplicators of a frame make: the copies of the layers it shows, and of the hidden ones another layer is parented to.
+/// The baseline loads a hidden layer's copies too, and its children turn about their centre; nothing draws them.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FrameCopies {
+    shown: Vec<LayerCopies>,
+    /// `None` for a layer whose copies could not be made: only a layer that turns about them has to know.
+    hidden: Vec<(usize, Option<LayerCopies>)>,
+}
+
 impl ObjectFramePacket {
     pub(crate) fn duplicator_outputs(&self) -> &[LayerCopies] {
-        &self.duplicators
+        &self.duplicators.shown
+    }
+    /// The copies a layer holds at this frame, shown or hidden; `None` when it is not duplicated here.
+    pub(crate) fn layer_copies(&self, layer_index: usize) -> Result<Option<&LayerCopies>, &'static str> {
+        if let Some(shown) = self.duplicators.shown.iter().find(|c| c.layer_index == layer_index) {
+            return Ok(Some(shown));
+        }
+        match self.duplicators.hidden.iter().find(|(index, _)| *index == layer_index) {
+            Some((_, copies)) => copies.as_ref().map(Some).ok_or("the copies of a hidden duplicated parent are unavailable"),
+            None => Ok(None),
+        }
     }
     /// Only this retained packet's successfully evaluated host owns the fact.
     /// Matching a layer index in another packet does not establish coverage.
     pub(crate) fn has_evaluated_duplicator_motion(&self, layer_index: usize) -> bool {
         self.duplicators
+            .shown
             .iter()
             .any(|copies| copies.layer_index == layer_index && copies.evaluated_motion)
     }
@@ -34,7 +65,7 @@ pub(super) fn prepare(
     packet: &ObjectFramePacket,
     exposure: bool,
     evaluated_motion: Option<&dyn MotionPort>,
-) -> Result<Vec<LayerCopies>, ObjectFrameError> {
+) -> Result<FrameCopies, ObjectFrameError> {
     let snapshot = packet.snapshot();
     let set = snapshot.document().duplicator_set();
     // FollowPath is consumed here only by an original non-content effector.
@@ -59,28 +90,47 @@ pub(super) fn prepare(
         return Err(ObjectFrameError::Unavailable);
     }
     let Some(set) = set else {
-        return Ok(Vec::new());
+        return Ok(FrameCopies::default());
     };
-    let active = packet
-        .source_layers()
-        .iter()
-        .enumerate()
-        .filter_map(|(index, layer)| {
-            let descriptor = set.duplicator(packet.context_id(), layer.layer_uid())?;
-            (crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), packet.source_layers(), layer)
-                && packet.source_frame_for_layer(index).is_some()
-                && descriptor.duplicator.effective_clone_count() > 1.)
-                .then_some((index, layer))
-        })
-        .collect::<Vec<_>>();
-    if active.is_empty() {
-        return Ok(Vec::new());
-    }
+    let layers = packet.source_layers();
+    let active = |index: &usize| {
+        packet.source_frame_for_layer(*index).is_some()
+            && set
+                .duplicator(packet.context_id(), layers[*index].layer_uid())
+                .is_some_and(|d| d.duplicator.effective_clone_count() > 1.)
+    };
+    let (shown, hidden): (Vec<usize>, Vec<usize>) = (0..layers.len())
+        .filter(active)
+        .partition(|&index| crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, &layers[index]));
     // Entered/placed component expansion has its own original stage ordering;
     // never claim that join from a matching opaque layer ID in the root table.
     if packet.context_id() != "scene-root" {
-        return Err(ObjectFrameError::Unavailable);
+        return if shown.is_empty() { Ok(FrameCopies::default()) } else { Err(ObjectFrameError::Unavailable) };
     }
+    let mut copies = FrameCopies { shown: expand(packet, exposure, evaluated_motion, &shown)?, hidden: Vec::new() };
+    for index in hidden {
+        let uid = layers[index].layer_uid();
+        if layers.iter().any(|l| l.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid)) {
+            match expand(packet, exposure, evaluated_motion, &[index]) {
+                Ok(mut made) => copies.hidden.extend(made.pop().map(|made| (index, Some(made)))),
+                Err(_) => copies.hidden.push((index, None)),
+            }
+        }
+    }
+    Ok(copies)
+}
+
+/// The copies of each layer of `hosts` its duplicator changes.
+fn expand(
+    packet: &ObjectFramePacket,
+    exposure: bool,
+    evaluated_motion: Option<&dyn MotionPort>,
+    hosts: &[usize],
+) -> Result<Vec<LayerCopies>, ObjectFrameError> {
+    let snapshot = packet.snapshot();
+    let Some(set) = snapshot.document().duplicator_set().filter(|_| !hosts.is_empty()) else {
+        return Ok(Vec::new());
+    };
     let (width, height) = snapshot
         .project()
         .ok_or(ObjectFrameError::Unavailable)?
@@ -102,7 +152,7 @@ pub(super) fn prepare(
     let motion = evaluated_motion.unwrap_or(&raw_motion);
     let ranges = RangeEvaluator::new(snapshot, packet.context_id(), packet.frame())
         .map_err(|_| ObjectFrameError::Unavailable)?;
-    let mut output = Vec::with_capacity(active.len());
+    let mut output = Vec::with_capacity(hosts.len());
     let provenance = snapshot
         .document()
         .objects()
@@ -110,7 +160,8 @@ pub(super) fn prepare(
         .enumerate()
         .map(|(index, record)| (record.target(), index))
         .collect::<std::collections::HashMap<_, _>>();
-    for (layer_index, layer) in active {
+    for &layer_index in hosts {
+        let layer = &packet.source_layers()[layer_index];
         if layer.rig().is_some() {
             return Err(ObjectFrameError::Unavailable);
         }
@@ -120,7 +171,7 @@ pub(super) fn prepare(
         let base = raw
             .iter()
             .map(|record| {
-                crate::evaluation::object_vector_kernels::render_vector_eval::duplicator_base(
+                crate::evaluation::object_vector_kernels::render_vector_eval::copies::duplicator_base(
                     record,
                     layer,
                     packet.frame(),
@@ -284,14 +335,15 @@ pub(crate) fn paint_style(
     record: &crate::object_frame_packet::ObjectRecord,
     factor: f64,
     hue: f64,
+    pose: &crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::PaintPose,
 ) -> Result<
     crate::evaluation::object_scene_style_kernels::object_scene_style_item::SceneItemStyle,
     &'static str,
 > {
     use crate::evaluation::object_component_kernels::duplicator_placement_color::rotate_fill_hue;
-    use crate::evaluation::object_scene_style_kernels::object_scene_style_item::style_of_record_at_frame;
+    use crate::evaluation::object_scene_style_kernels::object_scene_style_item::style_of_record_posed;
     use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::SceneSolid;
-    let mut style = style_of_record_at_frame(record, factor, packet).map_err(|e| e.message())?;
+    let mut style = style_of_record_posed(record, factor, packet, pose).map_err(|e| e.message())?;
     if hue != 0. {
         if let Some(stroke) = style.stroke.as_mut() {
             let [r, g, b, a] = stroke.paint.channels();

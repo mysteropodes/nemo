@@ -357,22 +357,6 @@ pub(crate) fn layer_vectors_batchable(document: &ObjectDocument, target: &Proper
         })
 }
 
-/// Static parenting is consumed only by the exact ordinary common-layer batch.
-/// Other visible contour/vector parents still refuse without a Motion holder.
-pub(super) fn visible_vector_parents_supported(document: &ObjectDocument) -> bool {
-    !document.layers().iter().any(|layer| {
-        crate::object_frame_packet::solo_view::layer_visible("scene-root", document.layers(), layer)
-            && layer.parent_layer_uid.value().is_some_and(Option::is_some)
-            && !crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target(document, &PropertyHolderTarget {
-                context_id: "scene-root".into(), layer_uid: layer.layer_uid().to_owned(), stroke_id: Presence::Missing,
-            })
-            && document
-                .objects()
-                .iter()
-                .any(|record| record.target.layer_uid == layer.layer_uid())
-    })
-}
-
 /// No holder/Position means no transform, preserving every old float bit.
 pub(super) fn apply_layer_position(
     snapshot: &ObjectSnapshot,
@@ -383,9 +367,8 @@ pub(super) fn apply_layer_position(
     apply_layer_position_with_consumption(snapshot, record, frame, segments, false)
 }
 
-/// Packet-owned seed and post-placement callers already fence record identity,
-/// context and host against this packet. Reuse only its exact host output's
-/// evaluated-key admission; layer Position stays RAW with its original guard.
+/// The packet-owned seed caller already fences record identity, context and host against this packet. Reuse only its exact host
+/// output's evaluated-key admission; layer Position stays RAW with its original guard. The scene poses its copies itself.
 pub(super) fn apply_duplicator_layer_position(
     packet: &crate::object_frame_packet::ObjectFramePacket,
     record: &ObjectRecord,

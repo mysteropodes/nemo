@@ -227,11 +227,6 @@ fn common_layer_content_target(
 ) -> bool {
     if layer.is_effect_layer()
         || layer.widget.value().is_some()
-        // A 3D host's clones are projected by the duplicator scene (each with its own `dup3D` delta).
-        || (!still_images && document.duplicator_set().is_some_and(|set| {
-            set.duplicator(target.context_id(), target.layer_uid())
-                .is_some_and(|d| d.duplicator.effective_clone_count() > 1.)
-        }))
         || match index {
             Some(index) => index.holders(document, target).any(parent_blend_holder),
             None => has_unjoined_parent_blend(document, target),

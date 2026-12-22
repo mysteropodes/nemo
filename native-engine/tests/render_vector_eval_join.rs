@@ -346,7 +346,7 @@ fn pressure_motion_keyed_frames_and_idle_source_remain_independent() {
 fn pressure_motion_scene_export_inputs_hit_contours_and_empty_neighbors_agree() {
     use crate::object_frame_packet::prepare_object_exposure_frame;
     use crate::object_render_scene::{prepare_object_render_scene,prepare_object_paint_plan,prepare_object_viewport_composition};
-    use crate::evaluation::object_vector_kernels::render_vector_eval::{painted_record,duplicator_geometry};
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{copies::duplicator_geometry,painted_record};
     for row in pressure_motion_rows()["rows"].as_array().unwrap().iter().filter(|r|r["name"].as_str().unwrap().starts_with("curve/")) {
         let doc=pressure_motion_fixture(row);let s=pressure_motion_snapshot(&doc);let pins=selector(&s,10);
         let packet=prepare_object_exposure_frame(&s,&pins).unwrap();

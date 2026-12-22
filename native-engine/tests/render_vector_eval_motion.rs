@@ -401,7 +401,7 @@ fn a_dynamic_shapes_element_lists_its_parametric_rows_by_kind() {
 #[cfg(all(feature = "application", feature = "project_media_codec"))]
 #[test]
 fn vertex_before_parametric_rebuild_reaches_rest_duplicator_and_paged_hit_geometry() {
-    use crate::evaluation::object_vector_kernels::render_vector_eval::{evaluate_vector_rest, duplicator_geometry, painted_record};
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{copies::duplicator_geometry, evaluate_vector_rest, painted_record};
     use crate::object_render_scene::prepare_object_viewport_composition;
     let mut v = original_initial();
     v["propertyHolders"] = json!([{

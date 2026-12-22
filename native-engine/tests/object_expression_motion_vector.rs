@@ -158,14 +158,13 @@ fn a_separate_raw_packet_of_matching_uid_and_layer_index_never_inherits_the_owne
 }
 
 #[test]
-fn genuinely_unjoined_layer_and_element_geometry_expressions_do_not_gain_admission() {
-    for fault in ["layer-position", "layer-rotation", "element-position"] {
+fn genuinely_unjoined_element_geometry_expressions_do_not_gain_admission() {
+    for fault in ["element-rotation", "element-position"] {
         let mut doc = drawing(true);
         match fault {
-            "layer-position" => doc["propertyHolders"][0]["properties"][1]["expression"] =
-                json!({"enabled":true,"code":"[1000,1000]"}),
-            "layer-rotation" => doc["propertyHolders"][0]["properties"].as_array_mut().unwrap().push(
-                json!({"property":"rotation","expression":{"enabled":true,"code":"90"}})),
+            "element-rotation" => doc["propertyHolders"].as_array_mut().unwrap().push(json!({
+                "target":{"contextId":"scene-root","layerUid":"L0","strokeId":"stroke-2"},
+                "properties":[{"property":"rotation","expression":{"enabled":true,"code":"90"}}]})),
             _ => doc["propertyHolders"].as_array_mut().unwrap().push(json!({
                 "target":{"contextId":"scene-root","layerUid":"L0","strokeId":"stroke-2"},
                 "properties":[{"property":"position","expression":{"enabled":true,"code":"[1000,1000]"}}]})),

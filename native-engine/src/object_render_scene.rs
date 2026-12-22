@@ -85,6 +85,8 @@ mod layer_join;
 #[path = "object_paint_plan.rs"]
 mod paint;
 // L07-F (#2113): contour scene producer joined through the L07-C pin registry.
+#[path = "object_duplicator_host_pose.rs"]
+pub(crate) mod duplicator_host_pose;
 #[path = "object_duplicator_scene.rs"]
 pub(crate) mod duplicator_scene;
 // L03-P (#2252): the single rig pose call site shared by the contour and raster joins.
@@ -438,12 +440,12 @@ pub fn prepare_object_render_scene(
     validate_pins(packet, expected)?;
     let (contours, early_texts) = object_scene_producer_contour::produce_with_texts(packet);
     let contours = contours.into_admitted()?;
-    let duplicators = Arc::new(duplicator_scene::prepare(packet)?);
     let mut rasters = raster_scene::sources(packet)?;
     let mut texts = match early_texts {
         Some(texts) => texts?,
         None => text_scene::prepare(packet)?,
     };
+    let duplicators = Arc::new(duplicator_scene::prepare(packet, &texts.parent_chains)?);
     let components = component_scene::prepare(packet, expected, &mut rasters, &mut texts)?;
     Ok(ObjectRenderScene {
         duplicators,

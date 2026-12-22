@@ -1,4 +1,5 @@
-//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink or duplicated copies, as the child or as the parent.
+//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink, or one that duplicates an image or Text, as the child
+//! or as the parent.
 //! The link command refuses them, but a saved document can hold one, and a stroke or a duplicator can be added to a layer that is
 //! already linked. One such layer must not leave the whole page undrawn: the frame is prepared from the same revision with only
 //! those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The Motion box
@@ -29,6 +30,21 @@ pub(crate) fn link_drawable(document: &ObjectDocument, layer: usize) -> bool {
     let shown = crate::object_frame_packet::solo_view::layer_visible("scene-root", document.layers(), &document.layers()[layer]);
     let drawing = shown && document.objects().iter().any(|record| record.target().layer_uid() == uid);
     ancestor_layer_motion_target(document, &target(parent)) && (!drawing || common_layer_motion_target(document, &target(uid)))
+}
+
+/// Whether every shown layer that turns its own geometry about its parents (a drawing, a placed component, a duplicated layer) can
+/// follow the parent it names. Images and Text report their own chain.
+pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
+    let layers = document.layers();
+    !(0..layers.len()).any(|at| {
+        let uid = layers[at].layer_uid();
+        parent_of(document, at).is_some()
+            && crate::object_frame_packet::solo_view::layer_visible("scene-root", layers, &layers[at])
+            && (document.objects().iter().any(|record| record.target().layer_uid() == uid)
+                || document.component_set().is_some_and(|set| set.instance("scene-root", uid).is_some())
+                || document.duplicator_set().is_some_and(|set| set.duplicator("scene-root", uid).is_some()))
+            && !link_drawable(document, at)
+    })
 }
 
 /// The document without the links it cannot draw; `None` when it can draw them all. Links are put back from the topmost parent

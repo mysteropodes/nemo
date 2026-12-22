@@ -201,6 +201,10 @@ pub(crate) fn rest<'a>(
     ancestors: &Ancestors<'a>,
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
+    // A duplicated layer shows its copies: the baseline bounds are the union of all of them.
+    if let Some(copies) = crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest(packet, layer_index)? {
+        return Ok(copies);
+    }
     // Before its first key the ancestor shows nothing: empty Paper bounds, as for a blank frame.
     let Some(frame) = packet.source_frame_for_layer(layer_index) else {
         return Ok(Vec::new());

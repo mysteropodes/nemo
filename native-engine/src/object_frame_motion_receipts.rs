@@ -69,6 +69,26 @@ fn parented_components(packet: &ObjectFramePacket) -> Vec<usize> {
     layers.iter().enumerate().filter(|(_, layer)| parented(layer)).map(|(index, _)| index).collect()
 }
 
+/// The shown duplicated layers without a drawing of their own: what they copy is placed by their own Motion all the same.
+fn empty_duplicated(packet: &ObjectFramePacket) -> Vec<usize> {
+    let document = packet.snapshot().document();
+    let Some(set) = document.duplicator_set().filter(|_| packet.context_id() == "scene-root") else {
+        return Vec::new();
+    };
+    let layers = packet.source_layers();
+    let posed = |layer: &crate::object_document::ObjectLayer| {
+        let target = PropertyHolderTarget {
+            context_id: packet.context_id().to_owned(),
+            layer_uid: layer.layer_uid().to_owned(),
+            stroke_id: Presence::Missing,
+        };
+        set.duplicator(packet.context_id(), layer.layer_uid()).is_some()
+            && crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, layer)
+            && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &target)
+    };
+    layers.iter().enumerate().filter(|(_, layer)| posed(layer)).map(|(index, _)| index).collect()
+}
+
 pub(super) fn capture(
     packet: &ObjectFramePacket,
     motion: &dyn MotionPort,
@@ -90,6 +110,7 @@ pub(super) fn capture(
         .map(|r| r.layer_index()))
         .chain(packet.text_records().map(|r| r.layer_index()))
         .chain(parented_components(packet))
+        .chain(empty_duplicated(packet))
     {
         let mut next = Some(layer);
         let mut walk = std::collections::BTreeSet::new();
