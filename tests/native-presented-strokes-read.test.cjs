@@ -106,21 +106,22 @@ test('Motion centerline pages are frame-correlated and never reuse cached stored
  assert.deepEqual(centers.map(p=>[p.cursor,p.atFrame]),[[0,undefined],[16,undefined],[0,0],[16,0]]);
  const n=f.sent.length;await f.read(undefined,'motion');assert.equal(f.sent.length,n,'evaluated centers cache only in their own frame');
 });
-// One layer of `total` plain items, served eight at a time as native does; `at(revision)` presents another revision of it.
-function crowded(total){
-  const target=n=>({contextId:'scene-root',layerUid:'L',strokeId:'s'+n,frameScope:{kind:'authored',frame:0}}),state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1};
-  const item=n=>({stableTarget:target(n),closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[n,0,n+1,1],role:'plain',filled:true});
+// Layers of plain items (`totals` by layer, or one layer `L`), served eight at a time as native does; `at(revision)` presents another revision.
+function crowded(totals){
+  const sizes=typeof totals==='number'?{L:totals}:totals;
+  const target=(layer,n)=>({contextId:'scene-root',layerUid:layer,strokeId:'s'+n,frameScope:{kind:'authored',frame:0}}),state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1};
+  const item=(layer,n)=>({stableTarget:target(layer,n),closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[n,0,n+1,1],role:'plain',filled:true});
   const f={state,pages:0};let serial=0;
   f.at=revision=>{
     const pin={instanceId:'i',documentId:'d',lifecycleGeneration:1,contentRevision:revision,documentSnapshotId:`native-object:d:${revision}`};
     state.info=pin;state.presented={...pin,available:true,presentation:{...pin,owner:'native',status:'presented',contextId:'scene-root',frame:0,workId:'work-1',viewGeneration:1}};
   };
   const reads=Reads.create({state:()=>state,settled:async()=>{},requestId:()=>`q-${++serial}`,dispatch:async q=>{
-    f.pages++;const {limit,...view}=q.payload.view,end=Math.min(view.cursor+limit,total),pin=state.info;
+    f.pages++;const {limit,...view}=q.payload.view,total=sizes[view.layerUid],end=Math.min(view.cursor+limit,total),pin=state.info;
     return {apiVersion:2,requestId:q.requestId,instanceId:'i',documentId:'d',contentRevision:pin.contentRevision,ok:true,result:{...view,atRevision:pin.contentRevision,documentSnapshotId:pin.documentSnapshotId,total,
-      nextCursor:end===total?null:end,preview:false,items:Array.from({length:end-view.cursor},(_,i)=>item(view.cursor+i))}};
+      nextCursor:end===total?null:end,preview:false,items:Array.from({length:end-view.cursor},(_,i)=>item(view.layerUid,view.cursor+i))}};
   }});
-  f.read=()=>reads.readPresentedStrokes({contextId:'scene-root',layerUid:'L',frame:0},state.info,()=>false);
+  f.read=(layer='L')=>reads.readPresentedStrokes({contextId:'scene-root',layerUid:layer,frame:0},state.info,()=>false);
   f.at(0);return f;
 }
 test('a layer of 5,000 items is read whole, page after page',async()=>{
@@ -135,4 +136,9 @@ test('the listings kept from earlier revisions are bounded by their items, not o
   assert.equal(await cost(3),0,'the current listing is held');
   assert.equal(await cost(2),0,'and so is the one before it');
   assert.equal(await cost(0),2000,'four listings of 16,000 items are not all kept');
+});
+test('the listing being read is never the one put out',async()=>{
+  const f=crowded({A:10,B:16000,C:16000,D:16000}),cost=async layer=>{const before=f.pages;await f.read(layer);return f.pages-before;};
+  assert.deepEqual([await cost('A'),await cost('B'),await cost('C'),await cost('D')],[2,2000,2000,2000]);
+  assert.equal(await cost('A'),0,'the oldest listing is held while it is read, whatever the later ones add up to');
 });

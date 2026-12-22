@@ -334,7 +334,7 @@
     function presentedEntry(o, selector) {
       const key = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
         o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
-      Array.from(presented).reverse().reduce((held, [old, e]) => { const all = held + (old === key || !e.items ? 0 : e.items.length); if (all > 32768) presented.delete(old); return all; }, 0);
+      Array.from(presented).reverse().reduce((held, [old, e]) => { const all = held + (old === key || !e.items ? 0 : e.items.length); if (old !== key && all > 32768) presented.delete(old); return all; }, 0);
       if (!presented.has(key)) {
         if (presented.size >= 24) presented.delete(presented.keys().next().value);
         presented.set(key, { items: null, pose: null, geometry: new Map() });
