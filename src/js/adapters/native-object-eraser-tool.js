@@ -28,7 +28,7 @@
   function fail(message) { throw new Error(message); }
   function consume(e) { if (e && e.stopImmediatePropagation) e.stopImmediatePropagation(); if (e && e.preventDefault) e.preventDefault(); }
   function create(root, ports) {
-    var Mapping = ports.mapping, drag = null, chain = null, warm = null, ring = null, last = null, retired = false, lastToast = 0, lastPressure = null, settled = Promise.resolve({ status: 'idle' });
+    var Mapping = ports.mapping, drag = null, chain = null, warm = null, ring = null, last = null, retired = false, lastToast = 0, lastPressure = null, running = 0, settled = Promise.resolve({ status: 'idle' });
     function session() { return root.NemoNativeObjectProject && root.NemoNativeObjectProject.desktop(root); }
     function nativeMode() { try { var s = session(); return !!s && s.blocksLegacy(); } catch (_) { return true; } }
     function notice(text) { if (typeof root.showToast === 'function') root.showToast(text); }
@@ -105,7 +105,7 @@
       var layer = row && (c && c.layerRows(root) || pin.layers).filter(function (l) { return l.layerUid === row.layerUid; })[0];
       if (!layer) fail('S\u00e9lectionne un calque de dessin.');
       var why = refusal(layer, row); if (why) fail(why);
-      return { session: s, pointer: e.pointerId, layerIdx: st.activeLayerIdx, layerUid: layer.layerUid, context: contextId(), frame: st.currentFrame, id: null, rev: null, queue: [], points: [],
+      return { session: s, pointer: e.pointerId, layerIdx: st.activeLayerIdx, layerUid: layer.layerUid, context: contextId(), frame: st.currentFrame, id: idOf(pin), rev: null, queue: [], points: [],
         size: st.eraserSize, level: Math.min(3, st.stabilizer || 0), view: null, stab: [], last: null, joined: false, refused: {}, misses: 0, blind: 0, endedAt: 0, turned: false,
         cancelled: false, running: false, ended: false };
     }
@@ -114,7 +114,11 @@
       return !retired && !t.cancelled && s === t.session && s.isActive() && s.blocksLegacy() && contextId() === t.context;
     }
     // Whether the pointer may go on drawing: the tool, the frame and the layer it was pressed with.
-    function draws(t) { var st = root.state; return holds(t) && st.tool === 'eraser' && st.currentFrame === t.frame && st.activeLayerIdx === t.layerIdx; }
+    function draws(t) { var st = root.state; return holds(t) && st.tool === 'eraser' && st.currentFrame === t.frame && indexOf(t) === st.activeLayerIdx; }
+    // Where the layer of the press is now: a layer added or removed below it moves it. -1 once it is gone.
+    function indexOf(t) { return (root.state.layers || []).findIndex(function (row) { return !!row && row.layerUid === t.layerUid; }); }
+    // Whether the next erase still belongs to this gesture: its project and its layer are there and, once it has an undo entry, nothing came after its last cut.
+    function stands(t, rev) { var pin = t.session.info(); return !!pin && idOf(pin) === t.id && indexOf(t) >= 0 && !(t.joined && pin.contentRevision > rev); }
     // No more samples; `run` cuts the ones already there.
     function finish() { var t = drag; drag = null; t.ended = true; t.endedAt = Date.now(); release(t); }
     function cancel() { if (sizer) sizer.cancel(); if (drag) { var t = drag; drag = null; t.cancelled = true; t.queue.length = t.points.length = 0; release(t); } return { status: 'cancelled' }; }
@@ -135,6 +139,7 @@
           pin: function () { var pin = base.pin(); return pin && Object.assign({}, pin, { contentRevision: Math.max(pin.contentRevision, rev) }); } });
         // One erase; null when it is not refused, else the refusal.
         async function erase(cut, id, ring) {
+          if (!stands(t, rev)) { t.cancelled = true; return null; }
           var data = cut.path.data, points = data.nativeMatrix ? Sweep.inRecord(ring, data.nativeMatrix) : ring;
           if (!points) return null;
           var input = { layerUid: layers.layerUid, contextId: t.context, frame: layers.frame, strokeId: id, footprint: points };
@@ -226,9 +231,11 @@
     async function cut(t) {
       var v = await ready(t);
       // An undo or another edit: the document is not the one the last cut left. No further write.
-      if (!holds(t) || v && t.id && (t.id !== idOf(v.pin) || v.pin.contentRevision !== t.rev)) { t.cancelled = true; return; }
+      if (!holds(t) || v && (t.id !== idOf(v.pin) || t.rev !== null && v.pin.contentRevision !== t.rev)) { t.cancelled = true; return; }
       if (!v) return wait(t);
-      t.id = idOf(v.pin); t.rev = v.pin.contentRevision; t.view = v;
+      t.layerIdx = indexOf(t);
+      if (t.layerIdx < 0) { t.cancelled = true; return; } // the layer is gone, and what was cut on it with it
+      t.rev = v.pin.contentRevision; t.view = v;
       if (warm && !warm.done) await warm.read;
       t.queue.splice(0).forEach(function (sample) { t.points.push({ p: stabilize(t, sample.p || place(sample, v)), r: sample.r }); });
       var reach = function (r) { return Math.max(8, r) / v.scale; }, box = [Infinity, Infinity, -Infinity, -Infinity], layers = null;
@@ -239,7 +246,7 @@
           return !!VECTOR[item.role] && b[0] <= box[2] && b[2] >= box[0] && b[1] <= box[3] && b[3] >= box[1]; }, t.frame);
       } catch (error) { if (shows(t)) throw error; } // a refusal of this very canvas is said; one that moved on under the read is read again
       if (!holds(t)) { t.cancelled = true; return; }
-      if (!layers || layers.frame !== t.frame) return wait(t);
+      if (!layers || layers.frame !== t.frame || layers.layerUid !== t.layerUid) return wait(t);
       t.misses = 0;
       var Point = root.Point || root.paper.Point;
       var plan = Sweep.plan({ points: t.points, from: t.last, size: t.size, tolerance: reach, paths: layers.paths, at: function (p) { return new Point(p[0], p[1]); } });
@@ -265,11 +272,11 @@
       return true;
     }
     async function run(t, before) {
-      t.running = true;
+      t.running = true; running++;
       try { await before; while ((t.queue.length || t.points.length) && !t.cancelled) await cut(t); if (t.joined) prime(t); }
       catch (error) { t.cancelled = true; once(error && error.message || 'La gomme est indisponible.'); }
       finally {
-        t.running = false;
+        t.running = false; running--;
         if (t.turned && root.state.currentFrame !== t.frame) try { await t.session.renderPreview(root.state.currentFrame); } catch (_) { /* the next paint presents it */ }
       }
       return { status: t.cancelled ? 'cancelled' : 'done' };
@@ -311,7 +318,9 @@
       } catch (error) { cancel(); notice(error.message || 'La gomme est indisponible.'); }
       return true;
     }
-    return Object.freeze({ handle: handle, cancel: cancel, whenSettled: function () { return settled; }, isDragging: function () { return !!drag; }, ringElement: function () { return ring; },
+    return Object.freeze({ handle: handle, cancel: cancel, whenSettled: function () { return settled; }, isDragging: function () { return !!drag; },
+      // The cuts a released gesture still has to make, or null: an undo asked for now runs after them, as the baseline had made them by then.
+      pending: function () { return running && !drag ? settled : null; }, ringElement: function () { return ring; },
       dispose: function () { retired = true; cancel(); hideRing(); } });
   }
   return Object.freeze({ create: create, capsule: Sweep.capsule, inRecord: Sweep.inRecord });

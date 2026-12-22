@@ -302,7 +302,11 @@
         get exportSvg(){var p=objectProject();return p?p.exportSvg:undefined;},get exportLottie(){var p=objectProject();return p?p.exportLottie:undefined;},
         get exportRive(){var p=objectProject();return p?p.exportRive:undefined;},
         exportPng: routed('exportPng',opaquePng), pngRefusal: pngRefusal, releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
-        historyFromUi: function (action, requestId) { var p=objectProject();return p?p.historyFromUi(action,requestId):history(action, requestId, 'ui'); }
+        historyFromUi: function (action, requestId) {
+          var p=objectProject();if(!p)return history(action, requestId, 'ui');
+          var run=function(){return p.historyFromUi(action,requestId);},pending=ports.pendingEdit&&ports.pendingEdit();
+          return pending?pending.then(run,run):run();
+        }
       }), Object.freeze({ importJSON: importJSON, finishOpenAfterReveal: finishOpenAfterReveal,
         release: function (kind) { return lifecycle.releaseCurrent(kind || 'document-replacement'); }
       }), Object.freeze({ handle: handleV1, legacy: legacyIntent, meta: function () {

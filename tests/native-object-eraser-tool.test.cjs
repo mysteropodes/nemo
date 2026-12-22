@@ -32,14 +32,15 @@ async function fixture(options = {}) {
     const applied = options.applied ? options.applied(request, log.length) : true;
     return { applied, result: { applied, historyEntriesAdded: applied ? (request.payload.joinHistory === true ? 0 : 1) : 0 } };
   } });
-  const flags = { locked: false, visible: true, facts: {} };
+  const flags = { locked: false, visible: true, facts: {}, pin: {} };
   const canvas = new El('canvas'), area = new El('div'), body = new El('body');
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360 });
   const fields = { 'p-erasersize': { value: '14' } };
   const doc = { body, documentElement: { clientWidth: 1000, clientHeight: 800, classList: { contains: () => true } },
     getElementById: (id) => ({ 'drawing-canvas': canvas, 'canvas-area': area }[id] || fields[id] || null), createElementNS: (ns, tag) => new El(tag) };
   const session = { blocksLegacy: () => true, isActive: () => true, requestId: (l) => h.ports.requestId(l),
-    info: () => ({ ...h.ports.pin(), canvasW: 640, canvasH: 360, lifecycleGeneration: 1, layers: [{ layerUid: 'layer-a', locked: flags.locked, visible: flags.visible, ...flags.facts }] }),
+    info: () => ({ ...h.ports.pin(), canvasW: 640, canvasH: 360, lifecycleGeneration: 1, ...flags.pin,
+      layers: root.state.layers.map(({ layerUid }) => ({ layerUid, locked: flags.locked, visible: flags.visible, ...flags.facts })) }),
     readPresentedObjectSession(why) { if (options.busy && options.busy()) { if (why) why('queue-pending'); return null; } const pin = session.info(); return { ...pin, presentation: { ...pin, owner: 'native', status: 'presented', frame: shown.frame ?? root.state.currentFrame } }; },
     async renderPreview(frame) { shown.asked.push(frame); shown.frame = frame; } };
   const world = options.shapes || [shape('s1', 100, 100, 300, 200)];
@@ -51,7 +52,7 @@ async function fixture(options = {}) {
     NemoSelectCanvasIntent: { async layerPaths(r, wanted, centres, idx, carry) {
       if (options.unreadable && options.unreadable()) return null;
       reads.push(idx); carries.push(carry); const paths = typeof world === 'function' ? world() : world;
-      return { layerUid: 'layer-a', frame: shown.frame ?? root.state.currentFrame, paths: paths.filter((p) => wanted({ role: p.data.nativeRole || 'shape' }, p.bounds || [-1e9, -1e9, 1e9, 1e9])) }; } } };
+      return { layerUid: root.state.layers[idx].layerUid, frame: shown.frame ?? root.state.currentFrame, paths: paths.filter((p) => wanted({ role: p.data.nativeRole || 'shape' }, p.bounds || [-1e9, -1e9, 1e9, 1e9])) }; } } };
   root.window = root;
   const mapping = { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0], matchesView: () => true };
   const tool = Eraser.create(root, { mapping });
@@ -246,6 +247,74 @@ test('an edit that came in while the first cut waited is not taken for one of th
   f.tool.handle('up', f.ev(...last)); open(); await f.tool.whenSettled();
   assert.ok(f.carries.length >= 2);
   assert.ok(f.carries.every((c) => c === undefined), 'the layer is listed in full: ' + JSON.stringify(f.carries));
+});
+
+test('a gesture that waits behind another cuts the layer it was drawn on, wherever that layer is now, and nothing once it is gone', async () => {
+  const layers = (...ids) => ids.map((id) => ({ layerUid: id })), cut = (f) => f.log.map((r) => r.payload.layerUid + ' ' + (r.payload.joinHistory ? 'joined' : 'new'));
+  for (const [why, now, active, want] of [
+    ['the layer below is deleted', ['b', 'c'], 0, ['b new', 'b new']],
+    ['a layer is added below', ['a', 'new', 'b', 'c'], 2, ['b new', 'b new']],
+    ['its own layer is deleted', ['a', 'c'], 1, ['b new']],
+  ]) {
+    let open; const gate = new Promise((done) => { open = done; });
+    const f = await fixture({ gate: (n) => (n === 1 ? gate : null) });
+    f.root.state.layers = layers('a', 'b', 'c'); f.root.state.activeLayerIdx = 1;
+    f.tool.handle('down', f.ev(110, 150)); f.tool.handle('up', f.ev(110, 150));
+    await new Promise((done) => setTimeout(done, 20)); assert.equal(f.batches.length, 1);
+    f.tool.handle('down', f.ev(200, 150)); f.tool.handle('up', f.ev(200, 150));
+    // The first cut lands, then the other edit, then the second gesture has its turn.
+    const read = f.session.readPresentedObjectSession; let free = false;
+    f.session.readPresentedObjectSession = (no) => (f.log.length && !free ? null : read(no));
+    open(); await new Promise((done) => setTimeout(done, 30));
+    assert.deepEqual(cut(f), ['b new']);
+    f.root.state.layers = layers(...now); f.root.state.activeLayerIdx = active; f.h.state.revision += 1; free = true;
+    await f.tool.whenSettled();
+    assert.deepEqual(cut(f), want, why); assert.deepEqual(f.toasts, [], why);
+  }
+});
+
+test('a project opened in place of the one that was drawn on never receives a waiting cut', async () => {
+  for (const other of [{ documentId: 'other' }, { lifecycleGeneration: 2 }]) {
+    let busy = true;
+    const f = await fixture({ busy: () => busy });
+    f.tool.handle('down', f.ev(150, 150)); f.tool.handle('up', f.ev(150, 150));
+    await new Promise((done) => setTimeout(done, 20));
+    f.flags.pin = other; busy = false; await f.tool.whenSettled();
+    assert.equal(f.log.length, 0, JSON.stringify(other));
+    const { f: g, open, last } = await held({});
+    g.tool.handle('up', g.ev(...last)); g.flags.pin = other; open(); await g.tool.whenSettled();
+    assert.equal(g.log.length, 0, 'nor one that had its place in the queue');
+  }
+});
+
+test('an undo that slips in before a joined cut ends the gesture: no try after try, nothing said', async () => {
+  let open; const gate = new Promise((done) => { open = done; });
+  const f = await fixture({ gate: (n) => (n === 2 ? gate : null), refuse: (request) => request.payload.joinHistory === true });
+  await f.send('down', 110, 150);
+  for (let x = 120; x <= 280; x += 10) f.tool.handle('move', f.ev(x, 150));
+  await new Promise((done) => setTimeout(done, 30)); assert.equal(f.batches.length, 2);
+  f.h.state.revision += 1; f.tool.handle('up', f.ev(280, 150)); open(); await f.tool.whenSettled();
+  assert.equal(f.log.length, 1); assert.deepEqual(f.toasts, []);
+});
+
+test('an undo asked for after the release runs once the waiting cuts are made, and at once when there are none', async () => {
+  const Operations = require('../src/js/application/native-opacity-operations.js'), Surface = require('../src/js/adapters/native-opacity-legacy-surface.js');
+  const { f, open, last } = await held({}); let cutover;
+  f.session.historyFromUi = async (action) => { f.log.push(action); return 'done'; };
+  Object.assign(f.root, { NemoNativeEraserToolController: f.tool, __TAURI__: { core: { invoke() {} } }, SM: { importJSON() {} } });
+  const surface = { installGuard() {}, wrap() { return () => {}; }, publish(_, published) { cutover = published; return () => {}; } };
+  const ports = { surface, objectProject: () => f.session, pendingEdit: Surface.desktopPorts(f.root, {}).pendingEdit };
+  Operations.create({ blocksLegacy: () => false }, ports, {}, { create: () => ({}) }, { create: () => ({}) }).install();
+  assert.equal(f.tool.pending(), null, 'the pointer is still down: nothing to wait for');
+  f.tool.handle('up', f.ev(...last));
+  const undone = cutover.historyFromUi('undo');
+  f.tool.handle('down', f.ev(150, 180)); f.tool.handle('up', f.ev(150, 180)); // drawn after the undo was asked for: cut after it
+  open(); assert.equal(await undone, 'done'); await f.tool.whenSettled();
+  const at = f.log.indexOf('undo');
+  assert.ok(at >= 2 && f.log.slice(1, at).every((r) => r.payload.joinHistory === true), 'every cut of the gesture first');
+  assert.deepEqual(f.log.slice(at + 1).map((r) => [r.payload.joinHistory, covers(r, 150, 180)]), [[undefined, true]]);
+  assert.equal(f.tool.pending(), null);
+  const now = cutover.historyFromUi('undo'); assert.equal(f.log.at(-1), 'undo'); await now;
 });
 
 test('what was drawn before the release is cut even when the tool, the layer or the frame changes right after it, or the pointer is cancelled', async () => {
