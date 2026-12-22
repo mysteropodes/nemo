@@ -13,7 +13,7 @@ const Lasso = require('../src/js/adapters/native-select-lasso.js');
 const Group = require('../src/js/adapters/native-select-group.js');
 const Menu = require('../src/js/adapters/native-select-menu.js');
 const Wait = require('../src/js/adapters/native-presentation-wait.js');
-const Held = require('../src/js/adapters/native-held-edit.js');
+const Held = require('../src/js/adapters/native-held-edit.js'), heldSelections = require('./helpers/native-held-selection.cjs');
 const Paper = require('./helpers/native-import-paper.cjs');
 
 function el(tag) {
@@ -36,10 +36,10 @@ function harness(items, options = {}) {
     async readPresentedStrokes(_selector, _pin, wanted, centres) {
       return { items: store.map((item) => { const { segments, center, ...rest } = item; return wanted(rest) ? { ...rest, segments, ...(centres && center ? { center } : {}) } : rest; }) };
     } };
-  const shows = []; // what the canvas is asked to draw before the release
+  const shows = [], requests = [], engine = heldSelections(); // what the canvas is asked to draw before the release, and the requests as sent
   let shown = null;
   session.heldPreview = { shown: () => (shown && shown.contentRevision === pin.contentRevision ? shown : (shown = { ...pin, frame: 0 })),
-    stands: (of) => of === session.heldPreview.shown(), show: async (edit) => { shows.push(edit); }, restore: async (of) => { if (of === session.heldPreview.shown()) shows.push('committed'); } };
+    stands: (of) => of === session.heldPreview.shown(), show: async (edit) => { requests.push(JSON.parse(JSON.stringify(edit))); shows.push(engine.complete(edit)); return {}; }, restore: async (of) => { engine.forget(); if (of === session.heldPreview.shown()) shows.push('committed'); } };
   const root = { NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'anim2d', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
     selectedPaths: [], updateUI() { if (options.busyOnRepaint) busy = true; }, SMEngineBridge: { renderNow() {} }, showToast: (t) => toasts.push(t),
     document: { body, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) }), createElementNS: (_n, tag) => el(tag),
@@ -82,7 +82,7 @@ function harness(items, options = {}) {
   const target = { setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true };
   const ev = (x, y, extra) => ({ button: 0, pointerId: 1, buttons: 1, clientX: x, clientY: y, shiftKey: false, altKey: false, currentTarget: target,
     stopImmediatePropagation() {}, preventDefault() {}, ...extra });
-  const h = { root, intent, toasts, batches, shows, store, body, listeners, frames,
+  const h = { root, intent, toasts, batches, shows, requests, store, body, listeners, frames,
     busy: (on) => { busy = on; }, runFrames: () => { frames.splice(0).forEach((f) => f()); }, // one animation frame: callbacks queued meanwhile wait for the next
     setPin: (n) => { pin = { ...pin, ...n }; },
     press: (x, y, extra) => intent.down(ev(x, y, extra)), drag: (x, y, extra) => intent.move(ev(x, y, extra)), release: (x, y, extra) => intent.up(ev(x, y, { buttons: 0, ...extra })),
@@ -1025,6 +1025,34 @@ test('the strokes follow the drag: each held picture is the batch the release se
     const sent = JSON.parse(JSON.stringify(h.batches[0])); sent.steps.forEach((step) => { delete step.before; });
     assert.deepEqual(h.shows, [{ operation: 'vector', payload: sent }], 'the same batch, and no committed repaint after it');
   }
+});
+
+test('a drag of thousands of strokes sends its steps once, then only the matrices of each move', async () => {
+  const redraw = async (h) => { await settle(); h.runFrames(); await settle(); };
+  const many = Array.from({ length: 2000 }, (_, i) => ({ ...BIG, stableTarget: { ...BIG.stableTarget, strokeId: 's' + i } }));
+  many[7] = { ...many[7], matrix: [2, 0, 0, 2, 5, 0] }; // placed by another transform: the only one that needs its own matrix
+  const h = harness(many, { held: true });
+  h.press(2, 2); h.drag(195, 195); await settle(); await h.release(195, 195); await settle(); // a marquee over everything
+  h.press(35, 35); h.drag(45, 45); await redraw(h); h.drag(55, 50); await redraw(h); h.drag(65, 50); await redraw(h);
+  assert.equal(h.requests.length, 3);
+  assert.equal(h.requests[0].payload.steps.length, 2000);
+  assert.deepEqual(h.requests.slice(1).map((r) => [r.payload, r.selection.matrices.length]), [[undefined, 2], [undefined, 2]]);
+  assert.ok(JSON.stringify(h.requests[2]).length < 400);
+  h.drag(35, 35); await redraw(h);
+  assert.equal(h.shows.at(-1), 'committed');
+  h.drag(65, 50); await redraw(h);
+  assert.equal(h.requests.at(-1).payload.steps.length, 2000, 'the committed picture ended what the engine kept');
+  await h.release(65, 50); await settle();
+  const sent = JSON.parse(JSON.stringify(h.batches[0])); sent.steps.forEach((step) => { delete step.before; });
+  assert.deepEqual(h.shows.at(-1), { operation: 'vector', payload: sent }, 'the picture is the batch the release sends');
+});
+
+test('a selection the release refuses as too large is not sent for a picture either', async () => {
+  const long = 'x'.repeat(300000), many = Array.from({ length: 17 }, (_, i) => ({ ...BIG, stableTarget: { ...BIG.stableTarget, strokeId: 's' + i, occurrence: long } }));
+  const h = harness(many, { held: true });
+  h.press(2, 2); h.drag(195, 195); await settle(); await h.release(195, 195); await settle(); // a marquee over everything
+  h.press(35, 35); h.drag(65, 50); await settle(); h.runFrames(); await settle();
+  assert.deepEqual(h.requests, []);
 });
 
 test('a cancelled, refused or returned stroke drag shows the committed picture again; a copy drag holds nothing', async () => {

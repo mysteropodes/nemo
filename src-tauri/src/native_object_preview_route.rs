@@ -7,6 +7,85 @@ use native_engine::{
     object_frame_packet::ObjectFrameSelector,
     scheduler::OutputSpec,
 };
+use serde::Deserialize;
+use serde_json::Value;
+use std::sync::{Mutex, PoisonError};
+
+/// The command the release of a drag will send, unsent. A drag over a selection sends its steps once, under a `selection` key,
+/// each with `matrix: [n]` in place of its matrix; every later move sends the key and the matrices alone.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct HeldEdit {
+    pub(crate) operation: String,
+    #[serde(default)]
+    pub(crate) payload: Value,
+    #[serde(default)]
+    selection: Option<HeldSelection>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct HeldSelection {
+    key: String,
+    matrices: Vec<Value>,
+}
+impl HeldEdit {
+    /// What a request may add for its held edit: as many bytes as the command itself may have, a selection's being the largest.
+    pub(crate) const MAX_BYTES: usize = 5_246_976;
+    const MAX_COMMAND_BYTES: usize = 65_536;
+
+    pub(crate) fn allowance(held: Option<&Value>) -> usize {
+        match held {
+            Some(held) if held.get("selection").is_some_and(Value::is_object) => Self::MAX_BYTES,
+            Some(held) if held.is_object() => Self::MAX_COMMAND_BYTES,
+            _ => 0,
+        }
+    }
+    pub(crate) fn is_admitted(&self, bounded_id: impl Fn(&str) -> bool) -> bool {
+        let selection = self.selection.as_ref();
+        bounded_id(&self.operation)
+            && selection.is_none_or(|selection| bounded_id(&selection.key))
+            && (self.payload.is_object() || (selection.is_some() && self.payload.is_null()))
+    }
+}
+
+/// The steps of the selection a drag holds. One window drags one selection at a time, and an ordinary preview ends its drag.
+#[derive(Default)]
+pub(crate) struct HeldSelections(Mutex<Option<(String, Value)>>);
+impl HeldSelections {
+    /// Give a held edit over a selection the payload its release sends for these matrices, or say why not as an error code.
+    pub(crate) fn complete(&self, held: Option<&mut HeldEdit>) -> Result<(), &'static str> {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(held) = held else {
+            *kept = None;
+            return Ok(());
+        };
+        let Some(selection) = &held.selection else {
+            return Ok(());
+        };
+        if held.payload.is_object() {
+            *kept = Some((selection.key.clone(), held.payload.take()));
+        }
+        let Some((_, steps)) = kept.as_ref().filter(|(key, _)| *key == selection.key) else {
+            return Err("held_selection_missing");
+        };
+        held.payload = steps.clone();
+        drop(kept);
+        let steps = held.payload.get_mut("ops").and_then(Value::as_array_mut);
+        for step in steps.into_iter().flatten() {
+            let Some(matrix) = step.get_mut("matrix") else {
+                continue;
+            };
+            *matrix = matrix
+                .as_array()
+                .filter(|named| named.len() == 1)
+                .and_then(|named| named[0].as_u64())
+                .and_then(|at| selection.matrices.get(usize::try_from(at).ok()?))
+                .cloned()
+                .ok_or("invalid_request")?;
+        }
+        Ok(())
+    }
+}
 
 impl ApplicationMcp {
     /// The later desktop adapter must supply its original GPU and viewport on
