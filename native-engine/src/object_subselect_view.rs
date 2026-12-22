@@ -1,5 +1,5 @@
 //! Bounded source-selection read. Only the retained paint plan can create its geometry mapping.
-use crate::object_codec::subselect::record::Preview;
+use crate::object_codec::subselect::record::{Outline, Preview};
 use crate::object_codec::{object_deserialize, ObjectTarget, Presence};
 use crate::object_snapshot::{ObjectSnapshot, ReadAdmission, MAX_MESSAGE_BYTES};
 use crate::request_receipts::{
@@ -72,6 +72,25 @@ pub(crate) struct SubselectReadItem {
     /// ignore these and consume the evaluated geometry page without a second offset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) vertex_offsets: Option<Vec<[f64; 2]>>,
+    /// The points of the item, sent only by an `outlines` page: what the per-item geometry read answers. Absent for an image or a text block.
+    #[serde(skip)]
+    pub(crate) outline: Option<Arc<Outline>>,
+}
+impl SubselectReadItem {
+    /// The item in an `outlines` page. One without points names itself alone, and the per-item read tells why.
+    fn outlined(&self) -> serde_json::Value {
+        let mut item = json!({"stableTarget": self.stable_target, "closed": self.closed});
+        if let Some(outline) = &self.outline {
+            item["outline"] = json!(outline.rows);
+            if let Some(types) = &outline.point_types {
+                item["pointTypes"] = json!(types);
+            }
+            if let Some(paint) = &outline.paint {
+                item["paint"] = json!(paint);
+            }
+        }
+        item
+    }
 }
 #[derive(Debug, Clone)]
 pub struct SubselectReadProjection {
@@ -143,10 +162,16 @@ impl SubselectReadProjection {
         Ok(self)
     }
 }
+/// A page of the first form: eight items at most, in the byte limit of every other read.
+const SHORT_PAGE: usize = 8;
+/// A listing read in bulk (more items asked for, or their outlines): a client reads a layer of thousands of strokes in a few pages.
+const LONG_PAGE: usize = 512;
+const LONG_PAGE_BYTES: usize = 524_288;
+
 /// Listings one paint plan keeps: the layers read last, in either form.
 const KEPT_LISTINGS: usize = 4;
 
-/// The finished selection listings of one paint plan, oldest first. A client pages a listing eight items at a time, so without
+/// The finished selection listings of one paint plan, oldest first. A client pages a listing, so without
 /// this each page would build the whole layer again. A plan describes one revision and one frame; a clone starts empty.
 #[derive(Debug, Default)]
 pub(crate) struct Listings(Mutex<Vec<Listing>>);
@@ -202,6 +227,7 @@ struct View {
     limit: usize,
     preview: Presence<Preview>,
     hit_test: Presence<bool>,
+    outlines: Presence<bool>,
 }
 object_deserialize!(View {
     kind: String,
@@ -213,7 +239,8 @@ object_deserialize!(View {
     cursor: usize,
     limit: usize,
     #[serde(default)] preview: Presence<Preview>,
-    #[serde(default)] hit_test: Presence<bool>
+    #[serde(default)] hit_test: Presence<bool>,
+    #[serde(default)] outlines: Presence<bool>
 });
 /// #2256: the scene root or the id of a component context. Only the host knows which context is presented (it compares the id with the
 /// presented witness's), so this bounds the shape: a context is an id and never text.
@@ -243,11 +270,15 @@ impl ObjectSnapshot {
         };
         let v = p.view;
         let hit_test = v.hit_test.value() == Some(&true);
+        let outlines = v.outlines.value() == Some(&true);
+        let long = outlines || v.limit > SHORT_PAGE;
         if v.kind != "subselect"
             || (!v.hit_test.missing() && (!hit_test || !v.preview.missing()))
+            || (!v.outlines.missing() && !outlines)
+            || (long && !v.preview.missing())
             || !bounded_context(&v.context_id)
             || v.limit == 0
-            || v.limit > 8
+            || v.limit > LONG_PAGE
             || v.cursor > 16384
         {
             return refused(
@@ -292,9 +323,21 @@ impl ObjectSnapshot {
         // A page holds at most `limit` items and, beyond that, as many as the byte limit allows: full-precision matrices, bounds and
         // long (UUID) ids shorten the page (the cursor then advances by the items actually sent) rather than making the whole
         // selection view unavailable.
-        let mut end = (v.cursor + v.limit).min(projection.items.len());
-        loop {
-            let mut response = ResponseEnvelope {
+        let limit = if long { LONG_PAGE_BYTES } else { MAX_MESSAGE_BYTES };
+        let total = projection.items.len();
+        let answer = |items: Vec<serde_json::Value>| {
+            let end = v.cursor + items.len();
+            let mut result = json!({"kind":"subselect","atRevision":p.at_revision,"documentSnapshotId":p.document_snapshot_id,"contextId":v.context_id,"layerUid":v.layer_uid,"frame":v.frame,"workId":v.work_id,"viewGeneration":v.view_generation,"cursor":v.cursor,"total":total,"nextCursor":(end<total).then_some(end),"preview":projection.preview.is_some(),"items":items});
+            if hit_test {
+                result["hitTest"] = json!(true);
+                if let Some(pose) = projection.layer_pose {
+                    result["layerMatrix"] = json!(pose);
+                }
+            }
+            if outlines {
+                result["outlines"] = json!(true);
+            }
+            ResponseEnvelope {
                 api_version: APPLICATION_API_VERSION,
                 request_id: request.request_id.clone(),
                 instance_id: self.instance_id().into(),
@@ -302,32 +345,27 @@ impl ObjectSnapshot {
                 content_revision: self.content_revision(),
                 ok: true,
                 error: None,
-                result: Some(
-                    json!({"kind":"subselect","atRevision":p.at_revision,"documentSnapshotId":p.document_snapshot_id,"contextId":v.context_id,"layerUid":v.layer_uid,"frame":v.frame,"workId":v.work_id,"viewGeneration":v.view_generation,"cursor":v.cursor,"total":projection.items.len(),"nextCursor":(end<projection.items.len()).then_some(end),"preview":projection.preview.is_some(),"items":projection.items[v.cursor..end]}),
-                ),
-            };
-            if hit_test {
-                if let Some(result) = response.result.as_mut() {
-                    result["hitTest"] = json!(true);
-                    if let Some(pose) = projection.layer_pose {
-                        result["layerMatrix"] = json!(pose);
-                    }
-                }
+                result: Some(result),
             }
-            let size = serde_json::to_vec(&response)
-                .map_err(|_| DispatchErrorCode::Internal)?
-                .len();
-            if size <= MAX_MESSAGE_BYTES {
-                return Ok(response);
+        };
+        // The answer without items, its next cursor at its longest, and one comma per item: what is left is for the items.
+        let mut size = serde_json::to_vec(&answer(Vec::new())).map_err(|_| DispatchErrorCode::Internal)?.len() + total.to_string().len();
+        let mut items = Vec::new();
+        for item in &projection.items[v.cursor..(v.cursor + v.limit).min(total)] {
+            let value = if outlines { item.outlined() } else { json!(item) };
+            size += serde_json::to_vec(&value).map_err(|_| DispatchErrorCode::Internal)?.len() + 1;
+            if size > limit {
+                break;
             }
-            if end <= v.cursor + 1 {
-                // One item alone is over the limit: nothing smaller can be sent, so this one stays unavailable.
-                return refused(
-                    DispatchErrorCode::Unavailable,
-                    "Subselect view exceeds the response byte limit",
-                );
-            }
-            end -= 1;
+            items.push(value);
         }
+        if items.is_empty() && v.cursor < total {
+            // One item alone is over the limit: nothing smaller can be sent, so this one stays unavailable.
+            return refused(
+                DispatchErrorCode::Unavailable,
+                "Subselect view exceeds the response byte limit",
+            );
+        }
+        Ok(answer(items))
     }
 }

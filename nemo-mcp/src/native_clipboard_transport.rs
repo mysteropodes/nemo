@@ -15,6 +15,8 @@ pub(crate) const WRAPPER_BYTES: usize = 4096;
 // Authenticated TCP and MCP ingress only; SDK structured stdout duplicates/escapes
 // the native reply and has separately derived resource accounting, not this cap.
 pub(crate) const FRAME_BYTES: usize = MESSAGE_BYTES + WRAPPER_BYTES;
+/// A bulk page of a layer's listing; the engine keeps every other read of `query.document.object` at 4096.
+pub(crate) const READ_BYTES: usize = 524_288;
 /// The most shapes one command names: everything the presented listing can select.
 pub(crate) const MAX_SELECTION: usize = 16_384;
 /// The commands that name every shape of a selection, each in one request, one revision and one undo entry (the engine's own list).
@@ -44,7 +46,9 @@ pub(crate) fn owns(op: &str) -> bool {
     ) || selects(op)
 }
 pub(crate) fn response_limit(op: &str) -> usize {
-    if matches!(
+    if op == "query.document.object" {
+        READ_BYTES
+    } else if matches!(
         op,
         "command.document.object.frames.clipboard.copy"
             | "command.document.object.frames.clipboard.cut"

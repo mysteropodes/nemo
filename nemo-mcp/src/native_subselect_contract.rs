@@ -21,7 +21,7 @@ pub(super) fn view_request(p: &Value) -> bool {
                 "cursor",
                 "limit",
             ],
-            &["preview", "hitTest"],
+            &["preview", "hitTest", "outlines"],
         )
         .is_some()
         // #2362: a hit-test listing (every painted record with bounds and role) never carries a preview.
@@ -42,7 +42,9 @@ pub(super) fn view_request(p: &Value) -> bool {
             .is_some_and(|n| n <= u64::from(u32::MAX))
         && revision(v.get("viewGeneration")).is_some_and(|n| n > 0)
         && v["cursor"].as_u64().is_some_and(|n| n <= 16384)
-        && v["limit"].as_u64().is_some_and(|n| (1..=8).contains(&n))
+        // A page of the bulk read (more than eight items, or their outlines) never carries a preview.
+        && v.get("outlines").is_none_or(|o| o == true && v.get("preview").is_none())
+        && v["limit"].as_u64().is_some_and(|n| (1..=if v.get("preview").is_some() { 8 } else { 512 }).contains(&n))
 }
 pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
     if !view_request(p)
@@ -63,12 +65,13 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
                 "items",
                 "preview",
             ],
-            &["hitTest", "layerMatrix"],
+            &["hitTest", "layerMatrix", "outlines"],
         )
         .is_none()
         || r["preview"].as_bool() != Some(p["view"].get("preview").is_some())
         || r.get("hitTest").is_some() != p["view"].get("hitTest").is_some()
         || r.get("hitTest").is_some_and(|h| h != true)
+        || r.get("outlines") != p["view"].get("outlines")
         // The layer's own pose (Motion and parent chain) rides a hit-test listing only: six finite numbers, never singular.
         || r.get("layerMatrix").is_some_and(|m| r.get("hitTest").is_none() || !m.as_array().is_some_and(|m| {
             m.len() == 6 && m.iter().all(|v| v.as_f64().is_some_and(f64::is_finite)) && {
@@ -113,6 +116,9 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
         })
         && items.iter().all(|i| {
             let hit = r.get("hitTest").is_some();
+            if r.get("outlines").is_some() {
+                return outlined(i, r, hit);
+            }
             exact(
                 i,
                 &["stableTarget", "closed", "count", "matrix"],
@@ -158,6 +164,33 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
                         det.is_finite() && det.abs() >= 1e-12
                     }
                 })
+        })
+}
+/// An `outlines` page: each item's points as rows `[x, y, inX, inY, outX, outY]`. An image, a text block or a refused geometry has none.
+/// The editable listing adds the type of each vertex, or the painted outline of a pressure stroke.
+fn outlined(i: &Value, r: &Value, hit: bool) -> bool {
+    let rows = |v: &Value| {
+        v.as_array().is_some_and(|rows| {
+            rows.len() <= 256
+                && rows.iter().all(|a| a.as_array().is_some_and(|a| a.len() == 6 && a.iter().all(|n| n.as_f64().is_some_and(f64::is_finite))))
+        })
+    };
+    let (types, paint) = (i.get("pointTypes"), i.get("paint"));
+    exact(i, &["stableTarget", "closed"], if hit { &["outline"] } else { &["outline", "pointTypes", "paint"] }).is_some()
+        && super::view_target(&i["stableTarget"])
+        && i["stableTarget"]["contextId"] == r["contextId"]
+        && i["stableTarget"]["layerUid"] == r["layerUid"]
+        && i["closed"].is_boolean()
+        && match i.get("outline") {
+            Some(outline) => rows(outline) && (hit || types.is_some() != paint.is_some()),
+            None => types.is_none() && paint.is_none(),
+        }
+        && paint.is_none_or(rows)
+        && types.is_none_or(|t| {
+            t.as_array().is_some_and(|t| {
+                Some(t.len()) == i["outline"].as_array().map(Vec::len)
+                    && t.iter().all(|v| matches!(v.as_str(), Some("corner" | "smooth" | "symmetric")))
+            })
         })
 }
 fn index(v: &Value) -> bool {

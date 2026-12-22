@@ -285,6 +285,29 @@ pub(crate) fn has_pressure(record: &ObjectRecord) -> bool {
         .value()
         .is_some_and(|e| !e.pressure.missing())
 }
+/// One listed item's points: a row is an anchor, its handle in and its handle out, `[x, y, inX, inY, outX, outY]`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Outline {
+    pub(crate) rows: Vec<[f64; 6]>,
+    /// The editable listing only: the type each vertex shows, or (a pressure stroke) the painted outline around its centreline.
+    pub(crate) point_types: Option<Vec<&'static str>>,
+    pub(crate) paint: Option<Vec<[f64; 6]>>,
+}
+/// What the per-item geometry read answers for `record`, for a listing that sends many items at once: the painted outline of a
+/// hit-test listing, or the editable points with their types (a pressure stroke: its painted outline instead).
+pub(crate) fn outline(record: &ObjectRecord, hit_test: bool) -> Option<std::sync::Arc<Outline>> {
+    let rows = |anchors: &[Anchor]| -> Vec<[f64; 6]> {
+        anchors.iter().map(|a| [a.point[0], a.point[1], a.handle_in[0], a.handle_in[1], a.handle_out[0], a.handle_out[1]]).collect()
+    };
+    let (mut point_types, mut paint) = (None, None);
+    let anchors = if hit_test { paint_anchors(record) } else { anchors(record) }.ok()?;
+    if !hit_test && has_pressure(record) {
+        paint = Some(rows(&paint_anchors(record).ok()?));
+    } else if !hit_test {
+        point_types = Some(effective_types(record, &anchors).ok()?);
+    }
+    Some(std::sync::Arc::new(Outline { rows: rows(&anchors), point_types, paint }))
+}
 pub(crate) fn closed(record: &ObjectRecord) -> bool {
     record.geometry.closed && !has_pressure(record)
 }

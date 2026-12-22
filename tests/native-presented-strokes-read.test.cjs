@@ -120,39 +120,69 @@ test('Motion centerline pages are frame-correlated and never reuse cached stored
  assert.deepEqual(centers.map(p=>[p.cursor,p.atFrame]),[[0,undefined],[16,undefined],[0,0],[16,0]]);
  const n=f.sent.length;await f.read(undefined,'motion');assert.equal(f.sent.length,n,'evaluated centers cache only in their own frame');
 });
-// Layers of plain items (`totals` by layer, or one layer `L`), served eight at a time as native does; `at(revision)` presents another revision.
+// Layers of plain items (`totals` by layer, or one layer `L`), served up to 512 at a time as native does; `at(revision)` presents another revision.
 function crowded(totals){
   const sizes=typeof totals==='number'?{L:totals}:totals;
   const target=(layer,n)=>({contextId:'scene-root',layerUid:layer,strokeId:'s'+n,frameScope:{kind:'authored',frame:0}}),state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1};
   const item=(layer,n)=>({stableTarget:target(layer,n),closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[n,0,n+1,1],role:'plain',filled:true});
-  const f={state,pages:0};let serial=0;
+  const outlined=(layer,n)=>({stableTarget:target(layer,n),closed:true,outline:[0,1,2,3].map(k=>[n+k,k,1,2,3,4])});
+  const f={state,pages:0,cursors:[]};let serial=0;
   f.at=revision=>{
     const pin={instanceId:'i',documentId:'d',lifecycleGeneration:1,contentRevision:revision,documentSnapshotId:`native-object:d:${revision}`};
     state.info=pin;state.presented={...pin,available:true,presentation:{...pin,owner:'native',status:'presented',contextId:'scene-root',frame:0,workId:'work-1',viewGeneration:1}};
   };
   const reads=Reads.create({state:()=>state,settled:async()=>{},requestId:()=>`q-${++serial}`,dispatch:async q=>{
-    f.pages++;const {limit,...view}=q.payload.view,total=sizes[view.layerUid],end=Math.min(view.cursor+limit,total),pin=state.info;
+    f.pages++;const pin=state.info,p=q.payload;
+    if(p.subselect)return {apiVersion:2,requestId:q.requestId,instanceId:'i',documentId:'d',contentRevision:pin.contentRevision,ok:true,result:{atRevision:pin.contentRevision,documentSnapshotId:pin.documentSnapshotId,
+      subselect:{stableTarget:p.stableTarget,closed:true,total:4,cursor:0,nextCursor:null,preview:true,segments:[0,1,2,3].map(k=>({point:[k,k],handleIn:[1,2],handleOut:[3,4]}))}}};
+    const {limit,...view}=p.view,total=sizes[view.layerUid],end=Math.min(view.cursor+limit,total),editable=({bounds,role,filled,...rest})=>rest;f.cursors.push(view.cursor);
+    const listed=n=>view.outlines?{...outlined(view.layerUid,n),...(view.hitTest?{}:{pointTypes:['corner','corner','corner','corner']})}:view.hitTest?item(view.layerUid,n):editable(item(view.layerUid,n));
     return {apiVersion:2,requestId:q.requestId,instanceId:'i',documentId:'d',contentRevision:pin.contentRevision,ok:true,result:{...view,atRevision:pin.contentRevision,documentSnapshotId:pin.documentSnapshotId,total,
-      nextCursor:end===total?null:end,preview:false,items:Array.from({length:end-view.cursor},(_,i)=>item(view.layerUid,view.cursor+i))}};
+      nextCursor:end===total?null:end,preview:!!view.preview,items:Array.from({length:end-view.cursor},(_,i)=>listed(view.cursor+i))}};
   }});
-  f.read=(layer='L')=>reads.readPresentedStrokes({contextId:'scene-root',layerUid:layer,frame:0},state.info,()=>false);
+  f.read=(layer='L',wanted=()=>false)=>reads.readPresentedStrokes({contextId:'scene-root',layerUid:layer,frame:0},state.info,wanted);
+  const selector={contextId:'scene-root',layerUid:'L',frame:0};
+  f.editable=()=>reads.readSubselect(selector,state.info);
+  f.preview=stroke=>reads.previewSubselect(selector,stroke,{kind:'move',indices:[0],delta:[1,1]},state.info);
   f.at(0);return f;
 }
 test('a layer of 5,000 items is read whole, page after page',async()=>{
   const f=crowded(5000),r=await f.read();
   assert.equal(r.items.length,5000);
   assert.ok(r.items.every((i,n)=>i.stableTarget.strokeId==='s'+n));
-  assert.equal(f.pages,625);
+  assert.equal(f.pages,10);
+});
+test('the outlines of a large selection come in bulk pages, only for the strokes wanted and not yet read',async()=>{
+  const f=crowded(2000),number=i=>Number(i.stableTarget.strokeId.slice(1)),r=await f.read('L',i=>number(i)>=1000);
+  assert.equal(f.pages,4+2,'four pages of the listing, two of outlines');
+  assert.deepEqual(r.items[1500].segments[1],{point:[1501,1],handleIn:[1,2],handleOut:[3,4]});
+  assert.equal(r.items[0].segments,undefined);
+  await f.read('L',i=>number(i)>=900);
+  assert.equal(f.pages,7,'only the hundred more');
+});
+test('an edit between two bulk pages ends the read as stale, with nothing half read',async()=>{
+  const f=crowded(2000);let asked=0;
+  await assert.rejects(f.read('L',()=>{if(!asked++)Promise.resolve().then(()=>f.at(1));return true;}),{code:'stale_revision'});
+  assert.equal((await f.read('L',()=>true)).items.filter(i=>i.segments.length===4).length,2000,'and the next read is whole');
+});
+test('a vertex preview asks for the page of its stroke, not for every page before it',async()=>{
+  const f=crowded(2000),strokes=(await f.editable()).items;
+  assert.equal(strokes.length,2000);
+  const before=f.pages,asked=f.cursors.length,moved=await f.preview(strokes[1990].stableTarget);
+  assert.equal(moved.segments.length,4);
+  assert.deepEqual([f.pages-before,f.cursors.slice(asked)],[2,[1990]],'its points, then its place');
+  f.at(1);await f.preview(strokes[20].stableTarget);
+  assert.deepEqual(f.cursors.slice(asked+1),[0,8,16],'another revision is looked through from its start');
 });
 test('the listings kept from earlier revisions are bounded by their items, not only by their number',async()=>{
   const f=crowded(16000),cost=async revision=>{f.at(revision);const before=f.pages;await f.read();return f.pages-before;};
-  for(let revision=0;revision<4;revision++)assert.equal(await cost(revision),2000,`revision ${revision} is listed`);
+  for(let revision=0;revision<4;revision++)assert.equal(await cost(revision),32,`revision ${revision} is listed`);
   assert.equal(await cost(3),0,'the current listing is held');
   assert.equal(await cost(2),0,'and so is the one before it');
-  assert.equal(await cost(0),2000,'four listings of 16,000 items are not all kept');
+  assert.equal(await cost(0),32,'four listings of 16,000 items are not all kept');
 });
 test('the listing being read is never the one put out',async()=>{
   const f=crowded({A:10,B:16000,C:16000,D:16000}),cost=async layer=>{const before=f.pages;await f.read(layer);return f.pages-before;};
-  assert.deepEqual([await cost('A'),await cost('B'),await cost('C'),await cost('D')],[2,2000,2000,2000]);
+  assert.deepEqual([await cost('A'),await cost('B'),await cost('C'),await cost('D')],[1,32,32,32]);
   assert.equal(await cost('A'),0,'the oldest listing is held while it is read, whatever the later ones add up to');
 });

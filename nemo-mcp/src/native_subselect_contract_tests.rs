@@ -489,3 +489,20 @@ fn the_selection_pages_of_a_layer_reach_16384_items_and_no_further() {
     assert!(!crate::native_contract::validate_request("query.document.object", &ask(16_385)));
     assert!(!public_read(&ask(16_384), &last(16_385)));
 }
+#[test]
+fn a_bulk_page_carries_outlines_or_many_items_and_never_a_preview() {
+    let ask = |form: Value| json!({"atRevision":7,"documentSnapshotId":"native-object:document:7","view":form});
+    let mut view = json!({"kind":"subselect","contextId":"scene-root","layerUid":"layer-a","frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":0,"limit":512,"outlines":true});
+    let mut r = json!({"kind":"subselect","atRevision":7,"documentSnapshotId":"native-object:document:7","contextId":"scene-root","layerUid":"layer-a","frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":0,"total":2,"nextCursor":null,"preview":false,"outlines":true,
+        "items":[{"stableTarget":target(),"closed":true,"outline":[[0,1,2,3,4,5.5]],"pointTypes":["corner"]},{"stableTarget":target(),"closed":true}]});
+    assert!(public_read(&ask(view.clone()), &r));
+    for bad in [json!([[0, 1, 2, 3, 4]]), json!([[0, 1, 2, 3, 4, "5"]]), json!(vec![[0; 6]; 257])] {
+        let mut page = r.clone();
+        page["items"][0]["outline"] = bad;
+        assert!(!public_read(&ask(view.clone()), &page));
+    }
+    r.as_object_mut().unwrap().remove("outlines");
+    assert!(!public_read(&ask(view.clone()), &r), "the answer names its form");
+    view["limit"] = json!(513);
+    assert!(!view_request(&ask(view)));
+}

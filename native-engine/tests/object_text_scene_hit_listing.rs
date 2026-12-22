@@ -410,6 +410,7 @@ fn worst_case_items(count: usize, id_len: usize) -> Vec<crate::object_snapshot::
                 group_path: None,
                 shape_name: None,
                 vertex_offsets: None,
+                outline: None,
             }
         })
         .collect()
