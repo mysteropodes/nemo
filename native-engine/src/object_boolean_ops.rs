@@ -268,7 +268,10 @@ fn step(op: BoolOp, subject: &[Contours], clip: &[Contours]) -> MultiPolygon {
     let clip_shapes: Vec<Vec<Vec<[f64; 2]>>> = clip.to_vec();
     let mut overlay =
         FloatOverlay::<[f64; 2], i64>::from_subj_and_clip(&subject_shapes, &clip_shapes);
-    let shapes = overlay.overlay(op.rule(), FillRule::EvenOdd);
+    polygons_of(overlay.overlay(op.rule(), FillRule::EvenOdd))
+}
+
+fn polygons_of(shapes: Vec<Contours>) -> MultiPolygon {
     let mut out: MultiPolygon = Vec::new();
     for shape in shapes {
         let mut rings: Vec<Vec<Point>> = Vec::new();
@@ -298,6 +301,22 @@ fn from_contours(shapes: &[Contours]) -> MultiPolygon {
             holes: contours[1..].to_vec(),
         })
         .collect()
+}
+
+/// The area a drawn path paints (the non-zero winding rule), as polygons that do not overlap. A line that crosses itself
+/// covers some places twice, and the even-odd steps of [`fold_multi`] would read those as holes.
+pub(crate) fn painted_area(contours: &[Vec<Point>]) -> Result<MultiPolygon, OpsError> {
+    let mut rings: Contours = Vec::with_capacity(contours.len());
+    for contour in contours {
+        check_ring(contour, 0)?;
+        rings.push(dedupe_ring(contour));
+    }
+    rings.retain(|ring| ring.len() >= 3);
+    if rings.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut overlay = FloatOverlay::<[f64; 2], i64>::from_subj(&vec![rings]);
+    Ok(polygons_of(overlay.overlay(OverlayRule::Subject, FillRule::NonZero)))
 }
 
 /// `booleanOpWasm`: fold every operand into the accumulator with `op`. One operand

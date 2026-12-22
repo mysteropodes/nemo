@@ -6,13 +6,14 @@
 //! The baseline flattened a Paper.js curve (WASM `bezpath_to_polygon_in`: flatten tolerance 0.25) and expanded an open
 //! stroke with `eraseExpandStrokeToFill` (WASM: `kurbo::stroke`, tolerance 0.1). The same kurbo calls are made here, so
 //! the bitten silhouette is the polygon the baseline subtracted from. An open path with a fill is the union of its fill
-//! (closed by the straight implicit segment) and its stroke, as `fillGeom.unite(strokeGeom)` was.
-use crate::object_document::object_group_kernels::object_boolean_ops::plan::{number_of, PlanError};
+//! (closed by the straight implicit segment) and its stroke, as `fillGeom.unite(strokeGeom)` was. A path that crosses
+//! itself keeps its ink where it does, as it is drawn: the baseline provider emptied those places at the first bite, or
+//! fell back on Paper.js, which kept them.
+use crate::object_document::object_group_kernels::object_boolean_ops::plan::number_of;
 use crate::object_document::object_group_kernels::object_boolean_ops::stack::OutlineSpec;
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    fold_multi, BoolOp, MultiPolygon, Point,
+    fold_multi, painted_area, BoolOp, MultiPolygon, OpsError, Point,
 };
-use crate::object_document::object_group_kernels::object_boolean_topology::Polygon;
 use crate::object_document::ObjectRecord;
 use kurbo::{flatten, stroke, BezPath, Cap, Join, PathEl, Point as KPoint, Stroke, StrokeOpts};
 
@@ -196,22 +197,16 @@ fn join_of(name: &str) -> Join {
     }
 }
 
-/// An open record as the area an eraser can bite: its stroke expanded to a fill, united with its fill when it has one.
-/// `None`: nothing paints (the bite leaves it alone).
-pub(super) fn open_area(
+/// The parts an open record paints, each as its contours: its fill, and its stroke expanded to a fill. None: nothing
+/// paints (the bite leaves it alone).
+pub(super) fn open_parts(
     record: &ObjectRecord,
     outline: Option<&OutlineSpec>,
     filled: bool,
-) -> Result<Option<MultiPolygon>, PlanError> {
-    let mut parts: Vec<MultiPolygon> = Vec::new();
+) -> Vec<Vec<Vec<Point>>> {
+    let mut parts = Vec::new();
     if filled {
-        let fill = contours(&bez(record, true));
-        if let Some(ring) = fill.into_iter().next() {
-            parts.push(vec![Polygon {
-                exterior: ring,
-                holes: Vec::new(),
-            }]);
-        }
+        parts.push(contours(&bez(record, true)));
     }
     if let Some(spec) = outline {
         let style = Stroke::new(number_of(&spec.width).max(0.1))
@@ -223,24 +218,22 @@ pub(super) fn open_area(
             &StrokeOpts::default(),
             STROKE_TOLERANCE,
         );
-        let rings = contours(&expanded);
-        if !rings.is_empty() {
-            parts.push(
-                rings
-                    .into_iter()
-                    .map(|exterior| Polygon {
-                        exterior,
-                        holes: Vec::new(),
-                    })
-                    .collect(),
-            );
-        }
+        parts.push(contours(&expanded));
     }
-    match parts.len() {
-        0 => Ok(None),
-        1 => Ok(parts.pop()),
-        _ => fold_multi(BoolOp::Unite, &parts)
-            .map(Some)
-            .map_err(PlanError::Ops),
+    parts.retain(|part| !part.is_empty());
+    parts
+}
+
+/// What the parts paint together, a place covered twice included once.
+pub(super) fn painted(parts: &[Vec<Vec<Point>>]) -> Result<MultiPolygon, OpsError> {
+    let mut areas = Vec::with_capacity(parts.len());
+    for part in parts {
+        areas.push(painted_area(part)?);
+    }
+    areas.retain(|area| !area.is_empty());
+    match areas.len() {
+        0 => Ok(Vec::new()),
+        1 => Ok(areas.remove(0)),
+        _ => fold_multi(BoolOp::Unite, &areas),
     }
 }

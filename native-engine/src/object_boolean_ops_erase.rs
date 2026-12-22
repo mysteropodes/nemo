@@ -12,7 +12,7 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::{
     find_record, hex8, stack_of, ResultStyle, Scope,
 };
 use crate::object_document::object_group_kernels::object_boolean_ops::{
-    dedupe_ring, erase_difference, flatten_polygons, fold_multi, guard_result,
+    erase_difference, flatten_polygons, fold_multi, guard_result,
     merge_hole_into_exterior, multi_area, plain_ring, ring_area, set_clockwise, BoolOp, Island,
     MultiPolygon, Point, MIN_LOOP_FRAC,
 };
@@ -131,20 +131,14 @@ pub(super) fn plan_erase(
     };
     // A closed record (or a ribbon, always closed) is bitten as its own flattened ring; an open one as its stroke
     // expanded to an area, united with its fill (baseline: ribbon / closed-clone machinery for an open path).
-    let area: MultiPolygon = if record.geometry.closed || brush {
-        vec![Polygon {
-            exterior: geometry::closed_ring(record),
-            holes: Vec::new(),
-        }]
+    let parts = if record.geometry.closed || brush {
+        vec![vec![geometry::closed_ring(record)]]
     } else {
-        match geometry::open_area(record, outline.as_ref(), record.solid_fill().is_some())? {
-            Some(area) => area,
-            None => return Ok(unchanged(document)),
-        }
+        geometry::open_parts(record, outline.as_ref(), record.solid_fill().is_some())
     };
     // A footprint that does not meet the target cannot change it: nothing is rewritten (the baseline eraser only bites
     // what its own hit test found).
-    if !area.iter().any(|polygon| geometry::meets(&polygon.exterior, footprint)) {
+    if !parts.iter().flatten().any(|ring| geometry::meets(ring, footprint)) {
         return Ok(unchanged(document));
     }
     let stack = stack_of(document, scope);
@@ -152,8 +146,9 @@ pub(super) fn plan_erase(
         .iter()
         .position(|id| id == stroke)
         .ok_or(PlanError::Internal("target missing from its frame stack"))?;
+    let area = geometry::painted(&parts).map_err(PlanError::Ops)?;
     // A leftover with no area under the footprint: the baseline removes the target before it inserts what is left of it, nothing.
-    if area.iter().all(|polygon| dedupe_ring(&polygon.exterior).len() < 3) {
+    if area.is_empty() {
         return delete_target(document, scope, record, index, paint, revision);
     }
     let polygons = bite(&area, footprint)?;
