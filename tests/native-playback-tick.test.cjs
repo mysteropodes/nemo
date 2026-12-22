@@ -67,6 +67,28 @@ for (const strip of [true, false]) test(`the first frame of a run is painted in 
   assert.equal(Tick.paint(h.root), false, 'a new run starts with a full paint again');
 });
 
+test('the camera button and its key label follow every played frame', () => {
+  const Camera = require('../src/js/adapters/native-project-camera-ui.js'), Desktop = require('../src/js/adapters/native-object-project-desktop.js');
+  const h = host(), { root } = h, presentation = { contextId: 'scene-root', view: { cameraAvailable: true } };
+  const pin = { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: 0, documentSnapshotId: 's' };
+  const node = () => ({ style: {}, textContent: '', disabled: false, setAttribute() {}, addEventListener() {} });
+  Object.assign(h.nodes, { 'btn-camera': node(), 'camera-sec': node(), 'btn-cam-addkey': node(), 'cam-key-info': node(), 'btn-cam-ease-edit': node() });
+  const session = { isActive: () => true, blocksLegacy: () => true, info: () => pin, requestId: () => 'r',
+    readPresentedObjectSession: () => ({ presentation }), runResourceQuery: async () => [{ frame: 0 }, { frame: 3 }] };
+  root.NemoNativeObjectProject = { desktop: () => session };
+  root.NemoNativeObjectProjectDesktop = Desktop; root.NemoNativeProjectCameraUI = Camera; root.NemoNativeCameraContract = {};
+  root.SM = { t: key => (key === 'camKeyRemove' ? 'Remove key {n}' : key === 'camKeyAdd' ? 'Add key {n}' : key) };
+  root.SMCamera = { renderNativeViewLock: () => Desktop.renderCameraViewLock(root) };
+  root.state.cameraView = true;
+  Desktop.bindCameraUI(root, {});
+  return Camera.readKeys(root, pin).then(() => {
+    Tick.begin(root); root.state.playing = true; Tick.paint(root);
+    const labels = [2, 3, 4].map(frame => { root.state.currentFrame = frame; assert.equal(Tick.paint(root), true); return h.nodes['btn-cam-addkey'].textContent; });
+    assert.deepEqual(labels, ['Add key 3', 'Remove key 4', 'Add key 5']);
+    assert.equal(h.nodes['btn-camera'].hidden, false);
+  });
+});
+
 test('a frame number being typed is left alone', () => {
   const h = host();
   Tick.begin(h.root); h.root.state.playing = true; Tick.paint(h.root);

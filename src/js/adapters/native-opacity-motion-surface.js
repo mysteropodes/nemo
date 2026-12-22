@@ -370,6 +370,9 @@
       controller = owner; identity = initial;
       var run = ++generation, frameMs = 1000 / ports.fps(), clock = ports.now();
       var pending = false;
+      // Where the next request of a late frame waits for the work its presentation queued (zoom value, camera panel): that work reads the
+      // presentation, which a new request hides. `ports.later` must keep the order in which its host queues that work.
+      var later = typeof ports.later === 'function' ? ports.later : function (fn) { setTimeout(fn, 0); };
       // Ask for the frame the wall clock is at, one request in flight at a time; false once this run has ended here.
       function advanceIfDue(now) {
         if (pending) return true;
@@ -391,13 +394,16 @@
         var diagnostic = observe('schedulerRequest', run, next, identity);
         try {
           Promise.resolve(ports.navigate(next)).then(function (presented) {
-            pending = false;
             observe('schedulerReturn', diagnostic, presented);
-            if (!current(run)) return;
-            if (!presented || ending) { ports.stop(); return; }
-            // A frame that took longer than its slot is already late for the next one: ask now, while the page still
-            // lays out this frame's playhead, instead of idling until the next animation frame.
-            advanceIfDue(ports.now());
+            if (!current(run)) { pending = false; return; }
+            if (!presented || ending) { pending = false; ports.stop(); return; }
+            if (ports.now() - clock < frameMs) { pending = false; return; }
+            // A frame that took longer than its slot is already late for the next one: ask in the next turn instead of
+            // idling until the next animation frame. `pending` holds until then, so an animation frame cannot ask first.
+            later(function () {
+              pending = false;
+              if (current(run)) advanceIfDue(ports.now());
+            });
           }, function () { pending = false; observe('schedulerReturn', diagnostic, false); if (current(run)) ports.stop(); });
         } catch (_) { pending = false; observe('schedulerReturn', diagnostic, false); ports.stop(); return false; }
         return true;

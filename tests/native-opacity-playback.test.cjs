@@ -151,7 +151,7 @@ test('a frame that outlasted its slot is followed at once by the frame the clock
     inFlight--;
     return receipt(frame, identity);
   } });
-  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const settle = () => new Promise(resolve => setTimeout(resolve, 5));
   h.startPlay();
   await h.tick(100);
   assert.deepEqual(asked, [1]);
@@ -177,6 +177,50 @@ test('a frame that outlasted its slot is followed at once by the frame the clock
   await settle();
   await h.tick(900);
   assert.deepEqual(asked, [1, 4, 5, 4], 'a stopped run asks for nothing more');
+});
+
+test('an animation frame that comes before the late request asks for nothing itself; Stop in between drops the request', async () => {
+  const asked = [], turns = [], gates = { 1: deferred(), 3: deferred() };
+  const h = harness({ present: async (frame, identity) => {
+    asked.push(frame);
+    if (asked.length < 3) await gates[frame].promise;
+    return receipt(frame, identity);
+  } });
+  h.window.NemoNativePlaybackTick = { begin() {}, paint: () => true, turn: (root, fn) => turns.push(fn) };
+  h.startPlay();
+  await h.tick(100);
+  await h.tick(250);
+  gates[1].resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([asked.length, turns.length], [1, 1]);
+  await h.tick(300);
+  assert.deepEqual(asked, [1], 'the work the presentation queued has not run yet');
+  turns.shift()();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked, [1, 3]);
+  await h.tick(450);
+  gates[3].resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(turns.length, 1);
+  h.stopPlay();
+  await new Promise(resolve => setImmediate(resolve));
+  const stopped = asked.length;
+  turns.splice(0).forEach(fn => fn());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(asked.length, stopped);
+});
+
+test('a gap of more than two seconds is not caught up: playback goes on with the next frame', async () => {
+  const late = harness();
+  late.state.totalFrames = 101; late.state.waOut = 100;
+  late.startPlay();
+  await late.tick(2000); // Exactly fps * 2 steps: still caught up.
+  assert.equal(late.state.currentFrame, 20);
+  await late.tick(4100); // 21 steps: the window slept, the clock starts again here.
+  assert.equal(late.state.currentFrame, 21);
+  await late.tick(4200);
+  assert.equal(late.state.currentFrame, 22, 'the frames of the gap are not owed later either');
+  late.stopPlay();
 });
 
 test('scrub after Stop wins over pending Play; replacement never restores the former owner', async () => {

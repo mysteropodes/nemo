@@ -70,8 +70,9 @@ pub(super) struct FrameAhead {
 /// A frame may be evaluated ahead of the owner turn that presents it, on a worker thread, so that the thread that owns the
 /// surface does not spend that time. The evaluation travels in a control of its own until the owner's control adopts it.
 impl ObjectMotionFrameControl {
-    /// Evaluate one frame against an exact live owner snapshot without changing anything. `None` leaves the frame, its
-    /// refusals included, to the presenting turn; so does a frame this control already holds, which that turn only replays.
+    /// Evaluate one frame against an exact live owner snapshot without changing anything. A frame it refuses is kept with its
+    /// effects, so that no expression runs a second time only to be refused again: the evaluation reads that snapshot alone.
+    /// `None` leaves the frame to the presenting turn; so does one this control already holds, which that turn only replays.
     pub fn evaluate_ahead(
         &self,
         owner: &NativeObjectHistory,
@@ -92,7 +93,7 @@ impl ObjectMotionFrameControl {
             ..Self::default()
         })
     }
-    /// The frame evaluated ahead, for work derived from it that is equally pure.
+    /// The frame evaluated ahead, for work derived from it that is equally pure; `None` when that frame was refused.
     pub fn ahead_packet(&self) -> Option<&ObjectFramePacket> {
         self.ahead.as_ref()?.prepared.as_ref().ok()
     }

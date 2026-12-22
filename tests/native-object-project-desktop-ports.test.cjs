@@ -449,6 +449,26 @@ test('a frame presented while playing starts no timing, policy or inspector refr
   assert.deepEqual(f.log.slice(before),['presented','presented','timing','policy']);
 });
 
+for(const channel of [true,false])test(`every late frame of a playback runs its presented work before the next request hides it (${channel?'message':'timer'} turns)`,async()=>{
+  const Surface=require('../src/js/adapters/native-opacity-motion-surface.js'),Tick=require('../src/js/adapters/native-playback-tick.js');
+  const f=fixture();await f.open();const root=f.root,session=f.session,state=root.state,open=[],FRAMES=30;
+  if(channel)root.MessageChannel=class extends MessageChannel{constructor(){super();open.push(this);}};
+  root.NemoNativePlaybackTick=Tick;Object.assign(state,{playing:true,playDir:1,fps:24,totalFrames:4,waIn:0,waOut:3,loopPlayback:true});
+  let now=0,done;const finished=new Promise(resolve=>{done=resolve;}),shown=[],rafs=[];
+  const navigator=Surface.createFrameNavigator({frame:()=>state.currentFrame,total:()=>4,commit:frame=>{state.currentFrame=frame;},
+    paint(){},syncInput(){},fail(){},controller:()=>session});
+  const scheduler=Surface.createPlaybackScheduler({frame:()=>state.currentFrame,fps:()=>state.fps,playing:()=>state.playing,controller:()=>session,
+    advance:frame=>Surface.advancePlaybackFrame(state,null,frame),stop(){state.playing=false;scheduler.stop();done();},now:()=>now,
+    navigate:async frame=>{now+=45;const native=gate();f.previewGate(native);setTimeout(native.resolve,2);const ok=await navigator.navigate(session,frame);shown.push(frame);if(shown.length===FRAMES)done();return ok;}, // later than its 41.7 ms slot
+    request:fn=>{rafs.push(fn);return rafs.length;},cancel(){},later:fn=>Tick.turn(root,fn)});
+  const before=f.log.length;
+  assert.equal(scheduler.start(session),true);now=45;rafs.shift()(now);
+  await bounded(finished,'playback');await timerTurn();await timerTurn();
+  state.playing=false;scheduler.stop();await timerTurn();await timerTurn();open.forEach(c=>{c.port1.close();c.port2.close();});
+  assert.ok(shown.length>=FRAMES);assert.equal(rafs.length,1,'every request came from the late-frame path');
+  assert.ok(f.log.slice(before).filter(x=>x==='presented').length>=FRAMES,'one per frame, not '+f.log.slice(before).filter(x=>x==='presented').length+' of '+shown.length);
+});
+
 test('SDK-valid advancing partial-page cursor is preserved without a local completeness guess',async()=>{
   const f=fixture();await f.open();f.mutateReply(r=>r.result.nextOffset=1);
   const result=await f.session.readPropertyMetadata(selector(f));assert.equal(result.nextOffset,1);assert.equal(result.items.length,1);

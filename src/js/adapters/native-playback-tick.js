@@ -3,7 +3,8 @@
  * the rows, the inspector and the property panels, which is time the next frame does not have (CLAUDE.md 5bis b).
  *
  * The first frame of a run still gets the full paint, so whatever hides or freezes while playing sees `state.playing`.
- * Every later frame moves the playhead line and flag, the frame readouts, the header caption and the current-cell mark.
+ * Every later frame moves the playhead line and flag, the frame readouts, the header caption, the current-cell mark and the camera
+ * button and panel.
  * stopPlay ends with the full paint, as at baseline. Document-free: it writes no state, it only follows the committed frame. */
 (function (root, factory) {
   var api = factory();
@@ -12,6 +13,21 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
   var runs = new WeakMap();
+  // The next turns of a playing window, in the order asked. The work a presentation queues and the request for the next late frame both go
+  // through here, so the first always runs before the second. A message is neither clamped to 4 ms when nested nor slowed like a timer.
+  var channels = new WeakMap();
+  function turn(root, fn) {
+    if (typeof root.MessageChannel !== 'function') { setTimeout(fn, 0); return; }
+    var line = channels.get(root);
+    if (!line) {
+      var channel = new root.MessageChannel();
+      line = { port: channel.port2, waiting: [] };
+      channel.port1.onmessage = function () { line.waiting.shift()(); };
+      channels.set(root, line);
+    }
+    line.waiting.push(fn);
+    line.port.postMessage(null);
+  }
   function byId(root, id) { return root.document.getElementById(id); }
   function begin(root) { runs.set(root, { painted: false }); }
 
@@ -52,6 +68,8 @@
     if (!run.painted) { run.painted = true; return false; }
     var header = byId(root, 'frame-hdr'), grid = byId(root, 'frame-grid');
     if (!header || !grid) return false;
+    // The baseline's updatePlayhead starts with the camera: its button and its "key at this frame" panel follow every frame.
+    if (root.SMCamera && typeof root.SMCamera.renderNativeViewLock === 'function') root.SMCamera.renderNativeViewLock();
     // An entered component owns its own grid and caption; its frame-only paint already moves just the playhead.
     var entered = root.NemoNativeComponentContext;
     if (!(entered && entered.paint(root, true))) {
@@ -62,5 +80,5 @@
     notifyOverlays(root);
     return true;
   }
-  return Object.freeze({ begin: begin, paint: paint });
+  return Object.freeze({ begin: begin, paint: paint, turn: turn });
 }));

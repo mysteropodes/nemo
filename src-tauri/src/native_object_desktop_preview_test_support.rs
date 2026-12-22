@@ -206,7 +206,17 @@ impl Fixture {
     > {
         let request = admit_request(raw, self.state.instance_id())?;
         // As the command does: the frame is evaluated ahead, then the presenting turn spends it.
-        let ahead = preview_ahead(&self.state, &request);
+        self.run_from(raw, preview_ahead(&self.state, &request))
+    }
+    /// The presenting turn alone, on an evaluation made earlier or on none.
+    pub(super) fn run_from(
+        &self,
+        raw: &str,
+        ahead: Option<crate::native_dispatch::ObjectPreviewAhead>,
+    ) -> crate::native_application_contract::HostResult<
+        crate::native_object_desktop_preview::ObjectPreviewReceipt,
+    > {
+        let request = admit_request(raw, self.state.instance_id())?;
         preview_with_target_from(&self.state, &request, ahead, |consumer| {
             self.slot.with_target(
                 &request.instance_id,

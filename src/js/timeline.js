@@ -49,7 +49,8 @@ function startNativePlay(controller){
     advance:advancePlayFrame,navigate:goToFrame,stop:stopPlay,
     now:function(){var c=testPlayClock();return c?c.now():performance.now();},
     request:function(step){var c=testPlayClock();return c?c.request(step,1000/state.fps):window.requestAnimationFrame(step);},
-    cancel:function(id){var c=testPlayClock();if(c)c.cancel(id);else window.cancelAnimationFrame(id);}
+    cancel:function(id){var c=testPlayClock();if(c)c.cancel(id);else window.cancelAnimationFrame(id);},
+    later:window.NemoNativePlaybackTick?function(fn){window.NemoNativePlaybackTick.turn(window,fn);}:undefined
   });
   // The flip ends only once Play has really started; a refused start leaves the flip running (RV4-FLIPCANCEL).
   if(!nativePlayScheduler.start(controller)){showToast('Native playback is unavailable');return;}

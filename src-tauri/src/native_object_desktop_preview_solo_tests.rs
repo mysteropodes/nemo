@@ -126,15 +126,45 @@ fn a_frame_is_evaluated_ahead_only_for_the_live_document_and_changes_nothing() {
         ("documentSnapshotId", json!("foreign")),
         ("contentRevision", json!(1)),
         ("lifecycleGeneration", json!(999)),
-        ("contextId", json!("foreign")),
-        ("frame", json!(100_000)),
     ] {
         let mut raw = f.raw.clone();
         raw[field] = value;
         let request = admit_request(&raw.to_string(), f.state.instance_id()).unwrap();
         assert!(preview_ahead(&f.state, &request).is_none(), "{field}");
     }
+    // A frame the document refuses is refused once, by the presenting turn, in the words it always used.
+    for (field, value) in [("contextId", json!("foreign")), ("frame", json!(100_000))] {
+        let mut raw = f.raw.clone();
+        raw[field] = value;
+        let raw = raw.to_string();
+        let request = admit_request(&raw, f.state.instance_id()).unwrap();
+        let ahead = preview_ahead(&f.state, &request);
+        assert!(ahead.is_some(), "{field}");
+        let refusal = |ahead| format!("{:?}", f.run_from(&raw, ahead).unwrap_err());
+        assert_eq!(refusal(ahead), refusal(None), "{field}");
+    }
     assert_eq!(f.creations.get(), 0);
     f.release();
     assert!(preview_ahead(&f.state, &current).is_none());
+}
+
+#[test]
+fn a_document_that_moves_between_the_worker_and_the_presenting_turn_shows_its_new_revision_only() {
+    use crate::native_object_desktop_preview::preview_ahead;
+    let mut f = Fixture::new();
+    let before = f.raw.to_string();
+    let request = admit_request(&before, f.state.instance_id()).unwrap();
+    let [first, second] = [(); 2].map(|()| preview_ahead(&f.state, &request));
+    assert!(first.is_some() && second.is_some());
+    let edit = f.request("command.document.object.fill.set", fill(1));
+    assert!(f.state.serialize_object_file_snapshot(&edit).unwrap().ok);
+    assert!(
+        f.run_from(&before, first).is_err(),
+        "the frame asked for is no longer the document's"
+    );
+    assert_eq!(f.creations.get(), 0, "nothing of it reached the surface");
+    f.refresh();
+    f.trace.borrow_mut().color = [255, 0, 0, 255];
+    let shown = f.run_from(&f.raw.to_string(), second).unwrap();
+    assert_eq!(shown.status, "presented", "the old evaluation was not spent on the new revision");
 }

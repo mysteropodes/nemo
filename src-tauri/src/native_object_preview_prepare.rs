@@ -41,7 +41,8 @@ pub(super) struct PreparedObjectPreview {
 /// surface. Values only: it holds no owner, changes no owner, and is spent only by the exact source and frame it was made for.
 pub(crate) struct ObjectPreviewAhead {
     frame: ObjectMotionFrameControl,
-    admission: ObjectBrushAdmission,
+    /// Absent when that frame was refused: the presenting turn reports the refusal.
+    admission: Option<ObjectBrushAdmission>,
 }
 
 impl PreparedObjectPreview {
@@ -126,8 +127,8 @@ impl NativeObjectHost {
         )
     }
 
-    /// Everything the presenting turn would evaluate from the document alone. `None` leaves all of it, refusals included, to
-    /// that turn, which reports them as it always did.
+    /// Everything the presenting turn would evaluate from the document alone, a refused frame included: that turn reports
+    /// it as if it had made it. `None` leaves all of it to that turn.
     pub(crate) fn evaluate_object_preview_ahead(
         &self,
         expected: &ObjectFrameSelector<'_>,
@@ -142,7 +143,9 @@ impl NativeObjectHost {
         let snapshot = self.history.acquire_snapshot(expected.content_revision)?;
         let control = &self.preview.motion_control;
         let frame = control.evaluate_ahead(&self.history, &snapshot, expected)?;
-        let admission = ObjectBrushAdmission::prepare(frame.ahead_packet()?, expected).ok()?;
+        let admission = frame
+            .ahead_packet()
+            .and_then(|packet| ObjectBrushAdmission::prepare(packet, expected).ok());
         Some(ObjectPreviewAhead { frame, admission })
     }
     pub(super) fn prepare_object_preview_navigation(
@@ -173,7 +176,7 @@ impl NativeObjectHost {
             .acquire_snapshot(expected.content_revision)
             .ok_or("native object preview snapshot is unavailable")?;
         // Validate the complete retained source before disturbing deferred work.
-        let admission_ahead = ahead.map(|ahead| {
+        let admission_ahead = ahead.and_then(|ahead| {
             self.preview.motion_control.adopt_ahead(ahead.frame);
             ahead.admission
         });
