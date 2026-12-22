@@ -88,12 +88,15 @@ test('absent native declaration, absent session and an undeclared operation are 
   assert.throws(() => createGroupIntent({ pin() {}, declared() {}, submit() {} }), /requires pin, declared, submit and requestId/);
 });
 
-test('a request over the 4096-byte envelope is refused locally and never split', async () => {
-  const many = Array.from({ length: 120 }, (_, i) => 'stroke-' + String(i).padStart(4, '0') + '-'.repeat(40));
+test('a group of every shape one listing can select is one request, and one shape more is refused locally', async () => {
+  const many = Array.from({ length: 16384 }, (_, i) => 'native-stroke:' + i + ':0');
   const h = createHarness({ strokes: { 'layer-a': many } });
-  const outcome = await createGroupIntent(h.ports).group({ ...target, groupId: 'g', name: 'n', strokeIds: many });
-  assert.deepEqual({ ok: outcome.ok, code: outcome.code, limit: outcome.limit }, { ok: false, code: 'request_too_large', limit: 4096 });
-  assert.equal(h.state.sent.length, 0);
+  assert.equal((await createGroupIntent(h.ports).group({ ...target, groupId: 'g', name: 'n', strokeIds: many })).ok, true);
+  assert.equal(h.state.sent.length, 1);
+  assert.deepEqual(h.state.sent[0].payload.strokeIds, many);
+  const over = [...many, 'native-stroke:16384:0'], refused = createHarness({ strokes: { 'layer-a': over } });
+  assert.equal((await createGroupIntent(refused.ports).group({ ...target, groupId: 'g', name: 'n', strokeIds: over })).ok, false);
+  assert.equal(refused.state.sent.length, 0);
 });
 
 test('owner refusals are typed, never retried, and leave the selection and pin untouched', async () => {
@@ -239,23 +242,6 @@ test('an un-awaited second shape intent is judged against the projection its pre
   assert.equal(first.ok, true);
   assert.deepEqual({ code: second.code, ids: second.ids }, { code: 'stale_selection', ids: ['stroke-2'] });
   assert.equal(h.state.sent.length, 1);
-});
-
-test('the 4096-byte envelope bound is exact: 4096 is sent, 4097 is refused locally', async () => {
-  // 36 unique identities of 80..120 bytes; `extra` characters of padding are spread over them (each stays <= 128 bytes).
-  const ids = (extra) => Array.from({ length: 36 }, (_, i) => 's' + String(i).padStart(3, '0') + 'x'.repeat(76 + Math.max(0, Math.min(40, extra - 40 * i))));
-  const size = (list) => Buffer.byteLength(JSON.stringify(request(P + 'group.create', { command: 'object.group.create', ...target, groupId: 'g', name: 'n', strokeIds: list }, 'group-create-1')));
-  const base = size(ids(0)), exact = ids(4096 - base);
-  assert.equal(size(exact), 4096);
-  const ok = createHarness({ strokes: { 'layer-a': exact } });
-  assert.equal((await createGroupIntent(ok.ports).group({ ...target, groupId: 'g', name: 'n', strokeIds: exact })).ok, true);
-  assert.equal(ok.state.sent.length, 1);
-  const over = ids(4097 - base);
-  assert.equal(size(over), 4097);
-  const refused = createHarness({ strokes: { 'layer-a': over } });
-  const outcome = await createGroupIntent(refused.ports).group({ ...target, groupId: 'g', name: 'n', strokeIds: over });
-  assert.deepEqual({ code: outcome.code, limit: outcome.limit }, { code: 'request_too_large', limit: 4096 });
-  assert.equal(refused.state.sent.length, 0);
 });
 
 test('a reply from a port that bypasses the SDK must echo the request id, else the outcome is indeterminate', async () => {

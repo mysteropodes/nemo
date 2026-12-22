@@ -61,7 +61,7 @@
           },
           "records": {
             "type": "array",
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectClipboardRecord"
             }
@@ -72,7 +72,7 @@
           "rasters": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectClipboardRaster"
             }
@@ -81,7 +81,7 @@
             "$ref": "#/$defs/ObjectClipboardSource"
           }
         },
-        "description": "Detached copied selection carried inline. Bounded structural declaration only: the native owner validates every record and remaps every reference atomically. A paste request carrying the clip may use 65536 encoded bytes (every other shape-edit request keeps 4096).",
+        "description": "Detached copied selection carried inline. Bounded structural declaration only: the native owner validates every record and remaps every reference atomically. A paste request carrying the clip may use 5246976 encoded bytes.",
         "dependentRequired": {
           "rasters": [
             "source"
@@ -127,7 +127,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 0,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -170,7 +170,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 0,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -198,7 +198,7 @@
                 "strokeIds": {
                   "type": "array",
                   "minItems": 1,
-                  "maxItems": 1024,
+                  "maxItems": 16384,
                   "items": {
                     "$ref": "#/$defs/ObjectEditId"
                   }
@@ -262,7 +262,7 @@
       "schema": {
         "type": "object",
         "additionalProperties": false,
-        "x-maxEncodedRequestBytes": 65536,
+        "x-maxEncodedRequestBytes": 5246976,
         "required": [
           "command",
           "contextId",
@@ -331,7 +331,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 0,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -374,7 +374,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 0,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -1030,7 +1030,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }

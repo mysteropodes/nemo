@@ -12,7 +12,7 @@
   'use strict';
 
   const PREFIX = 'command.document.object.';
-  const MAX_ID = 128, MAX_NAME = 256, MAX_LABEL = 64, MAX_ITEMS = 1024, MAX_FRAME = 4294967295;
+  const MAX_ID = 128, MAX_NAME = 256, MAX_LABEL = 64, MAX_ITEMS = 1024, MAX_SELECTION = 16384, MAX_FRAME = 4294967295;
   const COMBINE_MODES = ['none', 'unite', 'subtract', 'intersect', 'exclude'];
   const BOOLEAN_MODES = ['unite', 'subtract', 'intersect', 'exclude'];
   const EDIT_MODES = ['animation2d', 'motion'];
@@ -68,11 +68,11 @@
   function clip(value, label) {
     exact(value, ['contextId', 'layerUid', 'frame', 'records'], ['groups', 'rasters', 'source'], label);
     text(value.contextId, MAX_ID, `${label}.contextId`); text(value.layerUid, MAX_ID, `${label}.layerUid`); frame(value.frame, `${label}.frame`);
-    list(value.records, `${label}.records`, 0, MAX_ITEMS, clipRecord);
+    list(value.records, `${label}.records`, 0, MAX_SELECTION, clipRecord);
     if (has(value, 'groups')) exact(value.groups, ['contextId', 'entries', 'members'], [], `${label}.groups`);
     if (has(value, 'rasters') !== has(value, 'source')) fail(`${label} requires raster provenance`);
     if (has(value, 'rasters')) {
-      list(value.rasters, `${label}.rasters`, 1, MAX_ITEMS, (entry, at) => {
+      list(value.rasters, `${label}.rasters`, 1, MAX_SELECTION, (entry, at) => {
         exact(entry, ['target', 'item'], [], at);
         exact(entry.target, ['contextId', 'frameScope', 'layerUid', 'strokeId'], [], `${at}.target`);
         exact(entry.target.frameScope, ['kind', 'frame'], [], `${at}.target.frameScope`);
@@ -82,12 +82,12 @@
       exact(value.source, ['instanceId', 'documentId', 'contentRevision', 'strokeIds'], [], `${label}.source`);
       ['instanceId', 'documentId'].forEach((key) => text(value.source[key], MAX_ID, `${label}.source.${key}`));
       if (!Number.isSafeInteger(value.source.contentRevision) || value.source.contentRevision < 0) fail(`${label}.source.contentRevision invalid`);
-      list(value.source.strokeIds, `${label}.source.strokeIds`, 1, MAX_ITEMS, (id, at) => text(id, MAX_ID, at));
+      list(value.source.strokeIds, `${label}.source.strokeIds`, 1, MAX_SELECTION, (id, at) => text(id, MAX_ID, at));
     }
   }
 
   const uid = (v, at) => text(v, MAX_ID, at), layerUid = opaque;
-  const uids = (min) => (v, at) => list(v, at, min, MAX_ITEMS, (item, i) => text(item, MAX_ID, i));
+  const uids = (min, max = MAX_SELECTION) => (v, at) => list(v, at, min, max, (item, i) => text(item, MAX_ID, i));
   const FIELDS = {
     subselectTarget: v=>{if(!Subselect.target(v))fail('Invalid subselect target');},
     subselectIntent: v=>{if(!Subselect.intent(v))fail('Invalid subselect intent');},
@@ -110,13 +110,13 @@
     offset: (v, at) => { if (!Array.isArray(v) || v.length !== 2 || v.some((n) => typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > 1e6)) fail(`${at} must be a finite [dx, dy] pair within 1e6`); },
     // A multi-layer duplicate's other layers: one to 32 {layerUid, strokeIds}, each layer once, each with one or more distinct stroke identities.
     others: (v, at) => { list(v, at, 1, 32, (entry, i) => { exact(entry, ['layerUid', 'strokeIds'], [], i); uid(entry.layerUid, `${i}.layerUid`);
-      list(entry.strokeIds, `${i}.strokeIds`, 1, MAX_ITEMS, (id, j) => text(id, MAX_ID, j)); if (new Set(entry.strokeIds).size !== entry.strokeIds.length) fail(`${i}.strokeIds repeats a shape`); });
+      list(entry.strokeIds, `${i}.strokeIds`, 1, MAX_SELECTION, (id, j) => text(id, MAX_ID, j)); if (new Set(entry.strokeIds).size !== entry.strokeIds.length) fail(`${i}.strokeIds repeats a shape`); });
       if (new Set(v.map((entry) => entry.layerUid)).size !== v.length) fail(`${at} repeats a layer`); },
     uid: uid, layerUid: layerUid, layerUids: (v, at) => { list(v, at, 1, MAX_ITEMS, opaque); if (new Set(v).size !== v.length) fail(`${at} repeats a layer`); },
     gap: (v, at) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${at} must be a finite number`); },
     selection: selection, name: (v, at) => { if (typeof v !== 'string') fail(`${at} must be a string`); },
     contextId: uid, groupId: uid, strokeId: uid, frame: frame,
-    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2),
+    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2, MAX_ITEMS), // MAX_ITEMS: the operands of one boolean
     combineMode: (v, at) => oneOf(v, COMBINE_MODES, at), booleanMode: (v, at) => oneOf(v, BOOLEAN_MODES, at),
     editMode: (v, at) => oneOf(v, EDIT_MODES, at), labels: labels, clip: clip, footprint: footprint,
   };
@@ -219,10 +219,12 @@
   function optionalMembers(operation) { const entry = spec(operation); return entry ? (entry[3] || []).map((m) => m[0]) : null; }
   function kinds(operation) { const entry = spec(operation); return entry ? entry[2].map((m) => m.slice()) : null; }
   // The command runner's bound for an edit request: a Fill Brush outline (up to 256 segments) gets the vector-geometry bound,
-  // as the SDK does (native-object-vector-contract.js); a shape paste carries its clip inline and gets the same 64 KiB; every other edit
-  // stays at 4096. Copy and cut return the clip, so their complete reply gets the 64 KiB too (the engine's own clip payload bound).
-  const SHAPE_CLIP_BYTES = 65536;
-  const requestByteLimit = (op) => (op === PREFIX + 'fill.brush' || op === PREFIX + 'clipboard.paste' ? SHAPE_CLIP_BYTES : 4096);
-  const responseByteLimit = (op) => (op === PREFIX + 'clipboard.copy' || op === PREFIX + 'clipboard.cut' ? SHAPE_CLIP_BYTES : 4096);
-  return Object.freeze({ OPERATIONS, admitted, requiresRevision: admitted, payload, result, correlate, paths: own.paths, compose, commandOf, members, optionalMembers, kinds, bytes, requestByteLimit, responseByteLimit, SHAPE_CLIP_BYTES });
+  // as the SDK does (native-object-vector-contract.js). An edit of a selection names every shape of it, the shape clipboard carries its clip
+  // inline and the replies name the shapes again: request and reply get the message budget of the frames clipboard. Every other edit stays at 4096.
+  const OUTLINE_BYTES = 65536, SELECTION_BYTES = 5246976;
+  const SELECTS = new Set(['selection.delete', 'selection.duplicate', 'clipboard.copy', 'clipboard.cut', 'clipboard.paste',
+    'group.create', 'group.ungroup', 'group.combine', 'boolean.apply'].map((suffix) => PREFIX + suffix));
+  const requestByteLimit = (op) => (SELECTS.has(op) ? SELECTION_BYTES : op === PREFIX + 'fill.brush' ? OUTLINE_BYTES : 4096);
+  const responseByteLimit = (op) => (SELECTS.has(op) ? SELECTION_BYTES : 4096);
+  return Object.freeze({ OPERATIONS, admitted, requiresRevision: admitted, payload, result, correlate, paths: own.paths, compose, commandOf, members, optionalMembers, kinds, bytes, requestByteLimit, responseByteLimit, SELECTION_BYTES });
 }));

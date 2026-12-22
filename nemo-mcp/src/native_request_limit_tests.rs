@@ -1,6 +1,7 @@
 //! Canonical typed-envelope limits; no transport, owner or capability substitution.
 use crate::contract::NativeApplicationRequest;
 use crate::wire::{decode_native_request, native_request_byte_limit};
+use crate::wire::native_clipboard_transport::MESSAGE_BYTES;
 use serde_json::json;
 fn request(vector: bool) -> NativeApplicationRequest {
     serde_json::from_value(json!({"apiVersion":2,"requestId":"typed","instanceId":"instance","documentId":"document","expectedRevision":7,
@@ -24,7 +25,7 @@ fn sized(
 }
 #[test]
 fn typed_full_request_and_original_decoder_share_inclusive_vector_only_limits() {
-    for (vector, limit) in [(true, 65536), (false, 4096)] {
+    for (vector, limit) in [(true, MESSAGE_BYTES), (false, 4096)] {
         let at = sized(request(vector), vector, limit);
         assert!(at.validate_input().is_ok());
         assert!(decode_native_request(&serde_json::to_vec(&at).unwrap()).is_ok());
@@ -38,7 +39,7 @@ fn typed_full_request_and_original_decoder_share_inclusive_vector_only_limits() 
 fn request_allowance_is_exact_operation_not_prefix_family_or_arbitrary_nested_name() {
     assert_eq!(
         native_request_byte_limit("command.document.object.vector.edit"),
-        65536
+        MESSAGE_BYTES
     );
     for op in [
         "command.document.object.vector.edit.extra",

@@ -19,7 +19,7 @@ test('native allocation matches the requested next revision and canonical decima
 });
 test('request correlation, success owners and all other failure owners stay strict',async()=>{
  const q=create();
- for(const mutate of [r=>r.requestId='foreign',r=>r.error.code='not_a_native_code',r=>r.error.extra=1,r=>r.error.message='x'.repeat(4096)]){const r=refusal(q);mutate(r);await assert.rejects(api(()=>r).dispatch(q),TypeError);}
+ for(const mutate of [r=>r.requestId='foreign',r=>r.error.code='not_a_native_code',r=>r.error.extra=1,r=>r.error.message='x'.repeat(5246976)]){const r=refusal(q);mutate(r);await assert.rejects(api(()=>r).dispatch(q),TypeError);}
  for(const code of ['stale_revision','not_found','invalid_request','unavailable','wrong_document'])await assert.rejects(api(()=>refusal(q,code)).dispatch(q),TypeError);
  for(const key of ['instanceId','documentId']){const r=success(q);r[key]='foreign';await assert.rejects(api(()=>r).dispatch(q),TypeError);}
  assert.throws(()=>C.correlate({...q,operation:'unrelated.operation'},refusal(q)),TypeError);

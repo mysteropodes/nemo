@@ -17,12 +17,28 @@ pub(crate) fn owns(operation: &str) -> bool {
             | "command.document.object.frames.clipboard.paste"
     )
 }
-/// The shape clipboard (`object.clipboard.*`) carries its detached clip inline: a paste request (admitted by the
-/// dispatcher's `request_limit`) and a copy or cut reply may use 64 KiB, the engine's own clip payload bound (`MAX_PAYLOAD_BYTES`). Every other
-/// operation keeps 4096.
-pub(crate) const SHAPE_CLIP_BYTES: usize = 65_536;
+/// The most shapes one command names: everything the presented listing can select (`object_subselect_view`). The baseline edits any selection.
+pub(crate) const MAX_SELECTION: usize = 16_384;
+/// The commands that name every shape of a selection, each in one request, one revision and one undo entry; the replies name them again and
+/// the shape clipboard (`object.clipboard.*`) carries its detached clip inline. Request and reply use the message budget above: 16,384 steps
+/// of a move at up to 256 bytes each. Every other operation keeps 4096.
+pub(crate) fn selects(operation: &str) -> bool {
+    matches!(
+        operation,
+        "command.document.object.vector.edit"
+            | "command.document.object.selection.delete"
+            | "command.document.object.selection.duplicate"
+            | "command.document.object.clipboard.copy"
+            | "command.document.object.clipboard.cut"
+            | "command.document.object.clipboard.paste"
+            | "command.document.object.group.create"
+            | "command.document.object.group.ungroup"
+            | "command.document.object.group.combine"
+            | "command.document.object.boolean.apply"
+    )
+}
 pub(crate) fn request_limit(operation: &str) -> usize {
-    if owns(operation) {
+    if owns(operation) || selects(operation) {
         MESSAGE_BYTES
     } else {
         4096
@@ -33,13 +49,9 @@ pub(crate) fn response_limit(operation: &str) -> usize {
         operation,
         "command.document.object.frames.clipboard.copy"
             | "command.document.object.frames.clipboard.cut"
-    ) {
+    ) || selects(operation)
+    {
         MESSAGE_BYTES
-    } else if matches!(
-        operation,
-        "command.document.object.clipboard.copy" | "command.document.object.clipboard.cut"
-    ) {
-        SHAPE_CLIP_BYTES
     } else {
         4096
     }

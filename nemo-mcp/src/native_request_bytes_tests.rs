@@ -1,5 +1,6 @@
 //! Original spans and framing tests; no socket, owner or test-only budget substitution.
 use crate::contract::MAX_MESSAGE_BYTES;
+use crate::wire::native_clipboard_transport::{FRAME_BYTES, MESSAGE_BYTES};
 use crate::wire::{
     decode_json_bounded, decode_native_request, guarded_stdio_input, native_request_byte_limit,
     AuthenticatedWireRequest,
@@ -37,7 +38,7 @@ async fn guarded(bytes: Vec<u8>) -> Vec<u8> {
 }
 #[test]
 fn native_original_whitespace_utf8_limits_apply_at_direct_tcp_and_actual_stdio_argument_paths() {
-    for (is_vector, limit) in [(true, 65536), (false, 4096)] {
+    for (is_vector, limit) in [(true, MESSAGE_BYTES), (false, 4096)] {
         let value = request(is_vector);
         assert_eq!(
             native_request_byte_limit(value["operation"].as_str().unwrap()),
@@ -52,17 +53,17 @@ fn native_original_whitespace_utf8_limits_apply_at_direct_tcp_and_actual_stdio_a
         assert!(decode_native_request(padded(&value, limit + 1).as_bytes()).is_err());
         for wrap in [tcp as fn(&str) -> String, stdio] {
             assert!(
-                decode_json_bounded::<Value>(wrap(&raw).as_bytes(), MAX_MESSAGE_BYTES - 2).is_ok()
+                decode_json_bounded::<Value>(wrap(&raw).as_bytes(), FRAME_BYTES).is_ok()
             );
             let bad = wrap(&padded(&value, limit + 1));
             let error =
-                decode_json_bounded::<Value>(bad.as_bytes(), MAX_MESSAGE_BYTES - 2).unwrap_err();
+                decode_json_bounded::<Value>(bad.as_bytes(), FRAME_BYTES).unwrap_err();
             assert!(error
                 .to_string()
                 .contains(&format!("{limit} original bytes")));
         }
         let wire: AuthenticatedWireRequest =
-            decode_json_bounded(tcp(&raw).as_bytes(), MAX_MESSAGE_BYTES - 2).unwrap();
+            decode_json_bounded(tcp(&raw).as_bytes(), FRAME_BYTES).unwrap();
         let AuthenticatedWireRequest::Native(wire) = wire else {
             panic!("native wrapper lost")
         };
@@ -77,8 +78,8 @@ fn native_original_whitespace_utf8_limits_apply_at_direct_tcp_and_actual_stdio_a
         assert_eq!(native_request_byte_limit(operation), 4096);
     }
     let mut value = request(true);
-    value["payload"]["stableTarget"]["layerUid"] = json!("雪".repeat(21846));
-    assert!(serde_json::to_vec(&value).unwrap().len() > 65536);
+    value["payload"]["stableTarget"]["layerUid"] = json!("雪".repeat(MESSAGE_BYTES / 3));
+    assert!(serde_json::to_vec(&value).unwrap().len() > MESSAGE_BYTES);
     assert!(decode_native_request(serde_json::to_string(&value).unwrap().as_bytes()).is_err());
 }
 #[test]
@@ -100,7 +101,9 @@ fn native_original_duplicate_and_escaped_keys_precede_bound_or_value_collapse() 
     // Outer framing remains bounded, but native request size must not preempt
     // complete syntax/duplicate admission before Value/typed collapse.
     let needle = "\"frame\":0";
-    let mut oversized = padded(&request(true), 65537);
+    let mut outline = request(true);
+    outline["operation"] = json!("command.document.object.fill.brush");
+    let mut oversized = padded(&outline, 65537);
     oversized = oversized.replacen(needle, "\"frame\":0,\"frame\":0", 1);
     assert_eq!(
         decode_native_request(oversized.as_bytes())
@@ -169,7 +172,7 @@ fn nested_or_decoy_vector_operation_never_masks_an_overbudget_ordinary_request()
 }
 #[tokio::test]
 async fn actual_guarded_stdio_keeps_wrapper_budget_and_rejects_native_spans_or_duplicates_first() {
-    for (vector, limit) in [(true, 65536), (false, 4096)] {
+    for (vector, limit) in [(true, MESSAGE_BYTES), (false, 4096)] {
         let raw = stdio(&padded(&request(vector), limit)) + "\n";
         assert_eq!(guarded(raw.as_bytes().to_vec()).await, raw.as_bytes());
         let raw = stdio(&padded(&request(vector), limit + 1)) + "\n";
@@ -217,10 +220,12 @@ async fn actual_guarded_stdio_keeps_wrapper_budget_and_rejects_native_spans_or_d
 }
 
 #[test]
-fn a_fill_brush_outline_gets_the_vector_geometry_bound_and_nothing_else_widens() {
+fn a_fill_brush_outline_gets_the_outline_bound_a_selection_the_message_bound_and_nothing_else_widens() {
     assert_eq!(super::request_limit("command.document.object.fill.brush"), super::MAX_REQUEST_BYTES);
-    assert_eq!(super::request_limit("command.document.object.vector.edit"), super::MAX_REQUEST_BYTES);
-    for ordinary in ["command.document.object.fill.trace", "command.document.object.boolean.apply"] {
+    for selects in ["vector.edit", "selection.delete", "selection.duplicate", "clipboard.copy", "clipboard.cut", "clipboard.paste", "group.create", "group.ungroup", "group.combine", "boolean.apply"] {
+        assert_eq!(super::request_limit(&format!("command.document.object.{selects}")), MESSAGE_BYTES, "{selects}");
+    }
+    for ordinary in ["command.document.object.fill.trace", "command.document.object.group.rename", "command.document.object.layer.split"] {
         assert_eq!(super::request_limit(ordinary), crate::contract::NATIVE_MAX_MESSAGE_BYTES, "{ordinary}");
     }
 }

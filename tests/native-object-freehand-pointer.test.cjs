@@ -174,7 +174,7 @@ test('both existing moving-average and Ready modeler input paths retain the actu
   assert.equal(f.paper.project.activeLayer.children.length,0);
  }
 });
-test('an outline past 256 anchors is refitted into one record; the 65536 full envelope stays a hard refusal with no split commit or local writer',async()=>{
+test('an outline past 256 anchors is refitted into one record; a dense brush stroke over the old 65536-byte envelope is one whole commit',async()=>{
  const anchors=await fixture();send(anchors,'pointerdown',20,20);
  const many=Array.from({length:256},(_,i)=>({clientX:40+(21+i)*2,clientY:100+i%2}));send(anchors,'pointermove',276,25,{getCoalescedEvents:()=>many});send(anchors,'pointerup',278,25);
  assert.equal((await settled(anchors)).status,'applied');assert.equal(anchors.calls.length,1);
@@ -183,8 +183,8 @@ test('an outline past 256 anchors is refitted into one record; the 65536 full en
  assert.equal(anchors.paper.project.activeLayer.children.length,0);
  const bytes=await fixture();Object.assign(bytes.root.state,{vectorBrush:true,fillEnabled:false});send(bytes,'pointerdown',20,20,{pointerType:'pen',pressure:.5});
  const dense=Array.from({length:900},(_,i)=>({clientX:80+i/20,clientY:90+i%2/100,pointerType:'pen',pressure:.3+i%10/20}));
- send(bytes,'pointermove',42,21,{getCoalescedEvents:()=>dense});send(bytes,'pointerup',43,21,{pointerType:'pen',pressure:.5});const result=await settled(bytes);
- assert.equal(result.status,'too_large');assert.equal(result.limit,65536);assert.ok(result.bytes>65536);assert.equal(bytes.calls.length,0);assert.equal(bytes.records.size,0);
+ send(bytes,'pointermove',42,21,{getCoalescedEvents:()=>dense});send(bytes,'pointerup',43,21,{pointerType:'pen',pressure:.5});assert.equal((await settled(bytes)).status,'applied');
+ assert.equal(bytes.calls.length,1);assert.ok(JSON.stringify(bytes.calls[0].payload).length>65536);assert.equal(bytes.records.size,1);
  assert.equal(bytes.paper.project.activeLayer.children.length,0);
 });
 test('pressure record between4096 and65536 travels as one unchanged request through the real SDK',async()=>{

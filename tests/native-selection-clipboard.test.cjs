@@ -312,7 +312,7 @@ test('an owner refusal is a notice and a resolved status; nothing is selected, k
   const large = harness(FLAT(), { answer: refuse('invalid_request') });
   await large.pick('a');
   await Clipboard.cut(large.root);
-  assert.deepEqual(large.toasts, ['Too much to cut at once — select fewer shapes.'], 'a reply over 64 KiB is refused by the owner before the cut publishes');
+  assert.deepEqual(large.toasts, ['Too much to cut at once — select fewer shapes.'], 'a reply over the budget is refused by the owner before the cut publishes');
   assert.deepEqual(large.ids(), ['a']);
   const stale = harness(FLAT(), { answer: refuse('stale_revision') });
   await stale.pick('a');
@@ -320,19 +320,19 @@ test('an owner refusal is a notice and a resolved status; nothing is selected, k
   assert.deepEqual(stale.toasts, ['The document changed — nothing was changed.']);
 });
 
-test('a clip over the old 4096 bytes copies and pastes (64 KiB), a paste over 64 KiB is a typed request_too_large notice and sends nothing', async () => {
-  const big = harness(FLAT(), { pad: 6000 });
+test('a clip over the old 64 KiB copies and pastes, a reply over the 5246976-byte budget is a notice and changes nothing', async () => {
+  const big = harness(FLAT(), { pad: 60000 });
   await big.pick('a', 'b');
   assert.equal((await Clipboard.copy(big.root)).status, 'copied');
   assert.ok(JSON.stringify(big.sent[0]).length < 4096, 'the copy request itself is small');
   const paste = await Clipboard.paste(big.root);
   assert.equal(paste.status, 'applied');
   const size = Buffer.byteLength(JSON.stringify(big.sent[1]));
-  assert.ok(size > 4096 && size <= 65536, String(size));
-  const huge = harness(FLAT(), { pad: 40000 });
+  assert.ok(size > 65536 && size <= 5246976, String(size));
+  const huge = harness(FLAT(), { pad: 3000000 });
   await huge.pick('a', 'b');
   await Clipboard.copy(huge.root);
-  assert.equal(Clipboard.hasClip(huge.root), false, 'a reply over 64 KiB is refused whole: no clip, no revision');
+  assert.equal(Clipboard.hasClip(huge.root), false, 'a reply over the budget is refused whole: no clip, no revision');
   assert.ok(/Copy .*(could not be applied|not available)/.test(huge.toasts.slice(-1)[0]), huge.toasts.join('|'));
   assert.equal(huge.session.info().contentRevision, 7);
 });
