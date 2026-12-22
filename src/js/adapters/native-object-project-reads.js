@@ -329,11 +329,12 @@
     // and with `centres` a kept ribbon also carries its centreline with widths (`center`, what sculpt deforms).
     // #2372: the listing of one layer (and the geometry paged for its records) is a pure function of the pinned revision, the
     // presentation (work id, view generation), the layer and the frame, so a hover that walks every visible layer on each move
-    // reads each unchanged layer once; any commit or re-presentation changes the key and reads afresh. Bounded, oldest first out.
+    // reads each unchanged layer once; any commit or re-presentation changes the key and reads afresh. At most 24, and 32,768 items besides the one read: oldest out.
     const presented = new Map();
     function presentedEntry(o, selector) {
       const key = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
         o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
+      Array.from(presented).reverse().reduce((held, [old, e]) => { const all = held + (old === key || !e.items ? 0 : e.items.length); if (old !== key && all > 32768) presented.delete(old); return all; }, 0);
       if (!presented.has(key)) {
         // A record's outline depends on the revision, the layer and the frame but not on the view (its query names none), so a mere repaint keeps it.
         const cell = PIN.map((k) => o.info[k]).concat(selector.layerUid, selector.frame).join('|'), same = Array.from(presented.values()).find((e) => e.cell === cell);
