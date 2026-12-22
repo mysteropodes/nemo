@@ -29,7 +29,7 @@ use native_engine::{
 use std::collections::BTreeSet;
 
 #[path = "native_object_preview_prepare.rs"]
-mod prepare;
+pub(super) mod prepare;
 #[path = "native_object_reference_preview.rs"]
 mod reference_preview;
 use prepare::PreparedObjectPreview;
