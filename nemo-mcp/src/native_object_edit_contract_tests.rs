@@ -318,6 +318,8 @@ fn bounds_mirror_the_owner_text_count_frame_and_mode_domains() {
     let many = |n: usize| json!((0..n).map(|i| format!("s{i}")).collect::<Vec<_>>());
     ok("selection.delete", "strokeIds", many(16_384));
     no("selection.delete", "strokeIds", many(16_385));
+    ok("boolean.apply", "strokeIds", many(1024));
+    no("boolean.apply", "strokeIds", many(1025));
     ok("selection.delete", "strokeIds", json!([]));
     no("selection.delete", "strokeIds", json!([""]));
     no("group.ungroup", "strokeIds", json!([]));

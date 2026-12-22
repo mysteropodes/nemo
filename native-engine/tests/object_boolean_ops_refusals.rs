@@ -72,6 +72,20 @@ fn payloads_are_strict_object_only_and_bounded() {
 }
 
 #[test]
+fn an_operation_names_at_most_1024_shapes() {
+    let mut owner = owner_of(&four_apart(1));
+    let before = frozen(&owner);
+    let many = |count: usize| (0..count).map(|n| format!("m{n}")).collect::<Vec<_>>();
+    for (count, code) in [(1024, "not_found"), (1025, "invalid_request")] {
+        let ids = many(count);
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let response = send(&mut owner, &format!("many-{count}"), "apply", &op_payload("unite", "L0", 0, &ids));
+        assert_eq!(response["error"]["code"], json!(code), "{count}");
+    }
+    assert_eq!(frozen(&owner), before);
+}
+
+#[test]
 fn each_operation_is_dispatched_with_the_exact_compact_receipt() {
     let mut owner = owner_of(&four_apart(2));
     let response = send(&mut owner, "a", "apply", &unite_pair());

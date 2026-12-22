@@ -90,15 +90,12 @@ pub(super) fn allocate_stroke_id(
         .checked_add(1)
         .filter(|next| *next <= MAX_SAFE_REVISION)
         .ok_or(DispatchErrorCode::Unavailable)?;
-    let existing: HashSet<&str> = document
-        .objects
-        .iter()
-        .map(|record| record.target.stroke_id())
-        .collect();
-    (0..=existing.len())
-        .map(|suffix| format!("native-stroke:{next}:{suffix}"))
-        .find(|id| !existing.contains(id.as_str()))
-        .ok_or(DispatchErrorCode::Unavailable)
+    // The first free number of this revision: a batch allocates once per create, so the ids are read once and none is written out to be tried.
+    let prefix = format!("native-stroke:{next}:");
+    let taken = document.objects.iter().filter_map(|record| record.target.stroke_id().strip_prefix(&prefix));
+    let taken: HashSet<usize> = taken.filter(|n| *n == "0" || !n.starts_with(['0', '+'])).filter_map(|n| n.parse().ok()).collect();
+    let free = (0..=taken.len()).find(|n| !taken.contains(n)).ok_or(DispatchErrorCode::Unavailable)?;
+    Ok(format!("{prefix}{free}"))
 }
 
 pub(super) fn create(
@@ -124,7 +121,7 @@ fn create_many_or_one(
     copy_key: bool,
     kind: VectorEditKind,
 ) -> Result<Edit, DispatchErrorCode> {
-    create_in(base, revision, records, placement, trim, copy_key, kind)
+    create_in(base.clone(), revision, records, placement, trim, copy_key, kind)
 }
 
 /// Trim Stroke Ends (draw-bridge.js @1065e9d8 trims the drawn path before the symmetry copies and the Labs multi-frame
@@ -152,9 +149,10 @@ pub(super) fn trim_records(source: &ObjectDocument, records: &mut [ObjectRecord]
     plan.clip.as_ref().map_or(Ok(()), |clip| clip::axis_clip(records, clip))
 }
 
-/// The create kernel against a document being edited; `revision` is the origin's, so ids stay monotonic.
+/// The create kernel, taking the document being edited (a batch creates many strokes and copies it for none); `revision` is the origin's,
+/// so ids stay monotonic.
 pub(super) fn create_in(
-    source: &ObjectDocument,
+    mut document: ObjectDocument,
     revision: u64,
     mut records: Vec<ObjectRecord>,
     placement: Placement,
@@ -171,9 +169,8 @@ pub(super) fn create_in(
         return Err(DispatchErrorCode::InvalidRequest);
     }
     if let Some(plan) = &trim {
-        trim_records(source, &mut records, plan)?;
+        trim_records(&document, &mut records, plan)?;
     }
-    let mut document = source.clone();
     // Baseline Draw, Pen and shape commits run ensureKeyframe(true) first (draw-bridge.js commitStroke, tools.js
     // @1065e9d8): a held or unexposed target cell becomes an empty key in the same undo step, so the new drawing is not
     // the held one carried forward and does not land under it unseen. An in-between is left as it is. With `copy_key`

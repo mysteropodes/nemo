@@ -473,7 +473,7 @@ pub(super) fn batch(origin: &ObjectSnapshot, base: &ObjectDocument, context: &st
         let mut touched = match (op.op.as_str(), op.record, op.stable_target) {
             ("create", Presence::Present(record), Presence::Missing) => {
                 let placement = Placement::parse("object.vector.create", &op.placement)?;
-                let edit = create_in(&document, revision, vec![record], placement, None, copy, VectorEditKind::Create)?;
+                let edit = create_in(document, revision, vec![record], placement, None, copy, VectorEditKind::Create)?;
                 (document, step_changed) = (edit.document, edit.changed);
                 edit.stroke_ids
             }

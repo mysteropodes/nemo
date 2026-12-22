@@ -124,6 +124,9 @@ fn check(kind: K, value: &Value) -> bool {
         K::Strokes(min) => value
             .as_array()
             .is_some_and(|items| (min..=MAX_SELECTION).contains(&items.len()) && items.iter().all(uid)),
+        K::Operands => value
+            .as_array()
+            .is_some_and(|items| (2..=MAX_ITEMS).contains(&items.len()) && items.iter().all(uid)),
         K::Combine => value.as_str().is_some_and(|mode| {
             matches!(
                 mode,

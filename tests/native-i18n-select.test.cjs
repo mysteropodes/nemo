@@ -122,7 +122,7 @@ test('boolean refusals: the vector-only sentence and the refusal() sentences are
   h = wire('none', 'raster'); await Boolean_.combine(h, 'unite'); assert.equal(h.toasts[0], 'Boolean operations need vector shapes — images cannot be combined.');
   // refusal() is private: its sentences are the literals of the module and each has all three translations.
   const source = read(AD, 'native-selection-boolean.js');
-  for (const s of ['The document changed — nothing was combined.', 'Too many shapes selected — select fewer shapes.', 'Combine could not be applied: {message}', 'Boolean operation could not be applied.', 'The selection changed — nothing was changed.'])
+  for (const s of ['The document changed — nothing was combined.', 'Too many shapes selected — select fewer shapes.', 'Too many shapes for one boolean operation ({max} at most).', 'Combine could not be applied: {message}', 'Boolean operation could not be applied.', 'The selection changed — nothing was changed.'])
     assert.ok(source.includes("'" + s + "'") && Select.fr[s] && Select.ja[s] && Select.es[s], s);
   assert.match(source, /notice\(host, refusal\(out \|\| \{\}, combine\), \{ message: out && out\.message \}\)/);
 });
