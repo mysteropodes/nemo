@@ -67,8 +67,9 @@ pub(super) fn prepare(
             .push(source);
     }
     let mut result = VectorBatches::default();
+    let ancestors = parent::Ancestors::default();
     for (index, sources) in layers {
-        match prepare_layer(packet, index, &sources, poses, chains) {
+        match prepare_layer(packet, index, &sources, poses, chains, &ancestors) {
             Ok(Some(vectors)) => {
                 for vector in vectors {
                     result
@@ -85,12 +86,13 @@ pub(super) fn prepare(
     result
 }
 
-fn prepare_layer(
-    packet: &ObjectFramePacket,
+fn prepare_layer<'a>(
+    packet: &'a ObjectFramePacket,
     index: usize,
     sources: &[ObjectFrameRecord<'_>],
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
     chains: Option<&SceneParentChains>,
+    ancestors: &parent::Ancestors<'a>,
 ) -> Result<Option<Vec<PreparedVector>>, &'static str> {
     if packet.context_id() != "scene-root" {
         return Ok(None);
@@ -156,7 +158,7 @@ fn prepare_layer(
     let parents = match &item_chain {
         Some(chain) => chain[usize::from(own_in_chain).min(chain.len())..].to_vec(),
         None if three_d => Vec::new(),
-        None => parent::chain(packet, index, poses, chains)?,
+        None => parent::chain(packet, index, poses, chains, ancestors)?,
     };
     // Keep the original no-geometry-Motion route and its per-record refusal/order behavior.
     // New expanded/defaulted holder shapes still need their actual receipt-backed consumer.
@@ -226,7 +228,7 @@ fn prepare_layer(
         } else {
             None
         };
-        riding.push(!three_d && dashes_ride(record, document, &lookup));
+        riding.push(!three_d && dashes_ride(record, packet, &lookup));
         refusals.push(refusal);
         let pose = match poses.get(&index) {
             Some(Ok(pose)) => pose
@@ -315,7 +317,10 @@ fn prepare_layer(
 
 /// Whether the baseline strokes this path through its affine (`xformable`, engine-bridge.js): not one it rewrites point by point
 /// each frame (vertex, trim, brush size and shape keys), nor one painted with a gradient, which it poses inline.
-fn dashes_ride(record: &crate::object_frame_packet::ObjectRecord, document: &crate::object_document::ObjectDocument, lookup: &SnapshotIndex) -> bool {
+fn dashes_ride(record: &crate::object_frame_packet::ObjectRecord, packet: &ObjectFramePacket, lookup: &SnapshotIndex) -> bool {
+    if !record.vector().and_then(|body| body.dash_array.value()).is_some_and(|dash| !dash.is_empty()) {
+        return false; // No dash to scale.
+    }
     let element = PropertyHolderTarget {
         context_id: record.target().context_id().to_owned(),
         layer_uid: record.target().layer_uid().to_owned(),
@@ -324,7 +329,7 @@ fn dashes_ride(record: &crate::object_frame_packet::ObjectRecord, document: &cra
     let reshapes = |key: &str| ["vtx", "trim", "brushSize", "corner", "arc"].iter().any(|family| key.starts_with(family));
     record.fill_gradient().is_none()
         && !record.vector_ext.value().is_some_and(|ext| ext.stroke_gradient_along_path.value().is_some())
-        && !lookup.holders(document, &element).any(|h| h.properties().iter().any(|p| reshapes(p.property())))
+        && !lookup.holders(packet.snapshot().document(), &element).any(|h| h.properties().iter().any(|p| reshapes(p.property())))
 }
 
 /// Original closed SolidFill source and rig-topology admission before the common layer stage.

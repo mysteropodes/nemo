@@ -503,5 +503,6 @@ pub(crate) fn motion_holders_drawable(document: &ObjectDocument) -> [bool; 2] {
 #[cfg(feature = "evaluation")]
 pub(crate) fn parent_link_drawable(before: &ObjectDocument, after: &ObjectDocument, layer: usize) -> bool {
     use crate::evaluation::object_vector_kernels::render_vector_eval::links::link_drawable;
-    link_drawable(after, layer) && (!motion_holders_drawable(before)[1] || motion_holders_drawable(after)[1])
+    // A v1 document has no links at all; its codec says so.
+    after.format_version() != 2 || link_drawable(after, layer) && (!motion_holders_drawable(before)[1] || motion_holders_drawable(after)[1])
 }

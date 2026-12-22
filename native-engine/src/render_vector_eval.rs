@@ -344,17 +344,14 @@ pub(crate) fn duplicator_geometry(
     let stored = stored_from_record(record, Some(layer))?;
     let anchors = stored.stroke.segments.as_deref().unwrap_or(&[]);
     let mut segments = vertex_then_param(packet.snapshot(), record, anchors, packet.frame())?;
-    let authored = packet
-        .snapshot()
-        .document()
-        .property_holders()
-        .is_some_and(|holders| {
-            holders.iter().any(|holder| {
-                holder.target().context_id() == record.target.context_id
-                    && holder.target().layer_uid() == record.target.layer_uid
-                    && holder.target().stroke_id() == Some(record.target.stroke_id.as_str())
-            })
-        });
+    let element = crate::object_document::PropertyHolderTarget {
+        context_id: record.target.context_id.clone(),
+        layer_uid: record.target.layer_uid.clone(),
+        stroke_id: crate::object_document::Presence::Present(record.target.stroke_id.clone()),
+    };
+    let authored = crate::object_frame_packet::SnapshotIndex::of(packet.snapshot())
+        .first_holder(packet.snapshot().document(), &element)
+        .is_some();
     if authored {
         segments =
             motion::apply_element_pose(packet.snapshot(), record, packet.frame(), segments)?;

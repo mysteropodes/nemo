@@ -100,6 +100,7 @@ pub(crate) fn prepare(
     };
     let mut paints = Vec::new();
     let mut sequence = Vec::new();
+    let ancestors = crate::object_render_scene::object_scene_producer_contour::batch::parent::Ancestors::default();
     for slot in scene.slots() {
         let entry = slot.entry();
         if packet
@@ -188,7 +189,7 @@ pub(crate) fn prepare(
                         sources.insert(index, (layer, record));
                     }
                 }
-                let pose = host_pose::host_pose(packet, entry, placed, &inner_frame, &texts.parent_chains)?;
+                let pose = host_pose::host_pose(packet, entry, placed, &inner_frame, &texts.parent_chains, &ancestors)?;
                 let paint_factor = host_factor * pose.parent_opacity();
                 let key = |target: &ObjectTarget| {
                     (

@@ -75,11 +75,8 @@ pub(crate) fn target_exists(snapshot: &ObjectSnapshot, target: &PropertyHolderTa
     context_exists
         && index.layer(target.layer_uid()).is_some()
         && target.stroke_id().is_none_or(|stroke| {
-            index.layer_objects(document, target).any(|object| {
-                object.target.stroke_id == stroke
-                    && object.target.frame_scope.kind
-                        == crate::object_document::FrameScopeKind::Authored
-            }) || PropertyHolder::item_target_exists(document, target)
+            index.authored_record(target.context_id(), target.layer_uid(), stroke)
+                || PropertyHolder::item_target_exists(document, target)
         })
 }
 pub(crate) fn default_curve() -> Vec<CurveSample> {
@@ -261,6 +258,8 @@ pub(crate) mod index {
         holders: Vec<usize>,
         stroke_holders: HashMap<String, Vec<usize>>,
         objects: Vec<usize>,
+        /// Stroke ids of the layer's authored-scope records.
+        authored: std::collections::HashSet<String>,
     }
 
     type Slots = HashMap<String, HashMap<String, LayerSlots>>;
@@ -316,7 +315,11 @@ pub(crate) mod index {
                 slots.entry(context.to_owned()).or_default().entry(layer.to_owned()).or_default()
             }
             for (i, object) in document.objects().iter().enumerate() {
-                slot(&mut index.slots, &object.target.context_id, &object.target.layer_uid).objects.push(i);
+                let slot = slot(&mut index.slots, &object.target.context_id, &object.target.layer_uid);
+                slot.objects.push(i);
+                if object.target.frame_scope.kind == crate::object_document::FrameScopeKind::Authored {
+                    slot.authored.insert(object.target.stroke_id.clone());
+                }
             }
             let holders = document.property_holders().unwrap_or(&[]);
             for (i, holder) in holders.iter().enumerate() {
@@ -354,6 +357,11 @@ pub(crate) mod index {
             self.layers.get(layer_uid).copied()
         }
 
+        /// Whether the document holds an authored-scope record of `stroke` on that context and layer.
+        pub(crate) fn authored_record(&self, context: &str, layer: &str, stroke: &str) -> bool {
+            self.slot(context, layer).is_some_and(|slot| slot.authored.contains(stroke))
+        }
+
         /// Whether the first scene-root order context lists `layer_uid` (false without one).
         pub(crate) fn ordered_in_scene(&self, layer_uid: &str) -> bool {
             self.scene_order.as_ref().is_some_and(|layers| layers.contains(layer_uid))
@@ -382,6 +390,11 @@ pub(crate) mod index {
         /// Whether a holder of `target` retains a mesh source (the scan `retained_mesh_source` starts with).
         pub(crate) fn retains_mesh_source(&self, target: &PropertyHolderTarget) -> bool {
             self.holder_indices(target).iter().any(|&i| self.retained_mesh[i])
+        }
+
+        /// Indices of the document's records on that context and layer, in document order.
+        pub(crate) fn layer_object_indices(&self, context: &str, layer: &str) -> &[usize] {
+            self.slot(context, layer).map_or(&[], |slot| &slot.objects)
         }
 
         /// The document's records on `target`'s context and layer, in document order.

@@ -98,9 +98,9 @@ fn layer_posed(
         .records()
         .filter(|s| s.source_layer_index() == index)
         .collect();
-    let poses = BTreeMap::new();
+    let (poses, ancestors) = (BTreeMap::new(), parent::Ancestors::default());
     // Reuse the paint consumer's admission, including mixed geometry, parent blends and style limitations.
-    if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, chains)? {
+    if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, chains, &ancestors)? {
         if prepared.iter().any(|v| v.refusal.is_some()) {
             return Err("Subselect layer paint consumer is unavailable");
         }
@@ -142,7 +142,7 @@ fn layer_posed(
     {
         outer = affine(&entry);
     }
-    let parents = parent::chain(packet, index, &poses, chains)?;
+    let parents = parent::chain(packet, index, &poses, chains, &ancestors)?;
     // Admit the complete candidate through paint's own finite-coordinate checks,
     // not merely its affine coefficients (finite products can still overflow).
     let projected = transform_layer_2d(&rest, &motion)
@@ -211,7 +211,7 @@ fn shared_posed(
         // The editable read admits the vector records exactly as their paint does: with the shared item chain, so layer Motion
         // on a layer that also paints Text or images is admitted like the paint admits it.
         let poses = BTreeMap::new();
-        if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, Some(chains))? {
+        if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, Some(chains), &parent::Ancestors::default())? {
             if prepared.iter().any(|v| v.refusal.is_some()) {
                 return Err("Subselect layer paint consumer is unavailable");
             }

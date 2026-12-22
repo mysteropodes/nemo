@@ -278,15 +278,16 @@ fn a_link_that_could_not_be_drawn_is_refused() {
 /// not the page: the layer is drawn where it stands without a parent, the other links still work, and the box read says so.
 #[test]
 fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
-    let page = |parent: Option<&'static str>| {
-        Doc::of(&[("C", "vector", parent), ("P", "vector", None), ("D", "vector", Some("N")), ("N", "null", None), ("E", "vector", Some("C"))])
-            .pose("P", &POSED)
-            .pose("N", &POSED)
-            .pose("C", &OWN)
+    // A copied layer cannot have Motion of its own yet, parent or not: it stays at rest here.
+    let page = |parent: Option<&'static str>, uid: &str| {
+        let doc = Doc::of(&[("C", "vector", parent), ("P", "vector", None), ("D", "vector", Some("N")), ("N", "null", None), ("E", "vector", Some("C"))])
+            .pose("N", &POSED);
+        let doc = if uid == "P" { doc } else { doc.pose("P", &POSED) };
+        if uid == "C" { doc } else { doc.pose("C", &OWN) }
     };
     for uid in ["C", "P"] {
-        let drawn = copied(page(Some("P")), uid).draw().unwrap_or_else(|e| panic!("{uid} copied: {e}"));
-        let unlinked = copied(page(None), uid).draw().unwrap_or_else(|e| panic!("{uid} copied, unlinked: {e}"));
+        let drawn = copied(page(Some("P"), uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied: {e}"));
+        let unlinked = copied(page(None, uid), uid).draw().unwrap_or_else(|e| panic!("{uid} copied, unlinked: {e}"));
         // E follows C, which a copied C cannot pose either.
         for layer in 0..5 {
             assert_points(&format!("{uid} copied, layer {layer}"), &drawn.points(layer), &unlinked.points(layer));
@@ -295,13 +296,13 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
         let want: Vec<Point> = rest.points(2).into_iter().map(|p| POSED.apply([650., 55.], p)).collect();
         assert_points("the other link", &drawn.points(2), &want);
         // The brush runtime draws bitmap ink, not this scene join: what a link could break is the frame packet.
-        let ink = brushed(page(Some("P")), uid).draw();
+        let ink = brushed(page(Some("P"), uid), uid).draw();
         assert!(!ink.as_ref().is_err_and(|e| e.starts_with("packet")), "{uid} brushed: {:?}", ink.err());
-        for doc in [copied(page(Some("P")), uid), brushed(page(Some("P")), uid)] {
+        for doc in [copied(page(Some("P"), uid), uid), brushed(page(Some("P"), uid), uid)] {
             assert_eq!(doc.box_affine(), Err("the frame is drawn without this parent link"), "{uid}");
         }
     }
-    let whole = page(Some("P"));
+    let whole = page(Some("P"), "");
     assert!(whole.box_affine().is_ok(), "a link that is drawn keeps its box");
     // A page that already holds such a link still refuses to make another one.
     let mut held = copied(Doc::of(&[("C", "vector", None), ("P", "vector", None), ("D", "vector", Some("P"))]), "P");

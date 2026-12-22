@@ -38,15 +38,15 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
     if packet.context_id() != "scene-root" || !layers.iter().any(|l| l.parent_layer_uid.value().is_some_and(Option::is_some)) {
         return media;
     }
-    let index = SnapshotIndex::of(packet.snapshot());
-    let mut followers: BTreeSet<usize> = packet.records().map(|r| r.source_layer_index()).collect();
     let instances = packet.snapshot().document().component_set().map_or(&[][..], |set| &set.instances);
-    let shown = |layer: &usize| crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, &layers[*layer]);
-    followers.extend(instances.iter().filter_map(|i| index.layer(i.layer_uid())).filter(shown));
     let texts = text_layers(packet);
     if texts.is_empty() && instances.is_empty() {
         return media;
     }
+    let index = SnapshotIndex::of(packet.snapshot());
+    let mut followers: BTreeSet<usize> = packet.records().map(|r| r.source_layer_index()).collect();
+    let shown = |layer: &usize| crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, &layers[*layer]);
+    followers.extend(instances.iter().filter_map(|i| index.layer(i.layer_uid())).filter(shown));
     let mut seen = BTreeSet::new();
     for start in followers {
         // A 3D layer ignores its parents.
