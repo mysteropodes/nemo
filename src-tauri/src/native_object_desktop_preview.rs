@@ -5,7 +5,9 @@ use crate::native_application_contract::{
     NativePreviewReceipt, OutputSpecInput, ViewportInput,
 };
 use crate::native_application_viewport::{self as viewport_host, NativeViewportConsumer};
-use crate::native_dispatch::{NativeObjectHost, ObjectPreviewObserver, ObservedObjectPreview};
+use crate::native_dispatch::{
+    NativeObjectHost, ObjectPreviewAhead, ObjectPreviewObserver, ObservedObjectPreview,
+};
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{
@@ -317,10 +319,38 @@ impl NativeViewportConsumer for ObjectPreviewConsumer<'_> {
     }
 }
 
+/// The part of a preview that needs the document but not the surface.
+pub(crate) fn preview_ahead(
+    state: &ApplicationMcp,
+    request: &ObjectPreviewRequest,
+) -> Option<ObjectPreviewAhead> {
+    let selector = request.selector();
+    // The Solo view that will hold for the presenting turn, on this thread.
+    let _solo_view = native_engine::object_frame_packet::solo_view::enter(
+        selector.context_id,
+        &request.solo_layers,
+    );
+    // The committed frame is not the picture of a held edit.
+    if request.held_edit.is_some() {
+        return None;
+    }
+    state.object_preview_ahead(request.lifecycle_generation, &selector)
+}
+
 /// The target closure cannot run until full owner/CPU/barrier admission succeeds.
 pub(crate) fn preview_with_target(
     state: &ApplicationMcp,
     request: &ObjectPreviewRequest,
+    target: impl FnOnce(ObjectPreviewConsumer<'_>) -> HostResult<ObjectPresentedFrame>,
+) -> HostResult<ObjectPreviewReceipt> {
+    preview_with_target_from(state, request, None, target)
+}
+
+/// The same turn, spending the evaluation `preview_ahead` made for this request when the document has not moved since.
+pub(crate) fn preview_with_target_from(
+    state: &ApplicationMcp,
+    request: &ObjectPreviewRequest,
+    ahead: Option<ObjectPreviewAhead>,
     target: impl FnOnce(ObjectPreviewConsumer<'_>) -> HostResult<ObjectPresentedFrame>,
 ) -> HostResult<ObjectPreviewReceipt> {
     let selector = request.selector();
@@ -347,7 +377,7 @@ pub(crate) fn preview_with_target(
                 // #2371: the Solo view holds from the packet's preparation through its presentation, so a layer the Solo
                 // view shows is built into the packet even when its eye is off (baseline `layerIsEffectivelyVisible`).
                 let _solo_view = native_engine::object_frame_packet::solo_view::enter(selector.context_id, &request.solo_layers);
-                let present = |owner: &mut NativeObjectHost, selector: &ObjectFrameSelector<'_>| {
+                let present = |owner: &mut NativeObjectHost, selector: &ObjectFrameSelector<'_>, ahead: Option<ObjectPreviewAhead>| {
                     let consume = |owner: &mut NativeObjectHost| {
                         Ok(target(ObjectPreviewConsumer {
                             owner,
@@ -368,12 +398,13 @@ pub(crate) fn preview_with_target(
                         request.navigation,
                         request.ghosts.clone(),
                         revision_sync.is_some(),
+                        ahead,
                         consume,
                     )
                 };
                 match &request.held_edit {
-                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, present),
-                    None => present(owner, &selector),
+                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, |owner, selector| present(owner, selector, None)),
+                    None => present(owner, &selector, ahead),
                 }
             },
         )
@@ -407,11 +438,24 @@ pub(crate) async fn nemo_native_object_preview(
     for attempt in 0..2 {
         let app_for_main = app.clone();
         let for_main = std::sync::Arc::clone(&request);
+        // The main thread also runs the window, its events and the page's own compositing, so it is asked only for what needs
+        // the surface. A retry evaluates in its own turn, after the Motion completion it waited for.
+        let ahead = if attempt == 0 {
+            let app_for_worker = app.clone();
+            let for_worker = std::sync::Arc::clone(&request);
+            tauri::async_runtime::spawn_blocking(move || {
+                preview_ahead(&app_for_worker.state::<ApplicationMcp>(), &for_worker)
+            })
+            .await
+            .unwrap_or(None)
+        } else {
+            None
+        };
         let (result, completion, diagnostic_ready, target_entered) =
             viewport_host::on_main_thread(&app, move || {
                 let state = app_for_main.state::<ApplicationMcp>();
                 let mut target_entered = false;
-                let result = preview_with_target(&state, &for_main, |consumer| {
+                let result = preview_with_target_from(&state, &for_main, ahead, |consumer| {
                     target_entered = true;
                     viewport_host::with_object_target(
                         &app_for_main,
