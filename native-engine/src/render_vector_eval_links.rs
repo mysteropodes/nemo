@@ -2,8 +2,9 @@
 //! image or Text is not drawn at all yet, linked or not).
 //! The link command refuses them, but a saved document can hold one, and a stroke can be added to a layer that is
 //! already linked. One such layer must not leave the whole page undrawn: the frame is prepared from the same revision with only
-//! those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The Motion box
-//! read answers a refusal for it (`cut_above`), which shows the notice of a layer that has no box yet.
+//! the pose of those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The
+//! layer stays a member of its folder, whose eye, Solo, time range and place in the stack still hold for it. The Motion box read
+//! answers a refusal for it (`cut_above`), which shows the notice of a layer that has no box yet.
 use crate::evaluation::motion_parent_chain::CHAIN_NODE_LIMIT;
 use crate::evaluation::object_vector_kernels::render_vector_eval::layer_joins;
 use crate::object_document::{ObjectDocument, Presence, PropertyHolderTarget};
@@ -19,7 +20,7 @@ fn target(uid: &str) -> PropertyHolderTarget {
 }
 
 fn parent_of(document: &ObjectDocument, layer: usize) -> Option<&str> {
-    document.layers()[layer].parent_layer_uid.value().and_then(Option::as_deref)
+    document.layers()[layer].pose_parent()
 }
 
 /// The parent links of one document, judged in one pass: every layer once, its parent before it. A link is drawn when the parent
@@ -95,12 +96,12 @@ pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
     Links::of(document).is_none_or(|links| !links.blocking)
 }
 
-/// The document without the links it cannot draw; `None` when it can draw them all.
+/// The document without the pose of the links it cannot draw; `None` when it can draw them all.
 fn without_undrawable_links(document: &ObjectDocument) -> Option<ObjectDocument> {
     let links = Links::of(document).filter(|links| links.drawn.contains(&false))?;
     let mut cut = document.clone();
     for (layer, _) in cut.layers.iter_mut().zip(links.drawn).filter(|(_, drawn)| !drawn) {
-        layer.parent_layer_uid = Presence::Present(None);
+        layer.parent_pose_left_out = true;
     }
     Some(cut)
 }

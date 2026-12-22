@@ -33,6 +33,7 @@ impl ObjectLayer {
             key_lock: Presence::Missing,
             color: Presence::Missing,
             parent_layer_uid: Presence::Missing,
+            parent_pose_left_out: false,
             is_null_layer: Presence::Missing,
             null_pos: Presence::Missing,
             is_guide_layer: Presence::Missing,

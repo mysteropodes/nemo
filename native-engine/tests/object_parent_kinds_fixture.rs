@@ -281,6 +281,28 @@ impl Drawn {
     }
     /// The scene, or an entered component by its symbol id.
     pub(super) fn in_context(owner: &NativeObjectHistory, context: &str) -> Result<Self, String> {
+        Self::at(owner, context, 0)
+    }
+    pub(super) fn at(owner: &NativeObjectHistory, context: &str, frame: u32) -> Result<Self, String> {
+        Self::packet(owner, context, frame, |packet, selector| {
+            let scene = prepare_object_render_scene(&packet, selector).map_err(|e| format!("scene: {e:?}"))?;
+            prepare_object_paint_plan(&scene, selector).map_err(|e| format!("plan: {e:?}"))?;
+            Ok(Self { packet, scene })
+        })
+    }
+    /// Whether the frame holds a stroke, image or ink of the layer, or items it places.
+    pub(super) fn shows(owner: &NativeObjectHistory, context: &str, frame: u32, layer: usize) -> bool {
+        let held = Self::packet(owner, context, frame, |packet, _| {
+            Ok(packet.records().any(|r| r.source_layer_index() == layer) || packet.raster_records().any(|r| r.layer_index() == layer))
+        });
+        held.unwrap_or_else(|e| panic!("{e}")) || Self::at(owner, context, frame).is_ok_and(|drawn| !drawn.points(layer).is_empty())
+    }
+    fn packet<T>(
+        owner: &NativeObjectHistory,
+        context: &str,
+        frame: u32,
+        read: impl FnOnce(ObjectFramePacket, &ObjectFrameSelector<'_>) -> Result<T, String>,
+    ) -> Result<T, String> {
         let pin = owner.acquire_snapshot(owner.content_revision()).unwrap();
         let selector = ObjectFrameSelector {
             instance_id: pin.instance_id(),
@@ -289,13 +311,11 @@ impl Drawn {
             document_snapshot_id: pin.snapshot_id(),
             context_id: context,
             scope_kind: FrameScopeKind::Authored,
-            frame: 0,
+            frame,
         };
         let packet = crate::object_expression_runtime::prepare_object_motion_exposure_frame_for_owner(owner, &pin, &selector, &mut None)
             .map_err(|e| format!("packet: {e}"))?;
-        let scene = prepare_object_render_scene(&packet, &selector).map_err(|e| format!("scene: {e:?}"))?;
-        prepare_object_paint_plan(&scene, &selector).map_err(|e| format!("plan: {e:?}"))?;
-        Ok(Self { packet, scene })
+        read(packet, &selector)
     }
     /// Every path the layer draws, in producer order: contours (masks included), images as their turned rect, glyphs, placed items.
     fn paths(&self, layer: usize) -> Vec<BezPath> {

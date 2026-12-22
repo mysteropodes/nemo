@@ -246,7 +246,7 @@ impl SceneParentChains {
                                 .any(|l| l.layer_uid == layer.layer_uid())
                         });
                     let pose = sample(packet, index)?;
-                    let parent_uid = layer.parent_layer_uid.value().and_then(Option::as_deref);
+                    let parent_uid = layer.pose_parent();
                     // Existing v1 item rendering predates compositionOrder. Its frame packet
                     // already pins the selected context/layer; identity unparented geometry
                     // needs no invented parent-order context. Every real parent/pose still
