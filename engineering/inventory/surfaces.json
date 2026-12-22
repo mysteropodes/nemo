@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "6ab15f3c2ba394cf84d3816eff913d6f2804d39b",
-  "describe": "6ab15f3c2"
+  "head": "7d62bbb7eb17bf918720b2347ba6ee7185d226a9",
+  "describe": "7d62bbb7e"
  },
- "inputsDigest": "21f0598c37a844b5f8d01247bd3a46cc26bc5572c8a01e42fd557cd5f5374f23",
+ "inputsDigest": "79e4aaa5a95a3b842d55a2002ca827f0fb161d58dd0ca3115814df8c336322e0",
  "states": [
   "inventoried",
   "characterized",
@@ -58,7 +58,7 @@
    "history": 358,
    "selection": 391,
    "render": 464,
-   "persist": 403
+   "persist": 402
   }
  },
  "fixturesByArea": {
@@ -5810,8 +5810,7 @@
    "mcp": "none (R14)",
    "sdk": "none",
    "consumers": {
-    "native": 2,
-    "persist": 3
+    "native": 2
    },
    "platforms": "desktop (native bridge); browser degrades or is gated",
    "status": "inventoried",
@@ -5823,7 +5822,7 @@
     "container": "comment-popover",
     "modal": false,
     "hiddenAtLoad": true,
-    "functionsVisited": 100,
+    "functionsVisited": 99,
     "via": "variable saveFbBtn",
     "references": []
    },
