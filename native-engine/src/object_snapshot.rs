@@ -497,3 +497,19 @@ pub(crate) fn motion_holders_drawable(document: &ObjectDocument) -> [bool; 2] {
     };
     [holders_fully_consumed(document), holders_fully_consumed_with_motion(document)]
 }
+
+/// Whether the document still draws once `parent_uid` is given a child: a link that would leave the frame unavailable (it was not
+/// before), or whose parent can pose nothing, is refused by the command instead of blanking the page.
+#[cfg(feature = "evaluation")]
+pub(crate) fn parent_link_drawable(before: &ObjectDocument, after: &ObjectDocument, parent_uid: &str) -> bool {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::ancestor_layer_motion_target;
+    let parent = crate::object_frame_packet::PropertyHolderTarget {
+        context_id: "scene-root".to_owned(),
+        layer_uid: parent_uid.to_owned(),
+        stroke_id: crate::object_frame_packet::Presence::Missing,
+    };
+    if !motion_holders_drawable(before)[1] {
+        return true;
+    }
+    ancestor_layer_motion_target(after, &parent) && motion_holders_drawable(after)[1]
+}

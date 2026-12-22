@@ -213,3 +213,42 @@ fn a_parent_with_nothing_shown_at_the_frame_turns_about_the_origin() {
         assert_points(&format!("{child} following blank {parent}"), &drawn.points(0), &want);
     }
 }
+
+/// `object.layer.parent.set`, C to P, on a document where they are not linked yet.
+fn link(doc: &Doc) -> Result<bool, crate::request_receipts::DispatchErrorCode> {
+    let owner = doc.owner();
+    let payload = json!({"command":"object.layer.parent.set","contextId":"scene-root","layerUid":"C","parentLayerUid":"P","frame":0});
+    owner.prepare_layer_parent_json(payload.to_string().as_bytes()).map(|plan| plan.changed())
+}
+/// Every link the command takes leaves a page that draws, whatever Motion the parent gets next.
+#[test]
+fn every_accepted_link_draws() {
+    for child in PARENTS {
+        for parent in PARENTS.into_iter().filter(|p| *p != "folder") {
+            let spec = [("C", child, None), ("P", parent, None)];
+            assert_eq!(link(&Doc::of(&spec)), Ok(true), "{child} to {parent}");
+        }
+    }
+}
+/// What still cannot follow or be followed is refused when the link is made, and the page keeps drawing.
+#[test]
+fn a_link_that_could_not_be_drawn_is_refused() {
+    use crate::request_receipts::DispatchErrorCode::Unavailable;
+    let brushed = |uid: &str| {
+        let mut doc = Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
+        doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
+            "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
+        doc.element(uid, &format!("b{uid}"), 1);
+        doc
+    };
+    let copied = |uid: &str| {
+        let mut doc = Doc::of(&[("C", "vector", None), ("P", "vector", None)]);
+        doc.duplicators = vec![json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})];
+        doc
+    };
+    for (what, doc) in [("a brushed child", brushed("C")), ("a brushed parent", brushed("P")), ("a copied child", copied("C")), ("a copied parent", copied("P"))] {
+        // The brush runtime draws bitmap ink, not this scene join: what a link can break is the frame packet.
+        assert!(!doc.draw().is_err_and(|e| e.starts_with("packet")), "{what}, unlinked");
+        assert_eq!(link(&doc), Err(Unavailable), "{what}");
+    }
+}
