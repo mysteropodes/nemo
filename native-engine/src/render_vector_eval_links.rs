@@ -4,7 +4,8 @@
 //! already linked. One such layer must not leave the whole page undrawn: the frame is prepared from the same revision with only
 //! those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The Motion box
 //! read answers a refusal for it (`cut_above`), which shows the notice of a layer that has no box yet.
-use crate::evaluation::object_vector_kernels::render_vector_eval::{ancestor_layer_motion_target, common_layer_motion_target};
+use crate::evaluation::motion_parent_chain::CHAIN_NODE_LIMIT;
+use crate::evaluation::object_vector_kernels::render_vector_eval::layer_joins;
 use crate::object_document::{ObjectDocument, Presence, PropertyHolderTarget};
 use crate::object_frame_packet::SnapshotIndex;
 use crate::revision::ObjectSnapshot;
@@ -21,72 +22,109 @@ fn parent_of(document: &ObjectDocument, layer: usize) -> Option<&str> {
     document.layers()[layer].parent_layer_uid.value().and_then(Option::as_deref)
 }
 
-/// Whether the layer can follow the parent it names and that parent can pose it, the parent's own link included.
-pub(crate) fn link_drawable(document: &ObjectDocument, layer: usize) -> bool {
-    let Some(parent) = parent_of(document, layer) else {
-        return true;
-    };
-    let uid = document.layers()[layer].layer_uid();
-    let shown = crate::object_frame_packet::solo_view::layer_visible("scene-root", document.layers(), &document.layers()[layer]);
-    let drawing = shown && document.objects().iter().any(|record| record.target().layer_uid() == uid);
-    ancestor_layer_motion_target(document, &target(parent)) && (!drawing || common_layer_motion_target(document, &target(uid)))
+/// The parent links of one document, judged in one pass: every layer once, its parent before it. A link is drawn when the parent
+/// can pose what follows it, a layer that shows a drawing can take that pose, and no more than `CHAIN_NODE_LIMIT` drawn links lead
+/// up from the layer. A layer keeps its own link when only one further up is cut; a link in a loop is cut.
+struct Links {
+    /// Per layer: its own link is drawn, or it has none.
+    drawn: Vec<bool>,
+    /// Per layer: every link of its chain is drawn.
+    whole: Vec<bool>,
+    /// Without the cut, a frame would not be drawn.
+    blocking: bool,
 }
 
-/// Whether every shown layer that turns its own geometry about its parents (a drawing, a placed component, a duplicated layer) can
-/// follow the parent it names. Images and Text report their own chain.
-pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
-    let layers = document.layers();
-    !(0..layers.len()).any(|at| {
-        let uid = layers[at].layer_uid();
-        parent_of(document, at).is_some()
-            && crate::object_frame_packet::solo_view::layer_visible("scene-root", layers, &layers[at])
-            && (document.objects().iter().any(|record| record.target().layer_uid() == uid)
-                || document.component_set().is_some_and(|set| set.instance("scene-root", uid).is_some())
-                || document.duplicator_set().is_some_and(|set| set.duplicator("scene-root", uid).is_some()))
-            && !link_drawable(document, at)
-    })
-}
-
-/// The document without the links it cannot draw; `None` when it can draw them all. Links are put back from the topmost parent
-/// down, so a layer keeps its own link when only one further up is cut. A link in a loop is never reached and stays cut.
-fn without_undrawable_links(document: &ObjectDocument) -> Option<ObjectDocument> {
-    let mut cut = document.clone();
-    let mut waiting: Vec<usize> = (0..document.layers().len()).filter(|&at| parent_of(document, at).is_some()).collect();
-    for &at in &waiting {
-        cut.layers[at].parent_layer_uid = Presence::Present(None);
-    }
-    let mut dropped = false;
-    loop {
-        let (ready, rest): (Vec<usize>, Vec<usize>) = waiting.iter().partition(|&&at| {
-            !waiting.iter().any(|&other| Some(document.layers()[other].layer_uid()) == parent_of(document, at))
-        });
-        if ready.is_empty() {
-            return (dropped || !rest.is_empty()).then_some(cut);
+impl Links {
+    /// `None` for a document without a parent link.
+    fn of(document: &ObjectDocument) -> Option<Self> {
+        let layers = document.layers();
+        if (0..layers.len()).all(|at| parent_of(document, at).is_none()) {
+            return None;
         }
-        for at in ready {
-            cut.layers[at].parent_layer_uid = document.layers()[at].parent_layer_uid.clone();
-            if !link_drawable(&cut, at) {
-                cut.layers[at].parent_layer_uid = Presence::Present(None);
-                dropped = true;
+        let index = &SnapshotIndex::build(document);
+        let shown = crate::object_frame_packet::solo_view::layer_visibility("scene-root", layers);
+        // The layers that turn what they place about their parents: a component, a duplicated layer.
+        let instances = document.component_set().map_or(&[][..], |set| &set.instances);
+        let duplicators = document.duplicator_set().map_or(&[][..], |set| &set.duplicators);
+        let hosts = instances.iter().map(|i| (i.context_id(), i.layer_uid())).chain(duplicators.iter().map(|d| (d.context_id.as_str(), d.layer_uid.as_str())));
+        let placing: std::collections::HashSet<&str> = hosts.filter(|(context, _)| *context == "scene-root").map(|(_, uid)| uid).collect();
+        let mut links = Self { drawn: vec![true; layers.len()], whole: vec![true; layers.len()], blocking: false };
+        let mut depth: Vec<Option<usize>> = vec![None; layers.len()];
+        let mut poses: Vec<Option<bool>> = vec![None; layers.len()];
+        let mut entered = vec![false; layers.len()];
+        for start in 0..layers.len() {
+            let mut path = Vec::new();
+            let mut next = Some(start);
+            while let Some(at) = next.filter(|&at| depth[at].is_none() && !entered[at]) {
+                entered[at] = true;
+                path.push(at);
+                next = parent_of(document, at).and_then(|uid| index.layer(uid));
+            }
+            for at in path.into_iter().rev() {
+                let Some(uid) = parent_of(document, at) else {
+                    depth[at] = Some(0);
+                    continue;
+                };
+                let above = index.layer(uid).and_then(|parent| Some((parent, depth[parent]? + 1)));
+                let own = layers[at].layer_uid();
+                let drawing = shown[at] && !index.layer_object_indices("scene-root", own).is_empty();
+                let deep = above.is_some_and(|(_, depth)| depth > CHAIN_NODE_LIMIT);
+                let drawn = above.is_some_and(|(parent, _)| {
+                    !deep
+                        && *poses[parent].get_or_insert_with(|| layer_joins(document, &target(uid), true, index))
+                        && (!drawing || layer_joins(document, &target(own), false, index))
+                });
+                links.drawn[at] = drawn;
+                links.whole[at] = drawn && above.is_some_and(|(parent, _)| links.whole[parent]);
+                links.blocking |= deep || (!links.whole[at] && (drawing || (shown[at] && placing.contains(own))));
+                depth[at] = Some(above.filter(|_| drawn).map_or(0, |(_, depth)| depth));
             }
         }
-        waiting = rest;
+        Some(links)
     }
 }
 
-/// The revision to draw instead of `snapshot`, whose holders are not all consumed; computed once per revision.
+/// Whether the layer can follow the parent it names and that parent can pose it, the parent's own chain included.
+pub(crate) fn link_drawable(document: &ObjectDocument, layer: usize) -> bool {
+    Links::of(document).is_none_or(|links| links.whole[layer])
+}
+
+/// Whether every shown drawing, placed component and duplicated layer can follow the parents it names, and no chain is too long.
+/// Images and Text report their own chain.
+pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
+    Links::of(document).is_none_or(|links| !links.blocking)
+}
+
+/// The document without the links it cannot draw; `None` when it can draw them all.
+fn without_undrawable_links(document: &ObjectDocument) -> Option<ObjectDocument> {
+    let links = Links::of(document).filter(|links| links.drawn.contains(&false))?;
+    let mut cut = document.clone();
+    for (layer, _) in cut.layers.iter_mut().zip(links.drawn).filter(|(_, drawn)| !drawn) {
+        layer.parent_layer_uid = Presence::Present(None);
+    }
+    Some(cut)
+}
+
+/// The revision to draw instead of `snapshot`, whose holders are not all consumed; its value is computed once per stored value.
 pub(crate) fn drawable_revision(snapshot: &ObjectSnapshot) -> Option<ObjectSnapshot> {
-    SnapshotIndex::of(snapshot).cut_links(|| without_undrawable_links(snapshot.document()).map(|cut| snapshot.presenting(cut)))
+    SnapshotIndex::of(snapshot)
+        .cut_links(|| without_undrawable_links(snapshot.document()).map(|cut| snapshot.presentation(cut)))
+        .map(|value| snapshot.presenting(value))
+}
+
+/// The revision the frames of `snapshot` are drawn from, when it is not `snapshot` itself.
+pub(crate) fn drawn_revision(snapshot: &ObjectSnapshot) -> Option<ObjectSnapshot> {
+    let consumed = SnapshotIndex::of(snapshot).flag("holders-consumed-with-motion", || {
+        crate::evaluation::object_vector_kernels::render_vector_eval::params::holders_fully_consumed_with_motion(snapshot.document())
+    });
+    if consumed { None } else { drawable_revision(snapshot) }
 }
 
 /// Whether the frame is drawn without the link of this layer or of one of its ancestors.
 pub(crate) fn cut_above(snapshot: &ObjectSnapshot, uid: &str) -> bool {
     let index = SnapshotIndex::of(snapshot);
     let document = snapshot.document();
-    let consumed = index.flag("holders-consumed-with-motion", || {
-        crate::evaluation::object_vector_kernels::render_vector_eval::params::holders_fully_consumed_with_motion(document)
-    });
-    let Some(cut) = (if consumed { None } else { drawable_revision(snapshot) }) else {
+    let Some(cut) = drawn_revision(snapshot) else {
         return false;
     };
     let mut next = Some(uid);

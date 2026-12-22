@@ -11,6 +11,8 @@ mod object_revision;
 #[cfg(feature = "history")]
 pub(crate) use object_revision::ObjectRevisionOwner;
 pub use object_revision::ObjectSnapshot;
+#[cfg(feature = "evaluation")]
+pub(crate) use object_revision::PresentedValue;
 
 use crate::document::OpacityDocument;
 use std::collections::BTreeMap;

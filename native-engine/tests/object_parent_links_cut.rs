@@ -1,0 +1,123 @@
+//! The frame drawn without the parent links no join can draw (`render_vector_eval_links.rs`): it survives undo and redo, holds for
+//! chains of any kind of layer, is judged once per layer, and is the frame the parent and grouping commands measure.
+use super::fixture::{Doc, Drawn, Point, MOVED, POSED};
+use super::{assert_points, brushed, centre, copied_image, link};
+use crate::history::NativeObjectHistory;
+use crate::object_snapshot::object_parent_pivot_read::layers_world_union;
+use serde_json::json;
+
+fn rename(owner: &mut NativeObjectHistory, name: &str) {
+    let payload = json!({"command":"object.layer.rename","layerUid":"D","name":name}).to_string();
+    let plan = owner.prepare_layer_rename_json(payload.as_bytes()).unwrap();
+    owner.commit_layer_lifecycle(plan).unwrap();
+}
+
+/// Undo and redo publish a stored value again under a new content revision: its frame carries the pins of that revision.
+#[test]
+fn a_page_with_a_cut_link_draws_after_an_edit_an_undo_and_a_redo() {
+    let page = || Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None), ("D", "vector", None)]);
+    for (what, doc) in [("C copied", copied_image(page().pose("P", &POSED), "C")), ("P copied", copied_image(page(), "P")),
+        ("C brushed", brushed(page().pose("P", &POSED), "C")), ("P brushed", brushed(page(), "P"))]
+    {
+        let mut owner = doc.owner();
+        // The brush runtime draws bitmap ink, not this scene join: what matters there is the frame packet.
+        let ink = what.ends_with("brushed");
+        let points = |owner: &NativeObjectHistory, step: &str| match Drawn::of(owner) {
+            Ok(drawn) => {
+                assert_eq!(drawn.packet.snapshot().content_revision(), owner.content_revision(), "{what}, {step}");
+                (0..3).flat_map(|layer| drawn.points(layer)).collect()
+            }
+            Err(e) if ink && !e.starts_with("packet") => Vec::new(),
+            Err(e) => panic!("{what}, {step}: {e}"),
+        };
+        let first: Vec<Point> = points(&owner, "opened");
+        for round in 0..2 {
+            rename(&mut owner, &format!("other{round}"));
+            assert_points(what, &points(&owner, "renamed"), &first);
+            owner.undo(owner.content_revision()).unwrap();
+            assert_points(what, &points(&owner, "undone"), &first);
+            owner.redo(owner.content_revision()).unwrap();
+            assert_points(what, &points(&owner, "redone"), &first);
+        }
+    }
+}
+
+/// A layer follows at most 64 parents, whatever the chain is made of; the link past that is cut and the page stays drawn.
+#[test]
+fn a_chain_past_the_limit_is_cut_for_every_kind_of_layer() {
+    for kind in ["vector", "mask+vector", "null", "folder", "empty", "guide", "image", "text", "component", "imagecomponent", "copied"] {
+        let uids: Vec<String> = (0..68).map(|n| format!("L{n}")).collect();
+        let mut spec: Vec<(&str, &str, Option<&str>)> = (0..68).map(|n| (uids[n].as_str(), kind, n.checked_sub(1).map(|p| uids[p].as_str()))).collect();
+        spec.push(("last", "vector", Some("L62")));
+        spec.push(("past", "vector", Some("L64")));
+        let rest = Doc::of(&spec).draw().unwrap_or_else(|e| panic!("{kind}, at rest: {e}"));
+        let drawn = Doc::of(&spec).pose("L0", &MOVED).draw().unwrap_or_else(|e| panic!("{kind}: {e}"));
+        let origin = centre(&rest, 0, kind);
+        for (layer, follows) in [(1, true), (64, true), (65, false), (67, false), (68, true), (69, false)] {
+            if layer < 68 && !super::draws(kind) {
+                continue;
+            }
+            let want: Vec<Point> = rest.points(layer).into_iter().map(|p| if follows { MOVED.apply(origin, p) } else { p }).collect();
+            assert_points(&format!("{kind}, layer {layer}"), &drawn.points(layer), &want);
+        }
+    }
+}
+
+#[test]
+fn many_long_chains_are_cut_where_each_one_needs_it() {
+    let names: Vec<[String; 50]> = (0..20).map(|chain| std::array::from_fn(|n| format!("c{chain}n{n}"))).collect();
+    let mut spec: Vec<(&str, &str, Option<&str>)> = Vec::new();
+    for chain in &names {
+        spec.extend((0..50).map(|n| (chain[n].as_str(), "vector", n.checked_sub(1).map(|p| chain[p].as_str()))));
+    }
+    let doc = |posed: bool| {
+        let doc = copied_image(Doc::of(&spec), "c3n10");
+        if posed { doc.pose("c3n0", &MOVED).pose("c4n0", &MOVED) } else { doc }
+    };
+    let (rest, drawn) = (doc(false).draw().unwrap(), doc(true).draw().unwrap());
+    for (layer, moves) in [(149, false), (159, true), (160, false), (199, false), (200, true), (249, true)] {
+        let want: Vec<Point> = rest.points(layer).into_iter().map(|p| if moves { [p[0] + 50., p[1] - 10.] } else { p }).collect();
+        assert_points(&format!("layer {layer}"), &drawn.points(layer), &want);
+    }
+}
+
+/// The cut link moved nothing on screen: taking it off writes no Motion and nothing moves.
+#[test]
+fn a_cut_link_can_be_removed() {
+    for uid in ["C", "P"] {
+        let doc = copied_image(Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None)]), uid);
+        let doc = if uid == "C" { doc.pose("P", &POSED) } else { doc };
+        let mut owner = doc.owner();
+        let before = Drawn::of(&owner).unwrap().points(0);
+        let payload = json!({"command":"object.layer.parent.set","contextId":"scene-root","layerUid":"C","parentLayerUid":null,"frame":0});
+        let plan = owner.prepare_layer_parent_json(payload.to_string().as_bytes()).unwrap_or_else(|e| panic!("{uid}: {e:?}"));
+        owner.commit_layer_lifecycle(plan).unwrap();
+        let pin = owner.acquire_snapshot(owner.content_revision()).unwrap();
+        let holders = pin.document().property_holders().unwrap_or(&[]);
+        assert!(holders.iter().all(|h| h.target().layer_uid() != "C"), "{uid}");
+        assert_points(uid, &Drawn::of(&owner).unwrap().points(0), &before);
+    }
+}
+
+/// A Null or folder put around the layer is centred on what the page shows of it.
+#[test]
+fn a_group_is_centred_on_the_layer_as_it_is_drawn() {
+    let page = |parent| copied_image(Doc::of(&[("C", "vector", parent), ("P", "vector", None)]).pose("P", &POSED), "C");
+    let union = |doc: &Doc| {
+        let owner = doc.owner();
+        layers_world_union(&owner.acquire_snapshot(0).unwrap(), "scene-root", &["C"], 0).unwrap()
+    };
+    assert_eq!(union(&page(Some("P"))), union(&page(None)));
+}
+
+/// A placed component or a duplicated layer whose parent cannot pose it is drawn where it stands, although nothing has Motion.
+#[test]
+fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where_they_stand() {
+    for child in ["component", "copied"] {
+        let page = |parent| copied_image(Doc::of(&[("C", child, parent), ("P", "vector", None)]), "P");
+        let drawn = page(Some("P")).draw().unwrap_or_else(|e| panic!("{child}: {e}"));
+        assert_points(child, &drawn.points(0), &page(None).draw().unwrap().points(0));
+        assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"), "{child}");
+        assert!(link(&page(None)).is_err(), "{child}");
+    }
+}

@@ -16,6 +16,7 @@ use crate::object_document::{
     PropertyHolder, PropertyHolderTarget, VECTOR_FAMILY,
 };
 use crate::object_frame_packet::{sample_property_raw, PropertySampleError};
+use crate::object_frame_packet::SnapshotIndex;
 use crate::revision::ObjectSnapshot;
 use serde_json::Number;
 
@@ -165,6 +166,13 @@ pub(crate) fn empty_layer_motion_target(
     empty_drawing_kind(document, target) && holds_nothing(document, target)
 }
 
+/// `empty_layer_motion_target` through the lookups of the document.
+pub(crate) fn empty_layer_motion_target_at(document: &ObjectDocument, target: &PropertyHolderTarget, index: &SnapshotIndex) -> bool {
+    index.layer_object_indices(target.context_id(), target.layer_uid()).is_empty()
+        && !index.layer_has_items(target.context_id(), target.layer_uid())
+        && index.layer(target.layer_uid()).is_some_and(|at| motion_only(document, target, &document.layers()[at], false))
+}
+
 /// A layer whose only content is its own records and items: not a Null or folder, no component instance or rig.
 /// When nothing of it is held at a frame, its baseline pivot is the origin (empty Paper bounds); any other kind keeps its own
 /// pivot rule.
@@ -183,19 +191,20 @@ fn holds_nothing(document: &ObjectDocument, target: &PropertyHolderTarget) -> bo
 }
 
 fn motion_only_kind(document: &ObjectDocument, target: &PropertyHolderTarget, null: bool) -> bool {
+    document
+        .layers()
+        .iter()
+        .find(|l| l.layer_uid() == target.layer_uid())
+        .is_some_and(|layer| motion_only(document, target, layer, null))
+}
+
+pub(super) fn motion_only(document: &ObjectDocument, target: &PropertyHolderTarget, layer: &crate::object_document::ObjectLayer, null: bool) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
         || target.stroke_id().is_some()
     {
         return false;
     }
-    let Some(layer) = document
-        .layers()
-        .iter()
-        .find(|l| l.layer_uid() == target.layer_uid())
-    else {
-        return false;
-    };
     let kind = if null {
         layer.is_null_layer()
     } else {

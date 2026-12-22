@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "deabe9e466b7590b1a6587fffb44aa9684d4b541",
-  "describe": "deabe9e46-dirty"
+  "head": "3074792a2315140f02c5eb5f5cca306ef5564f3f",
+  "describe": "3074792a2-dirty"
  },
- "inputsDigest": "f0303acfe3b237c09a92621e40d478d8da329e45f2c25001619cdca03adade59",
+ "inputsDigest": "3edcdf16707fdb8d1db7cb24a6fc4976c8432c12c9880316432ab1f6e40f4e63",
  "states": [
   "inventoried",
   "characterized",

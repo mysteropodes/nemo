@@ -316,18 +316,6 @@ fn a_saved_link_that_cannot_be_drawn_leaves_the_rest_of_the_page_drawn() {
     assert_eq!(link(&held), Ok(true));
 }
 
-/// The same for a placed component and a duplicated layer whose parent has no Motion at all.
-#[test]
-fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where_they_stand() {
-    for child in ["component", "copied"] {
-        let page = |parent| copied_image(Doc::of(&[("C", child, parent), ("P", "vector", None)]), "P");
-        let unlinked = page(None).draw().unwrap_or_else(|e| panic!("{child}, unlinked: {e}"));
-        let drawn = page(Some("P")).draw().unwrap_or_else(|e| panic!("{child}: {e}"));
-        assert_points(child, &drawn.points(0), &unlinked.points(0));
-        assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"), "{child}");
-    }
-}
-
 /// The baseline numbers of a drawing's corner under a video that moved, turned and scaled unevenly, on an 800 by 600 page.
 #[test]
 fn a_video_parent_turns_its_children_about_the_origin_and_itself_about_the_page_centre() {
@@ -399,3 +387,6 @@ fn dashes_scale_as_the_baseline_draws_them() {
         assert_eq!(stroke(Some(&even), own, None, true), (width * 1.5, dash.clone()), "moving vertex");
     }
 }
+
+#[path = "object_parent_links_cut.rs"]
+mod cut;
