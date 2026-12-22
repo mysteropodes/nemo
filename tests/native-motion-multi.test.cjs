@@ -34,6 +34,7 @@ function harness(options) {
       reads.push(selector.view);
       const v = selector.view, vals = Object.assign({}, values, (o.perLayer || {})[v.target && v.target.layerUid]);
       if (v.kind === 'layerBounds') {
+        if (o.overtaken > 0) { o.overtaken -= 1; throw new Error('Native metadata owner or presentation changed'); }
         if (o.boundsError) { const e = new Error('unavailable'); e.code = o.boundsError; throw e; }
         return { kind: 'layerBounds', bounds: vals.bounds, parentLayerUid: layer.parentLayerUid, parentAffine: vals.parentAffine || [1, 0, 0, 1, 0, 0], frame: v.frame };
       }
@@ -188,4 +189,18 @@ test('every selected layer follows the drag: the held picture is the batch the r
   b.fire('pointerdown', b.at(200, 150)); b.fire('pointermove', b.at(260, 170)); b.flush(); await new Promise((r) => setTimeout(r, 0));
   b.fire('blur', {}); b.fire('pointerup', b.at(260, 170)); await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual([b.held.length, b.held[1], b.edits.length], [2, 'committed', 0], 'the window lost the pointer: nothing is written');
+});
+
+test('a box read overtaken by a later picture of the same revision is read again, a few times at most', async () => {
+  const bounds = (h) => h.reads.filter((v) => v.kind === 'layerBounds').length;
+  const refresh = async (h, n) => { for (let i = 0; i < n; i++) await h.ctl.refresh(); h.flush(); };
+  const once = harness({ overtaken: 1 });
+  await refresh(once, 1);
+  assert.equal(once.ctl.data(), null, 'not a box of the layers that happened to be read');
+  await refresh(once, 3);
+  assert.equal(once.ctl.data().length, 2, 'the box is back without a scrub or a new selection');
+  assert.equal(bounds(once), 4);
+  const never = harness({ overtaken: 100 });
+  await refresh(never, 20);
+  assert.equal(bounds(never), 12, 'the first read and five more, of two layers');
 });

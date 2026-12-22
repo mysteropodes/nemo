@@ -1048,3 +1048,21 @@ test('a cancelled, refused or returned stroke drag shows the committed picture a
   const copy = await start({}, { altKey: true });
   assert.deepEqual(copy.shows, []);
 });
+
+test('a stroke drag that begins right after Escape, while the committed picture is on its way, is not lost', async () => {
+  for (const [from, to] of [[[35, 35], [65, 50]], [[120, 120], [170, 170]]]) { // move, corner scale
+    const h = harness([BIG], { held: true }), port = h.root.NemoNativeObjectProject.desktop().heldPreview;
+    const restore = port.restore; let back;
+    port.restore = () => { port.restore = restore; h.busy(true); return new Promise((done) => { back = () => { h.busy(false); h.shows.push('committed'); done(); }; }); };
+    await h.select(35, 35);
+    h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); h.runFrames(); await settle();
+    h.key('Escape'); h.release(to[0], to[1]); await settle();
+    h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); h.runFrames(); await settle();
+    assert.deepEqual(h.shows.slice(1), [], 'nothing is drawn before the committed picture');
+    back(); await settle(); h.runFrames(); await settle();
+    assert.equal(h.shows[1], 'committed');
+    await h.release(to[0], to[1]); await settle();
+    assert.equal(h.batches.length, 1, String(from));
+    assert.deepEqual(h.toasts, []);
+  }
+});

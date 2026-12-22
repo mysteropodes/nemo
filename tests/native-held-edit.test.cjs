@@ -21,7 +21,7 @@ function rig(options) {
       calls.push(request);
       waiting.push(() => { if (o.refuse) reject(new Error('refused')); else { r.screen = 'held ' + request.heldEdit.payload.v; resolve({ status: 'presented' }); } });
     }),
-    repaint: async (holds) => { if (!holds(r.shown)) return null; calls.push('render'); r.shown = presented(r.shown.contentRevision, r.shown.frame); r.screen = 'committed ' + r.shown.contentRevision; return r.shown; },
+    repaint: async (holds) => { if (!holds(r.shown)) return null; calls.push('render'); r.shown = Object.freeze(Object.assign({}, r.shown)); r.screen = 'committed ' + r.shown.contentRevision; return r.shown; },
   });
   r.now = 0; r.timers = [];
   const win = { requestAnimationFrame: (fn) => frames.push(fn), performance: { now: () => r.now }, setTimeout: (fn, ms) => r.timers.push({ fn, ms }) };
@@ -112,6 +112,16 @@ test('nothing is held over another revision or frame, or on a host without the r
   assert.deepEqual(frame.calls, []);
   assert.equal(Held.begin({}, {}), Held.IDLE);
   assert.equal(await Held.IDLE.settle(Promise.resolve(3)), 3);
+});
+test('a component entered while a held picture is drawn: the picture of the scene is taken back', async () => {
+  const r = rig();
+  r.move(1); await r.refresh();
+  r.shown = Object.freeze(Object.assign({}, presented(4), { contextId: 'component' })); // the component is presented, then the held picture lands
+  await r.land();
+  assert.deepEqual([r.calls.at(-1), r.screen], ['render', 'committed 4']);
+  const sent = r.calls.length;
+  r.move(2); await r.refresh();
+  assert.equal(r.calls.length, sent, 'and nothing of the scene is held over the component');
 });
 test('after each picture the page keeps the time it took, and the last value is still drawn', async () => {
   const r = rig();

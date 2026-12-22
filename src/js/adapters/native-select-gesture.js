@@ -177,8 +177,13 @@
       route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion', owner: 'reclaim', hold: show });
     };
   }
+  // The picture a press is placed on: the presented one, or the committed one a cancelled drag is just putting back (native-held-edit.js).
+  function pictureNow(root, I) {
+    var shown = I.presentedState(root), H = root.NemoNativeHeldEdit, session = shown || !H ? null : I.objectProject(root), back = session && H.returning(session);
+    return shown || (back ? { session: session, pin: session.info(), presentation: back } : null);
+  }
   function begin(root, e, abort) {
-    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, st = root.state, shown = I && st && st.tool === 'select' && I.presentedState(root), motion = !!st && st.appMode === 'motion'; // Motion (#2520/#2525): pick, marquee and the ELEMENT move only - no handles, no copy
+    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, st = root.state, shown = I && st && st.tool === 'select' && pictureNow(root, I), motion = !!st && st.appMode === 'motion'; // Motion (#2520/#2525): pick, marquee and the ELEMENT move only - no handles, no copy
     if (!shown) return null;
     var world = function (x, y) { return I.worldPoint(root, x, y, shown.pin, shown.presentation); };
     var Matrix = root.Matrix || root.paper.Matrix, origin = world(e.clientX, e.clientY), next = world(e.clientX + 1, e.clientY);
@@ -214,7 +219,8 @@
       g.kind = 'pivot'; g.sel = current; g.box = box; g.ctx = I.pickContext(root);
       P.place(root, origin, g.shift, box); if (O) O.show(root);
     } else {
-      pickDone = I.pick(root, e.clientX, e.clientY).then(function (item) {
+      var H = root.NemoNativeHeldEdit, ready = H ? H.returned(I.objectProject(root)) : null;
+      pickDone = (I.presentedState(root) || !ready ? I.pick(root, e.clientX, e.clientY) : ready.then(function () { return I.pick(root, e.clientX, e.clientY); })).then(function (item) {
         picked = { item: item }; // a member of a group brings its whole group to the drag (baseline membersOf), read before the drag starts
         return item && root.NemoNativeSelectGroup ? root.NemoNativeSelectGroup.members(root, item).then(function (m) { picked.members = m; }) : null;
       }, function () { picked = { item: undefined }; }).then(function () {

@@ -240,3 +240,19 @@ test('the drawing follows a scrub: each value is held as the edit its release se
  await h.editor.refresh();h.win._scrubLiveActive=true;input.value='20';await input.fire('native-scrub');await input.fire('native-scrub-cancel');
  assert.equal(seen.at(-1),'cancel');assert.equal(h.writes.length,1);
 });
+test('a scrub right after Escape: its first picture and its edit wait for the committed picture to be back',async()=>{
+ const h=fixture(),seen=[];let back=deferred();
+ h.ports.holdEdit=()=>({show:(operation,payload)=>seen.push(payload.action.values),settle:work=>work,cancel(){seen.push('cancel');return back.promise;}});
+ await h.editor.refresh();const input=h.inputs()[0],scrub=async v=>{h.win._scrubLiveActive=true;input.value=v;await input.fire('native-scrub');};
+ const release=async()=>{const closing=input.fire('change');h.win._scrubLiveActive=false;await closing;await tick();};
+ await scrub('5');await input.fire('native-scrub-cancel');h.win._scrubLiveActive=false;h.ready(false); // the queue hides the document
+ await scrub('9');assert.deepEqual(seen,[[5,64],'cancel']);
+ h.ready(true);back.resolve();await tick();
+ assert.deepEqual(seen,[[5,64],'cancel',[9,64]],'shown without another move');
+ back=deferred();await input.fire('native-scrub-cancel');h.win._scrubLiveActive=false;h.ready(false);
+ await scrub('12');await release();assert.equal(h.writes.length,0);
+ h.ready(true);back.resolve();await tick();await tick();
+ assert.deepEqual(h.writes.map(w=>w.payload.action.values),[[12,64]]);assert.deepEqual(seen.slice(3),['cancel']);
+ back=deferred();await scrub('20');await input.fire('native-scrub-cancel');back.resolve();await tick();
+ assert.equal(seen.at(-1),'cancel','a pointer still down after Escape shows nothing by itself');
+});

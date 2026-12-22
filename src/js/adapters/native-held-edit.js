@@ -11,6 +11,15 @@
   'use strict';
   const IDLE = Object.freeze({ show() {}, settle: (work) => Promise.resolve(work), cancel: () => Promise.resolve() });
   const MAX_REST = 250;
+  const endings = new WeakMap(); // session -> the gesture that is putting the committed picture back: { of, done }
+
+  // The committed picture that is on its way back after a cancelled gesture, null otherwise. The project queue hides the presentation until
+  // it lands, yet the document, the frame and the view are the ones on screen: a new press may be placed on it.
+  function returning(session) {
+    const end = session && endings.get(session);
+    return end && session.heldPreview.stands(end.of) ? session.heldPreview.shown() : null;
+  }
+  const returned = (session) => { const end = session && endings.get(session); return end ? end.done : Promise.resolve(); };
 
   // One gesture over the picture the session presents now. A host without the route gets a gesture that shows nothing.
   function begin(win, session) {
@@ -21,6 +30,7 @@
     const clock = () => (win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now());
     // `covered`: a held picture may be on the canvas. `rest`: until when the page keeps the time the last one took for itself.
     let wanted = null, last = '', scheduled = false, flight = null, covered = false, rest = 0, over = false;
+    let before = returned(session); // the gesture before this one shows its last picture first, or it would land over this one's
 
     function pump() {
       if (over || scheduled || flight || !wanted) return;
@@ -38,6 +48,11 @@
     }
     // Composing takes the thread that also refreshes the page: half of the time at most, whatever the document costs.
     async function hold(edit) {
+      if (before) {
+        await before;
+        before = null;
+        if (over) return null;
+      }
       if (!port.stands(of)) return uncover();
       const sent = clock();
       covered = true;
@@ -52,9 +67,11 @@
       return port.restore(of);
     }
     // The frame in flight lands first, so it cannot cover the picture that ends the gesture.
-    async function finish() {
-      if (flight) await flight;
-      await uncover();
+    function finish() {
+      const end = { of, done: null };
+      end.done = Promise.resolve(flight).then(uncover).catch(() => null).then(() => { if (endings.get(session) === end) endings.delete(session); });
+      endings.set(session, end);
+      return end.done;
     }
     return Object.freeze({
       // `payload` is the command the release would send now; null when it would send nothing (the pointer is back at its start).
@@ -76,5 +93,5 @@
       },
     });
   }
-  return Object.freeze({ begin, IDLE });
+  return Object.freeze({ begin, returning, returned, IDLE });
 }));

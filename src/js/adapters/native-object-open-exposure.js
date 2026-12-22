@@ -245,9 +245,9 @@
   // a changed presentation does not tell which one is on the canvas: `restore` always presents again, last in the queue, the frame that is
   // the presented one by then, unless that one is of another revision, which no held picture can cover.
   function heldPreview(ports){
-    var REVISION=['instanceId','documentId','contentRevision','documentSnapshotId','lifecycleGeneration','contextId'];
+    var REVISION=['instanceId','documentId','contentRevision','documentSnapshotId','lifecycleGeneration'];
     function sameRevision(of,now){return !!of&&!!now&&REVISION.every(function(k){return of[k]===now[k];});}
-    function stands(of){var now=ports.shown();return sameRevision(of,now)&&of.frame===now.frame;}
+    function stands(of){var now=ports.shown();return sameRevision(of,now)&&of.contextId===now.contextId&&of.frame===now.frame;}
     return Object.freeze({
       shown:ports.shown,
       stands:stands,

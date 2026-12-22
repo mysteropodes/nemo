@@ -13,7 +13,7 @@
     if(!target||!descriptor||typeof descriptor.property!=='string'||!descriptor.property||
         !Number.isInteger(descriptor.dimension)||descriptor.dimension<1||descriptor.dimension>4||
         !ports||!ports.document||typeof ports.readContext!=='function'||typeof ports.readProperty!=='function')throw TypeError('Native property value ports are unavailable');
-    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,live=null,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
+    var doc=ports.document,serial=0,retired=false,accepted=null,busy=false,inputs=[],bindings=[],pending=null,live=null,leaving=null,missed=false,armed=false,deferred=false,shown=null,keyHere=null,swOk=false,clickTimer=null,DOUBLE_CLICK_MS=300;
     var element=make('div',''),fields=element,status=make('span',''),sw=make('div',''),unit=unitText(descriptor.unit),dims=dimLabels();
     element.className='native-motion-property-value motion-fields';element.setAttribute('aria-label',descriptor.property+' value');
     status.setAttribute('role','status');status.className='native-motion-property-status';sw.setAttribute('role','button');sw.setAttribute('tabindex','0');
@@ -90,11 +90,24 @@
       var shownValues;
       if(!accepted||busy)return;
       try{shownValues=values();}catch(_){return;}
+      if(leaving){missed=true;return;}
       if(!live&&typeof ports.holdEdit==='function')live=ports.holdEdit();
       if(live)live.show('command.document.object.property.edit',payloadOf({kind:'setValue',frame:accepted.frame,values:shownValues}));
     }
     function payloadOf(action){return frozen({command:'object.property.edit',target:JSON.parse(JSON.stringify(target)),property:descriptor.property,action:action});}
-    function drop(){pending=null;disarm();if(live){live.cancel();live=null;}}
+    // After Escape the committed picture comes back through the project queue, which hides the document meanwhile: the next scrub shows its
+    // first picture, and the next edit is sent, once it is there.
+    function drop(){
+      pending=null;disarm();
+      if(!live)return;
+      var back=leaving=Promise.resolve(live.cancel()).then(function(){
+        if(leaving!==back)return;
+        leaving=null;
+        if(missed&&scrubbing())show();
+      });
+      missed=false;
+      live=null;
+    }
     function settle(force){
       if(!pending||!force&&scrubbing())return false;
       return commitScrub(pending);
@@ -102,7 +115,8 @@
     // The held picture stays until the edit's own revision is presented.
     function commitScrub(held){
       var picture=live;live=null;drop();
-      var written=apply('setValue',undefined,held);
+      var send=function(){return apply('setValue',undefined,held);};
+      var written=leaving?leaving.then(send):send();
       if(picture)picture.settle(written);
       return written;
     }
