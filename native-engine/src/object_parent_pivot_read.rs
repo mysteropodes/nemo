@@ -280,6 +280,15 @@ fn bases(
             result.push((base, [base[0], base[1], base[0], base[1]]));
             continue;
         }
+        // A duplicated layer is boxed on all its copies, and turns about their centre.
+        if let Some(copies) = crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest(&packet, index)? {
+            let b = layer_bounds(&copies)
+                .map_err(|_| "the layer cubic bounds are not finite")?
+                .ok_or("the layer holds no geometry at the edit frame")?;
+            let extent = [b.x, b.y, b.x + b.width, b.y + b.height];
+            result.push((centre(extent), extent));
+            continue;
+        }
         let held = packet
             .source_frame_for_layer(index)
             .ok_or("the layer shows no drawing at the edit frame")?;

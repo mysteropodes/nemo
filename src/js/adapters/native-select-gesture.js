@@ -165,16 +165,27 @@
     return 'applied';
   }
   // The batch commitMatrix would send for `m`, handed to `show` unsent, for the picture of a drag before its release. The records are read once, when
-  // the drag starts; null when they are not the ones the drag began on (the release then says why).
+  // the drag starts; null when they are not the ones the drag began on (the release then says why). Records placed alike take the same matrix, so the
+  // batch is made once, each step naming its matrix as `[n]`, and a move only makes the few matrices (native-held-edit.js).
   async function holdMatrix(root, sel, pin, show) {
     var I = root.NemoSelectCanvasIntent, G = root.NemoNativeGhostSelect, route = root.NemoNativeObjectLabs && root.NemoNativeObjectLabs.desktop(root);
     if (!route || sel.length > MAX_STEPS || (G && G.holds(root, sel))) return null;
     var layers = await I.reread(root, sel, false);
     if (!layers || !layers.complete || !samePin(layers.pin, pin)) return null;
+    var spaces = [], known = new Map(), batch = null;
+    var steps = layers.paths.map(function (p) {
+      var key = JSON.stringify(p.data.nativeMatrix), at = known.get(key);
+      if (at === undefined) { at = spaces.length; known.set(key, at); spaces.push({ matrix: p.data.nativeMatrix, steps: 0 }); }
+      spaces[at].steps++;
+      return { reshape: { stableTarget: p.data.nativeStableTarget, matrix: [at] } };
+    });
+    var bytes = JSON.stringify(steps).length;
+    route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion', owner: 'reclaim',
+      hold: function (operation, payload) { batch = { operation: operation, payload: payload }; } });
     return function (m) {
-      var steps = I.transformSteps(root, layers.paths, m);
-      if (!steps.length || JSON.stringify(steps).length > MAX_BYTES) return;
-      route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion', owner: 'reclaim', hold: show });
+      var matrices = spaces.map(function (space) { return I.inRecordSpace(space.matrix, m); });
+      var size = matrices.reduce(function (sum, matrix, at) { return sum + spaces[at].steps * JSON.stringify(matrix).length; }, bytes);
+      if (batch && size <= MAX_BYTES) show(batch.operation, batch.payload, matrices); // larger, the release refuses it too
     };
   }
   // The picture a press is placed on: the presented one, or the committed one a cancelled drag is just putting back (native-held-edit.js).
@@ -247,7 +258,7 @@
       if (g.dup || !H || (g.motion && !(M && M.holdMove))) return;
       if (!g.held) {
         g.held = H.begin(root, I.objectProject(root));
-        var show = function (operation, payload) { g.operation = operation; g.held.show(operation, payload); };
+        var show = function (operation, payload, matrices) { g.operation = operation; g.held.show(operation, payload, matrices); };
         (g.motion ? M.holdMove(root, g.sel, g.pin, show) : holdMatrix(root, g.sel, g.pin, show)).then(function (send) {
           g.send = send;
           if (send && !g.cancelled && DRAGS.indexOf(g.kind) >= 0) hold(); // the drag outran the read: it is shown now

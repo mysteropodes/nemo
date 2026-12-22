@@ -201,6 +201,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(video_decode::VideoSessions::default())
         .manage(application_mcp::ApplicationMcp::default())
+        .manage(application_mcp::HeldSelections::default())
         .invoke_handler(tauri::generate_handler![
             application_mcp::nemo_mcp_identity,
             application_mcp::nemo_mcp_ready,

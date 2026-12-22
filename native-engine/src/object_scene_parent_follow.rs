@@ -45,6 +45,7 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
     }
     let index = SnapshotIndex::of(packet.snapshot());
     let mut followers: BTreeSet<usize> = packet.records().map(|r| r.source_layer_index()).collect();
+    followers.extend(packet.duplicator_outputs().iter().map(|copies| copies.layer_index));
     let shown = |layer: &usize| crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, &layers[*layer]);
     followers.extend(instances.iter().filter_map(|i| index.layer(i.layer_uid())).filter(shown));
     let mut seen = BTreeSet::new();

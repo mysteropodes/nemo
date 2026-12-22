@@ -1,7 +1,7 @@
 //! The frame drawn without the parent links no join can draw (`render_vector_eval_links.rs`): it survives undo and redo, holds for
 //! chains of any kind of layer, is judged once per layer, and is the frame the parent and grouping commands measure.
 use super::fixture::{Doc, Drawn, Point, MOVED, POSED};
-use super::{assert_points, brushed, centre, copied, link};
+use super::{assert_points, brushed, centre, grid, inked_later, link};
 use crate::history::NativeObjectHistory;
 use crate::object_frame_packet::solo_view;
 use crate::object_snapshot::object_parent_pivot_read::{layer_ancestor_affine, layers_world_union};
@@ -17,7 +17,7 @@ fn rename(owner: &mut NativeObjectHistory, name: &str) {
 #[test]
 fn a_page_with_a_cut_link_draws_after_an_edit_an_undo_and_a_redo() {
     let page = || Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None), ("D", "vector", None)]);
-    for (what, doc) in [("C copied", copied(page().pose("P", &POSED), "C")), ("P copied", copied(page(), "P")),
+    for (what, doc) in [("C inked later", inked_later(page().pose("P", &POSED), "C")), ("P inked later", inked_later(page(), "P")),
         ("C brushed", brushed(page().pose("P", &POSED), "C")), ("P brushed", brushed(page(), "P"))]
     {
         let mut owner = doc.owner();
@@ -46,7 +46,7 @@ fn a_page_with_a_cut_link_draws_after_an_edit_an_undo_and_a_redo() {
 /// A layer follows at most 64 parents, whatever the chain is made of; the link past that is cut and the page stays drawn.
 #[test]
 fn a_chain_past_the_limit_is_cut_for_every_kind_of_layer() {
-    for kind in ["vector", "mask+vector", "null", "folder", "empty", "guide", "image", "text", "component", "imagecomponent"] {
+    for kind in ["vector", "mask+vector", "null", "folder", "empty", "guide", "image", "text", "component", "imagecomponent", "copied"] {
         let uids: Vec<String> = (0..68).map(|n| format!("L{n}")).collect();
         let mut spec: Vec<(&str, &str, Option<&str>)> = (0..68).map(|n| (uids[n].as_str(), kind, n.checked_sub(1).map(|p| uids[p].as_str()))).collect();
         spec.push(("last", "vector", Some("L62")));
@@ -72,7 +72,7 @@ fn many_long_chains_are_cut_where_each_one_needs_it() {
         spec.extend((0..50).map(|n| (chain[n].as_str(), "vector", n.checked_sub(1).map(|p| chain[p].as_str()))));
     }
     let doc = |posed: bool| {
-        let doc = copied(Doc::of(&spec), "c3n10");
+        let doc = inked_later(Doc::of(&spec), "c3n10");
         if posed { doc.pose("c3n0", &MOVED).pose("c4n0", &MOVED) } else { doc }
     };
     let (rest, drawn) = (doc(false).draw().unwrap(), doc(true).draw().unwrap());
@@ -86,7 +86,7 @@ fn many_long_chains_are_cut_where_each_one_needs_it() {
 #[test]
 fn a_cut_link_can_be_removed() {
     for uid in ["C", "P"] {
-        let doc = copied(Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None)]), uid);
+        let doc = inked_later(Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None)]), uid);
         let doc = if uid == "C" { doc.pose("P", &POSED) } else { doc };
         let mut owner = doc.owner();
         let before = Drawn::of(&owner).unwrap().points(0);
@@ -103,7 +103,7 @@ fn a_cut_link_can_be_removed() {
 /// A Null or folder put around the layer is centred on what the page shows of it.
 #[test]
 fn a_group_is_centred_on_the_layer_as_it_is_drawn() {
-    let page = |parent| copied(Doc::of(&[("C", "vector", parent), ("P", "vector", None)]).pose("P", &POSED), "C");
+    let page = |parent| inked_later(Doc::of(&[("C", "vector", parent), ("P", "vector", None)]).pose("P", &POSED), "C");
     let union = |doc: &Doc| {
         let owner = doc.owner();
         layers_world_union(&owner.acquire_snapshot(0).unwrap(), "scene-root", &["C"], 0).unwrap()
@@ -111,14 +111,16 @@ fn a_group_is_centred_on_the_layer_as_it_is_drawn() {
     assert_eq!(union(&page(Some("P"))), union(&page(None)));
 }
 
-/// A placed component whose parent cannot pose it is drawn where it stands, although nothing has Motion.
+/// A placed component or a duplicated layer whose parent cannot pose it is drawn where it stands, although nothing has Motion.
 #[test]
-fn a_component_linked_to_a_layer_that_cannot_pose_it_is_drawn_where_it_stands() {
-    let page = |parent| copied(Doc::of(&[("C", "component", parent), ("P", "vector", None)]), "P");
-    let drawn = page(Some("P")).draw().unwrap();
-    assert_points("component", &drawn.points(0), &page(None).draw().unwrap().points(0));
-    assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"));
-    assert!(link(&page(None)).is_err());
+fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where_they_stand() {
+    for child in ["component", "copied"] {
+        let page = |parent| inked_later(Doc::of(&[("C", child, parent), ("P", "vector", None)]), "P");
+        let drawn = page(Some("P")).draw().unwrap_or_else(|e| panic!("{child}: {e}"));
+        assert_points(child, &drawn.points(0), &page(None).draw().unwrap().points(0));
+        assert_eq!(page(Some("P")).box_affine(), Err("the frame is drawn without this parent link"), "{child}");
+        assert!(link(&page(None)).is_err(), "{child}");
+    }
 }
 
 /// The page's undrawable link costs that link there too, not the component one enters.
@@ -130,7 +132,7 @@ fn a_component_entered_from_a_page_with_a_cut_link_draws() {
     };
     let want = entered(&page(None).owner(), "no link");
     assert!(!want.is_empty());
-    for (what, doc) in [("Y copied", copied(page(Some("Y")), "Y")), ("X copied", copied(page(Some("Y")).pose("Y", &POSED), "X"))] {
+    for (what, doc) in [("Y inked later", inked_later(page(Some("Y")), "Y")), ("X inked later", inked_later(page(Some("Y")).pose("Y", &POSED), "X"))] {
         let mut owner = doc.owner();
         assert_points(what, &entered(&owner, what), &want);
         rename(&mut owner, "other");
@@ -146,7 +148,7 @@ fn a_component_entered_from_a_page_with_a_cut_link_draws() {
 #[test]
 fn a_page_with_a_cut_link_draws_under_a_solo_and_after_it() {
     let page = || Doc::of(&[("C", "vector", Some("P")), ("P", "vector", None), ("D", "vector", None)]);
-    for (what, doc) in [("C copied", copied(page().pose("P", &POSED), "C")), ("P copied", copied(page(), "P"))] {
+    for (what, doc) in [("C inked later", inked_later(page().pose("P", &POSED), "C")), ("P inked later", inked_later(page(), "P"))] {
         let want = doc.draw().unwrap();
         let mut owner = doc.owner();
         for round in 0..2 {
@@ -205,9 +207,14 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
         ("G out of range", None, 0, false), ("G out of range", None, 3, true), ("G hidden", None, 0, true),
         ("F soloed", Some("F"), 0, true), ("F hidden", Some("F"), 0, true), ("Z soloed", Some("Z"), 0, false), ("G soloed", Some("G"), 0, false),
     ];
-    type Cut = fn(Doc, &str) -> Doc;
-    let members: [(&str, &str, Option<(Cut, &str)>); 6] = [
+    type Change = fn(Doc, &str) -> Doc;
+    let copied: Change = |mut doc, uid| {
+        doc.duplicators.push(grid(uid));
+        doc
+    };
+    let members: [(&str, &str, Option<(Change, &str)>); 7] = [
         ("plain", "vector", None), ("copied", "vector", Some((copied, "C"))), ("inked", "vector", Some((brushed, "C"))),
+        ("inked later", "vector", Some((inked_later, "C"))),
         ("in a copied folder", "vector", Some((copied, "F"))),
         ("component", "component", None), ("component in a copied folder", "component", Some((copied, "F"))),
     ];
@@ -223,4 +230,41 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
     let plain = ranks(page("vector", "shown"));
     assert!(plain.as_ref().is_some_and(|ranks| ranks[&0].0 == 2), "painted at the folder's place: {plain:?}");
     assert_eq!(ranks(copied(page("vector", "shown"), "C")), plain);
+    assert_eq!(ranks(inked_later(page("vector", "shown"), "C")), plain);
+}
+
+/// The page's linked copies and a Solo inside an entered component do not touch each other.
+#[test]
+fn a_component_and_its_solo_draw_beside_linked_copies() {
+    let page = |parent| {
+        let mut doc = Doc::of(&[("C", "copied", parent), ("P", "vector", None), ("K", "component", None)]).pose("P", &POSED);
+        let (inner, order) = (&mut doc.components[0], &mut doc.contexts[0]);
+        for (list, member) in [("layers", "layerUid"), ("objects", "target")] {
+            let mut second = inner[list][0].clone();
+            if member == "target" { second["target"]["layerUid"] = json!("second") } else { second["layerUid"] = json!("second") }
+            inner[list].as_array_mut().unwrap().push(second);
+        }
+        order["layers"].as_array_mut().unwrap().push(json!({"layerUid":"second","naturalPosition":1,"order":{}}));
+        order["scopes"][0]["elements"].as_array_mut().unwrap().push(json!({"layerUid":"second","strokeId":"ink","naturalPosition":0,"order":{}}));
+        doc
+    };
+    let doc = page(Some("P"));
+    let (owner, free) = (doc.owner(), page(None).owner());
+    let want = Drawn::of(&owner).unwrap().points(0);
+    assert!(want.len() > 4 && want != Drawn::of(&free).unwrap().points(0), "the copies follow P");
+    let inside = Drawn::in_context(&free, "symbolK").unwrap();
+    for solo in [None, Some("inner"), Some("second"), None] {
+        {
+            let _solo = solo.map(|uid: &str| solo_view::enter("symbolK", &[uid.to_owned()]));
+            let drawn = Drawn::in_context(&owner, "symbolK").unwrap_or_else(|e| panic!("solo {solo:?}: {e}"));
+            for (layer, uid) in ["inner", "second"].into_iter().enumerate() {
+                let shown = solo.is_none_or(|solo| solo == uid);
+                let want = if shown { inside.points(layer) } else { Vec::new() };
+                assert_points(uid, &drawn.points(layer), &want);
+            }
+            // The Solo belongs to the component: the page keeps all its layers.
+            assert_points("page under the Solo", &Drawn::of(&owner).unwrap().points(0), &want);
+        }
+        assert_points("page", &Drawn::of(&owner).unwrap().points(0), &want);
+    }
 }

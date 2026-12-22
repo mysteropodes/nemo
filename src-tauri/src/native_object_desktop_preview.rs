@@ -1,5 +1,5 @@
 //! Private strict-byte desktop adapter; common SDK/MCP availability is unchanged.
-use crate::application_mcp::ApplicationMcp;
+use crate::application_mcp::{ApplicationMcp, HeldEdit, HeldSelections};
 use crate::native_application_contract::{
     bounded_id, host_error, require_api_instance, require_main, work_label, HostResult,
     NativePreviewReceipt, OutputSpecInput, ViewportInput,
@@ -130,15 +130,6 @@ pub(crate) struct ObjectPreviewRequest {
     pub(crate) cancelled_before_dispatch: bool,
 }
 
-/// The command the release of the drag will send, unsent.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct HeldEdit {
-    pub(crate) operation: String,
-    pub(crate) payload: serde_json::Value,
-}
-/// A held edit carries its command's payload, which its own dispatcher bounds; an ordinary preview keeps `MAX_BYTES`.
-const MAX_HELD_BYTES: usize = 65_536 + MAX_BYTES;
 impl ObjectPreviewRequest {
     fn selector(&self) -> ObjectFrameSelector<'_> {
         ObjectFrameSelector {
@@ -158,7 +149,7 @@ pub(crate) fn valid_solo(layers: &[String]) -> bool {
     layers.len() <= MAX_SOLO_LAYERS && layers.iter().all(|id| bounded_id(id)) && layers.windows(2).all(|pair| pair[0] < pair[1])
 }
 pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPreviewRequest> {
-    if raw.len() > MAX_HELD_BYTES || !raw.trim_start().starts_with('{') {
+    if raw.len() > MAX_BYTES + HeldEdit::MAX_BYTES || !raw.trim_start().starts_with('{') {
         return Err(host_error(
             "invalid_request",
             "object preview requires bounded original JSON bytes",
@@ -166,7 +157,7 @@ pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPrevi
     }
     let shape: serde_json::Value = serde_json::from_str(raw)
         .map_err(|_| host_error("invalid_request", "invalid raw object preview request"))?;
-    if raw.len() > MAX_BYTES && !shape.get("heldEdit").is_some_and(serde_json::Value::is_object) {
+    if raw.len() > MAX_BYTES + HeldEdit::allowance(shape.get("heldEdit")) {
         return Err(host_error(
             "invalid_request",
             "object preview requires bounded original JSON bytes",
@@ -206,7 +197,7 @@ pub(crate) fn admit_request(raw: &str, instance: &str) -> HostResult<ObjectPrevi
     }
     // A held edit is a drag over a settled revision, never the proof that a new one was presented.
     if request.held_edit.as_ref().is_some_and(|held| {
-        !bounded_id(&held.operation) || !held.payload.is_object() || request.revision_sync.is_some()
+        !held.is_admitted(bounded_id) || request.revision_sync.is_some()
     }) {
         return Err(host_error("invalid_request", "invalid held edit"));
     }
@@ -431,7 +422,11 @@ pub(crate) async fn nemo_native_object_preview(
     request_json: String,
 ) -> HostResult<ObjectPreviewReceipt> {
     require_main(&window)?;
-    let request = std::sync::Arc::new(admit_request(&request_json, state.instance_id())?);
+    let mut request = admit_request(&request_json, state.instance_id())?;
+    app.state::<HeldSelections>()
+        .complete(request.held_edit.as_mut())
+        .map_err(|code| host_error(code, "the held selection cannot be drawn"))?;
+    let request = std::sync::Arc::new(request);
     for attempt in 0..2 {
         let app_for_main = app.clone();
         let for_main = std::sync::Arc::clone(&request);

@@ -11,6 +11,8 @@
   'use strict';
   const IDLE = Object.freeze({ show() {}, settle: (work) => Promise.resolve(work), cancel: () => Promise.resolve() });
   const MAX_REST = 250;
+  const MAX_COMMAND = 65000; // under the 65536 bytes the engine takes for a held command that is not over a selection
+  let selections = 0;
   const endings = new WeakMap(); // session -> the gesture that is putting the committed picture back: { of, done }
 
   // The committed picture that is on its way back after a cancelled gesture, null otherwise. The project queue hides the presentation until
@@ -30,6 +32,9 @@
     const clock = () => (win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now());
     // `covered`: a held picture may be on the canvas. `rest`: until when the page keeps the time the last one took for itself.
     let wanted = null, last = '', scheduled = false, flight = null, covered = false, rest = 0, over = false;
+    // The steps of a held selection the engine keeps: sent once, then each move sends the matrices alone.
+    const key = 'selection-' + (++selections);
+    let kept = null;
     let before = returned(session); // the gesture before this one shows its last picture first, or it would land over this one's
 
     function pump() {
@@ -56,14 +61,27 @@
       if (!port.stands(of)) return uncover();
       const sent = clock();
       covered = true;
-      try { await port.show(edit, of); } finally { const now = clock(); rest = now + Math.min(now - sent, MAX_REST); }
+      try { await send(edit); } finally { const now = clock(); rest = now + Math.min(now - sent, MAX_REST); }
       // The playhead moved while it was drawn: the picture is of a frame that is no longer shown, and no other move may come.
       return port.stands(of) ? null : uncover();
     }
-    // Back to what is committed.
+    async function send(edit) {
+      if (!edit.matrices) return port.show(edit, of);
+      const request = (whole) => Object.assign({ operation: edit.operation, selection: { key, matrices: edit.matrices } }, whole ? { payload: edit.payload } : {});
+      let shown;
+      if (kept === edit.payload) {
+        try { return await port.show(request(false), of); } catch (error) { if (!error || error.code !== 'held_selection_missing') throw error; }
+        kept = null; // another preview ended it
+      }
+      shown = await port.show(request(true), of);
+      if (shown) kept = edit.payload;
+      return shown;
+    }
+    // Back to what is committed. The engine forgets the selection with it.
     function uncover() {
       if (!covered) return null;
       covered = false;
+      kept = null;
       return port.restore(of);
     }
     // The frame in flight lands first, so it cannot cover the picture that ends the gesture.
@@ -74,11 +92,12 @@
       return end.done;
     }
     return Object.freeze({
-      // `payload` is the command the release would send now; null when it would send nothing (the pointer is back at its start).
-      show(operation, payload) {
-        const text = JSON.stringify([operation, payload]);
-        if (over || text === last || (!payload && !last)) return;
-        last = text; wanted = { edit: payload ? { operation, payload } : null };
+      // `payload` is the command the release would send now; null when it would send nothing (the pointer is back at its start). Over a
+      // selection it is the same object for the whole drag, its steps naming by `matrix: [n]` one of the `matrices` of this move.
+      show(operation, payload, matrices) {
+        const text = JSON.stringify([operation, payload && matrices ? matrices : payload]);
+        if (over || text === last || (!payload && !last) || (!matrices && text.length > MAX_COMMAND)) return;
+        last = text; wanted = { edit: payload ? Object.assign({ operation, payload }, matrices ? { matrices } : {}) : null };
         pump();
       },
       // The release: `work` is its command. The held picture stays until the command's own revision is presented.
