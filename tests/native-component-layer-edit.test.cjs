@@ -88,7 +88,8 @@ test('while the component plays, quick eye and padlock clicks wait for the frame
   assert.deepEqual(h.sent.map((q) => [q.payload.layerUid, q.payload.contextId, q.payload.visible, q.payload.value]),
     [['in_a', 'sym_a', false, undefined], ['in_b', 'sym_a', undefined, false]]);
   await flush();
-  assert.deepEqual(clock, ['held', 'goes on']);
+  // Play holds its clock until its own frame is shown, the clicks hold it until they are done: both let go.
+  assert.deepEqual(clock, ['held', 'held', 'goes on', 'goes on']);
   assert.equal(h.host.state.playing, true);
   assert.deepEqual(h.notices, []);
 });
