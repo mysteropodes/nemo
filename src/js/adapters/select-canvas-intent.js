@@ -196,17 +196,17 @@
   // The presented layer through the native hit-test listing: every painted record (role plain | ribbon | fill | shape |
   // brush), geometry paged only for the records `wanted(item, worldBounds)` keeps; with `centres` a kept ribbon also carries
   // its world-space centreline as the baseline item did (data.isVectorBrush, data.centerSegments with record widths).
-  async function presented(root, layerIndex, wanted, attempt, centres) {
+  async function presented(root, layerIndex, wanted, attempt, centres, carry) {
     var s = presentedSession(root), layer = s && layerList(root, s.pin)[layerIndex], data;
     if (!layer) return null;
     try {
       data = await s.session.readPresentedStrokes({ contextId: heldId(root), layerUid: layer.layerUid, frame: s.presentation.frame }, s.pin,
-        function (item) { return !wanted || wanted(item, worldBounds(item)); }, centres || (root.state && root.state.appMode === 'motion' ? 'motion' : false));
+        function (item) { return !wanted || wanted(item, worldBounds(item)); }, centres || (root.state && root.state.appMode === 'motion' ? 'motion' : false), carry);
     } catch (error) {
       if (!error || error.code !== 'stale_revision' || (attempt || 0) >= 3) throw error;
       await new Promise(function (done) { (root.setTimeout || setTimeout)(done, 30); });
       var next = presentedSession(root);
-      return next && samePin(next.pin, s.pin) && next.presentation.frame === s.presentation.frame ? presented(root, layerIndex, wanted, (attempt || 0) + 1, centres) : null;
+      return next && samePin(next.pin, s.pin) && next.presentation.frame === s.presentation.frame ? presented(root, layerIndex, wanted, (attempt || 0) + 1, centres, carry) : null;
     }
     var now = presentedSession(root);
     if (!now || !samePin(now.pin, s.pin) || now.presentation.frame !== s.presentation.frame) return null;
@@ -327,11 +327,11 @@
   }
 
   // #2372: the selectable paths of one layer (default: the active one) the `wanted(item, worldBounds)` filter keeps, each carrying its
-  // linked fill and layer; a locked or hidden layer is never read. `centres` adds a ribbon's world centreline (what a commit needs).
-  async function layerPaths(root, wanted, centres, layerIndex) {
+  // linked fill and layer; a locked or hidden layer is never read. `centres` adds a ribbon's world centreline; `carry`: see readPresentedStrokes.
+  async function layerPaths(root, wanted, centres, layerIndex, carry) {
     var s = presentedSession(root), idx = layerIndex === undefined ? root.state.activeLayerIdx : layerIndex, info = s && layerList(root, s.pin)[idx];
     if (!info || info.locked === true || info.visible === false) return null;
-    var layers = await presented(root, idx, wanted, 0, centres);
+    var layers = await presented(root, idx, wanted, 0, centres, carry);
     var fills = layers && layers.items.filter(function (i) { return i.role === 'fill' && i.owner; });
     if (layers) layers.paths.forEach(function (p) { withFill(p, fills); p.data.nativeLayerIndex = idx; p.data.nativeLayerUid = layers.layerUid; });
     return layers;

@@ -5,7 +5,7 @@ use crate::object_expression_runtime::motion_frame::commit::{
     batch_limit, same_source, selector_matches, ObjectMotionFrameControl, RecordedFrame,
 };
 use crate::object_expression_runtime::motion_frame::{motion_limits, verify, EvaluatedMotion};
-use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameSelector};
+use crate::object_frame_packet::{ObjectFrameError, ObjectFramePacket, ObjectFrameSelector};
 use crate::revision::ObjectSnapshot;
 
 pub(super) fn replay(
@@ -57,6 +57,95 @@ pub fn prepare_object_motion_fallback_frame_for_control(
         .find(|record| record.matches(snapshot, selector))
         .ok_or("Motion fallback frame was not visited by this retained read")?;
     replay(owner, snapshot, selector, record)
+}
+
+/// One frame's evaluation. It is values only: the effects it captured reach a control only when that control admits the
+/// same source and frame.
+#[derive(Debug)]
+pub(super) struct FrameAhead {
+    record: RecordedFrame,
+    prepared: Result<ObjectFramePacket, ObjectFrameError>,
+}
+
+/// A frame may be evaluated ahead of the owner turn that presents it, on a worker thread, so that the thread that owns the
+/// surface does not spend that time. The evaluation travels in a control of its own until the owner's control adopts it.
+impl ObjectMotionFrameControl {
+    /// Evaluate one frame against an exact live owner snapshot without changing anything. A frame it refuses is kept with its
+    /// effects, so that no expression runs a second time only to be refused again: the evaluation reads that snapshot alone.
+    /// `None` leaves the frame to the presenting turn; so does one this control already holds, which that turn only replays.
+    pub fn evaluate_ahead(
+        &self,
+        owner: &NativeObjectHistory,
+        snapshot: &ObjectSnapshot,
+        selector: &ObjectFrameSelector<'_>,
+    ) -> Option<Self> {
+        verify(owner, snapshot).ok()?;
+        let held = self.pending.iter().chain(&self.ready);
+        if !selector_matches(snapshot, selector)
+            || held
+                .into_iter()
+                .any(|record| record.matches(snapshot, selector))
+        {
+            return None;
+        }
+        Some(Self {
+            ahead: Some(evaluate(owner, snapshot, selector).ok()?),
+            ..Self::default()
+        })
+    }
+    /// The frame evaluated ahead, for work derived from it that is equally pure; `None` when that frame was refused.
+    pub fn ahead_packet(&self) -> Option<&ObjectFramePacket> {
+        self.ahead.as_ref()?.prepared.as_ref().ok()
+    }
+    /// Offer another control's evaluation to this one's next preparation, which takes it only for its exact source and frame.
+    pub fn adopt_ahead(&mut self, other: Self) {
+        self.ahead = other.ahead;
+    }
+    /// Drop an evaluation nothing took; true when there was one.
+    pub fn retire_ahead(&mut self) -> bool {
+        self.ahead.take().is_some()
+    }
+}
+
+fn evaluate(
+    owner: &NativeObjectHistory,
+    snapshot: &ObjectSnapshot,
+    selector: &ObjectFrameSelector<'_>,
+) -> Result<FrameAhead, String> {
+    let mut motion = EvaluatedMotion::new(
+        owner,
+        snapshot,
+        selector.context_id,
+        f64::from(selector.frame),
+        motion_limits()?,
+    );
+    motion.capture_all = true;
+    let prepared =
+        crate::object_frame_packet::duplicators::prepare_with_motion(snapshot, selector, &motion);
+    let current = verify(owner, snapshot);
+    let refusal = motion.refusal.into_inner();
+    let effects = motion.effects.into_inner();
+    let candidate = prepared.is_ok() && current.is_ok() && refusal.is_none();
+    let reason = format!(
+        "Motion effects await owner finalization: frame {}; refusal={refusal:?}; frame={:?}; owner={current:?}; effects={effects:?}",
+        selector.frame, prepared.as_ref().err(),
+    );
+    if effects.is_empty() && !candidate {
+        current.map_err(|error| format!("Motion control retirement: {error:?}"))?;
+    }
+    Ok(FrameAhead {
+        record: RecordedFrame {
+            origin: snapshot.clone(),
+            source: snapshot.clone(),
+            context: selector.context_id.to_owned(),
+            scope: selector.scope_kind.clone(),
+            frame: selector.frame,
+            effects,
+            candidate,
+            reason,
+        },
+        prepared,
+    })
 }
 
 /// The actual host prepares every original request frame before staging output.
@@ -122,39 +211,18 @@ pub fn prepare_object_motion_exposure_frame_for_control(
     if control.pending.is_empty() {
         control.ready.clear();
     }
-    let mut motion = EvaluatedMotion::new(
-        owner,
-        snapshot,
-        selector.context_id,
-        f64::from(selector.frame),
-        motion_limits()?,
-    );
-    motion.capture_all = true;
-    let prepared =
-        crate::object_frame_packet::duplicators::prepare_with_motion(snapshot, selector, &motion);
-    let current = verify(owner, snapshot);
-    let refusal = motion.refusal.into_inner();
-    let effects = motion.effects.into_inner();
-    let candidate = prepared.is_ok() && current.is_ok() && refusal.is_none();
-    let reason = format!(
-        "Motion effects await owner finalization: frame {}; refusal={refusal:?}; frame={:?}; owner={current:?}; effects={effects:?}",
-        selector.frame, prepared.as_ref().err(),
-    );
-    if effects.is_empty() && !candidate {
-        current.map_err(|error| format!("Motion control retirement: {error:?}"))?;
+    // One evaluated ahead of this turn is spent only by its exact source and frame.
+    let ahead = control
+        .ahead
+        .take_if(|ahead| ahead.record.matches(snapshot, selector));
+    let FrameAhead { record, prepared } = match ahead {
+        Some(ahead) => ahead,
+        None => evaluate(owner, snapshot, selector)?,
+    };
+    if record.effects.is_empty() && !record.candidate {
         return prepared.map_err(|error| format!("Motion control frame: {error:?}"));
     }
-    let record = RecordedFrame {
-        origin: snapshot.clone(),
-        source: snapshot.clone(),
-        context: selector.context_id.to_owned(),
-        scope: selector.scope_kind.clone(),
-        frame: selector.frame,
-        effects,
-        candidate,
-        reason,
-    };
-    let refused = !candidate || record.non_clean();
+    let refused = !record.candidate || record.non_clean();
     let message = record.reason.clone();
     control.pending.push(record);
     if refused {
