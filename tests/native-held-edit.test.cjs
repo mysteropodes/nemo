@@ -65,6 +65,17 @@ test('a held selection sends its steps again when the engine no longer has them,
   assert.deepEqual(sent.slice(4).map((e) => [!!e.payload, e.selection.matrices[0][4]]), [[false, 4], [false, 5]]);
   assert.equal(new Set(sent.map((e) => e.selection.key)).size, 1);
 });
+test('steps whose first picture is refused are sent once, and not at all once the engine does not keep them', async () => {
+  const r = rig(), steps = { ops: [{ matrix: [0] }] }, sent = []; let answers = [];
+  r.port.show = async (edit) => { sent.push(!!edit.payload); const code = answers.shift(); if (code) throw Object.assign(new Error('no'), { code }); return {}; };
+  let x = 0;
+  const moves = async (codes, of = steps) => { answers = codes.slice(); sent.length = 0; for (let i = 0; i < codes.length; i++) { r.drag.show('vector', of, [[1, 0, 0, 1, ++x, 0]]); await r.refresh(); await r.refresh(); } return sent.slice(); };
+  assert.deepEqual(await moves(['unavailable', 'unavailable', 'unavailable', '', '']), [true, false, false, false, false], 'the steps go once, whatever the engine says of each picture');
+  // A picture was drawn since, so an engine without the steps has lost them to another preview: they are sent again.
+  assert.deepEqual(await moves(['held_selection_missing', '']), [false, true, false]);
+  const other = { ops: [{ matrix: [0] }, { matrix: ['x'] }] };
+  assert.deepEqual(await moves(['invalid_request', 'held_selection_missing', '', ''], other), [true, false], 'steps it cannot keep are given up');
+});
 test('a command the engine would refuse for its size is not sent', async () => {
   const r = rig();
   r.move('v'.repeat(70000)); await r.refresh();

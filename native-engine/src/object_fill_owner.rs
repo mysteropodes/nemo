@@ -136,7 +136,7 @@ pub(crate) use audio_track_edit::PreparedAudioTrackEdit;
 // L01-F (#2107): sealed vector create/replace/delete over the same revision owner.
 #[path = "object_vector_edit.rs"]
 mod vector_edit;
-pub(crate) use vector_edit::{PreparedVectorEdit, VectorEditResult, MAX_VECTOR_REQUEST_BYTES};
+pub(crate) use vector_edit::{HeldBatch, PreparedVectorEdit, VectorEditResult, MAX_VECTOR_REQUEST_BYTES};
 // The single composition-order element helper, for every lane that adds or removes a record.
 #[allow(unused_imports)]
 pub(crate) use vector_edit::order::{

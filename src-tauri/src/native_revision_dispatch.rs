@@ -1,5 +1,6 @@
 //! One locked dispatch core shared by typed public and bounded raw admission.
 use crate::application_mcp::revision_sync::*;
+use std::sync::atomic::Ordering;
 
 impl RevisionSync {
     pub(super) fn dispatch_admitted(
@@ -10,6 +11,9 @@ impl RevisionSync {
         external: bool,
         object_client: bool,
     ) -> Result<Delivery, String> {
+        if request.operation.starts_with("command.") {
+            self.2.fetch_add(1, Ordering::Relaxed);
+        }
         if is_import_batch_sources(&request) {
             return self
                 .dispatch_import_batch_step(

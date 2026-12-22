@@ -13,13 +13,13 @@ pub(crate) use object_fill_owner::PreparedLayerPlayheadCut;
 pub(crate) use object_fill_owner::{insert_order_element, remove_order_element, OrderEditError};
 #[cfg(feature = "history")]
 pub(crate) use object_fill_owner::{
-    ComponentTablesEdit, ImportBatchResult, ImportSkipReport, ItemEditResult, ObjectFillOwner,
-    PasteDestination, PreparedAudioTrackEdit, PreparedBooleanEdit, PreparedComponentTables,
-    PreparedGroupEdit, PreparedImageMeshEdit, PreparedImportBatch, PreparedItemEdit,
-    PreparedLayerCreate, PreparedLayerLifecycle, PreparedLayerPolicy, PreparedLayerVisibility,
-    PreparedPlacementEdit, PreparedProjectSettings, PreparedPropertyEdit, PreparedReferenceEdit,
-    PreparedSelectionEdit, PreparedVectorEdit, PreparedWidgetEdit, ReferenceEdit, VectorEditResult,
-    MAX_VECTOR_REQUEST_BYTES,
+    ComponentTablesEdit, HeldBatch, ImportBatchResult, ImportSkipReport, ItemEditResult,
+    ObjectFillOwner, PasteDestination, PreparedAudioTrackEdit, PreparedBooleanEdit,
+    PreparedComponentTables, PreparedGroupEdit, PreparedImageMeshEdit, PreparedImportBatch,
+    PreparedItemEdit, PreparedLayerCreate, PreparedLayerLifecycle, PreparedLayerPolicy,
+    PreparedLayerVisibility, PreparedPlacementEdit, PreparedProjectSettings, PreparedPropertyEdit,
+    PreparedReferenceEdit, PreparedSelectionEdit, PreparedVectorEdit, PreparedWidgetEdit,
+    ReferenceEdit, VectorEditResult, MAX_VECTOR_REQUEST_BYTES,
 };
 
 #[cfg(feature = "history")]

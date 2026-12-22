@@ -100,7 +100,11 @@ struct RevisionState {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct RevisionSync(Arc<Mutex<RevisionState>>, Arc<tokio::sync::Notify>);
+pub(super) struct RevisionSync(
+    Arc<Mutex<RevisionState>>,
+    Arc<tokio::sync::Notify>,
+    Arc<std::sync::atomic::AtomicU64>, // the commands asked for, each counted before it waits for the owner
+);
 
 pub(super) struct Delivery {
     pub(super) response: NativeApplicationResponse,

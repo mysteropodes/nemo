@@ -4,6 +4,7 @@
 mod object_history;
 #[cfg(feature = "project_media_codec")]
 pub use object_history::object_shot_kernels::native_import_transaction::session::ImportAssetSource;
+pub use object_history::object_command_dispatch::HeldSteps;
 pub use object_history::NativeObjectHistory;
 // Whole-project reader for baseline project files; converts into the one native project wire and proves it admissible.
 #[cfg(feature = "project_media_codec")]

@@ -34,7 +34,8 @@
     let wanted = null, last = '', scheduled = false, flight = null, covered = false, rest = 0, over = false;
     // The steps of a held selection the engine keeps: sent once, then each move sends the matrices alone.
     const key = 'selection-' + (++selections);
-    let kept = null;
+    // `refused`: steps no picture has come of yet. When the engine does not have those either, they are not sent a third time (`undrawn`).
+    let kept = null, refused = null, undrawn = null;
     let before = returned(session); // the gesture before this one shows its last picture first, or it would land over this one's
 
     function pump() {
@@ -68,13 +69,24 @@
     async function send(edit) {
       if (!edit.matrices) return port.show(edit, of);
       const request = (whole) => Object.assign({ operation: edit.operation, selection: { key, matrices: edit.matrices } }, whole ? { payload: edit.payload } : {});
-      let shown;
+      if (undrawn === edit.payload) return null;
       if (kept === edit.payload) {
-        try { return await port.show(request(false), of); } catch (error) { if (!error || error.code !== 'held_selection_missing') throw error; }
-        kept = null; // another preview ended it
+        try { return drawn(await port.show(request(false), of)); } catch (error) { if (!error || error.code !== 'held_selection_missing') throw error; }
+        kept = null; // another preview ended it, or they never came to be kept
+        if (refused === edit.payload) { undrawn = edit.payload; return null; }
       }
-      shown = await port.show(request(true), of);
-      if (shown) kept = edit.payload;
+      // The engine keeps the steps before it draws them: a picture it refuses is no reason to send them again.
+      try {
+        const shown = drawn(await port.show(request(true), of));
+        if (shown) kept = edit.payload;
+        return shown;
+      } catch (error) {
+        kept = refused = edit.payload;
+        throw error;
+      }
+    }
+    function drawn(shown) {
+      if (shown) refused = null;
       return shown;
     }
     // Back to what is committed. The engine forgets the selection with it.

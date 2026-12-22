@@ -20,6 +20,7 @@ use crate::transaction::{CompactFailure, CompactResult, ReceiptLookup, RetainedD
 // #2106 size split: the payload-bearing operation bodies live in the private child below.
 #[path = "object_command_dispatch_edits.rs"]
 mod edits;
+pub use edits::HeldSteps;
 use edits::OP_PROJECT_SETTINGS;
 
 // #2207 staged placement producer; public capability admission remains separate.

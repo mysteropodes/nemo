@@ -1,6 +1,6 @@
 //! Structural equality of stored members, shared by the vector edits (one copy): exact integers keep their precision and 10
 //! equals 10.0, but 0 and -0.0 differ; every other member compares structurally, extension members included.
-use crate::object_document::ObjectRecord;
+use crate::object_document::{ObjectPoint, ObjectRecord};
 use serde_json::Value;
 
 /// Compare mixed integer/float representations only when the float is exactly that integer.
@@ -53,8 +53,21 @@ pub(in crate::commands::object_fill_owner) fn same_value(before: &Value, after: 
     }
 }
 pub(in crate::commands::object_fill_owner) fn same_record(before: &ObjectRecord, after: &ObjectRecord) -> bool {
+    if moved(before, after) {
+        return false;
+    }
     match (serde_json::to_value(before), serde_json::to_value(after)) {
         (Ok(before), Ok(after)) => same_value(&before, &after),
         _ => false,
     }
+}
+/// Whether an anchor or a handle has another value. A transform moves most of them, and this is told without writing both records out
+/// as JSON. Two numbers of different values are never the same member; equal ones (0 and -0.0 among them) are left to `same_value`.
+fn moved(before: &ObjectRecord, after: &ObjectRecord) -> bool {
+    let (before, after) = (&before.geometry.segments, &after.geometry.segments);
+    let apart = |a: &ObjectPoint, b: &ObjectPoint| a.x.as_f64() != b.x.as_f64() || a.y.as_f64() != b.y.as_f64();
+    before.len() != after.len()
+        || before.iter().zip(after).any(|(a, b)| {
+            apart(&a.point, &b.point) || apart(&a.handle_in, &b.handle_in) || apart(&a.handle_out, &b.handle_out)
+        })
 }

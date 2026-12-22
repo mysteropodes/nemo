@@ -1,7 +1,7 @@
 //! #2372 (A-bitmap-brush-edit): a texture anchor whose dabs are STORED records (an imported project, a tween frame) stamps them again from
 //! its preset after a width, a stroke colour or a preset edit (the stored dabs are deleted in the same revision, the seeded anchor paints
 //! natively), and a dab with no anchor left is an ordinary record. Baseline `regenerateBrushTexture`.
-use super::super::support::{document, owner_of, record_at, send, state as bare_state, target};
+use super::super::support::{assert_kept_steps_are_the_command, document, owner_of, record_at, send, state as bare_state, target};
 use crate::history::NativeObjectHistory;
 use serde_json::{json, Value};
 
@@ -227,4 +227,14 @@ fn deleting_a_texture_anchor_takes_its_stored_dabs_in_one_entry_and_a_named_dab_
         owner.redo(owner.content_revision()).unwrap();
         assert!(ids(&owner).is_empty());
     }
+}
+
+#[test]
+fn the_steps_kept_for_a_drag_leave_what_the_command_leaves_for_a_texture_group_and_a_ribbon() {
+    let step = |id: &str| json!({"op":"reshape","stableTarget":target("L1", 0, id),"matrix":[1.0, 0.0, 0.0, 1.0, 10.0, 20.0]});
+    let mut ribbon = super::super::create_many::pressure_record([0.1, 0.1, 0.1], json!({"pressure":{"centerSegments":[
+        {"point":{"x":0,"y":0},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":6},
+        {"point":{"x":80,"y":10},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0},"width":9}]}}));
+    ribbon["target"] = target("L1", 0, "ribbon");
+    assert_kept_steps_are_the_command(&textured(ribbon), &batch(vec![step("anchor"), step("ribbon")]));
 }

@@ -12,10 +12,12 @@
 use crate::commands::object_fill_owner::parametric_edit;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::style::dabs;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::ribbon;
-use crate::commands::object_fill_owner::vector_edit::is_vector_record;
+use crate::commands::object_fill_owner::vector_edit::{is_vector_record, PreparedVectorEdit, VectorPayload};
+use crate::commands::ObjectFillOwner;
 use crate::object_document::{CenterSegment, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectTarget, Presence};
 use crate::request_receipts::DispatchErrorCode;
-use serde_json::Number;
+use serde::Deserialize;
+use serde_json::{Number, Value};
 
 /// One transform names its record and the copies of its texture group; both are bounded like any gesture.
 pub(super) const MAX_COPIES: usize = 512;
@@ -171,4 +173,50 @@ pub(super) fn transform(cells: &dabs::Cells<'_>, target: &ObjectTarget, m: [f64;
         return Err(InvalidRequest);
     }
     Ok(out)
+}
+
+/// The batch a drag over a selection holds, read once: each of its pictures takes other matrices and nothing else.
+#[derive(Debug)]
+pub(crate) struct HeldBatch {
+    payload: VectorPayload,
+    /// The step and the matrix it takes, by their places.
+    named: Vec<(usize, usize)>,
+}
+impl HeldBatch {
+    /// `None` for a command that is not a plain batch of steps: it is read again for each picture.
+    pub(crate) fn read(payload: &Value, named: &[(usize, usize)]) -> Option<Self> {
+        let mut payload = VectorPayload::deserialize(payload).ok()?;
+        let ops = payload.ops.value_mut()?;
+        named.iter().all(|(op, _)| ops.get(*op).is_some_and(|op| !op.matrix.missing())).then_some(())?;
+        let plain = payload.record.missing() && payload.records.missing() && payload.placement.missing() && payload.trim_ends.missing()
+            && payload.trim_clip.missing() && payload.stable_target.missing() && payload.mask_edit.missing() && payload.recolour.missing();
+        plain.then(|| Self { payload, named: named.to_vec() })
+    }
+}
+impl ObjectFillOwner {
+    /// The batch with the matrices of one picture, prepared as its command prepares it.
+    pub(crate) fn prepare_held_batch(&self, held: &HeldBatch, matrices: &[[f64; 6]]) -> Result<PreparedVectorEdit, DispatchErrorCode> {
+        let from = &held.payload;
+        let mut ops = from.ops.clone();
+        let steps = ops.value_mut().ok_or(DispatchErrorCode::InvalidRequest)?;
+        for (op, matrix) in &held.named {
+            steps[*op].matrix = Presence::Present(*matrices.get(*matrix).ok_or(DispatchErrorCode::InvalidRequest)?);
+        }
+        self.prepare_vector_payload(VectorPayload {
+            command: from.command.clone(),
+            record: Presence::Missing,
+            records: Presence::Missing,
+            placement: Presence::Missing,
+            trim_ends: Presence::Missing,
+            trim_clip: Presence::Missing,
+            keyframe: from.keyframe.clone(),
+            skip_unavailable: from.skip_unavailable.clone(),
+            ops,
+            stable_target: Presence::Missing,
+            mask_edit: Presence::Missing,
+            recolour: Presence::Missing,
+            owner: from.owner.clone(),
+            owner_rule: from.owner_rule.clone(),
+        })
+    }
 }

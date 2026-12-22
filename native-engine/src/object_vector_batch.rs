@@ -32,6 +32,7 @@ mod ribbon;
 mod items;
 #[path = "object_vector_batch_transform.rs"]
 mod transform;
+pub(crate) use transform::HeldBatch;
 #[path = "object_vector_batch_style.rs"]
 mod style;
 #[path = "object_vector_batch_style_detail.rs"]
@@ -49,7 +50,7 @@ pub(super) use delete::Places;
 /// The records a batch may rewrite after its transforms bring their companions (a texture anchor's copies).
 const MAX_EXPANDED_OPS: usize = 65_536;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct BatchOp {
     op: String,
     record: Presence<ObjectRecord>,

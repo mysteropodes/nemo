@@ -1,6 +1,7 @@
 //! Per-operation bodies of the staged object command dispatcher, moved verbatim out of
 //! object_command_dispatch.rs (#2106). The common envelope, replay and revision checks already ran
 //! there, so only the typed preparation and the sealed commit of each operation remain.
+use crate::commands::HeldBatch;
 use crate::history::object_history::object_command_dispatch::{
     MAX_SAFE_REVISION, OP_OBJECT_VECTOR, OP_PROPERTY_EDIT, OP_PROPERTY_TRACK_EDIT,
 };
@@ -45,6 +46,13 @@ const HELD_OPERATIONS: [&str; 3] = [
     OP_OBJECT_VECTOR,
 ];
 
+/// The steps of a drag over a selection and the revision they were read over.
+#[derive(Debug)]
+pub struct HeldSteps {
+    over: String,
+    batch: HeldBatch,
+}
+
 impl NativeObjectHistory {
     /// What the current revision becomes under `operation`, in a transient owner the caller evaluates and drops. The
     /// command runs through the dispatcher its commit uses, so the held picture is the one the commit gives. `self` is
@@ -53,16 +61,7 @@ impl NativeObjectHistory {
         if !HELD_OPERATIONS.contains(&operation) {
             return Err("this command cannot be held".into());
         }
-        let mut held = Self {
-            owner: self
-                .owner
-                .hold()
-                .ok_or("held edit revision is unavailable")?,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            labels: Default::default(),
-            receipts: Default::default(),
-        };
+        let mut held = self.hold()?;
         let request = OpacityRequest {
             api_version: APPLICATION_API_VERSION,
             request_id: "held-edit".into(),
@@ -81,6 +80,49 @@ impl NativeObjectHistory {
             None => Ok(held),
             Some(error) => Err(format!("held edit refused: {}", error.message)),
         }
+    }
+    fn hold(&self) -> Result<Self, String> {
+        Ok(Self {
+            owner: self
+                .owner
+                .hold()
+                .ok_or("held edit revision is unavailable")?,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            labels: Default::default(),
+            receipts: Default::default(),
+        })
+    }
+    /// Keep the steps of `payload`, which `held_edit` has just accepted over the current revision, for the next pictures of its
+    /// drag. `named` says which step takes which of their matrices.
+    pub fn held_steps(&self, payload: &serde_json::Value, named: &[(usize, usize)]) -> Option<HeldSteps> {
+        Some(HeldSteps {
+            over: self.current_snapshot_id()?,
+            batch: HeldBatch::read(payload, named)?,
+        })
+    }
+    /// Whether `steps` were read over the revision that is current.
+    pub fn held_steps_stand(&self, steps: &HeldSteps) -> bool {
+        self.current_snapshot_id().as_ref() == Some(&steps.over)
+    }
+    /// `held_edit` of the steps kept, with other matrices. The bounds on the request and its reply are the ones the first picture
+    /// met; everything that reads the document or a matrix runs again, on the preparation and the commit of the command itself.
+    pub fn held_steps_edit(&self, steps: &HeldSteps, matrices: &[[f64; 6]]) -> Result<Self, String> {
+        if !self.held_steps_stand(steps) {
+            return Err("held steps are of another revision".into());
+        }
+        let mut held = self.hold()?;
+        let candidate = held
+            .owner
+            .prepare_held_batch(&steps.batch, matrices)
+            .map_err(|_| "held edit refused: Vector edit payload or target is invalid or unavailable.")?;
+        held.commit_vector_edit(candidate)
+            .map_err(|_| "held edit refused: Vector edit could not commit.")?;
+        Ok(held)
+    }
+    fn current_snapshot_id(&self) -> Option<String> {
+        self.acquire_snapshot(self.content_revision())
+            .map(|current| current.snapshot_id().to_owned())
     }
     /// Raster-item / text-block edit: the typed preparation, the response-bound preflight and the sealed commit.
     pub(super) fn dispatch_item_edit_command(

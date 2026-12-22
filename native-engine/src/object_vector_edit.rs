@@ -31,6 +31,7 @@ mod mask_edit;
 pub(crate) mod order;
 #[path = "object_vector_batch.rs"]
 mod batch_ops;
+pub(crate) use batch_ops::HeldBatch;
 #[path = "object_vector_create.rs"]
 mod create_ops;
 #[path = "object_vector_edit_context.rs"]
@@ -283,8 +284,10 @@ impl ObjectFillOwner {
         if bytes.len() > MESSAGE_BYTES {
             return Err(DispatchErrorCode::InvalidRequest);
         }
-        let payload: VectorPayload =
-            serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)?;
+        self.prepare_vector_payload(serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)?)
+    }
+
+    fn prepare_vector_payload(&self, payload: VectorPayload) -> Result<PreparedVectorEdit, DispatchErrorCode> {
         let origin = self.current_snapshot();
         // A component target edits that component's own layers and records through a view of the document (#2256).
         let context = context::context_of(

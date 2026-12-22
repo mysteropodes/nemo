@@ -33,7 +33,7 @@ mod bitmap_stroke;
 #[path = "object_raster_asset_history.rs"]
 mod item_history;
 #[path = "object_command_dispatch.rs"]
-mod object_command_dispatch;
+pub(super) mod object_command_dispatch;
 // L05-I (lane #2111): frame-clipboard transactions (paste / cut / duplicate selection).
 #[path = "object_frame_clipboard_paste_history.rs"]
 mod object_frame_clipboard_paste;

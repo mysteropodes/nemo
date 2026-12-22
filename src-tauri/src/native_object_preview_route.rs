@@ -4,12 +4,13 @@ use crate::native_dispatch::{NativeObjectHost, ObjectPreviewAhead};
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, PresentationReceipt, SurfacePort},
+    history::{HeldSteps, NativeObjectHistory},
     object_frame_packet::ObjectFrameSelector,
     scheduler::OutputSpec,
 };
 use serde::Deserialize;
-use serde_json::Value;
-use std::sync::{Mutex, PoisonError};
+use serde_json::{json, Value};
+use std::sync::{atomic::Ordering, Arc, Mutex, PoisonError};
 
 /// The command the release of a drag will send, unsent. A drag over a selection sends its steps once, under a `selection` key,
 /// each with `matrix: [n]` in place of its matrix; every later move sends the key and the matrices alone.
@@ -18,15 +19,26 @@ use std::sync::{Mutex, PoisonError};
 pub(crate) struct HeldEdit {
     pub(crate) operation: String,
     #[serde(default)]
-    pub(crate) payload: Value,
+    payload: Value,
     #[serde(default)]
     selection: Option<HeldSelection>,
+    /// The steps `HeldSelections::complete` found for the selection.
+    #[serde(skip)]
+    steps: Option<Arc<SelectionSteps>>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct HeldSelection {
     key: String,
-    matrices: Vec<Value>,
+    matrices: Vec<[f64; 6]>,
+}
+/// The steps of one drag over a selection, and which of them takes which matrix of a move.
+struct SelectionSteps {
+    key: String,
+    payload: Value,
+    named: Vec<(usize, usize)>,
+    /// As the document's owner read them for the first picture it drew: the later ones start there.
+    read: Mutex<Option<HeldSteps>>,
 }
 impl HeldEdit {
     /// What a request may add for its held edit: as many bytes as the command itself may have, a selection's being the largest.
@@ -46,13 +58,65 @@ impl HeldEdit {
             && selection.is_none_or(|selection| bounded_id(&selection.key))
             && (self.payload.is_object() || (selection.is_some() && self.payload.is_null()))
     }
+    /// The payload the release sends for this move.
+    pub(crate) fn payload(&self) -> Value {
+        match (&self.steps, &self.selection) {
+            (Some(steps), Some(selection)) => steps.with(&selection.matrices),
+            _ => self.payload.clone(),
+        }
+    }
+    /// What this command would leave of the current revision, in a transient owner.
+    pub(crate) fn over(&self, history: &NativeObjectHistory) -> Result<NativeObjectHistory, String> {
+        let (Some(steps), Some(selection)) = (&self.steps, &self.selection) else {
+            return history.held_edit(&self.operation, self.payload());
+        };
+        let mut read = steps.read.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(read) = read.as_ref().filter(|read| history.held_steps_stand(read)) {
+            return history.held_steps_edit(read, &selection.matrices);
+        }
+        // The first picture runs the command in full, as its release does.
+        let payload = self.payload();
+        let next = history.held_steps(&payload, &steps.named);
+        let held = history.held_edit(&self.operation, payload)?;
+        *read = next;
+        Ok(held)
+    }
+}
+impl SelectionSteps {
+    /// `None` when a step has a matrix that does not name one of the move.
+    fn read(key: &str, payload: Value) -> Option<Self> {
+        let mut named = Vec::new();
+        let steps = payload.get("ops").and_then(Value::as_array);
+        for (at, step) in steps.into_iter().flatten().enumerate() {
+            if let Some(matrix) = step.get("matrix") {
+                let [matrix] = matrix.as_array()?.as_slice() else {
+                    return None;
+                };
+                named.push((at, usize::try_from(matrix.as_u64()?).ok()?));
+            }
+        }
+        Some(Self {
+            key: key.to_owned(),
+            payload,
+            named,
+            read: Mutex::default(),
+        })
+    }
+    fn with(&self, matrices: &[[f64; 6]]) -> Value {
+        let mut payload = self.payload.clone();
+        for (at, matrix) in &self.named {
+            payload["ops"][*at]["matrix"] = json!(matrices[*matrix]);
+        }
+        payload
+    }
 }
 
 /// The steps of the selection a drag holds. One window drags one selection at a time, and an ordinary preview ends its drag.
 #[derive(Default)]
-pub(crate) struct HeldSelections(Mutex<Option<(String, Value)>>);
+pub(crate) struct HeldSelections(Mutex<Option<Arc<SelectionSteps>>>);
 impl HeldSelections {
-    /// Give a held edit over a selection the payload its release sends for these matrices, or say why not as an error code.
+    /// Give a held edit over a selection the steps its drag sent, or say why not as an error code. Steps are kept whatever becomes
+    /// of the picture they came for.
     pub(crate) fn complete(&self, held: Option<&mut HeldEdit>) -> Result<(), &'static str> {
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(held) = held else {
@@ -63,31 +127,28 @@ impl HeldSelections {
             return Ok(());
         };
         if held.payload.is_object() {
-            *kept = Some((selection.key.clone(), held.payload.take()));
+            *kept = None;
+            let steps = SelectionSteps::read(&selection.key, held.payload.take());
+            *kept = Some(Arc::new(steps.ok_or("invalid_request")?));
         }
-        let Some((_, steps)) = kept.as_ref().filter(|(key, _)| *key == selection.key) else {
-            return Err("held_selection_missing");
-        };
-        held.payload = steps.clone();
-        drop(kept);
-        let steps = held.payload.get_mut("ops").and_then(Value::as_array_mut);
-        for step in steps.into_iter().flatten() {
-            let Some(matrix) = step.get_mut("matrix") else {
-                continue;
-            };
-            *matrix = matrix
-                .as_array()
-                .filter(|named| named.len() == 1)
-                .and_then(|named| named[0].as_u64())
-                .and_then(|at| selection.matrices.get(usize::try_from(at).ok()?))
-                .cloned()
-                .ok_or("invalid_request")?;
+        let steps = kept
+            .as_ref()
+            .filter(|steps| steps.key == selection.key)
+            .ok_or("held_selection_missing")?;
+        if steps.named.iter().any(|(_, matrix)| *matrix >= selection.matrices.len()) {
+            return Err("invalid_request");
         }
+        held.steps = Some(Arc::clone(steps));
         Ok(())
     }
 }
 
 impl ApplicationMcp {
+    /// How many commands any client has asked for. A held picture that meets a new one on its way is not drawn: the command would wait
+    /// for it, and it shows a value that the command, the release of its drag most often, replaces.
+    pub(crate) fn commands_asked(&self) -> u64 {
+        self.revisions.2.load(Ordering::Relaxed)
+    }
     /// The later desktop adapter must supply its original GPU and viewport on
     /// the main thread. The native owner and revision barrier remain locked for
     /// the full borrowed presentation; no owner reference or raw pixels escape.
@@ -123,7 +184,7 @@ impl ApplicationMcp {
         &self,
         lifecycle_generation: u64,
         expected: &ObjectFrameSelector<'_>,
-        held: Option<(&str, &serde_json::Value)>,
+        held: Option<&HeldEdit>,
     ) -> Option<ObjectPreviewAhead> {
         let mut authority = self.native.lock().ok()?;
         let owner = authority

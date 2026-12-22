@@ -38,7 +38,7 @@ pub(super) mod pivot;
 pub(super) mod along;
 
 /// The wire members of a restyle step; each absent member leaves that style alone.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct Style {
     fill: Presence<String>,
     stroke: Presence<String>,

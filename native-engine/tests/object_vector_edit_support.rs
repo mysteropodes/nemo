@@ -318,3 +318,44 @@ pub(super) fn assert_dispatch_invalid_request(
 ) {
     assert_dispatch_error(owner, id, payload, "invalid_request");
 }
+
+/// The steps a drag keeps, against its command: for each matrix, the kept steps leave the document the command commits, or both refuse.
+/// `payload` has every step's first matrix; a later picture gives all of them the same other one.
+pub(super) fn assert_kept_steps_are_the_command(doc: &Value, payload: &Value) {
+    const MATRICES: [[f64; 6]; 6] = [
+        [1.0, 0.0, 0.0, 1.0, -3.5, 12.25],
+        [2.0, 0.0, 0.0, 0.5, 7.0, -4.0],
+        [0.8, 0.6, -0.6, 0.8, 30.0, 0.1],
+        [-1.0, 0.0, 0.0, 1.0, 64.0, 0.0],
+        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        [1.0, 2.0, 0.5, 1.0, 0.0, 0.0], // no area: refused
+    ];
+    let mut owner = owner_of(doc);
+    let before = bytes(&owner);
+    let named: Vec<(usize, usize)> = (0..payload["ops"].as_array().unwrap().len()).map(|at| (at, 0)).collect();
+    owner.held_edit(OP, payload.clone()).unwrap();
+    let steps = owner.held_steps(payload, &named).unwrap();
+    for matrix in MATRICES {
+        let mut command = payload.clone();
+        for op in command["ops"].as_array_mut().unwrap() {
+            op["matrix"] = json!(matrix);
+        }
+        let kept = owner.held_steps_edit(&steps, &[matrix]);
+        let mut committed = owner_of(doc);
+        let reply = send(&mut committed, "release", command.clone());
+        assert_eq!(kept.is_ok(), reply["ok"] == true, "{matrix:?}: {reply}");
+        assert_eq!(kept.is_ok(), matrix != MATRICES[5]);
+        if let Ok(kept) = kept {
+            assert_eq!(bytes(&kept), bytes(&committed), "{matrix:?}");
+            assert_eq!(kept.content_revision(), committed.content_revision());
+            assert_eq!(bytes(&owner.held_edit(OP, command).unwrap()), bytes(&kept));
+        }
+        assert_eq!((bytes(&owner), owner.content_revision(), owner.history_depths()), (before.clone(), 0, (0, 0)));
+    }
+    assert!(owner.held_steps_edit(&steps, &[]).is_err(), "a step without its matrix");
+    // Another revision, and the first one restored by an undo, end the steps.
+    assert_eq!(send(&mut owner, "release", payload.clone())["ok"], true);
+    assert!(!owner.held_steps_stand(&steps) && owner.held_steps_edit(&steps, &MATRICES[..1]).is_err());
+    owner.undo(1).unwrap();
+    assert!(!owner.held_steps_stand(&steps) && owner.held_steps_edit(&steps, &MATRICES[..1]).is_err());
+}

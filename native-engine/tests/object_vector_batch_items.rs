@@ -449,3 +449,20 @@ fn the_same_item_twice_in_one_batch_is_refused_by_where_it_lands_not_where_it_co
     assert_eq!(cell(&owner, 4)["raster"][0][1]["x"], 104);
     assert_eq!(cell(&owner, 6)["raster"][0][1]["x"], 104);
 }
+
+#[test]
+fn the_steps_kept_for_a_drag_leave_what_the_command_leaves_for_vectors_images_and_text() {
+    let m = [1., 0., 0., 1., 4., 2.];
+    assert_kept_steps_are_the_command(&with_items(), &batch(vec![reshape("s-a", m), reshape("img", m)]));
+    for version in [1, 2] {
+        let mut payload = batch(vec![at_frame("s-a", m, 4), at_frame("img", m, 4)]);
+        payload["keyframe"] = json!("copy");
+        assert_kept_steps_are_the_command(&held(version), &payload);
+    }
+    // A command with anything beside the steps is read again for each picture.
+    let owner = owner_of(&with_items());
+    let mut placed = batch(vec![reshape("s-a", m)]);
+    placed["placement"] = json!("behind");
+    assert!(owner.held_steps(&placed, &[(0, 0)]).is_none());
+    assert!(owner.held_steps(&batch(vec![reshape("s-a", m)]), &[(1, 0)]).is_none());
+}

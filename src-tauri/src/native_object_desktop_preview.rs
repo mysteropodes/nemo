@@ -321,8 +321,7 @@ pub(crate) fn preview_ahead(
         selector.context_id,
         &request.solo_layers,
     );
-    let held = request.held_edit.as_ref().map(|held| (held.operation.as_str(), &held.payload));
-    state.object_preview_ahead(request.lifecycle_generation, &selector, held)
+    state.object_preview_ahead(request.lifecycle_generation, &selector, request.held_edit.as_ref())
 }
 
 /// The target closure cannot run until full owner/CPU/barrier admission succeeds.
@@ -391,7 +390,7 @@ pub(crate) fn preview_with_target_from(
                     )
                 };
                 match &request.held_edit {
-                    Some(held) => owner.with_held_object_edit(&selector, &held.operation, &held.payload, ahead, present),
+                    Some(held) => owner.with_held_object_edit(&selector, held, ahead, present),
                     None => present(owner, &selector, ahead),
                 }
             },
@@ -427,6 +426,7 @@ pub(crate) async fn nemo_native_object_preview(
         .complete(request.held_edit.as_mut())
         .map_err(|code| host_error(code, "the held selection cannot be drawn"))?;
     let request = std::sync::Arc::new(request);
+    let asked = state.commands_asked();
     for attempt in 0..2 {
         let app_for_main = app.clone();
         let for_main = std::sync::Arc::clone(&request);
@@ -446,6 +446,9 @@ pub(crate) async fn nemo_native_object_preview(
         let (result, completion, diagnostic_ready, target_entered) =
             viewport_host::on_main_thread(&app, move || {
                 let state = app_for_main.state::<ApplicationMcp>();
+                if for_main.held_edit.is_some() && state.commands_asked() != asked {
+                    return Err(host_error("held_edit_superseded", "a command was asked for since"));
+                }
                 let mut target_entered = false;
                 let result = preview_with_target_from(&state, &for_main, ahead, |consumer| {
                     target_entered = true;

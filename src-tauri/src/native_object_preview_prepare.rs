@@ -1,4 +1,5 @@
 //! CPU-only preview admission. The existing host retains every mutable owner.
+use crate::application_mcp::HeldEdit;
 use crate::native_dispatch::NativeObjectHost;
 use native_engine::{
     application::{
@@ -50,10 +51,10 @@ pub(crate) struct ObjectPreviewAhead {
     over: Option<ObjectSnapshot>,
 }
 
-/// An edit held over the committed revision `over`: the document it would leave.
+/// An edit held over the committed revision `over`: the document it would leave, or why it was refused there.
 struct HeldObjectEdit {
     over: ObjectSnapshot,
-    history: NativeObjectHistory,
+    history: Result<NativeObjectHistory, String>,
 }
 
 impl PreparedObjectPreview {
@@ -143,7 +144,7 @@ impl NativeObjectHost {
     pub(crate) fn evaluate_object_preview_ahead(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
-        held: Option<(&str, &serde_json::Value)>,
+        held: Option<&HeldEdit>,
     ) -> Option<ObjectPreviewAhead> {
         if self.released.is_some()
             || self.preview.released
@@ -152,8 +153,8 @@ impl NativeObjectHost {
         {
             return None;
         }
-        if let Some((operation, payload)) = held {
-            return self.evaluate_held_object_edit(expected, operation, payload).ok();
+        if let Some(held) = held {
+            return self.evaluate_held_object_edit(expected, held).ok();
         }
         let snapshot = self.history.acquire_snapshot(expected.content_revision)?;
         let control = &self.preview.motion_control;
@@ -383,12 +384,11 @@ struct CommittedPreview {
 impl NativeObjectHost {
     /// What the current revision becomes under `operation` while a drag holds it, with the picture of its frame evaluated. Made
     /// on the worker thread, or by the presenting turn when the worker's is not over the revision that turn finds. It keeps only
-    /// the timeouts it met.
-    pub(crate) fn evaluate_held_object_edit(
+    /// the timeouts it met. A refusal is an evaluation too: the presenting turn reports it and does not ask again.
+    fn evaluate_held_object_edit(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
-        operation: &str,
-        payload: &serde_json::Value,
+        held: &HeldEdit,
     ) -> Result<ObjectPreviewAhead, String> {
         let over = self
             .history
@@ -399,14 +399,27 @@ impl NativeObjectHost {
         {
             return Err("held edit revision is stale".into());
         }
-        let mut history = self.history.held_edit(operation, payload.clone())?;
-        let frame = self.preview.motion_control.evaluate_held(
-            &over,
-            &mut history,
-            expected.context_id,
-            expected.scope_kind.clone(),
-            expected.frame,
-        )?;
+        let evaluated = held.over(&self.history).and_then(|mut history| {
+            let frame = self.preview.motion_control.evaluate_held(
+                &over,
+                &mut history,
+                expected.context_id,
+                expected.scope_kind.clone(),
+                expected.frame,
+            )?;
+            Ok((frame, history))
+        });
+        let (frame, history) = match evaluated {
+            Ok(evaluated) => evaluated,
+            Err(refused) => {
+                return Ok(ObjectPreviewAhead {
+                    frame: ObjectMotionFrameControl::default(),
+                    admission: None,
+                    held: Some(HeldObjectEdit { over, history: Err(refused) }),
+                    over: None,
+                })
+            }
+        };
         let snapshot = history
             .acquire_snapshot(history.content_revision())
             .ok_or("held edit snapshot is unavailable")?;
@@ -416,7 +429,7 @@ impl NativeObjectHost {
         Ok(ObjectPreviewAhead {
             frame,
             admission,
-            held: Some(HeldObjectEdit { over, history }),
+            held: Some(HeldObjectEdit { over, history: Ok(history) }),
             over: None,
         })
     }
@@ -427,8 +440,7 @@ impl NativeObjectHost {
     pub(crate) fn with_held_object_edit<T>(
         &mut self,
         expected: &ObjectFrameSelector<'_>,
-        operation: &str,
-        payload: &serde_json::Value,
+        held: &HeldEdit,
         ahead: Option<ObjectPreviewAhead>,
         present: impl FnOnce(
             &mut Self,
@@ -452,9 +464,10 @@ impl NativeObjectHost {
         };
         let mut ahead = match ahead.filter(stands) {
             Some(ahead) => ahead,
-            None => self.evaluate_held_object_edit(expected, operation, payload)?,
+            None => self.evaluate_held_object_edit(expected, held)?,
         };
         let HeldObjectEdit { over, history } = ahead.held.take().ok_or("held edit is missing")?;
+        let history = history?;
         ahead.over = Some(over);
         let snapshot = history
             .acquire_snapshot(history.content_revision())

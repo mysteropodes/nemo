@@ -129,6 +129,9 @@ fn held_owner() -> (
     (owner, snapshot, payload)
 }
 const HELD: &str = "command.document.object.property.edit";
+fn held_edit(operation: &str, payload: &Value) -> crate::application_mcp::HeldEdit {
+    serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+}
 fn untouched(owner: &NativeObjectHost) -> bool {
     owner.history.content_revision() == 0
         && owner.history.history_depths() == (0, 0)
@@ -178,6 +181,11 @@ fn a_held_edit_request_is_bounded_and_never_a_revision_proof() {
         json!({"operation":HELD,"selection":selection("")}),
         json!({"operation":HELD,"payload":[],"selection":selection("s1")}),
         json!({"operation":HELD,"selection":{"key":"s1"}}),
+        // A matrix is six numbers, however many steps name it.
+        json!({"operation":HELD,"selection":{"key":"s1","matrices":[[1, 0, 0, 1, 5]]}}),
+        json!({"operation":HELD,"selection":{"key":"s1","matrices":[[1, 0, 0, 1, 5, 0, 0]]}}),
+        json!({"operation":HELD,"selection":{"key":"s1","matrices":[vec![1; 60_000]]}}),
+        json!({"operation":HELD,"selection":{"key":"s1","matrices":["m".repeat(200_000)]}}),
     ] {
         assert!(!admitted(&raw(bad)));
     }
@@ -198,10 +206,10 @@ fn a_held_selection_keeps_its_steps_until_another_selection_or_an_ordinary_previ
     let sent = |key: &str, payload: Value, matrices: Value| {
         let mut held: HeldEdit =
             serde_json::from_value(json!({"operation":HELD,"payload":payload,"selection":{"key":key,"matrices":matrices}})).unwrap();
-        kept.complete(Some(&mut held)).map(|()| held.payload)
+        kept.complete(Some(&mut held)).map(|()| held.payload())
     };
     let missing = Err("held_selection_missing");
-    let (near, far) = (json!([1, 0, 0, 1, 5, 0]), json!([1, 0, 0, 1, 0.1, 7]));
+    let (near, far) = (json!([1.0, 0.0, 0.0, 1.0, 5.0, 0.0]), json!([1.0, 0.0, 0.0, 1.0, 0.1, 7.0]));
     assert_eq!(sent("a", Value::Null, json!([near])), missing);
     assert_eq!(sent("a", ops(json!([1]), json!([0])), json!([near, far])).unwrap(), ops(far.clone(), near.clone()));
     assert_eq!(sent("a", Value::Null, json!([far, near])).unwrap(), ops(near.clone(), far.clone()));
@@ -211,10 +219,14 @@ fn a_held_selection_keeps_its_steps_until_another_selection_or_an_ordinary_previ
     // A command that is not over a selection keeps its payload as it came, and does not end the drag.
     let mut plain: HeldEdit = serde_json::from_value(json!({"operation":HELD,"payload":ops(json!([0]), json!([0]))})).unwrap();
     kept.complete(Some(&mut plain)).unwrap();
-    assert_eq!(plain.payload, ops(json!([0]), json!([0])));
+    assert_eq!(plain.payload(), ops(json!([0]), json!([0])));
     assert!(sent("b", ops(json!([0]), json!([0])), json!([far])).is_ok());
     assert_eq!(sent("a", Value::Null, json!([near, near])), missing);
     kept.complete(None).unwrap();
+    assert_eq!(sent("b", Value::Null, json!([far])), missing);
+    // Steps that name no place of a matrix are not kept, nor are the ones before them.
+    assert!(sent("b", ops(json!([0]), json!([0])), json!([far])).is_ok());
+    assert_eq!(sent("b", ops(json!([0]), near.clone()), json!([far])).unwrap_err(), "invalid_request");
     assert_eq!(sent("b", Value::Null, json!([far])), missing);
 }
 
@@ -224,7 +236,7 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
     let pins = selector(&snapshot, "scene-root", 0);
     for _ in 0..100 {
         owner
-            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
+            .with_held_object_edit(&pins, &held_edit(HELD, &payload), None, |owner, held, _| {
                 assert_eq!(held.content_revision, owner.history.content_revision());
                 assert_eq!(held.content_revision, 1);
                 assert_ne!(held.document_snapshot_id, "native-object:held-owner:1");
@@ -234,10 +246,10 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
     }
     assert!(untouched(&owner));
     let refused: Result<(), String> =
-        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| Err("no surface".into()));
+        owner.with_held_object_edit(&pins, &held_edit(HELD, &payload), None, |_, _, _| Err("no surface".into()));
     assert_eq!(refused.unwrap_err(), "no surface");
     let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| -> Result<(), String> {
+        owner.with_held_object_edit(&pins, &held_edit(HELD, &payload), None, |_, _, _| -> Result<(), String> {
             panic!("surface lost")
         })
     }));
@@ -247,11 +259,11 @@ fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
         ..pins.clone()
     };
     assert!(owner
-        .with_held_object_edit(&stale, HELD, &payload, None, |_, _, _| Ok(()))
+        .with_held_object_edit(&stale, &held_edit(HELD, &payload), None, |_, _, _| Ok(()))
         .is_err());
     let undo = json!({"command":"object.undo"});
     assert!(owner
-        .with_held_object_edit(&pins, "command.document.object.undo", &undo, None, |_, _, _| Ok(()))
+        .with_held_object_edit(&pins, &held_edit("command.document.object.undo", &undo), None, |_, _, _| Ok(()))
         .is_err());
     assert!(untouched(&owner));
 }
@@ -261,14 +273,14 @@ fn a_held_edit_evaluated_on_the_worker_is_the_one_presented_and_never_over_anoth
     let (mut owner, snapshot, payload) = held_owner();
     let pins = selector(&snapshot, "scene-root", 23);
     let shown = |owner: &mut NativeObjectHost, ahead| {
-        owner.with_held_object_edit(&pins, HELD, &payload, ahead, |_, held, ahead| {
+        owner.with_held_object_edit(&pins, &held_edit(HELD, &payload), ahead, |_, held, ahead| {
             assert!(ahead.is_some(), "the presenting turn is always handed the evaluated frame");
             let (_, order) = held.document_snapshot_id.rsplit_once(":held-").unwrap();
             Ok(order.parse::<u64>().unwrap())
         })
     };
     let [first, second] =
-        [(); 2].map(|()| owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))));
+        [(); 2].map(|()| owner.evaluate_object_preview_ahead(&pins, Some(&held_edit(HELD, &payload))));
     assert!(first.is_some() && untouched(&owner));
     // Held documents are numbered in the order they are made: one made again here would come after both.
     let later = shown(&mut owner, second).unwrap();
@@ -277,12 +289,27 @@ fn a_held_edit_evaluated_on_the_worker_is_the_one_presented_and_never_over_anoth
     // The committed frame evaluated ahead is never the picture of a held edit.
     let committed = owner.evaluate_object_preview_ahead(&pins, None);
     assert!(committed.is_some() && shown(&mut owner, committed).unwrap() > later);
-    let stale = owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload)));
+    let stale = owner.evaluate_object_preview_ahead(&pins, Some(&held_edit(HELD, &payload)));
     let request = serde_json::from_value(json!({"apiVersion":2,"requestId":"release","instanceId":snapshot.instance_id(),
         "documentId":snapshot.document_id(),"expectedRevision":0,"operation":HELD,"payload":payload})).unwrap();
     assert!(owner.history.try_dispatch_object_command(&request).unwrap().unwrap().is_ok());
     assert_eq!(shown(&mut owner, stale).unwrap_err(), "held edit revision is stale");
-    assert!(owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))).is_none());
+    assert!(owner.evaluate_object_preview_ahead(&pins, Some(&held_edit(HELD, &payload))).is_none());
+}
+
+#[test]
+fn a_held_edit_the_worker_refused_is_reported_and_not_evaluated_again() {
+    let (mut owner, snapshot, payload) = held_owner();
+    let pins = selector(&snapshot, "scene-root", 23);
+    let mut refused = payload.clone();
+    refused["property"] = json!("nosuchproperty");
+    let ahead = owner.evaluate_object_preview_ahead(&pins, Some(&held_edit(HELD, &refused)));
+    // The presenting turn takes the refusal as it is: an edit it would evaluate itself is accepted here.
+    let taken: Result<(), String> =
+        owner.with_held_object_edit(&pins, &held_edit(HELD, &payload), ahead, |_, _, _| panic!("nothing to present"));
+    assert!(taken.unwrap_err().starts_with("held edit refused"));
+    assert!(untouched(&owner));
+    assert!(owner.with_held_object_edit(&pins, &held_edit(HELD, &payload), None, |_, _, _| Ok(())).is_ok());
 }
 
 #[test]
@@ -294,7 +321,7 @@ fn gpu_a_held_edit_is_presented_and_the_committed_frame_still_presents_after_it(
     let pins = selector(&snapshot, "scene-root", 23);
     for _ in 0..3 {
         let held = owner
-            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
+            .with_held_object_edit(&pins, &held_edit(HELD, &payload), None, |owner, held, _| {
                 owner.present_object_preview(held, output(), &mut gpu, &mut view)
             })
             .unwrap();
