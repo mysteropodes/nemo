@@ -344,13 +344,26 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
-    /// A layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null, folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin. So is the
+    /// A layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, Null, folder, rig...) of which no record, copy or item is held at this packet's frame: its baseline pivot is the origin. So is the
     /// pivot of an instance that places nothing at this frame.
     fn empty_at_frame(&self, layer: usize) -> bool {
         follow::places_component(&self.packet, layer)
             || crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
     }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
+        // What a duplicated layer holds is its copies, not the drawing they are made of.
+        let mut copied = BTreeSet::new();
+        let posed: Vec<usize> = self.needed.iter().copied().filter(|&layer| self.needs_bounds(layer)).collect();
+        for layer in posed {
+            let copies = crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest(&self.packet, layer)
+                .map_err(|_| (layer, ChainUnavailable::VectorGeometry))?;
+            let Some(copies) = copies else { continue };
+            copied.insert(layer);
+            let bounds = crate::object_frame_packet::projection::layer_bounds(&copies).map_err(|_| (layer, ChainUnavailable::VectorGeometry))?;
+            if let Some(b) = bounds {
+                self.add(layer, Rect::new(b.x, b.y, b.x + b.width, b.y + b.height)).map_err(|kind| (layer, kind))?;
+            }
+        }
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.
         // Legacy closed-cubic records use the existing strict contour admission.
         let records: Vec<_> = self
@@ -366,7 +379,7 @@ impl SceneParentChains {
                     .iter()
                     .position(|l| l.layer_uid() == record.target().layer_uid())
                     .filter(|layer| {
-                        self.needs_bounds(*layer) && self.matches(*layer, record.target())
+                        self.needs_bounds(*layer) && !copied.contains(layer) && self.matches(*layer, record.target())
                     })
                     .map(|layer| (source, layer, record.clone()))
             })

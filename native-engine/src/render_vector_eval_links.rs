@@ -1,5 +1,6 @@
-//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink or duplicated copies, as the child or as the parent.
-//! The link command refuses them, but a saved document can hold one, and a stroke or a duplicator can be added to a layer that is
+//! Parent links the engine cannot draw yet: a layer with bitmap-brush ink, as the child or as the parent (one that duplicates an
+//! image or Text is not drawn at all yet, linked or not).
+//! The link command refuses them, but a saved document can hold one, and a stroke can be added to a layer that is
 //! already linked. One such layer must not leave the whole page undrawn: the frame is prepared from the same revision with only
 //! the pose of those links cut, so the layer is drawn where it stands without a parent and everything else follows as usual. The
 //! layer stays a member of its folder, whose eye, Solo, time range and place in the stack still hold for it. The Motion box read
@@ -43,9 +44,11 @@ impl Links {
             return None;
         }
         let index = &SnapshotIndex::build(document);
+        // The layers that turn what they place about their parents: a component, a duplicated layer.
         let instances = document.component_set().map_or(&[][..], |set| &set.instances);
-        let components: std::collections::HashSet<&str> =
-            instances.iter().filter(|i| i.context_id() == "scene-root").map(|i| i.layer_uid()).collect();
+        let duplicators = document.duplicator_set().map_or(&[][..], |set| &set.duplicators);
+        let hosts = instances.iter().map(|i| (i.context_id(), i.layer_uid())).chain(duplicators.iter().map(|d| (d.context_id.as_str(), d.layer_uid.as_str())));
+        let placing: std::collections::HashSet<&str> = hosts.filter(|(context, _)| *context == "scene-root").map(|(_, uid)| uid).collect();
         let mut links = Self { drawn: vec![true; layers.len()], whole: vec![true; layers.len()], blocking: false };
         let mut depth: Vec<Option<usize>> = vec![None; layers.len()];
         let mut poses: Vec<Option<bool>> = vec![None; layers.len()];
@@ -74,7 +77,7 @@ impl Links {
                 });
                 links.drawn[at] = drawn;
                 links.whole[at] = drawn && above.is_some_and(|(parent, _)| links.whole[parent]);
-                links.blocking |= deep || (!links.whole[at] && (drawing || components.contains(own)));
+                links.blocking |= deep || (!links.whole[at] && (drawing || placing.contains(own)));
                 depth[at] = Some(above.filter(|_| drawn).map_or(0, |(_, depth)| depth));
             }
         }
@@ -87,8 +90,8 @@ pub(crate) fn link_drawable(document: &ObjectDocument, layer: usize) -> bool {
     Links::of(document).is_none_or(|links| links.whole[layer])
 }
 
-/// Whether every drawing and placed component can follow the parents it names, and no chain is too long. Images and Text
-/// report their own chain.
+/// Whether every drawing, placed component and duplicated layer can follow the parents it names, and no chain is too long.
+/// Images and Text report their own chain.
 pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
     Links::of(document).is_none_or(|links| !links.blocking)
 }

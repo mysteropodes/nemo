@@ -10,6 +10,8 @@ use crate::evaluation::object_scene_style_kernels::object_scene_paint_pose::Pain
 use crate::object_frame_packet::projection::{
     apply_layer_entry, layer_chain_entry, project_layer_3d_bounded,
 };
+use crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest;
+use crate::object_render_scene::duplicator_scene::host_pose::HostPose;
 use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
 use crate::object_frame_packet::SnapshotIndex;
 use crate::object_frame_packet::{MotionValues, ObjectFramePacket, ObjectFrameRecord};
@@ -95,7 +97,8 @@ pub(super) fn prepare(
                         .insert(vector.geometry.source_object_index, vector);
                 }
             }
-            Ok(None) => {} // Existing duplicator path retains its old strict admission.
+            // Nothing here to pose as one: each record keeps its own route, which moves it at most, with its own checks.
+            Ok(None) => {}
             Err(reason) => {
                 result.errors.insert(index, reason);
             }
@@ -138,20 +141,14 @@ fn prepare_layer<'a>(
                 .map_err(|_| "pinned ordinary vector Motion values are unavailable")?,
         )
     };
-    let active = three_d || motion.as_ref().is_some_and(geometry_active);
     if packet
         .duplicator_outputs()
         .iter()
         .any(|copies| copies.layer_index == index)
     {
-        // A 3D host's clones are projected by the duplicator scene itself (per-clone `dup3D` deltas).
-        if motion.as_ref().is_some_and(|m| {
-            m.rotation != 0. || m.anchor != [0., 0.] || m.scale != [100., 100.]
-        }) {
-            return Err("duplicator layer pose awaits its actual copy batch and paint consumer");
-        }
-        return Ok(None);
+        return duplicated(packet, index, sources, chains, ancestors).map(Some);
     }
+    let active = three_d || motion.as_ref().is_some_and(geometry_active);
     // Vectors that share a layer with Text or raster items take the pose of that union: the same chain those items use.
     let item_consumers = packet.raster_records().any(|s| s.layer_index() == index)
         || packet.text_records().any(|s| s.layer_index() == index);
@@ -328,6 +325,32 @@ fn prepare_layer<'a>(
             })
             .collect(),
     ))
+}
+
+/// The drawings a shown duplicated layer copies. Its copies are painted in their place (`object_duplicator_scene.rs`); they keep
+/// the pose of the layer, about the centre of the copies.
+fn duplicated<'a>(
+    packet: &'a ObjectFramePacket,
+    index: usize,
+    sources: &[ObjectFrameRecord<'_>],
+    chains: Option<&SceneParentChains>,
+    ancestors: &parent::Ancestors<'a>,
+) -> Result<Vec<PreparedVector>, &'static str> {
+    let copies = copies_rest(packet, index)?.unwrap_or_default();
+    let pose = HostPose::of(packet, index, &copies, chains, ancestors)?;
+    let rest = sources
+        .iter()
+        .map(|&source| {
+            if is_vector_record(source.record()) {
+                evaluate_record_rest_with_pose(packet, source, None).map_err(|e| e.message())
+            } else {
+                legacy_rest(packet, source, None)
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let placed = pose.place(&rest)?;
+    let prepared = |geometry| PreparedVector { geometry, layer_opacity: pose.opacity, paint: pose.paint.clone(), refusal: None };
+    Ok(placed.into_iter().map(prepared).collect())
 }
 
 /// Whether the baseline strokes this path through its affine (`xformable`, engine-bridge.js): not one it rewrites point by point

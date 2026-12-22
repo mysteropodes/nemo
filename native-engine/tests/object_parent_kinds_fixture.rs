@@ -34,6 +34,29 @@ fn text(target: Value, x: f64) -> Value {
         "align":"left","anchorTopLeft":{"x":x,"y":20}}})
 }
 
+/// A duplicator that puts four copies on a grid, 30 px apart each way.
+pub(super) fn grid(uid: &str) -> Value {
+    json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})
+}
+
+/// The layer also holds a bitmap-brush stroke.
+pub(super) fn brushed(mut doc: Doc, uid: &str) -> Doc {
+    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
+        "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
+    doc.element(uid, &format!("b{uid}"), 1);
+    doc
+}
+/// The layer holds a bitmap-brush stroke on its drawing of frame 3: it can neither follow nor pose, and frame 0 draws no ink.
+pub(super) fn inked_later(mut doc: Doc, uid: &str) -> Doc {
+    let at = doc.layers.iter().position(|l| l["layerUid"] == uid).unwrap();
+    doc.layers[at]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
+    let mut ink = brushed(Doc::default(), uid).raster.remove(0);
+    ink["target"]["frameScope"]["frame"] = json!(3);
+    doc.raster.push(ink);
+    doc.later.push(json!({"layerUid":uid,"strokeId":format!("b{uid}"),"naturalPosition":0,"order":{}}));
+    doc
+}
+
 /// A document of `(uid, kind, parent)` layers in paint order, each kind's content 200 px right of the previous one's.
 #[derive(Default)]
 pub(super) struct Doc {
@@ -75,6 +98,10 @@ impl Doc {
                     let mut o = rect(uid, &stroke, x - 10., 10., 90., 80.);
                     o["vectorExt"] = json!({"isMask":true,"maskMode":"intersect"});
                     self.objects.push(o);
+                }
+                "copied" => {
+                    self.objects.push(rect(uid, &stroke, x, 20., 100., 60.));
+                    self.duplicators.push(grid(uid));
                 }
                 "dabbed" => {
                     let mut o = rect(uid, &stroke, x, 20., 100., 60.);
@@ -292,12 +319,15 @@ impl Drawn {
     }
     /// Every path the layer draws, in producer order: contours (masks included), images as their turned rect, glyphs, placed items.
     fn paths(&self, layer: usize) -> Vec<BezPath> {
+        let copies = &self.scene.duplicators;
+        // A duplicated layer shows its copies, never the drawing they are made of.
         let mut out: Vec<BezPath> = self
             .scene
             .entries()
-            .filter(|e| e.source().source_layer_index() == layer)
+            .filter(|e| e.source().source_layer_index() == layer && !copies.is_host(layer))
             .map(|e| e.path().clone())
             .collect();
+        out.extend(copies.paints.iter().filter(|p| p.layer_index == layer).map(|p| p.path.clone()));
         for raster in self.scene.rasters.iter().filter(|r| r.layer_index == layer) {
             let r = if raster.placed {
                 raster.source.rect

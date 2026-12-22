@@ -44,6 +44,8 @@ pub(crate) mod links;
 pub(crate) mod vertex;
 pub(crate) use vertex::painted_record;
 use vertex::vertex_then_param;
+#[path = "render_vector_eval_copies.rs"]
+pub(crate) mod copies;
 
 #[path = "render_vector_eval_params.rs"]
 pub(crate) mod params;
@@ -274,94 +276,6 @@ pub(crate) fn run_path_fx(
         .map(std::borrow::Cow::into_owned)
         .expect("apply returns one stroke per input stroke");
     Ok(first)
-}
-
-/// Current-host path FX precede duplicator placement; shifted/pool source
-/// drawings intentionally do not pass through this rendered-base stage.
-pub(crate) fn duplicator_base(
-    record: &ObjectRecord,
-    layer: &ObjectLayer,
-    frame: u32,
-) -> Result<ObjectRecord, VectorEvalError> {
-    let stack = stack_of(layer);
-    if !has_any(stack.as_deref()) {
-        return Ok(record.clone());
-    }
-    let input = PathFxStroke {
-        is_raster: false,
-        closed: record.geometry.closed,
-        segments: Some(
-            record
-                .geometry
-                .segments
-                .iter()
-                .map(stored_segment)
-                .collect::<Result<Vec<_>, _>>()?,
-        ),
-        rest: (),
-    };
-    let after = run_path_fx(stack.as_deref(), &input, frame)?;
-    let pair = |p: [f64; 2]| -> Result<ObjectPoint, VectorEvalError> {
-        Ok(ObjectPoint {
-            x: Number::from_f64(p[0]).ok_or(VectorEvalError::NonFiniteInput)?,
-            y: Number::from_f64(p[1]).ok_or(VectorEvalError::NonFiniteInput)?,
-        })
-    };
-    let mut output = record.clone();
-    output.geometry.closed = after.closed;
-    output.geometry.segments = after
-        .segments
-        .unwrap_or_default()
-        .into_iter()
-        .map(|segment| {
-            Ok(ObjectSegment {
-                point: pair(segment.point)?,
-                handle_in: pair(segment.handle_in.unwrap_or([0., 0.]))?,
-                handle_out: pair(segment.handle_out.unwrap_or([0., 0.]))?,
-            })
-        })
-        .collect::<Result<Vec<_>, VectorEvalError>>()?;
-    Ok(output)
-}
-
-/// Post-placement half of the ORIGINAL pathFX -> duplicator -> vertex -> parametric ->
-/// element Motion -> layer Position order. `record` is a detached copy whose
-/// local render target names its host, never a rewritten document record.
-pub(crate) fn duplicator_geometry(
-    packet: &ObjectFramePacket,
-    record: &ObjectRecord,
-    layer_index: usize,
-) -> Result<(Vec<EvalSegment>, bool), VectorEvalError> {
-    let layer = packet
-        .source_layers()
-        .get(layer_index)
-        .ok_or(VectorEvalError::MissingRecord)?;
-    if record.target.context_id != packet.context_id()
-        || record.target.layer_uid != layer.layer_uid()
-    {
-        return Err(VectorEvalError::MissingRecord);
-    }
-    let stored = stored_from_record(record, Some(layer))?;
-    let anchors = stored.stroke.segments.as_deref().unwrap_or(&[]);
-    let mut segments = vertex_then_param(packet.snapshot(), record, anchors, packet.frame())?;
-    let element = crate::object_document::PropertyHolderTarget {
-        context_id: record.target.context_id.clone(),
-        layer_uid: record.target.layer_uid.clone(),
-        stroke_id: crate::object_document::Presence::Present(record.target.stroke_id.clone()),
-    };
-    let authored = crate::object_frame_packet::SnapshotIndex::of(packet.snapshot())
-        .first_holder(packet.snapshot().document(), &element)
-        .is_some();
-    if authored {
-        segments =
-            motion::apply_element_pose(packet.snapshot(), record, packet.frame(), segments)?;
-    }
-    // A 3D layer's Position is part of its Pose3D: the projector replaces the 2D layer Position (baseline `is3D`).
-    if layer.three_d.value() != Some(&true) {
-        segments = motion::apply_duplicator_layer_position(packet, record, layer_index, segments)?;
-    }
-    let closed=record.geometry.closed && !segments.is_empty();
-    Ok((segments, closed))
 }
 
 /// Stage 2, `hasParamShapeMotionFor` + `applyParamShapeFor`: the rebuilt anchors, or `None` when the record has no
