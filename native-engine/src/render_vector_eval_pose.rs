@@ -116,6 +116,11 @@ pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &Prop
     index.motion_target(target.layer_uid(), false, true, || motion_target(document, target, false, Some(&*index), true))
 }
 
+/// `ancestor_motion_target_at` of a bare document: every link of the layer's own chain, itself included, can pose what follows it.
+pub(crate) fn ancestor_layer_motion_target(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    motion_target(document, target, false, None, true)
+}
+
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no
 /// duplicator. That covers a drawing layer with nothing on it yet and the kinds that never draw (Null, Folder, Guide, Effect
 /// and widget layers: the baseline `toggleLayer3D` takes on any of them and the document keeps rendering). Its switch takes,
@@ -237,7 +242,14 @@ fn common_layer_content_target(
     if layer.is_null_layer() {
         return crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(document, target);
     }
-    let mut found = false;
+    let holds_component = document
+        .component_set()
+        .is_some_and(|set| set.instance(target.context_id(), target.layer_uid()).is_some());
+    // A placed component poses its children about the bounds of what it places (the render scene's chain owner measures them).
+    if holds_component && (!ancestor || layer_has_duplicator_item(document, target)) {
+        return false;
+    }
+    let mut found = holds_component;
     let on_target = |r: &&crate::object_document::ObjectRecord| {
         r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
     };

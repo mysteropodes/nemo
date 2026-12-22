@@ -17,7 +17,7 @@ use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use std::collections::BTreeMap;
 
 #[path = "object_scene_vector_parent.rs"]
-mod parent;
+pub(crate) mod parent;
 
 pub(super) struct PreparedVector {
     pub(super) geometry: EvaluatedVector,
@@ -156,7 +156,7 @@ fn prepare_layer(
     let parents = match &item_chain {
         Some(chain) => chain[usize::from(own_in_chain).min(chain.len())..].to_vec(),
         None if three_d => Vec::new(),
-        None => parent::chain(packet, index, poses)?,
+        None => parent::chain(packet, index, poses, chains)?,
     };
     // Keep the original no-geometry-Motion route and its per-record refusal/order behavior.
     // New expanded/defaulted holder shapes still need their actual receipt-backed consumer.

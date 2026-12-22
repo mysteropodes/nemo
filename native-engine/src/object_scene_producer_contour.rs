@@ -37,6 +37,7 @@ use crate::evaluation::object_vector_kernels::render_vector_stroke::{primary_sol
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, ObjectFrameSelector};
 use crate::object_render_scene::object_scene_style_emit::prepare_item;
 use crate::object_render_scene::render_vector_path::VectorShape;
+use crate::object_render_scene::text_scene::parent_chain::follow;
 use crate::object_render_scene::{ObjectPaintPlanError, ObjectRenderScene, ObjectSceneError};
 use crate::render_geometry::{ClosedCubicPath, CubicSegment};
 use vello::kurbo::BezPath;
@@ -79,7 +80,7 @@ pub(crate) fn produce(packet: &ObjectFramePacket) -> ContourProduction {
 /// A layer that paints vectors together with Text or raster items has ONE pivot, the union of all of them, and only the
 /// Text scene's parent chains know it. Such a packet prepares its Text first and hands the result back, error included,
 /// so the scene reports it at the same point as before (after the rasters); every other packet keeps its original order
-/// and returns no Text.
+/// and returns no Text. A drawing that follows a Text layer or a placed component turns about bounds only those chains know too.
 pub(crate) fn produce_with_texts(
     packet: &ObjectFramePacket,
 ) -> (
@@ -90,7 +91,7 @@ pub(crate) fn produce_with_texts(
         let layer = record.source_layer_index();
         packet.raster_records().any(|r| r.layer_index() == layer)
             || packet.text_records().any(|r| r.layer_index() == layer)
-    });
+    }) || !follow::media_ancestors(packet).is_empty();
     if !shared {
         return (produce(packet), None);
     }

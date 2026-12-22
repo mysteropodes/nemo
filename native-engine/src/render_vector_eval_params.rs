@@ -370,38 +370,34 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
 
 /// A root component instance keeps its own layer Motion (`convertLayerToComponent` leaves `ld.motion` on the instance and
 /// `buildSceneJson` moves the placed shapes by the full `motionMat`). The placed-component paint applies its sampled
-/// Position, Anchor, Rotation and Scale about the placed bounds (object_component_render_scene.rs). Rotation and Scale
-/// over a component holding Text, a 3D instance, 3D keys, expressions, a parent or a dependent layer on the instance stay
-/// unavailable until their provider exists.
+/// Position, Anchor, Rotation and Scale about the placed bounds, then the instance's ancestors, and a layer parented to it turns
+/// about the same bounds (object_component_host_pose.rs). A 3D instance, 3D keys, expressions, an ancestor that cannot pose it or
+/// a layer that uses the instance as a matte, effect or path source stay unavailable until their provider exists.
 fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
-    use crate::evaluation::object_vector_kernels::render_vector_eval::motion::{layer_is_referenced, ordinary_root_layer};
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{ancestor_layer_motion_target, motion::layer_is_sourced};
     let target = holder.target();
-    let Some(instance) = document
+    if document
         .component_set()
         .and_then(|set| set.instance(target.context_id(), target.layer_uid()))
-    else {
+        .is_none()
+    {
         return false;
-    };
-    // The glyph path only takes a translation after camera and symMatrix.
-    let holds_text = document.item_records().is_some_and(|items| {
-        items.text_entries().iter().any(|text| text.target.context_id() == instance.symbol_id)
-    });
+    }
     // Base nulls `motionMat` for a 3D layer; a 3D instance has no projected placement here yet.
     let three_d = document
         .layers()
         .iter()
         .any(|layer| layer.layer_uid() == target.layer_uid() && layer.three_d.value() == Some(&true));
     !three_d
-        && ordinary_root_layer(document, target)
-        && !layer_is_referenced(document, target.layer_uid())
+        && ancestor_layer_motion_target(document, target)
+        && !layer_is_sourced(document, target.layer_uid())
         && holder.controls.value().is_none_or(|controls| controls.is_empty())
         && !holder.properties().is_empty()
         && holder.properties().iter().all(|property| {
-            let drawn = match property.property() {
-                "position" | "anchor" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset" => true,
-                "rotation" | "scale" => !holds_text,
-                _ => false,
-            };
+            let drawn = matches!(
+                property.property(),
+                "position" | "anchor" | "rotation" | "scale" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset"
+            );
             drawn && !property.expression.value().is_some_and(|code| code.enabled)
         })
 }

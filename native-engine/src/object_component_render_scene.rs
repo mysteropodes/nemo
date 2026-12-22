@@ -3,38 +3,31 @@
 //! post-override record: gradients and stroke widths are not transformed again.
 //! A placed component's images join the scene's raster sources and paint at the
 //! host slot in the inner stack order (`sequence`).
-use crate::evaluation::object_component_kernels::object_component_evaluate::evaluate_packet;
-use crate::evaluation::object_component_kernels::object_component_camera_ports::RecordPorts;
-use crate::evaluation::object_component_kernels::object_component_override_port::{
-    absent_source_allowed, PacketOverrides,
-};
+use crate::evaluation::object_component_kernels::object_component_extent::{provider_reason, InnerFrame};
+use crate::evaluation::object_component_kernels::object_component_override_port::absent_source_allowed;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_scene::{
     ComponentOutcome, ComponentScene,
 };
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::{
-    component_holder_consumed, ComponentUnavailable,
-};
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_pin::ScenePin;
+use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::component_holder_consumed;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_item::SceneItemStyle;
 use crate::object_frame_packet::{
     prepare_scoped_order_from_sources, ObjectFramePacket, ObjectFrameSelector,
 };
 use crate::object_frame_packet::{FrameScopeKind, ObjectTarget};
 use crate::object_render_scene::component_scene::contour::{compile, layer_supported};
+use crate::object_render_scene::object_scene_producer_text::animator::apply_chain;
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
 use crate::object_render_scene::raster_scene::RasterSource;
 use crate::object_render_scene::text_scene::TextSources;
 use crate::object_render_scene::{validate_pins, ObjectSceneError, PaintIndex};
 use crate::render_geometry::ClosedCubicPath;
 use std::collections::{HashMap, HashSet};
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_shape::ShapeData;
-use crate::evaluation::motion_parent_chain::{
-    motion_mat_from_values, transform_image_rect, ChainEntry, ImageRect, MotionMat,
-};
-use vello::kurbo::{BezPath, Rect, Shape};
+use vello::kurbo::BezPath;
 
 #[path = "object_component_render_contour.rs"]
 mod contour;
+#[path = "object_component_host_pose.rs"]
+pub(crate) mod host_pose;
 #[path = "object_component_render_image.rs"]
 mod image;
 
@@ -72,76 +65,6 @@ pub(crate) fn unavailable(index: usize, reason: &'static str) -> ObjectSceneErro
     }
 }
 
-fn provider_reason(reason: &ComponentUnavailable) -> &'static str {
-    match reason {
-        ComponentUnavailable::TimeRemap(reason) | ComponentUnavailable::Camera(reason) => *reason,
-        ComponentUnavailable::InnerFeature { feature, .. } => *feature,
-        ComponentUnavailable::Geometry { reason, .. } => *reason,
-        ComponentUnavailable::OverridesUnavailable | ComponentUnavailable::Overrides(_) => {
-            "component exposed-property runtime is unavailable"
-        }
-        _ => "component evaluation requires an unavailable native provider",
-    }
-}
-
-/// The host layer's own Motion at the outer frame: the instance keeps its layer Motion, and `buildSceneJson` moves the
-/// placed shapes by its `motionMat` (opacity is the host factor, applied apart). No holder or an identity: `None`.
-fn host_motion(
-    packet: &ObjectFramePacket,
-    host_uid: &str,
-    index: usize,
-) -> Result<Option<MotionMat>, ObjectSceneError> {
-    use crate::object_frame_packet::{Presence, PropertyHolderTarget};
-    let target = PropertyHolderTarget {
-        context_id: "scene-root".to_owned(),
-        layer_uid: host_uid.to_owned(),
-        stroke_id: Presence::Missing,
-    };
-    let document = packet.snapshot().document();
-    if !document
-        .property_holders()
-        .is_some_and(|holders| holders.iter().any(|holder| holder.target() == &target))
-    {
-        return Ok(None);
-    }
-    let v = packet
-        .snapshot()
-        .sampled_motion_values(&target, f64::from(packet.frame()))
-        .map_err(|_| unavailable(index, "component host Motion sample is unavailable"))?;
-    Ok(motion_mat_from_values(v.position, v.anchor, v.rotation, v.scale, 100.0))
-}
-
-/// A placed shape's drawn curve, for its bounds only.
-fn shape_path(data: &ShapeData) -> Option<BezPath> {
-    let ShapeData::Path { segments, rest } = data else { return None };
-    let point = |p: [f64; 2]| vello::kurbo::Point::new(p[0], p[1]);
-    let mut path = BezPath::new();
-    let first = segments.first()?;
-    path.move_to(point(first.point));
-    let closed = rest.get("closed").and_then(serde_json::Value::as_bool) == Some(true);
-    let count = if closed { segments.len() } else { segments.len() - 1 };
-    for i in 0..count {
-        let (a, b) = (&segments[i], &segments[(i + 1) % segments.len()]);
-        let c1 = [a.point[0] + a.handle_out[0], a.point[1] + a.handle_out[1]];
-        let c2 = [b.point[0] + b.handle_in[0], b.point[1] + b.handle_in[1]];
-        path.curve_to(point(c1), point(c2), point(b.point));
-    }
-    Some(path)
-}
-
-/// `userLayers[i].bounds`: the union of the placed items' geometric bounds (curves tight, an image as its turned rect).
-fn union_bounds(paths: &[BezPath], rects: &[ImageRect]) -> Option<Rect> {
-    let mut boxes = paths.iter().filter(|p| !p.elements().is_empty()).map(Shape::bounding_box).collect::<Vec<_>>();
-    for r in rects {
-        let (c, s) = (r.rotation.to_radians().cos().abs(), r.rotation.to_radians().sin().abs());
-        let (hw, hh) = (r.width.abs() / 2.0, r.height.abs() / 2.0);
-        let (ex, ey) = if r.rotation.is_finite() { (hw * c + hh * s, hw * s + hh * c) } else { (hw, hh) };
-        let (cx, cy) = (r.x + r.width / 2.0, r.y + r.height / 2.0);
-        boxes.push(Rect::new(cx - ex, cy - ey, cx + ex, cy + ey));
-    }
-    boxes.into_iter().reduce(|a, b| a.union(b))
-}
-
 /// `rasters` and `texts` are the scene's sources; each placed image and text block is appended.
 pub(crate) fn prepare(
     packet: &ObjectFramePacket,
@@ -167,35 +90,14 @@ pub(crate) fn prepare(
     if packet.scope_kind() != &FrameScopeKind::Authored {
         return Err(ObjectSceneError::WrongScope);
     }
-    let first_host = packet
-        .source_layers()
-        .iter()
-        .position(|layer| layer.layer_uid() == table.instances[0].layer_uid())
-        .ok_or(ObjectSceneError::InvalidContext)?;
-    let pin = ScenePin {
-        instance_id: expected.instance_id.to_owned(),
-        document_id: expected.document_id.to_owned(),
-        content_revision: expected.content_revision,
-        document_snapshot_id: expected.document_snapshot_id.to_owned(),
-        context_id: expected.context_id.to_owned(),
-        scope_kind: expected.scope_kind.clone(),
-        frame: expected.frame,
+    // The chain owner already evaluated the scene when another layer pivots about one of these instances.
+    let scene = match texts.parent_chains.components() {
+        Some(scene) => scene.clone(),
+        None => match host_pose::evaluate(packet)? {
+            Some(scene) => scene,
+            None => return Ok(empty()),
+        },
     };
-    // The component cameras are sampled against the project canvas; a snapshot without a project has no canvas, and then
-    // an instance with camera keys is an unavailable slot instead of a guess.
-    let canvas = packet.snapshot().project().map(|p| {
-        let (w, h) = p.project().canvas_dimensions();
-        (f64::from(w), f64::from(h))
-    });
-    let scene = evaluate_packet(
-        packet,
-        &pin,
-        canvas,
-        &mut RecordPorts::new(table),
-        &mut PacketOverrides::new(packet),
-    )
-    .map_err(|_| unavailable(first_host, "component production or pin join refused"))?
-    .ok_or_else(|| unavailable(first_host, "component producer omitted its instance table"))?;
     let mut paints = Vec::new();
     let mut sequence = Vec::new();
     for slot in scene.slots() {
@@ -240,7 +142,6 @@ pub(crate) fn prepare(
                         }
                     }
                 }
-                let motion = host_motion(packet, host.layer_uid(), entry.source_layer_index)?;
                 let host_factor = packet
                     .layer_opacity(entry.source_layer_index)
                     .map_err(|_| {
@@ -255,42 +156,16 @@ pub(crate) fn prepare(
                         "component source table is missing",
                     )
                 })?;
-                let Some(frame) = placed.inner_frame.index(component.total_frames() as usize)
-                else {
-                    if !placed.shapes.is_empty() {
-                        return Err(unavailable(
-                            entry.source_layer_index,
-                            "unresolved component frame carries shapes",
-                        ));
-                    }
+                let Some(inner_frame) = host_pose::inner_frame(packet, entry, placed)? else {
                     continue;
                 };
-                let frame = frame as u32;
-                let mut source_frames = Vec::with_capacity(component.layers().len());
-                let mut layers = HashMap::new();
-                for (index, layer) in component.layers().iter().enumerate() {
-                    layers.insert(layer.layer_uid(), index);
-                    source_frames.push(if layer.visible() {
-                        layer
-                            .timing
-                            .value()
-                            .ok_or_else(|| {
-                                unavailable(
-                                    entry.source_layer_index,
-                                    "component inner timing is unavailable",
-                                )
-                            })?
-                            .exposure(frame)
-                            .1
-                    } else {
-                        None
-                    });
-                }
+                let InnerFrame { frame, layers, source_frames, items: images } = &inner_frame;
+                let frame = *frame;
                 let order = prepare_scoped_order_from_sources(
                     packet.snapshot(),
                     &entry.symbol_id,
                     frame,
-                    &source_frames,
+                    source_frames,
                 )
                 .map_err(|_| {
                     unavailable(
@@ -313,40 +188,8 @@ pub(crate) fn prepare(
                         sources.insert(index, (layer, record));
                     }
                 }
-                let images = image::held(
-                    packet,
-                    component.objects().len(),
-                    &entry.symbol_id,
-                    &layers,
-                    &source_frames,
-                    entry.source_layer_index,
-                )?;
-                // The pivot of a turned or scaled host: the placed items' bounds centre plus Anchor (`motionPivot`).
-                let host_entry = match motion {
-                    None => None,
-                    Some(mat) => {
-                        let turned = mat.rot != 0.0 || mat.sx != 1.0 || mat.sy != 1.0;
-                        let mut centre = [0.0, 0.0];
-                        if turned {
-                            let index = entry.source_layer_index;
-                            if images.values().any(|&(_, _, is_text)| is_text) {
-                                return Err(unavailable(index, "component host rotation or scale over text is unavailable"));
-                            }
-                            let paths: Vec<BezPath> = placed.shapes.iter().filter_map(|s| shape_path(s.shape.data())).collect();
-                            let mut rects = Vec::new();
-                            if let Some(placement) = placed.placement.as_ref() {
-                                for &(at, item, _) in images.values() {
-                                    let layer = &component.layers()[at];
-                                    rects.push(image::raster(packet, layer, placement, item, index, host_factor, frame)?.source.rect);
-                                }
-                            }
-                            if let Some(bounds) = union_bounds(&paths, &rects) {
-                                centre = [bounds.center().x, bounds.center().y];
-                            }
-                        }
-                        Some(ChainEntry { mat, pivot: [centre[0] + mat.ax, centre[1] + mat.ay] })
-                    }
-                };
+                let pose = host_pose::host_pose(packet, entry, placed, &inner_frame, &texts.parent_chains)?;
+                let paint_factor = host_factor * pose.parent_opacity();
                 let key = |target: &ObjectTarget| {
                     (
                         target.layer_uid().to_owned(),
@@ -376,7 +219,7 @@ pub(crate) fn prepare(
                                     "component order/source correlation is not unique",
                                 ));
                             }
-                            let mut placement = *placed.placement.as_ref().ok_or_else(|| {
+                            let placement = placed.placement.as_ref().ok_or_else(|| {
                                 unavailable(
                                     entry.source_layer_index,
                                     "component placement is unavailable",
@@ -384,40 +227,36 @@ pub(crate) fn prepare(
                             })?;
                             let inner = &component.layers()[at];
                             if is_text {
-                                if let Some(host) = host_entry {
-                                    // Only a translation reaches text (a turned host over text is refused above):
-                                    // the last affine of the glyph chain, after camera and symMatrix.
-                                    let [a, b, c, d, e, f] =
-                                        placement.sym_matrix.unwrap_or([1., 0., 0., 1., 0., 0.]);
-                                    placement.sym_matrix =
-                                        Some([a, b, c, d, e + host.mat.dx, f + host.mat.dy]);
-                                }
                                 let painted = image::text(
                                     packet,
                                     inner,
-                                    &placement,
+                                    placement,
                                     item,
                                     entry.source_layer_index,
                                     host_factor,
                                     frame,
                                     texts,
                                 )?;
+                                // The host's chain is the last stage of the glyph contours, after camera and symMatrix; its parents carry
+                                // their own opacity there.
+                                if !pose.chain().is_empty() {
+                                    apply_chain(&mut texts.entries[painted].item, pose.chain()).map_err(|_| {
+                                        unavailable(entry.source_layer_index, "component Text cannot follow its host")
+                                    })?;
+                                }
                                 sequence.push((entry.source_layer_index, PaintIndex::Text(painted)));
                                 continue;
                             }
                             let mut raster = image::raster(
                                 packet,
                                 inner,
-                                &placement,
+                                placement,
                                 item,
                                 entry.source_layer_index,
-                                host_factor,
+                                paint_factor,
                                 frame,
                             )?;
-                            if let Some(host) = host_entry {
-                                // `transformImageRect`: the centre orbits the pivot, the size scales, the turn accumulates.
-                                raster.source.rect = transform_image_rect(&raster.source.rect, host.pivot, &host.mat);
-                            }
+                            raster.source.rect = pose.image_rect(&raster.source.rect);
                             rasters.push(raster);
                             sequence.push((
                                 entry.source_layer_index,
@@ -456,10 +295,10 @@ pub(crate) fn prepare(
                             packet,
                             &placed.shapes[shape],
                             entry.source_layer_index,
-                            host_factor,
+                            paint_factor,
                             f64::from(frame),
                             &entry.symbol_id,
-                            host_entry,
+                            &pose,
                         )?);
                         sequence.push((
                             entry.source_layer_index,

@@ -12,14 +12,16 @@ use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::ObjectFramePacket;
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
-use crate::object_render_scene::text_scene::parent_chain::turned_rect;
+use crate::object_render_scene::text_scene::parent_chain::{turned_rect, SceneParentChains};
 use std::collections::{BTreeMap, BTreeSet};
 use vello::kurbo::Rect;
 
-pub(super) fn chain(
+/// `chains`, the scene's chain owner, knows the bounds of an ancestor's Text and placed component items.
+pub(crate) fn chain(
     packet: &ObjectFramePacket,
     start: usize,
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+    chains: Option<&SceneParentChains>,
 ) -> Result<Vec<ChainEntry>, &'static str> {
     let layer = packet
         .source_layers()
@@ -95,8 +97,11 @@ pub(super) fn chain(
                                 .ok_or("ordinary parent has no retained geometry pivot")?,
                         )
                     };
-                    // Baseline Paper bounds of the ancestor take its images as well as its paths (the item chain's union).
-                    match (drawn, images(packet, index)) {
+                    // Baseline Paper bounds of the ancestor take its images, glyphs and placed component items as well as its paths
+                    // (the item chain's union).
+                    let media = SceneParentChains::media_bounds(chains, packet, index)?;
+                    let items = images(packet, index).into_iter().chain(media).reduce(|a, b| a.union(b));
+                    match (drawn, items) {
                         (Some(b), None) => [b.x + b.width / 2., b.y + b.height / 2.],
                         (drawn, Some(r)) => {
                             let r = drawn.map_or(r, |b| r.union(Rect::new(b.x, b.y, b.x + b.width, b.y + b.height)));

@@ -55,6 +55,20 @@ pub(super) fn capture_matte_on(
     out
 }
 
+/// The shown instance layers that follow a parent: their own chain takes the owner's values, like a drawing's.
+fn parented_components(packet: &ObjectFramePacket) -> Vec<usize> {
+    let Some(set) = packet.snapshot().document().component_set().filter(|_| packet.context_id() == "scene-root") else {
+        return Vec::new();
+    };
+    let layers = packet.source_layers();
+    let parented = |layer: &crate::object_document::ObjectLayer| {
+        layer.parent_layer_uid.value().is_some_and(Option::is_some)
+            && crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, layer)
+            && set.instance(packet.context_id(), layer.layer_uid()).is_some()
+    };
+    layers.iter().enumerate().filter(|(_, layer)| parented(layer)).map(|(index, _)| index).collect()
+}
+
 pub(super) fn capture(
     packet: &ObjectFramePacket,
     motion: &dyn MotionPort,
@@ -75,6 +89,7 @@ pub(super) fn capture(
         .raster_records()
         .map(|r| r.layer_index()))
         .chain(packet.text_records().map(|r| r.layer_index()))
+        .chain(parented_components(packet))
     {
         let mut next = Some(layer);
         let mut walk = std::collections::BTreeSet::new();

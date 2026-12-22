@@ -162,9 +162,14 @@ fn vector_layer_holder_consumed(document: &ObjectDocument, holder: &PropertyHold
 /// True when another layer reads this layer's pose or paint: a parent, a matte or effect source, or a follow-path
 /// target. Such a layer's transform reaches the frame through its dependents, so it is not free to ignore.
 pub(super) fn layer_is_referenced(document: &ObjectDocument, uid: &str) -> bool {
+    document.layers().iter().any(|other| other.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid))
+        || layer_is_sourced(document, uid)
+}
+
+/// `layer_is_referenced` by anything but a child: a matte or effect source, or a follow-path target.
+pub(super) fn layer_is_sourced(document: &ObjectDocument, uid: &str) -> bool {
     document.layers().iter().any(|other| {
-        other.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid)
-            || other.matte_source_layer_uid.value().map(String::as_str) == Some(uid)
+        other.matte_source_layer_uid.value().map(String::as_str) == Some(uid)
             || other
                 .mattes_more
                 .value()
