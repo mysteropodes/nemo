@@ -4,7 +4,6 @@ use crate::evaluation::object_vector_kernels::render_vector_eval::copies::copy_r
 use crate::evaluation::object_vector_kernels::render_vector_stroke::stroke_reach;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectTarget};
 use crate::object_render_scene::object_scene_style_emit::{prepare_item, PreparedItem};
-use crate::object_render_scene::duplicator_host_pose::HostPose;
 use crate::object_render_scene::render_vector_path::VectorShape;
 use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
 use crate::object_render_scene::{
@@ -14,6 +13,10 @@ use crate::render_geometry::{ClosedCubicPath, CubicSegment};
 use std::collections::BTreeMap;
 use vello::kurbo::BezPath;
 
+use host_pose::HostPose;
+
+#[path = "object_duplicator_host_pose.rs"]
+pub(crate) mod host_pose;
 #[path = "object_duplicator_scene_three_d.rs"]
 mod three_d;
 

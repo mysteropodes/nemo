@@ -11,7 +11,7 @@ use crate::object_frame_packet::projection::{
     apply_layer_entry, layer_chain_entry, project_layer_3d_bounded,
 };
 use crate::evaluation::object_vector_kernels::render_vector_eval::copies::copies_rest;
-use crate::object_render_scene::duplicator_host_pose::HostPose;
+use crate::object_render_scene::duplicator_scene::host_pose::HostPose;
 use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
 use crate::object_frame_packet::SnapshotIndex;
 use crate::object_frame_packet::{MotionValues, ObjectFramePacket, ObjectFrameRecord};

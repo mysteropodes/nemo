@@ -85,8 +85,6 @@ mod layer_join;
 #[path = "object_paint_plan.rs"]
 mod paint;
 // L07-F (#2113): contour scene producer joined through the L07-C pin registry.
-#[path = "object_duplicator_host_pose.rs"]
-pub(crate) mod duplicator_host_pose;
 #[path = "object_duplicator_scene.rs"]
 pub(crate) mod duplicator_scene;
 // L03-P (#2252): the single rig pose call site shared by the contour and raster joins.
