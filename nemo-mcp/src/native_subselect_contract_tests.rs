@@ -478,3 +478,14 @@ fn evaluated_ribbon_center_pages_correlate_the_presented_frame_and_widths() {
     let mut bad=q.clone();bad["subselect"]["paint"]=json!(true);assert!(!request(&bad));
     let mut bad=r.clone();bad["subselect"]["widths"]=json!([3]);assert!(!public_read(&q,&bad));
 }
+#[test]
+fn the_selection_pages_of_a_layer_reach_16384_items_and_no_further() {
+    let ask = |cursor: u64| json!({"atRevision":7,"documentSnapshotId":"native-object:document:7","view":{"kind":"subselect","contextId":"scene-root","layerUid":"layer-a","frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":cursor,"limit":8}});
+    let last = |total: u64| json!({"kind":"subselect","atRevision":7,"documentSnapshotId":"native-object:document:7","contextId":"scene-root","layerUid":"layer-a","frame":0,"workId":"native-work-1","viewGeneration":1,"cursor":total - 1,"total":total,"nextCursor":null,"preview":false,"items":[{"stableTarget":target(),"closed":false,"count":2,"matrix":[1,0,0,1,0,0]}]});
+    for total in [1_025, 5_000, 16_384] {
+        assert!(crate::native_contract::validate_request("query.document.object", &ask(total - 1)), "{total}");
+        assert!(public_read(&ask(total - 1), &last(total)), "{total}");
+    }
+    assert!(!crate::native_contract::validate_request("query.document.object", &ask(16_385)));
+    assert!(!public_read(&ask(16_384), &last(16_385)));
+}

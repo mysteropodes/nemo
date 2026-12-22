@@ -9,6 +9,7 @@ use crate::object_render_scene::object_scene_producer_contour;
 use crate::object_render_scene::{
     validate_pins, ObjectRenderEntry, ObjectRenderScene, ObjectSceneError,
 };
+use crate::object_snapshot::Listings;
 use crate::render_geometry::ClosedCubicPath;
 use serde_json::Number;
 use std::collections::{HashMap, HashSet};
@@ -89,10 +90,15 @@ pub struct ObjectPaintPlan {
     /// The sequence BEFORE combined groups were folded (every member still present): the hit-test listing reads it so a
     /// combined shape stays independently selectable. `None` when no group combines (the listing is `mixed`).
     listed: Option<Arc<[PaintIndex]>>,
+    /// The last selection listings read from this plan; they go with it when another revision is presented.
+    listings: Listings,
 }
 impl ObjectPaintPlan {
     pub fn packet(&self) -> &ObjectFramePacket {
         self.scene.packet()
+    }
+    pub(crate) fn listings(&self) -> &Listings {
+        &self.listings
     }
     pub fn commands(&self) -> impl ExactSizeIterator<Item = ObjectPaintCommand<'_>> + '_ {
         // Allocation-free indexed borrows; no record/paint copies or second sort.
@@ -164,6 +170,7 @@ pub fn prepare_object_paint_plan(
         mixed: mixed.into(),
         dabs: dabs.into(),
         listed,
+        listings: Default::default(),
     })
 }
 

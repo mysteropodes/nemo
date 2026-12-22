@@ -338,6 +338,8 @@
         underlay.surfaceChanged(presentation, viewportMapping.cssBounds);
       },
       objectProject: function () { return root.NemoNativeObjectProject ? root.NemoNativeObjectProject.desktop(root) : null; },
+      // What the artist has drawn and native has not written yet (the eraser's last cuts): a UI undo waits for it.
+      pendingEdit: function () { var c = root.NemoNativeEraserToolController; return c && typeof c.pending === 'function' ? c.pending() : null; },
       document: root.SMProjectDocument, editor: root.NemoNativeOpacityEditorAdapter,
       selection: root.NemoNativeOpacitySelectionAdapter,
       createPreview: function () { return root.NemoNativeOpacityPreviewAdapter.createNativeOpacityPreviewAdapter(); },
