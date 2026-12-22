@@ -41,7 +41,7 @@ pub(super) fn view_request(p: &Value) -> bool {
             .as_u64()
             .is_some_and(|n| n <= u64::from(u32::MAX))
         && revision(v.get("viewGeneration")).is_some_and(|n| n > 0)
-        && v["cursor"].as_u64().is_some_and(|n| n <= 1024)
+        && v["cursor"].as_u64().is_some_and(|n| n <= 16384)
         && v["limit"].as_u64().is_some_and(|n| (1..=8).contains(&n))
 }
 pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
@@ -94,7 +94,7 @@ pub(super) fn view_result(document_id: &str, p: &Value, r: &Value) -> bool {
     {
         return false;
     }
-    let Some(total) = r["total"].as_u64().filter(|n| *n <= 1024) else {
+    let Some(total) = r["total"].as_u64().filter(|n| *n <= 16384) else {
         return false;
     };
     let Some(items) = r["items"].as_array() else {

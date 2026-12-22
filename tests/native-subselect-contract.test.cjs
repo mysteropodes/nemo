@@ -199,3 +199,16 @@ test('entered component geometry targets validate and remain pinned to that comp
   for(const patch of [{atRevision:8},{documentSnapshotId:'native-object:document:8'},{subselect:{...a.subselect,stableTarget:{...target,contextId:'comp-b'}}},{subselect:{...a.subselect,stableTarget:{...target,strokeId:'other'}}}])assert.throws(()=>C.readCorrelate(q,{...a,...patch},'document'));
  }finally{globalThis.NemoNativeComponentContext=saved;}
 });
+test('the selection pages of a layer reach 16,384 items and no further',()=>{
+  const view={kind:'subselect',contextId:'scene-root',layerUid:'layer-a',frame:0,workId:'native-work-1',viewGeneration:1,cursor:0,limit:8,hitTest:true};
+  const item=n=>({stableTarget:{...target,strokeId:'s'+n},closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[0,0,10,10],role:'plain',filled:true});
+  const ask=cursor=>({atRevision:7,documentSnapshotId:'native-object:document:7',view:{...view,cursor}});
+  const {limit,...echo}=view;
+  const page=(cursor,total)=>{const n=Math.min(8,total-cursor),end=cursor+n;
+    return {...echo,cursor,atRevision:7,documentSnapshotId:'native-object:document:7',total,nextCursor:end<total?end:null,preview:false,items:Array.from({length:n},(_,i)=>item(cursor+i))};};
+  for(const [cursor,total] of [[0,1025],[1024,1025],[4992,5000],[16376,16384]]){
+    Q.payload(ask(cursor));Q.result(page(cursor,total));Q.correlate(ask(cursor),page(cursor,total),null,'document');
+  }
+  assert.throws(()=>Q.payload(ask(16385)));
+  assert.throws(()=>Q.result(page(0,16385)));
+});
