@@ -113,3 +113,154 @@ fn gpu_the_viewport_presents_a_declared_component_context_within_its_own_frames(
         .unwrap();
     assert_eq!(scene.status(), &ViewportStatus::Presented);
 }
+
+/// A drag holds an edit over the committed revision: `native_object_preview_prepare.rs` `with_held_object_edit`.
+fn held_owner() -> (
+    NativeObjectHost,
+    native_engine::object_snapshot::ObjectSnapshot,
+    Value,
+) {
+    let document = decode_storage_project(world().to_string().as_bytes()).unwrap();
+    let layer = world()["layers"][0]["layerUid"].clone();
+    let owner = NativeObjectHost::new("held-owner".into(), document).unwrap();
+    let snapshot = owner.history.acquire_snapshot(0).unwrap();
+    let payload = json!({"command":"object.property.edit","target":{"contextId":"scene-root","layerUid":layer},
+        "property":"position","action":{"kind":"setValue","frame":0,"values":[21, 34]}});
+    (owner, snapshot, payload)
+}
+const HELD: &str = "command.document.object.property.edit";
+fn untouched(owner: &NativeObjectHost) -> bool {
+    owner.history.content_revision() == 0
+        && owner.history.history_depths() == (0, 0)
+        && owner.history.acquire_snapshot(1).is_none()
+}
+
+#[test]
+fn a_held_edit_request_is_bounded_and_never_a_revision_proof() {
+    use crate::native_object_desktop_preview::admit_request;
+    let raw = |held: Value| {
+        let mut raw = json!({"apiVersion":2,"requestId":"held","instanceId":"held-owner","documentId":"held-document",
+            "contentRevision":1,"documentSnapshotId":"native-object:held-owner:1","lifecycleGeneration":1,
+            "contextId":"scene-root","scopeKind":"authored","frame":0,
+            "outputSpec":{"kind":"frame","format":"rgba8","width":320,"height":180,"colorInterpretation":"srgb","alphaMode":"straight"},
+            "viewport":{"cssBounds":{"x":0,"y":0,"width":320,"height":180},"physicalExtent":{"width":320,"height":180},
+                "compositionExtent":{"width":320,"height":180},"reportedDpr":1}});
+        raw["heldEdit"] = held;
+        raw
+    };
+    let admitted = |raw: &Value| admit_request(&raw.to_string(), "held-owner").is_ok();
+    let held = |size: usize| json!({"operation":HELD,"payload":{"value":"v".repeat(size)}});
+    assert!(admitted(&raw(held(1))));
+    // A command larger than an ordinary preview is held; one past its own bound is not.
+    assert!(admitted(&raw(held(9_000))));
+    assert!(!admitted(&raw(held(80_000))));
+    // The larger bound belongs to the held edit alone.
+    let padded = |held: Value| " ".repeat(9_000).replacen(' ', &raw(held).to_string(), 1);
+    assert!(admit_request(&padded(held(1)), "held-owner").is_ok());
+    assert!(admit_request(&padded(Value::Null), "held-owner").is_err());
+    for bad in [
+        json!("held"),
+        json!({"operation":HELD}),
+        json!({"operation":HELD,"payload":[]}),
+        json!({"operation":"","payload":{}}),
+        json!({"operation":HELD,"payload":{},"extra":true}),
+    ] {
+        assert!(!admitted(&raw(bad)));
+    }
+    let proof = json!({"subscriptionId":"s","event":{"instanceId":"held-owner","documentId":"held-document",
+        "lifecycleGeneration":1,"requestId":"r","fromRevision":0,"toRevision":1}});
+    let mut both = raw(held(1));
+    both["revisionSync"] = proof.clone();
+    assert!(!admitted(&both));
+    both["heldEdit"] = Value::Null;
+    assert!(admitted(&both), "the proof alone is a valid request");
+}
+
+#[test]
+fn a_held_edit_stands_only_inside_its_presentation_even_when_that_unwinds() {
+    let (mut owner, snapshot, payload) = held_owner();
+    let pins = selector(&snapshot, "scene-root", 0);
+    for _ in 0..100 {
+        owner
+            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
+                assert_eq!(held.content_revision, owner.history.content_revision());
+                assert_eq!(held.content_revision, 1);
+                assert_ne!(held.document_snapshot_id, "native-object:held-owner:1");
+                Ok(())
+            })
+            .unwrap();
+    }
+    assert!(untouched(&owner));
+    let refused: Result<(), String> =
+        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| Err("no surface".into()));
+    assert_eq!(refused.unwrap_err(), "no surface");
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        owner.with_held_object_edit(&pins, HELD, &payload, None, |_, _, _| -> Result<(), String> {
+            panic!("surface lost")
+        })
+    }));
+    assert!(unwound.is_err() && untouched(&owner));
+    let stale = native_engine::object_frame_packet::ObjectFrameSelector {
+        content_revision: 1,
+        ..pins.clone()
+    };
+    assert!(owner
+        .with_held_object_edit(&stale, HELD, &payload, None, |_, _, _| Ok(()))
+        .is_err());
+    let undo = json!({"command":"object.undo"});
+    assert!(owner
+        .with_held_object_edit(&pins, "command.document.object.undo", &undo, None, |_, _, _| Ok(()))
+        .is_err());
+    assert!(untouched(&owner));
+}
+
+#[test]
+fn a_held_edit_evaluated_on_the_worker_is_the_one_presented_and_never_over_another_revision() {
+    let (mut owner, snapshot, payload) = held_owner();
+    let pins = selector(&snapshot, "scene-root", 23);
+    let shown = |owner: &mut NativeObjectHost, ahead| {
+        owner.with_held_object_edit(&pins, HELD, &payload, ahead, |_, held, ahead| {
+            assert!(ahead.is_some(), "the presenting turn is always handed the evaluated frame");
+            let (_, order) = held.document_snapshot_id.rsplit_once(":held-").unwrap();
+            Ok(order.parse::<u64>().unwrap())
+        })
+    };
+    let [first, second] =
+        [(); 2].map(|()| owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))));
+    assert!(first.is_some() && untouched(&owner));
+    // Held documents are numbered in the order they are made: one made again here would come after both.
+    let later = shown(&mut owner, second).unwrap();
+    assert!(shown(&mut owner, first).unwrap() < later);
+    assert!(shown(&mut owner, None).unwrap() > later);
+    // The committed frame evaluated ahead is never the picture of a held edit.
+    let committed = owner.evaluate_object_preview_ahead(&pins, None);
+    assert!(committed.is_some() && shown(&mut owner, committed).unwrap() > later);
+    let stale = owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload)));
+    let request = serde_json::from_value(json!({"apiVersion":2,"requestId":"release","instanceId":snapshot.instance_id(),
+        "documentId":snapshot.document_id(),"expectedRevision":0,"operation":HELD,"payload":payload})).unwrap();
+    assert!(owner.history.try_dispatch_object_command(&request).unwrap().unwrap().is_ok());
+    assert_eq!(shown(&mut owner, stale).unwrap_err(), "held edit revision is stale");
+    assert!(owner.evaluate_object_preview_ahead(&pins, Some((HELD, &payload))).is_none());
+}
+
+#[test]
+fn gpu_a_held_edit_is_presented_and_the_committed_frame_still_presents_after_it() {
+    let mut gpu = Compositor::new().unwrap();
+    let (mut owner, snapshot, payload) = held_owner();
+    let (mut view, _trace) = viewport(&gpu, 64);
+    // The scene's last frame, as above: its first one places a component that needs the expression runtime.
+    let pins = selector(&snapshot, "scene-root", 23);
+    for _ in 0..3 {
+        let held = owner
+            .with_held_object_edit(&pins, HELD, &payload, None, |owner, held, _| {
+                owner.present_object_preview(held, output(), &mut gpu, &mut view)
+            })
+            .unwrap();
+        assert_eq!(held.status(), &ViewportStatus::Presented);
+        assert!(untouched(&owner));
+        let committed = owner
+            .present_object_preview(&pins, output(), &mut gpu, &mut view)
+            .unwrap();
+        assert_eq!(committed.status(), &ViewportStatus::Presented);
+    }
+}

@@ -171,6 +171,7 @@
       get editPropertyTrack(){return typeof ui.editPropertyTrack==='function'?function(payload,pin,current){return editProperty(payload,pin,current,true);}:undefined;},
       get editPropertyKeysPaste(){return typeof ui.editPropertyKeysPaste==='function'?function(payload,pin,current){return editProperty(payload,pin,current,'paste');}:undefined;},
       get editProperty(){return typeof ui.editProperty==='function'?editProperty:undefined;},
+      holdEdit:function(){var v=scope(),Held=root.NemoNativeHeldEdit;return v&&Held?Held.begin(root,v.session):null;},
       layerLinkRows:function(target){var rows=root.NemoNativeMotionLayerLinkRows,ctl=root.NemoNativeMotionControlRows,link=rows&&typeof rows.build==='function'?rows.build(root,target):null;
         // D18-B: the "Expression controls…" entry shares the layer's one row slot; it edits only through this binding's pinned owner port.
         var controls=ctl&&typeof ctl.build==='function'?ctl.build(root,{readContext:readContext,query:query,editProperty:editProperty},target):null;
