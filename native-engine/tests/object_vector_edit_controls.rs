@@ -192,7 +192,7 @@ fn control_malformed_partial_and_hostile_payloads_are_invalid_request() {
             "oversized",
             format!(
                 "{{\"command\":\"object.vector.create\",\"pad\":\"{}\"}}",
-                "x".repeat(65_536)
+                "x".repeat(crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES)
             ),
         ),
     ];
@@ -430,29 +430,33 @@ fn control_vector_replace_and_delete_cannot_convert_or_remove_a_legacy_family() 
 
 #[test]
 fn control_oversized_imported_id_cannot_publish_then_fail_response_admission() {
-    for version in [1, 2] {
-        let stroke_id = "stored-".to_owned() + &"x".repeat(5_000);
-        let mut records = seeds();
-        records[0]["target"]["strokeId"] = json!(stroke_id);
-        let source = document(version, records, None);
-        let mut owner = owner_of(&source); // The ID remains valid stored data, never shortened.
-        assert_eq!(state(&owner), source);
-        let owed = seed_redo(&mut owner);
-        for (id, payload) in [
-            (
-                "long-replace",
-                replace(record_at("D2", "L1", 0, &stroke_id)),
-            ),
-            ("long-delete", delete(target("L1", 0, &stroke_id))),
-            ("long-noop", replace(record_at("A", "L1", 0, &stroke_id))),
-        ] {
-            let req = request(&owner, id, payload.clone());
-            assert!(req.to_string().len() < 65_536);
-            assert!(json!({"strokeId":stroke_id}).to_string().len() > 4_096);
-            assert_dispatch_invalid_request(&mut owner, id, payload);
-        }
-        let revision = owner.content_revision();
-        assert_eq!(owner.redo(revision), Ok(revision + 1));
-        assert_eq!(bytes(&owner), owed);
+    use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
+    // A batch's reply names its first stroke twice (`strokeId` and `strokeIds`), so an id over half the budget fits the request alone.
+    let stroke_id = "stored-".to_owned() + &"x".repeat(MESSAGE_BYTES / 2);
+    let mut records = seeds();
+    records[0]["target"]["strokeId"] = json!(stroke_id);
+    let source = document(1, records, None);
+    let mut owner = owner_of(&source); // The ID remains valid stored data, never shortened.
+    let owed = seed_redo(&mut owner);
+    let gone = json!({"command":"object.vector.batch","ops":[{"op":"delete","stableTarget":target("L1", 0, &stroke_id)}]});
+    assert!(request(&owner, "long-batch", gone.clone()).to_string().len() < MESSAGE_BYTES);
+    assert_dispatch_invalid_request(&mut owner, "long-batch", gone);
+    let revision = owner.content_revision();
+    assert_eq!(owner.redo(revision), Ok(revision + 1));
+    assert_eq!(bytes(&owner), owed);
+}
+
+#[test]
+fn control_an_imported_id_past_4096_bytes_is_answered_whole() {
+    let stroke_id = "stored-".to_owned() + &"x".repeat(5_000);
+    let mut records = seeds();
+    records[0]["target"]["strokeId"] = json!(stroke_id);
+    let mut owner = owner_of(&document(1, records, None));
+    for (id, payload) in [
+        ("long-replace", replace(record_at("D2", "L1", 0, &stroke_id))),
+        ("long-delete", delete(target("L1", 0, &stroke_id))),
+    ] {
+        let response = send(&mut owner, id, payload);
+        assert_eq!((response["ok"].clone(), response["result"]["strokeId"].clone()), (json!(true), json!(stroke_id)), "{id}");
     }
 }

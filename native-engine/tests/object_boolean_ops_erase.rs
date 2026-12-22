@@ -459,7 +459,9 @@ fn a_scribble_through_a_dense_curved_outline_keeps_cutting_past_the_anchor_cap()
             let segments = record["geometry"]["segments"].as_array().unwrap().clone();
             assert!(segments.len() <= 256, "{} anchors", segments.len());
             densest = densest.max(segments.len());
-            assert!(segments.iter().all(|s| s["handleOut"] == json!({"x":0.0,"y":0.0})));
+            // a dab beside the blob, before the first bite, leaves the curves as drawn
+            let straight = segments.iter().all(|s| s["handleOut"] == json!({"x":0.0,"y":0.0}));
+            assert_eq!(straight, erased > 0.0, "dab {s}");
         }
     }
     assert_eq!(densest, 256, "the ring stays as dense as a record can be, it is not refitted");

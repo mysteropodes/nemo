@@ -39,9 +39,14 @@
     "fallback": "none"
   },
   "resourceBoundary": {
-    "maxRequestBytes": 4096,
-    "maxReadResponseBytes": 4096,
-    "policy": "Complete correlated retained receipt or typed refusal; no document or resource payload. Requests above 4096 encoded bytes are refused, never split."
+    "maxRequestBytes": 5246976,
+    "requestBytesByOperation": {
+      "command.document.object.boolean.apply": 5246976,
+      "command.document.object.boolean.erase": 4096,
+      "command.document.object.boolean.flatten": 4096
+    },
+    "maxReadResponseBytes": 5246976,
+    "policy": "Complete correlated retained receipt or typed refusal; no document or resource payload. A command over a selection (boolean.apply) names 2 to 1024 shapes in one request, one revision and one undo entry: its complete request and reply are each bounded at 5246976 encoded bytes; every other request and reply keeps 4096. Larger requests are refused, never split."
   },
   "semantics": "Boolean the operands of one frame (unite, subtract, intersect, exclude), bite a shape with an eraser footprint, or flatten a combined group, as one sealed one-frame transaction. Boolean operands: straight-edged filled only; curved, unfilled, locked or Motion-driven operands are typed refusals, never approximations. An eraser bite also takes curved rings (flattened at 0.25), open strokes (expanded to their outline) and open filled paths, and keys a held cell in the same entry. One revision and one undo entry per applied edit; an eraser bite with joinHistory continues the entry on top of the undo stack instead (one revision, no new entry) so one drag is one undo. No JS/Paper/WASM writer or optimistic mutation.",
   "commonErrorCodes": [

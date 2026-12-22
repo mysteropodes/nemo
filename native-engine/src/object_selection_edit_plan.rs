@@ -306,22 +306,27 @@ pub(crate) fn plan_delete(
         .map(|r| r.target.stroke_id.clone())
         .chain(selection.rasters.iter().map(|r| r.target.stroke_id.clone()))
         .collect();
-    let gone: Vec<String> = all_ids
+    let elsewhere: HashSet<&str> = work
+        .objects
         .iter()
-        .filter(|id| {
-            !work.objects.iter().any(|record| {
-                in_layer(record, context, layer)
-                    && record.target.frame_scope.frame != frame
-                    && record.target.stroke_id == **id
-            }) && !work.items.value().is_some_and(|items| {
-                items.targets().any(|target| {
+        .filter(|record| {
+            in_layer(record, context, layer) && record.target.frame_scope.frame != frame
+        })
+        .map(|record| record.target.stroke_id.as_str())
+        .chain(work.items.value().into_iter().flat_map(|items| {
+            items
+                .targets()
+                .filter(|target| {
                     target.context_id == context
                         && target.layer_uid == layer
                         && target.frame_scope.frame != frame
-                        && target.stroke_id == **id
                 })
-            })
-        })
+                .map(|target| target.stroke_id.as_str())
+        }))
+        .collect();
+    let gone: Vec<String> = all_ids
+        .iter()
+        .filter(|id| !elsewhere.contains(id.as_str()))
         .cloned()
         .collect();
     let mut dissolved_groups: Vec<String> = Vec::new();
@@ -329,9 +334,14 @@ pub(crate) fn plan_delete(
         .groups
         .value()
         .is_some_and(|table| table.context_id == context);
+    let paths: HashSet<&str> = selection
+        .records
+        .iter()
+        .map(|r| r.target.stroke_id.as_str())
+        .collect();
     let gone_paths: Vec<String> = gone
         .iter()
-        .filter(|id| selection.records.iter().any(|r| r.target.stroke_id == **id))
+        .filter(|id| paths.contains(id.as_str()))
         .cloned()
         .collect();
     if has_table && !gone_paths.is_empty() {
@@ -458,8 +468,9 @@ pub(crate) fn plan_duplicate(
         created_groups.extend(clones.created_groups);
     }
     if dragged {
+        let copies: HashSet<&str> = created.iter().map(String::as_str).collect();
         for record in &mut work.objects {
-            if created.contains(&record.target.stroke_id) {
+            if copies.contains(record.target.stroke_id.as_str()) {
                 shift_frame_and_gradient(record, offset)?;
             }
         }

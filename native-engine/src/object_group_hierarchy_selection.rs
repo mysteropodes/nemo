@@ -6,6 +6,7 @@
 use crate::object_document::object_group_kernels::object_group_hierarchy::{
     CombineMode, GroupEntry, GroupError, GroupLayer, ROOT_DEPTH_CAP,
 };
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum GroupUnit {
@@ -38,11 +39,12 @@ pub(crate) enum CombineOutcome {
 
 impl GroupLayer {
     fn check_selection(&self, selection: &[usize]) -> Result<(), GroupError> {
-        for (n, &item) in selection.iter().enumerate() {
+        let mut seen = HashSet::with_capacity(selection.len());
+        for &item in selection {
             if item >= self.items.len() {
                 return Err(GroupError::UnknownItem(item));
             }
-            if selection[..n].contains(&item) {
+            if !seen.insert(item) {
                 return Err(GroupError::DuplicateSelection(item));
             }
         }
@@ -60,7 +62,7 @@ impl GroupLayer {
     }
 
     /// The LARGEST ancestor of the item's group whose every leaf is selected.
-    fn largest_fully_selected(&self, item: usize, selected: &[usize]) -> Option<String> {
+    fn largest_fully_selected(&self, item: usize, selected: &HashSet<usize>) -> Option<String> {
         let first = self.tag_of(item)?;
         self.entry(first)?;
         let mut best = None;
@@ -109,8 +111,14 @@ impl GroupLayer {
         let mut ordered = selection.to_vec();
         ordered.sort_unstable();
         let mut units: Vec<GroupUnit> = Vec::new();
+        let selected: HashSet<usize> = ordered.iter().copied().collect();
+        // The answer depends on the item's tag only: a group's members are walked once, not once per member.
+        let mut largest: HashMap<Option<&str>, Option<String>> = HashMap::new();
         for &item in &ordered {
-            match self.largest_fully_selected(item, &ordered) {
+            let unit = largest
+                .entry(self.tag_of(item))
+                .or_insert_with(|| self.largest_fully_selected(item, &selected));
+            match unit.clone() {
                 Some(gid) => {
                     if !units.contains(&GroupUnit::Group(gid.clone())) {
                         units.push(GroupUnit::Group(gid));
@@ -245,7 +253,8 @@ impl GroupLayer {
             .map(str::to_string)
             .filter(|first| {
                 let members = self.resolve_group_members(first, None);
-                members.len() == selection.len() && members.iter().all(|m| selection.contains(m))
+                let selected: HashSet<usize> = selection.iter().copied().collect();
+                members.len() == selection.len() && members.iter().all(|m| selected.contains(m))
             });
         if let Some(gid) = existing {
             let changed = self.set_combine_mode(&gid, mode)?;

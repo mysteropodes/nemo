@@ -54,8 +54,8 @@ test('a vector request stays closed and revisioned while admitting complete reco
   const big = clone(q); big.payload.record.geometry.segments = Array.from({ length: 200 }, (_, i) => seg(i, i));
   assert.ok(Contract.bytes(JSON.stringify(big)) > 4096);
   assert.equal(SDK.validateRequest(big), big);
-  const excessive = clone(q); excessive.payload.record.target.layerUid = 'L'.repeat(65536);
-  assert.throws(() => SDK.validateRequest(excessive), /request exceeds 65536 encoded bytes/);
+  const excessive = clone(q); excessive.payload.record.target.layerUid = 'L'.repeat(5246976);
+  assert.throws(() => SDK.validateRequest(excessive), /request exceeds 5246976 encoded bytes/);
   // identities may legitimately start with data:/blob:, everything else keeps the raw-payload guard
   const opaque = request(Contract.VECTOR, { command: 'object.vector.delete', stableTarget: Object.assign(target('data:stroke'), { layerUid: 'blob:layer' }) });
   assert.equal(SDK.validateRequest(opaque), opaque);

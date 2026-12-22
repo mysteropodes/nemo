@@ -6,6 +6,7 @@ use super::object_boolean_ops_tests::{
 };
 use super::*;
 use crate::object_codec::decode_storage_project;
+use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 use serde_json::{json, Value};
 
 type Frozen = (Vec<u8>, (usize, usize), u64);
@@ -62,12 +63,26 @@ fn payloads_are_strict_object_only_and_bounded() {
             "{text}"
         );
     }
-    // the same bound as the group payloads: 64 KiB for the whole payload
-    let long = format!("{}{}", " ".repeat(70_000), ok);
+    // the same bound as the group payloads: the message budget for the whole payload
+    let long = format!("{}{}", " ".repeat(MESSAGE_BYTES), ok);
     assert_eq!(
         raw_op(&owner, &long),
         Err(DispatchErrorCode::InvalidRequest)
     );
+}
+
+#[test]
+fn an_operation_names_at_most_1024_shapes() {
+    let mut owner = owner_of(&four_apart(1));
+    let before = frozen(&owner);
+    let many = |count: usize| (0..count).map(|n| format!("m{n}")).collect::<Vec<_>>();
+    for (count, code) in [(1024, "not_found"), (1025, "invalid_request")] {
+        let ids = many(count);
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let response = send(&mut owner, &format!("many-{count}"), "apply", &op_payload("unite", "L0", 0, &ids));
+        assert_eq!(response["error"]["code"], json!(code), "{count}");
+    }
+    assert_eq!(frozen(&owner), before);
 }
 
 #[test]

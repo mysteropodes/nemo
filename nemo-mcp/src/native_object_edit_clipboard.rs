@@ -3,8 +3,9 @@
 use crate::contract::NativeApplicationRequest;
 use crate::native_contract::{
     exact,
-    object_edit::{frame, uid, MAX_ITEMS},
+    object_edit::{frame, uid},
 };
+use crate::wire::native_clipboard_transport::MAX_SELECTION;
 use serde_json::Value;
 
 /// A multi-layer duplicate's other layers (`others`): one to 32 `{layerUid, strokeIds}`, each layer once, each with one or more distinct stroke identities.
@@ -15,7 +16,7 @@ pub(super) fn others(value: &Value) -> bool {
                 exact(entry, &["layerUid", "strokeIds"], &[]).is_some_and(|object| {
                     object.get("layerUid").is_some_and(uid)
                         && object.get("strokeIds").and_then(Value::as_array).is_some_and(|ids| {
-                            (1..=MAX_ITEMS).contains(&ids.len()) && ids.iter().all(uid) && {
+                            (1..=MAX_SELECTION).contains(&ids.len()) && ids.iter().all(uid) && {
                                 let mut seen = std::collections::HashSet::new();
                                 ids.iter().all(|id| seen.insert(id.as_str()))
                             }
@@ -91,7 +92,7 @@ fn source(value: &Value) -> bool {
                 .is_some_and(|n| n <= 9_007_199_254_740_991)
             && source["strokeIds"]
                 .as_array()
-                .is_some_and(|ids| !ids.is_empty() && ids.len() <= MAX_ITEMS && ids.iter().all(uid))
+                .is_some_and(|ids| !ids.is_empty() && ids.len() <= MAX_SELECTION && ids.iter().all(uid))
     })
 }
 
@@ -110,7 +111,7 @@ pub(super) fn clip(value: &Value) -> bool {
                 .get("records")
                 .and_then(Value::as_array)
                 .is_some_and(|records| {
-                    records.len() <= MAX_ITEMS && records.iter().all(clip_record)
+                    records.len() <= MAX_SELECTION && records.iter().all(clip_record)
                 })
             && object.get("groups").is_none_or(|groups| {
                 exact(groups, &["contextId", "entries", "members"], &[]).is_some()
@@ -121,7 +122,7 @@ pub(super) fn clip(value: &Value) -> bool {
                     source(origin)
                         && rasters.as_array().is_some_and(|items| {
                             !items.is_empty()
-                                && items.len() <= MAX_ITEMS
+                                && items.len() <= MAX_SELECTION
                                 && items.iter().all(raster)
                         })
                 }

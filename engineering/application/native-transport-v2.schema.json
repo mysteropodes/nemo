@@ -1245,7 +1245,7 @@
         "ops": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
+          "maxItems": 16384,
           "items": {
             "oneOf": [
               {
@@ -1700,7 +1700,7 @@
           "$ref": "#/$defs/ObjectVectorRecolourPayload"
         }
       ],
-      "description": "Vector create, replace, delete or original Path mask metadata edit. The complete original UTF-8 request envelope is bounded at 65536 bytes, never split or truncated. Other operations and all replies retain their 4096-byte bounds."
+      "description": "Vector create, replace, delete or original Path mask metadata edit. A batch names every shape of a selection, up to 16384 steps. The complete original UTF-8 request envelope and the complete reply are each bounded at 5246976 bytes, never split or truncated. Parametric and path-effect edits retain their 4096-byte bounds."
     },
     "ObjectParametricSetPayload": {
       "type": "object",
@@ -5663,7 +5663,7 @@
         },
         "records": {
           "type": "array",
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectClipboardRecord"
           }
@@ -5674,7 +5674,7 @@
         "rasters": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectClipboardRaster"
           }
@@ -5683,7 +5683,7 @@
           "$ref": "#/$defs/ObjectClipboardSource"
         }
       },
-      "description": "Detached copied selection carried inline. Bounded structural declaration only: the native owner validates every record and remaps every reference atomically. A paste request carrying the clip may use 65536 encoded bytes (every other shape-edit request keeps 4096).",
+      "description": "Detached copied selection carried inline. Bounded structural declaration only: the native owner validates every record and remaps every reference atomically. A paste request carrying the clip may use 5246976 encoded bytes.",
       "dependentRequired": {
         "rasters": [
           "source"
@@ -5819,7 +5819,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -5848,7 +5848,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -5891,7 +5891,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -6019,7 +6019,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -6059,7 +6059,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -6087,7 +6087,7 @@
               "strokeIds": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 1024,
+                "maxItems": 16384,
                 "items": {
                   "$ref": "#/$defs/ObjectEditId"
                 }
@@ -6145,7 +6145,7 @@
     "ObjectClipboardPastePayload": {
       "type": "object",
       "additionalProperties": false,
-      "x-maxEncodedRequestBytes": 65536,
+      "x-maxEncodedRequestBytes": 5246976,
       "required": [
         "command",
         "contextId",
@@ -22340,7 +22340,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -22373,8 +22373,8 @@
           ]
         }
       },
-      "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to65536 bytes; overflow refuses before cut publication.",
-      "x-maxEncodedResponseBytes": 65536
+      "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to 5246976 bytes; overflow refuses before cut publication.",
+      "x-maxEncodedResponseBytes": 5246976
     },
     "ObjectClipboardCutPayload": {
       "type": "object",
@@ -22409,7 +22409,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }
@@ -22444,8 +22444,8 @@
           ]
         }
       },
-      "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to65536 bytes; overflow refuses before cut publication.",
-      "x-maxEncodedResponseBytes": 65536,
+      "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to 5246976 bytes; overflow refuses before cut publication.",
+      "x-maxEncodedResponseBytes": 5246976,
       "allOf": [
         {
           "if": {
@@ -23109,7 +23109,7 @@
         "strokeIds": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1024,
+          "maxItems": 16384,
           "items": {
             "$ref": "#/$defs/ObjectEditId"
           }

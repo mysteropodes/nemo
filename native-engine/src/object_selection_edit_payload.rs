@@ -5,8 +5,8 @@
 //! Object-only decoding (duplicate, unknown and positional members refused by
 //! `object_deserialize!`), a byte bound on the whole payload and the text bounds
 //! every identity must meet before any snapshot is read. The bounds are these
-//! operations' own; over the staged dispatcher the 4096-byte envelope is the
-//! effective limit.
+//! operations' own: a selection command takes the message budget of
+//! `frame_clipboard_transport`, the split keeps the 4096-byte envelope.
 use crate::object_document::{object_deserialize, Presence};
 use crate::object_document::object_group_kernels::object_clipboard_plan::ClipPayload;
 use crate::object_document::object_group_kernels::object_clipboard_remap::RemapError;
@@ -14,11 +14,10 @@ use crate::object_document::object_group_kernels::object_selection_edit_frames::
     EditMode, PromotionRefusal,
 };
 use crate::object_document::object_group_kernels::object_selection_edit_plan::SelectionError;
+use crate::request_receipts::frame_clipboard_transport::{MAX_SELECTION, MESSAGE_BYTES};
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 
-const MAX_PAYLOAD_BYTES: usize = 65_536;
-pub(super) const MAX_SELECTION: usize = 1024;
 pub(super) const MAX_ID_BYTES: usize = 128;
 pub(super) const MAX_LABEL_BYTES: usize = 64;
 
@@ -129,7 +128,7 @@ object_deserialize!(SplitPayload {
 });
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErrorCode> {
-    if bytes.len() > MAX_PAYLOAD_BYTES {
+    if bytes.len() > MESSAGE_BYTES {
         return Err(DispatchErrorCode::InvalidRequest);
     }
     serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)

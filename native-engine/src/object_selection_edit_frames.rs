@@ -270,6 +270,7 @@ pub(crate) fn drop_stroke_holders(
     gone: &[String],
 ) {
     if let Presence::Present(holders) = &mut document.property_holders {
+        let gone: HashSet<&str> = gone.iter().map(String::as_str).collect();
         holders.retain(|holder| {
             !(holder.target.context_id == context_id
                 && holder.target.layer_uid == layer_uid
@@ -277,7 +278,7 @@ pub(crate) fn drop_stroke_holders(
                     .target
                     .stroke_id
                     .value()
-                    .is_some_and(|stroke| gone.contains(stroke)))
+                    .is_some_and(|stroke| gone.contains(stroke.as_str())))
         });
     }
 }

@@ -432,7 +432,7 @@ test('a plain stroke moves by the matrix route: its payload has no geometry and 
   assert.ok(JSON.stringify(h.batches[0].steps.map((x) => x.reshape)).length < 400, 'six numbers, not 400 anchors');
 });
 
-test('thirty plain strokes of 400 anchors each move as ONE batch well under the 65536-byte request cap', async () => {
+test('thirty plain strokes of 400 anchors each move as ONE batch of small requests', async () => {
   const items = Array.from({ length: 30 }, (_, i) => quad('P' + i, 20, 20, 120, 120, { segments: Array.from({ length: 400 }, (_, k) => seg(20 + (k % 100), 20 + Math.floor(k / 4))), count: 400 }));
   const h = harness(items);
   h.root.selectedPaths = [];
@@ -449,7 +449,7 @@ test('thirty plain strokes of 400 anchors each move as ONE batch well under the 
 test('a batch whose payload would pass the byte cap is refused with a notice and writes nothing', async () => {
   const h = harness([BIG, FAR]);
   await h.select(35, 35);
-  h.root.NemoSelectCanvasIntent = { ...Intent, transformSteps: () => [{ reshape: { stableTarget: BIG.stableTarget, matrix: [1, 0, 0, 1, 1, 1], pad: 'x'.repeat(70000) } }] };
+  h.root.NemoSelectCanvasIntent = { ...Intent, transformSteps: () => [{ reshape: { stableTarget: BIG.stableTarget, matrix: [1, 0, 0, 1, 1, 1], pad: 'x'.repeat(4800000) } }] };
   h.press(35, 35); h.drag(65, 50); await settle(); await h.release(65, 50); await settle();
   assert.equal(h.batches.length, 0);
   assert.ok(h.toasts.some((t) => /Too much/.test(t)), h.toasts.join('|'));

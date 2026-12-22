@@ -3,12 +3,11 @@
 //! `object_deserialize!`), a byte bound on the whole payload and the text bounds
 //! every identity and name must meet before any snapshot is read.
 use crate::object_document::object_deserialize;
+use crate::request_receipts::frame_clipboard_transport::{MAX_SELECTION, MESSAGE_BYTES};
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 
 /// A selection of a few hundred strokes fits; the bounds are this operation's own.
-const MAX_PAYLOAD_BYTES: usize = 65_536;
-const MAX_SELECTION: usize = 1024;
 pub(super) const MAX_ID_BYTES: usize = 128;
 pub(super) const MAX_NAME_BYTES: usize = 256;
 
@@ -126,7 +125,7 @@ object_deserialize!(ExitPayload {
 });
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErrorCode> {
-    if bytes.len() > MAX_PAYLOAD_BYTES {
+    if bytes.len() > MESSAGE_BYTES {
         return Err(DispatchErrorCode::InvalidRequest);
     }
     serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)
