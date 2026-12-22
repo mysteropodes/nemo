@@ -485,4 +485,4 @@ mod layer_opacity_raster_tests;
 
 #[cfg(all(test, feature = "codec"))]
 #[path = "../tests/object_context_frame_packet.rs"]
-mod context_frame_tests;
+pub(crate) mod context_frame_tests;
