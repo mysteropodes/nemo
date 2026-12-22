@@ -248,9 +248,11 @@ function fixture({ composition = false, shadow = false, palette = false } = {}) 
   Object.defineProperty(root, 'view', { get() { throw Error('Native production guide used Paper view'); } });
   root.window = root; root.globalThis = root; context = vm.createContext(root);
   const selected = [
+    'js/adapters/native-presented-strokes-pages.js',
     'js/application/native-opacity-contract.js', 'js/application/native-opacity-replacement.js',
     'js/application/native-opacity-export-workflow.js', 'js/application/native-opacity-preview-workflow.js',
     'js/application/native-opacity-v1.js', 'js/application/native-opacity-lifecycle.js', 'js/application/native-opacity-viewport.js',
+    'js/adapters/native-subselect-contract.js',
     'js/adapters/native-frame-edit-contract.js', 'js/adapters/native-viewport-underlay.js',
     'js/adapters/native-object-project-metadata.js',
     'js/adapters/native-object-query-contract.js', 'js/adapters/native-object-project-reads.js',
