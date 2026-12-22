@@ -21,9 +21,10 @@ function rig(options) {
       calls.push(request);
       waiting.push(() => { if (o.refuse) reject(new Error('refused')); else { r.screen = 'held ' + request.heldEdit.payload.v; resolve({ status: 'presented' }); } });
     }),
-    render: async () => { calls.push('render'); r.shown = presented(r.shown.contentRevision); r.screen = 'committed ' + r.shown.contentRevision; },
+    repaint: async (holds) => { if (!holds(r.shown)) return null; calls.push('render'); r.shown = presented(r.shown.contentRevision, r.shown.frame); r.screen = 'committed ' + r.shown.contentRevision; return r.shown; },
   });
-  const win = { requestAnimationFrame: (fn) => frames.push(fn) };
+  r.now = 0; r.timers = [];
+  const win = { requestAnimationFrame: (fn) => frames.push(fn), performance: { now: () => r.now }, setTimeout: (fn, ms) => r.timers.push({ fn, ms }) };
   r.drag = Held.begin(win, { heldPreview: port });
   r.move = (v) => r.drag.show(OP, v === null ? null : { v });
   r.refresh = async () => { frames.splice(0).forEach((fn) => fn()); await settle(); };
@@ -111,4 +112,93 @@ test('nothing is held over another revision or frame, or on a host without the r
   assert.deepEqual(frame.calls, []);
   assert.equal(Held.begin({}, {}), Held.IDLE);
   assert.equal(await Held.IDLE.settle(Promise.resolve(3)), 3);
+});
+test('after each picture the page keeps the time it took, and the last value is still drawn', async () => {
+  const r = rig();
+  r.move(1); await r.refresh();
+  r.now = 60; await r.land();
+  r.now = 70; r.move(2); r.move(3); await r.refresh();
+  assert.equal(r.calls.length, 1, 'nothing is sent during the pause');
+  assert.deepEqual(r.timers.map((t) => t.ms), [50], 'one timer, for what is left of it');
+  r.now = 120; r.timers.splice(0).forEach((t) => t.fn()); await r.refresh();
+  assert.deepEqual(r.calls.map((c) => c.heldEdit.payload.v), [1, 3], 'the last value, with no further move');
+  r.now = 5120; await r.land();
+  r.move(4); assert.equal(r.timers[0].ms, 250, 'a very slow picture does not stop the drag for as long');
+  await r.drag.cancel();
+  r.timers.splice(0).forEach((t) => t.fn()); await r.refresh();
+  assert.deepEqual([r.calls.length, r.screen], [3, 'committed 4'], 'a pause that ends after the gesture sends nothing');
+});
+
+// The real session over an engine that draws its preview requests one by one, in the order they reach it; `land` ends the oldest.
+const Project = require('../src/js/adapters/native-object-project.js');
+async function session() {
+  const waiting = [], r = { screen: '', drawn: [], frame: 0 };
+  let installed = false, auto = true, work = 0;
+  const info = () => ({ apiVersion: 2, instanceId: 'instance', documentId: 'document', lifecycleGeneration: 1, documentSnapshotId: 's0', contentRevision: 0, canvasW: 320, canvasH: 180, fps: 24,
+    totalFrames: 21, documentDigest: 'a'.repeat(64), byteCount: 1000, layers: [{ layerUid: 'drawing' }], reference: null, undoDepth: 0, redoDepth: 0 });
+  async function invoke(command, args) {
+    const request = args ? JSON.parse(args.requestJson) : null;
+    if (command === 'nemo_native_object_client_status') return { ...info(), available: installed };
+    if (command === 'nemo_native_object_bootstrap') { installed = true; return { ...info(), requestId: request.requestId, resourceCount: 0, viewportAvailable: false }; }
+    if (command === 'nemo_native_object_reference') return { ...info(), requestId: request.requestId };
+    if (command !== 'nemo_native_object_preview') throw new Error(command);
+    return new Promise((resolve) => {
+      const id = ++work;
+      waiting.push(() => { r.screen = (request.heldEdit ? 'held ' : 'committed ') + request.frame; r.drawn.push(r.screen); resolve({ status: 'presented', workId: 'w' + id, viewGeneration: id }); });
+      if (auto) waiting.shift()();
+    });
+  }
+  const mapping = () => ({ cssBounds: { x: 0, y: 0, width: 320, height: 180 }, physicalExtent: { width: 320, height: 180 }, compositionExtent: { width: 320, height: 180 }, reportedDpr: 1 });
+  r.native = Project.create({ invoke, mapping, frame: () => r.frame });
+  await r.native.openPath('/p.json'); await r.native.presentPreview(0);
+  auto = false;
+  const idle = () => new Promise((resolve) => setImmediate(resolve));
+  r.land = async (n) => { for (let i = 0; i < n; i++) { assert.ok(waiting.length, 'a preview is in flight'); waiting.shift()(); await idle(); } };
+  r.rest = async () => { await idle(); while (waiting.length) await r.land(1); };
+  r.waiting = waiting; r.idle = idle;
+  r.drag = Held.begin({ requestAnimationFrame: (fn) => setImmediate(fn), performance: { now: () => 0 } }, r.native);
+  r.move = async (v) => { r.drag.show(OP, { v }); await idle(); await idle(); };
+  return r;
+}
+test('a frame step in flight when the next move leaves: the held picture lands over it and the cancel shows the new frame', async () => {
+  const r = await session();
+  await r.move(1); await r.land(1);
+  r.frame = 1; const step = r.native.presentPreview(1); await r.idle();
+  await r.move(2);
+  assert.equal(r.waiting.length, 2, 'the step, then the held picture of the frame it leaves');
+  await r.land(1); await step;
+  assert.equal(r.native.readPresentedObjectSession().presentation.frame, 1);
+  const over = r.drag.cancel();
+  await r.rest(); await over;
+  assert.deepEqual(r.drawn.slice(-3), ['committed 1', 'held 0', 'committed 1']);
+});
+test('a repaint of the same revision in flight when the next move leaves does not count as the end of the held picture', async () => {
+  const r = await session();
+  await r.move(1); await r.land(1);
+  const paint = r.native.renderPreview(0); await r.idle();
+  await r.move(2);
+  assert.equal(r.waiting.length, 2);
+  await r.land(1); await paint;
+  const over = r.drag.cancel();
+  await r.rest(); await over;
+  assert.deepEqual(r.drawn.slice(-3), ['committed 0', 'held 0', 'committed 0']);
+});
+test('a cancel right after a frame step waits its turn in the queue and shows the frame of the step', async () => {
+  const r = await session();
+  await r.move(1);
+  r.frame = 1; const step = r.native.presentPreview(1); await r.idle();
+  const over = r.drag.cancel();
+  await r.rest(); await step; await over;
+  assert.equal(r.screen, 'committed 1');
+  assert.equal(r.native.readPresentedObjectSession().presentation.frame, 1);
+});
+test('a held picture that lands over a new frame is taken back although no other move or release follows', async () => {
+  const r = await session();
+  r.frame = 1; const step = r.native.presentPreview(1); await r.idle();
+  await r.move(1);
+  await r.rest(); await step; await r.rest();
+  assert.equal(r.screen, 'committed 1');
+  const drawn = r.drawn.length;
+  await r.move(2); await r.rest();
+  assert.equal(r.drawn.length, drawn, 'and nothing more is held over it');
 });

@@ -256,6 +256,7 @@
       doc.addEventListener('pointermove', (e) => { if (drag) onMove(e); else if (motion() && active()) refresh(); }, capture);
       doc.addEventListener('pointerup', onUp, capture);
       doc.addEventListener('pointercancel', cancel, capture);
+      if (typeof win.addEventListener === 'function') win.addEventListener('blur', cancel); // as native-motion-canvas.js
       doc.addEventListener('keydown', onKey, capture);
       if (typeof win.setInterval === 'function') win.setInterval(() => { if (motion() && active()) refresh(); else if (cached) refresh(); }, 250);
       return api;

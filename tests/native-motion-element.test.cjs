@@ -37,7 +37,7 @@ function harness(items, options = {}) {
       return { layerMatrix: options.layerMatrix || [1, 0, 0, 1, 0, 0], items: store.map((item) => { const { segments, center, ...rest } = item; return wanted(rest) ? { ...rest, segments, ...(centres && center ? { center } : {}) } : rest; }) };
     } };
   const shows = [], shown = { ...pin, frame: 0 }; // what the canvas is asked to draw before the release
-  session.heldPreview = { shown: () => shown, show: async (edit) => { shows.push(edit); }, restore: async () => { shows.push('committed'); } };
+  session.heldPreview = { shown: () => shown, show: async (edit) => { shows.push(edit); }, stands: (of) => of === shown, restore: async () => { shows.push('committed'); } };
   const root = { NemoNativeHeldEdit: Held, NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'motion', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
     selectedPaths: [], updateUI() { if (options.busyOnRepaint) busy = true; }, SMEngineBridge: { renderNow() {} }, showToast: (t) => toasts.push(t),
     document: { body, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) }), createElementNS: (_n, tag) => el(tag),

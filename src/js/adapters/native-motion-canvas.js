@@ -345,6 +345,7 @@
       doc.addEventListener('pointermove', (e) => { if (drag) onMove(e); else if (!watching && motion() && active()) { refresh(); watch(); } }, capture);
       doc.addEventListener('pointerup', onUp, capture);
       doc.addEventListener('pointercancel', cancel, capture);
+      if (typeof win.addEventListener === 'function') win.addEventListener('blur', cancel); // the release would go to another window, as for a Select drag
       doc.addEventListener('keydown', onKey, capture);
       if (typeof win.setInterval === 'function') win.setInterval(() => { if (motion() && active()) { refresh(); watch(); } else if (cached) refresh(); }, 250);
       return api;

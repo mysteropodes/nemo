@@ -48,7 +48,7 @@ function harness(options) {
     },
   };
   const held = []; // what the canvas is asked to show before the release
-  session.heldPreview = { shown: () => (busyQueue ? null : session.readPresentedObjectSession().presentation), show: async (edit) => { held.push(edit); }, restore: async () => { held.push('committed'); } };
+  session.heldPreview = { shown: () => (busyQueue ? null : session.readPresentedObjectSession().presentation), show: async (edit) => { held.push(edit); }, stands: (of) => of === session.readPresentedObjectSession().presentation, restore: async () => { held.push('committed'); } };
   // A text layer (C-motion-canvas-4): the hit-test listing of the layer, which the text-bounds fallback reads after the typed refusal.
   if (o.textItems) sandbox.NemoSelectCanvasIntent = { layerList: (w, pin) => pin.layers, presented: async () => ({ pin: info(), frame: sandbox.state.currentFrame, items: o.textItems, layerMatrix: o.textPose || [1, 0, 0, 1, 0, 0] }) };
   if (o.component) sandbox.NemoNativeComponentContext = { presented: () => ({ contextId: 'comp-a', totalFrames: 12, fps: 12 }), layers: () => [Object.assign({ layerUid: 'in-1', visible: true, locked: false }, o.row)] };
@@ -61,6 +61,7 @@ function harness(options) {
     removeChild(c) { this.children.splice(this.children.indexOf(c), 1); this.firstChild = this.children[0]; c.parentNode = null; } }; return n; };
   sandbox.document = { body: make('body'), documentElement: make('html'), addEventListener(type, fn, opts) { listeners.push({ type, fn, opts }); },
     getElementById: (id) => (id === 'canvas-area' ? area : null), createElementNS: (ns, name) => make(name) };
+  sandbox.addEventListener = sandbox.document.addEventListener;
   sandbox.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(CURVE, 'utf8'), sandbox, { filename: 'curve.js' });
@@ -341,6 +342,10 @@ test('the drawing follows the drag: each held picture is the command the release
   c.fire('pointerdown', c.at(200, 150)); c.fire('pointermove', c.at(260, 170)); c.flush(); await new Promise((r) => setTimeout(r, 0));
   c.fire('keydown', { key: 'Escape' }); await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual([c.held.length, c.held[1], c.edits.length], [2, 'committed', 0]);
+  const b = harness(); await b.ready();
+  b.fire('pointerdown', b.at(200, 150)); b.fire('pointermove', b.at(260, 170)); b.flush(); await new Promise((r) => setTimeout(r, 0));
+  b.fire('blur', {}); b.fire('pointerup', b.at(260, 170)); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([b.held.length, b.held[1], b.edits.length], [2, 'committed', 0], 'the window lost the pointer: nothing is written');
 });
 
 test('a gizmo read overtaken by a later picture of the same revision is read again, a few times at most', async () => {

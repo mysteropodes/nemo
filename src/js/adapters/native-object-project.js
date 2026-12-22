@@ -264,7 +264,7 @@
       if(active()&&!openingRequested)renderPreview(ports.frame?ports.frame():0);}):null;
     var renderPreview = previewScheduling.renderPreview;
     var heldPreview=Exposure.heldPreview({shown:function(){return active()&&!openingRequested&&!synchronizing?presentation:null;},
-      frameRequest:frameRequest,readView:function(){return view.read(requireActive());},surface:ports.surface,render:renderPreview,
+      frameRequest:frameRequest,readView:function(){return view.read(requireActive());},surface:ports.surface,repaint:previewScheduling.repaint,
       invoke:function(request){return raw('nemo_native_object_preview',request);}});
     // #2256: the lease a revision publication rides while the project queue is held (an entered component re-reads itself through it).
     function lease(){return {dispatch:function(request){return raw('nemo_native_dispatch',request);}};}

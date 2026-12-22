@@ -39,7 +39,7 @@ function harness(items, options = {}) {
   const shows = []; // what the canvas is asked to draw before the release
   let shown = null;
   session.heldPreview = { shown: () => (shown && shown.contentRevision === pin.contentRevision ? shown : (shown = { ...pin, frame: 0 })),
-    show: async (edit) => { shows.push(edit); }, restore: async (of) => { if (of === session.heldPreview.shown()) shows.push('committed'); } };
+    stands: (of) => of === session.heldPreview.shown(), show: async (edit) => { shows.push(edit); }, restore: async (of) => { if (of === session.heldPreview.shown()) shows.push('committed'); } };
   const root = { NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'anim2d', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
     selectedPaths: [], updateUI() { if (options.busyOnRepaint) busy = true; }, SMEngineBridge: { renderNow() {} }, showToast: (t) => toasts.push(t),
     document: { body, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) }), createElementNS: (_n, tag) => el(tag),

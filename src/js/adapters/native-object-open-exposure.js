@@ -222,26 +222,42 @@
       });
       return rendering;
     }
+    // The presented frame once more, as it is when its turn in the queue comes; nothing when `holds` refuses it by then.
+    function repaint(holds) {
+      return ports.enqueue(async function () {
+        var now = ports.active() && !ports.opening() && !ports.synchronizing() ? ports.presented() : null;
+        return now && holds(now) ? ports.present(now.frame, undefined, undefined, undefined, true) : null;
+      }).catch(function (error) {
+        ports.notice(error);
+        return null;
+      });
+    }
     return Object.freeze({
       presentPreview: presentPreview,
       renderPreview: renderPreview,
+      repaint: repaint,
       clearWanted: function () { wanted = null; }
     });
   }
   // The picture of a drag before its release (native-held-edit.js): the frame `of` presents, as the unsent command `edit` would leave it. It
   // goes beside the queue and is never recorded as a presentation, so everything that proves the committed picture stays current; the native
-  // owner refuses it once `of` is no longer the document's revision. `restore` shows the committed frame again unless something newer did.
+  // owner refuses it once `of` is no longer the document's revision. So the engine may draw it after a preview that was sent before it, and
+  // a changed presentation does not tell which one is on the canvas: `restore` always presents again, last in the queue, the frame that is
+  // the presented one by then, unless that one is of another revision, which no held picture can cover.
   function heldPreview(ports){
+    var REVISION=['instanceId','documentId','contentRevision','documentSnapshotId','lifecycleGeneration','contextId'];
+    function sameRevision(of,now){return !!of&&!!now&&REVISION.every(function(k){return of[k]===now[k];});}
+    function stands(of){var now=ports.shown();return sameRevision(of,now)&&of.frame===now.frame;}
     return Object.freeze({
       shown:ports.shown,
+      stands:stands,
       show:async function(edit,of){
-        var now=ports.shown();
-        if(!of||!now||!['instanceId','documentId','contentRevision','documentSnapshotId','lifecycleGeneration','contextId','frame'].every(function(k){return of[k]===now[k];}))return null;
+        if(!stands(of))return null;
         var request=ports.frameRequest(of.frame);requestView(request,ports.readView());
         if(ports.surface)request=ports.surface(request);
         return ports.invoke(Object.assign({},request,{heldEdit:edit}));
       },
-      restore:function(of){return of&&ports.shown()===of?ports.render(of.frame):Promise.resolve(null);}
+      restore:function(of){return ports.repaint(function(now){return sameRevision(of,now);});}
     });
   }
   function inspectReceipt(receipt,ownerMatches,allowDeferred,viewMode,navigation,filter,wantedGhosts,wantedChecker,wantedOutline,wantedHideShadow,wantedSolo,wantedReview){
