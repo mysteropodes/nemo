@@ -36,7 +36,7 @@ fn chain_of<'a>(document: &'a ObjectDocument, start: Option<&'a str>) -> Option<
             .layers
             .iter()
             .find(|layer| layer.layer_uid == uid)
-            .and_then(|layer| layer.parent_layer_uid.value().and_then(Option::as_deref));
+            .and_then(|layer| layer.pose_parent());
     }
     Some(chain)
 }
@@ -390,31 +390,38 @@ pub(crate) fn plan_parent_in(
             return Err(cycle(uid));
         }
     }
-    let current = document.layers[index]
-        .parent_layer_uid
-        .value()
-        .and_then(Option::as_deref);
-    if current == parent {
+    let parent_in = |document: &ObjectDocument| document.layers[index].pose_parent().map(str::to_owned);
+    if parent_in(document).as_deref() == parent {
         return Ok(LifecyclePlan::unchanged(document, None));
     }
-    let old = chain_of(document, current).ok_or(LifecycleError::PoseUnavailable(
+    // The pose to keep is the one on screen: a link the frame leaves out moves nothing, so removing it writes no Motion.
+    let drawn = crate::object_snapshot::drawn_revision(snapshot);
+    let posed = drawn.as_ref().unwrap_or(snapshot);
+    let current = parent_in(posed.document());
+    let old = chain_of(posed.document(), current.as_deref()).ok_or(LifecycleError::PoseUnavailable(
         "the stored parent chain is not a chain",
     ))?;
-    let new = chain_of(document, parent).unwrap_or_default();
+    let new = chain_of(posed.document(), parent).unwrap_or_default();
     let mut candidate = document.clone();
     if old != new {
-        let before = pose::translation(snapshot, context_id, &old, frame)?;
-        let after = pose::translation(snapshot, context_id, &new, frame)?;
+        let before = pose::translation(posed, context_id, &old, frame)?;
+        let after = pose::translation(posed, context_id, &new, frame)?;
         if let (Some(before), Some(after)) = (before, after) {
             let shift = [before[0] - after[0], before[1] - after[1]];
             if shift[0].abs() > 1e-9 || shift[1].abs() > 1e-9 {
-                shift_position(snapshot, &mut candidate, context_id, layer_uid, frame, shift)?;
+                shift_position(posed, &mut candidate, context_id, layer_uid, frame, shift)?;
             }
         } else {
-            keep_affine(snapshot, &mut candidate, (context_id, layer_uid, frame), [&old, &new])?;
+            keep_affine(posed, &mut candidate, (context_id, layer_uid, frame), [&old, &new])?;
         }
     }
     candidate.layers[index].parent_layer_uid = Presence::Present(parent.map(str::to_owned));
+    #[cfg(feature = "evaluation")]
+    if parent.is_some() && context_id == "scene-root" {
+        if !crate::object_snapshot::parent_link_drawable(document, &candidate, index) {
+            return Err(LifecycleError::PoseUnavailable("the frame could not be drawn with this parent"));
+        }
+    }
     Ok(LifecyclePlan {
         document: candidate,
         changed: true,

@@ -70,7 +70,7 @@ impl SceneParentChains {
     }
     /// The union of everything the layer draws (vectors, images, Text, video) at this frame, for a 3D pivot.
     pub(crate) fn layer_bounds(&self, layer: usize) -> Option<Rect> {
-        self.bounds.get(&layer).copied()
+        self.bounds.get(&layer).into_iter().chain(self.videos.get(&layer)).copied().reduce(|a, b| a.union(b))
     }
     /// The baseline `make3DProjector` of a 3D layer around the union bounds of everything it draws; `None` for a layer whose
     /// switch is off. It replaces the layer's 2D chain and its 2D Motion opacity (baseline `is3D`).
@@ -137,7 +137,7 @@ impl SceneParentChains {
             return self.chain(layer);
         }
         let uid = self.packet.source_layers()[layer].layer_uid();
-        let mut own = self.media.get(&layer).copied();
+        let mut own = self.media.get(&layer).into_iter().chain(self.videos.get(&layer)).copied().reduce(|a, b| a.union(b));
         for (source, record) in self.packet.snapshot().document().objects().iter().enumerate() {
             if record.target().layer_uid() != uid || !self.matches(layer, record.target()) {
                 continue;

@@ -104,8 +104,8 @@ pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &
 }
 
 /// Whether `target` can pose the layers parented to it, judged as an ancestor: what `common_layer_motion_target` admits on
-/// an ancestor, which also takes a layer holding plain still images (baseline `legacyParentChainMats` pivots it about its
-/// Paper bounds, which include them; the vector batch's parent chain does the same).
+/// an ancestor, which also takes a layer holding plain still images or Text, or placing a component (baseline
+/// `legacyParentChainMats` pivots it about its Paper bounds, which include them; the vector batch's parent chain does the same).
 /// Answered once per layer of a retained revision, through its index, as `common_layer_motion_target_at` is.
 pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
     let document = snapshot.document();
@@ -114,6 +114,22 @@ pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &Prop
     }
     let index = SnapshotIndex::of(snapshot);
     index.motion_target(target.layer_uid(), false, true, || motion_target(document, target, false, Some(&*index), true))
+}
+
+/// `ancestor_motion_target_at` of a bare document: every link of the layer's own chain, itself included, can pose what follows it.
+pub(crate) fn ancestor_layer_motion_target(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    motion_target(document, target, false, None, true)
+}
+
+/// What `motion_target` asks of one layer of the chain, whatever its own parent: as `ancestor` it poses what follows it, otherwise
+/// it takes the Motion of its parents.
+pub(crate) fn layer_joins(document: &ObjectDocument, target: &PropertyHolderTarget, ancestor: bool, index: &SnapshotIndex) -> bool {
+    let layer = index.layer(target.layer_uid()).map(|at| &document.layers()[at]);
+    index.ordered_in_scene(target.layer_uid())
+        && layer.is_some_and(|layer| {
+            let three_d = !ancestor && layer.three_d.value() == Some(&true);
+            joins(document, target, layer, three_d, ancestor, Some(index))
+        })
 }
 
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no
@@ -194,22 +210,37 @@ fn motion_target(
             stroke_id: crate::object_document::Presence::Missing,
         };
         // Original3D suppresses its single-parent affine; retain that existing boundary. The target's own 3D layer also
-        // takes still images (their rect is projected); an ancestor never does.
+        // takes still images on their own (their rect is projected), and a clone host.
         let ancestor = uid != target.layer_uid() || target_as_ancestor;
         let own_three_d = !ancestor && (assume_three_d || layer.three_d.value() == Some(&true));
-        // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
-        let empty_ancestor = ancestor
-            && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &current);
-        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, ancestor, index) {
+        if !joins(document, &current, layer, own_three_d, ancestor, index) {
             return false;
         }
         if own_three_d {
             return true;
         }
         // A 3D ancestor still contributes its 2D Motion to the layers parented to it (baseline `computeMotionMat`).
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     true
+}
+
+fn joins(
+    document: &ObjectDocument,
+    target: &PropertyHolderTarget,
+    layer: &crate::object_document::ObjectLayer,
+    own_three_d: bool,
+    ancestor: bool,
+    index: Option<&SnapshotIndex>,
+) -> bool {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::params::{empty_layer_motion_target, empty_layer_motion_target_at};
+    // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
+    let empty_ancestor = ancestor
+        && match index {
+            Some(index) => empty_layer_motion_target_at(document, target, index),
+            None => empty_layer_motion_target(document, target),
+        };
+    empty_ancestor || common_layer_content_target(document, target, layer, own_three_d, ancestor, index)
 }
 
 fn common_layer_content_target(
@@ -235,9 +266,16 @@ fn common_layer_content_target(
         return false;
     }
     if layer.is_null_layer() {
-        return crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(document, target);
+        return crate::evaluation::object_vector_kernels::render_vector_eval::params::motion_only(document, target, layer, true);
     }
-    let mut found = false;
+    let holds_component = document
+        .component_set()
+        .is_some_and(|set| set.instance(target.context_id(), target.layer_uid()).is_some());
+    // A placed component poses its children about the bounds of what it places (the render scene's chain owner measures them).
+    if holds_component && (!ancestor || layer_has_duplicator_item(document, target)) {
+        return false;
+    }
+    let mut found = holds_component;
     let on_target = |r: &&crate::object_document::ObjectRecord| {
         r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
     };
@@ -252,8 +290,8 @@ fn common_layer_content_target(
                 record.family.as_str(),
                 VECTOR_FAMILY | "closed-solid-fill-cubic-path"
             )
-            // A mask joins only under the layer's own 3D switch (its contour is projected with the layer).
-            || (record.is_mask() && !(still_images && record.family == VECTOR_FAMILY))
+            // A mask contour is a path of its layer like any other: it takes the layer's Motion and counts in its bounds.
+            || (record.is_mask() && record.family != VECTOR_FAMILY)
         {
             return false;
         }
@@ -265,15 +303,24 @@ fn common_layer_content_target(
         return found;
     };
     // A 3D layer places plain still images and Text (glyph vertices through the layer projector); bitmap-brush and
-    // brush-texture items stay unjoined. An ancestor pivots its children about plain still images too, but not about Text:
-    // its glyph bounds come from the render-scene text join, which the vector batch's parent chain does not reach.
-    let images = (still_images || (ancestor && !items.text_entries().iter().any(|e| on_layer(&e.target))))
-        && items.raster_entries().iter().filter(|e| on_layer(&e.target)).all(|e| {
-            e.item.is_bitmap_brush() != Some(true)
-                && e.item.brush_group_id().is_none()
-                && e.item.is_brush_texture_copy() != Some(true)
-        });
-    let has_images = items.targets().any(|t| on_layer(t));
+    // brush-texture items stay unjoined. A drawing that shares its layer with plain images or Text takes the chain those items
+    // use, about the union of all of them. An ancestor pivots its children about plain still images and Text too: the render
+    // scene's chain owner lays the glyphs out and hands their bounds to the vector batch's parent chain.
+    let plain = |e: &crate::object_document::RasterEntry| {
+        e.item.is_bitmap_brush() != Some(true)
+            && e.item.brush_group_id().is_none()
+            && e.item.is_brush_texture_copy() != Some(true)
+    };
+    let rasters = items.raster_entries();
+    let images = (still_images || ancestor || found)
+        && match index {
+            Some(index) => index.layer_raster_indices(target.context_id(), target.layer_uid()).iter().all(|&i| plain(&rasters[i])),
+            None => rasters.iter().filter(|e| on_layer(&e.target)).all(plain),
+        };
+    let has_images = match index {
+        Some(index) => index.layer_has_items(target.context_id(), target.layer_uid()),
+        None => items.targets().any(|t| on_layer(t)),
+    };
     if has_images {
         images && !layer_has_duplicator_item(document, target)
     } else {

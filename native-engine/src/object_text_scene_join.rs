@@ -89,7 +89,7 @@ fn text_inputs<'a>(
         if packet.source_frame_for_layer(layer) != Some(entry.target.frame()) {
             continue;
         }
-        if visible.contains(&(offset + index)) || chains.needs_bounds(layer) {
+        if visible.contains(&(offset + index)) || chains.needs_text(layer) {
             selected.push(TextInput {
                 source_index: offset + index,
                 layer_index: layer,

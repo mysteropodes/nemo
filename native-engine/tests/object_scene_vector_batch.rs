@@ -234,20 +234,13 @@ fn real_common_3d_replaces_2d_and_suppresses_original_layer_opacity_and_stroke_s
 }
 
 #[test]
-fn actual_scene_refuses_unjoined_scaled_stroke_gradient_and_legacy_pathfx_combinations() {
+fn actual_scene_refuses_unjoined_gradient_and_legacy_pathfx_combinations() {
     for (kind, reason) in [
-        ("dashed-stroke", "scaled dashed vector stroke awaits"),
         ("gradient", "transformed vector gradient awaits"),
         ("legacy-pathfx", "layer path effects on a legacy record"),
     ] {
         let mut source = drawing(kind == "legacy-pathfx");
         match kind {
-            "dashed-stroke" => {
-                source["objects"][0]["vector"]["stroke"] =
-                    json!({"kind":"solid","r":0,"g":0,"b":0,"a":1});
-                source["objects"][0]["vector"]["hasRealStroke"] = json!(true);
-                source["objects"][0]["vector"]["dashArray"] = json!([4, 2]);
-            }
             "gradient" => {
                 source["objects"][0]["vectorExt"] = json!({"fillGradient":{
                 "kind":"linear","from":[0,0],"to":[100,60],"stops":[
@@ -283,9 +276,8 @@ fn stale_common_plan_pin_does_not_publish_a_cached_projection_on_a_different_fra
 #[test]
 fn unjoined_second_record_paint_preserves_its_actual_source_index_and_atomic_scene_refusal() {
     let mut source = drawing(false);
-    source["objects"][1]["vector"]["stroke"] = json!({"kind":"solid","r":0,"g":0,"b":0,"a":1});
-    source["objects"][1]["vector"]["hasRealStroke"] = json!(true);
-    source["objects"][1]["vector"]["dashArray"] = json!([4, 2]);
+    source["objects"][1]["vectorExt"] = json!({"fillGradient":{"kind":"linear","from":[0,0],"to":[100,60],"stops":[
+        {"offset":0,"color":"#000000"},{"offset":1,"color":"#ffffff"}]}});
     let o = owner(&source);
     let s = o.acquire_snapshot(0).unwrap();
     let p = packet(&o, &s, 0);
@@ -294,7 +286,7 @@ fn unjoined_second_record_paint_preserves_its_actual_source_index_and_atomic_sce
         Err(
             crate::object_render_scene::ObjectSceneError::UnsupportedGeometry {
                 source_object_index: 1,
-                reason: "scaled dashed vector stroke awaits its actual paint dash consumer"
+                reason: "transformed vector gradient awaits the same evaluated paint consumer"
             }
         )
     ));
@@ -302,7 +294,7 @@ fn unjoined_second_record_paint_preserves_its_actual_source_index_and_atomic_sce
 }
 
 #[test]
-fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_publishing() {
+fn shared_motion_admission_takes_a_mask_and_refuses_multiple_parent_controls_without_publishing() {
     use crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target;
     use crate::object_document::{Presence, PropertyHolderTarget};
     let target = PropertyHolderTarget {
@@ -318,8 +310,7 @@ fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_pub
     for kind in ["mask", "parentBlend"] {
         let mut source = three_d(false);
         if kind == "mask" {
-            // Outside 3D a mask keeps the unjoined route (under the layer's own 3D switch it is projected with the layer:
-            // `a_mask_contour_under_3d_is_projected_with_the_layer`).
+            // A mask is posed with its layer like any other path (`object_parent_kinds.rs`).
             source["layers"][0]["threeD"] = json!(false);
             source["objects"][0]["vectorExt"] = json!({"isMask":true,"maskMode":"add"});
         } else {
@@ -331,8 +322,12 @@ fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_pub
         let o = owner(&source);
         let s = o.acquire_snapshot(0).unwrap();
         let before = encode_storage_project(s.document()).unwrap();
-        assert!(!common_layer_motion_target(s.document(), &target), "{kind}");
+        assert_eq!(common_layer_motion_target(s.document(), &target), kind == "mask", "{kind}");
         let mut effects = None;
+        if kind == "mask" {
+            prepare_object_motion_exposure_frame_for_owner(&o, &s, &pins(&s, 2), &mut effects).unwrap();
+            continue;
+        }
         assert!(
             prepare_object_motion_exposure_frame_for_owner(&o, &s, &pins(&s, 2), &mut effects)
                 .is_err(),

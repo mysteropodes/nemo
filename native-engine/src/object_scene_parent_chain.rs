@@ -11,6 +11,8 @@ use vello::kurbo::{Rect, Shape};
 
 #[path = "object_scene_parent_curve.rs"]
 pub(crate) mod curve;
+#[path = "object_scene_parent_follow.rs"]
+pub(crate) mod follow;
 
 /// The bounds of an image's display rect turned by its rotation about its centre, as the item chain pivots a layer holding it.
 /// Also the image part of the vector batch's own parent pivot (`object_scene_vector_parent.rs`).
@@ -38,6 +40,7 @@ pub(crate) enum ChainUnavailable {
     LayerContext,
     VectorGeometry,
     RasterGeometry,
+    ComponentGeometry,
     MissingGeometry,
     NullPivot,
 }
@@ -54,6 +57,7 @@ impl ChainUnavailable {
             Self::LayerContext => "native parent group, rig or effect context unavailable",
             Self::VectorGeometry => "native parent evaluated vector geometry unavailable",
             Self::RasterGeometry => "native parent raster geometry unavailable",
+            Self::ComponentGeometry => "native parent component geometry unavailable",
             Self::MissingGeometry => "native parent real geometry pivot unavailable",
             Self::NullPivot => "native Null pivot needs nullPos or retained project canvas",
         }
@@ -91,10 +95,10 @@ impl PoseSample {
 }
 /// #2257: blend, matte and effect properties of a layer are composition inputs the layered compositor applies to the
 /// layer's painted result (`SceneEffectPlan`); they do not move a pixel of the layer's own geometry, so they no longer
-/// make the layer's transform chain unavailable. A widget, a legacy group or a legacy folder id still do.
+/// make the layer's transform chain unavailable. A legacy group or a legacy folder id still do. A widget draws nothing: it is an
+/// ancestor that turns about the origin.
 fn safe_layer(layer: &ObjectLayer) -> bool {
-    layer.widget.value().is_none()
-        && layer.groups.value().is_none()
+    layer.groups.value().is_none()
         && !layer.folder_id.value().is_some_and(|v| v.is_some())
 }
 fn sample(packet: &ObjectFramePacket, layer: usize) -> Result<PoseSample, ChainUnavailable> {
@@ -162,8 +166,14 @@ pub(crate) struct SceneParentChains {
     samples: BTreeMap<usize, PoseSample>,
     needed: BTreeSet<usize>,
     bounds: BTreeMap<usize, Rect>,
-    // #2372 the Text/raster/video part of `bounds`, so a vector preview can re-join it with its edited geometry.
+    // #2372 the Text/raster part of `bounds`, so a vector preview can re-join it with its edited geometry.
     media: BTreeMap<usize, Rect>,
+    // The rect of a layer's video, which only its OWN Motion turns about. A video has no Paper item in the baseline
+    // (engine-bridge.js draws it from the footage cache), so what follows the layer never counts it.
+    videos: BTreeMap<usize, Rect>,
+    // Ancestors of drawing layers and placed components whose Text or component bounds those pivot about.
+    followed: BTreeSet<usize>,
+    components: Option<crate::evaluation::object_scene_style_kernels::object_scene_producer_component_scene::ComponentScene>,
 }
 impl SceneParentChains {
     pub(crate) fn new(packet: &ObjectFramePacket) -> Result<Self, ChainFailure> {
@@ -175,6 +185,9 @@ impl SceneParentChains {
             needed: BTreeSet::new(),
             bounds: BTreeMap::new(),
             media: BTreeMap::new(),
+            videos: BTreeMap::new(),
+            followed: follow::media_ancestors(packet),
+            components: None,
         };
         for (layer, source) in packet
             .text_records()
@@ -233,7 +246,7 @@ impl SceneParentChains {
                                 .any(|l| l.layer_uid == layer.layer_uid())
                         });
                     let pose = sample(packet, index)?;
-                    let parent_uid = layer.parent_layer_uid.value().and_then(Option::as_deref);
+                    let parent_uid = layer.pose_parent();
                     // Existing v1 item rendering predates compositionOrder. Its frame packet
                     // already pins the selected context/layer; identity unparented geometry
                     // needs no invented parent-order context. Every real parent/pose still
@@ -283,7 +296,10 @@ impl SceneParentChains {
         result
             .include_rasters()
             .map_err(|(layer, kind)| result.failure(layer, kind))?;
-        // T12: a contain-fit video is centred on the canvas: its pivot rect is the canvas.
+        result
+            .include_components()
+            .map_err(|(layer, kind)| result.failure(layer, kind))?;
+        // T12: a contain-fit video is centred on the canvas: the pivot rect of its OWN Motion is the canvas.
         let canvas = packet
             .snapshot()
             .project()
@@ -293,9 +309,7 @@ impl SceneParentChains {
                 let (w, h) = canvas
                     .ok_or_else(|| result.failure(layer, ChainUnavailable::MissingGeometry))?;
                 let rect = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
-                result
-                    .add_media(layer, rect)
-                    .map_err(|kind| result.failure(layer, kind))?;
+                result.videos.insert(layer, rect);
             }
         }
         Ok(result)
@@ -323,10 +337,11 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
-    /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
-    /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin.
+    /// A layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null, folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin. So is the
+    /// pivot of an instance that places nothing at this frame.
     fn empty_at_frame(&self, layer: usize) -> bool {
-        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
+        follow::places_component(&self.packet, layer)
+            || crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
     }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.
@@ -403,7 +418,7 @@ impl SceneParentChains {
         layer: usize,
         item: &TextSceneItem,
     ) -> Result<(), ChainUnavailable> {
-        if self.needs_bounds(layer) {
+        if self.needs_text(layer) {
             for (path, _) in item.painted() {
                 self.add_media(layer, path.contour.path().bounding_box())?;
             }
@@ -432,10 +447,8 @@ impl SceneParentChains {
                 {
                     Some(base) => base,
                     None => {
-                        match own
-                            .filter(|_| index == layer)
-                            .or_else(|| self.bounds.get(&index).copied())
-                        {
+                        let drawn = if index == layer { own.or_else(|| self.layer_bounds(index)) } else { self.bounds.get(&index).copied() };
+                        match drawn {
                             Some(rect) => [rect.center().x, rect.center().y],
                             // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
                             None if index != layer && self.empty_at_frame(index) => [0.0, 0.0],

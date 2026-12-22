@@ -260,6 +260,9 @@ pub(crate) mod index {
         objects: Vec<usize>,
         /// Stroke ids of the layer's authored-scope records.
         authored: std::collections::HashSet<String>,
+        rasters: Vec<usize>,
+        /// Whether the layer holds an item of any family, in any scope.
+        items: bool,
     }
 
     type Slots = HashMap<String, HashMap<String, LayerSlots>>;
@@ -272,7 +275,10 @@ pub(crate) mod index {
         /// Layers of the first scene-root context of the composition order, when the document has one.
         scene_order: Option<std::collections::HashSet<String>>,
         motion_targets: Mutex<HashMap<(String, bool, bool), bool>>,
-        flags: Mutex<HashMap<&'static str, bool>>,
+        flags: Mutex<HashMap<(&'static str, crate::object_frame_packet::solo_view::ViewKey), bool>>,
+        /// Kept without pins: the entry outlives the content revision it was computed for (undo republishes the same value).
+        #[cfg(feature = "evaluation")]
+        cut_links: std::sync::OnceLock<Option<crate::revision::PresentedValue>>,
     }
 
     struct Memo {
@@ -305,7 +311,8 @@ pub(crate) mod index {
             index
         }
 
-        fn build(document: &ObjectDocument) -> Self {
+        /// The lookups of a document that no revision holds yet.
+        pub(crate) fn build(document: &ObjectDocument) -> Self {
             let mut index = Self::default();
             for (i, layer) in document.layers().iter().enumerate() {
                 index.layers.entry(layer.layer_uid().to_owned()).or_insert(i);
@@ -327,6 +334,14 @@ pub(crate) mod index {
                 match target.stroke_id() {
                     None => slot.holders.push(i),
                     Some(stroke) => slot.stroke_holders.entry(stroke.to_owned()).or_default().push(i),
+                }
+            }
+            if let Some(items) = document.item_records() {
+                for target in items.targets() {
+                    slot(&mut index.slots, target.context_id(), target.layer_uid()).items = true;
+                }
+                for (i, entry) in items.raster_entries().iter().enumerate() {
+                    slot(&mut index.slots, entry.target.context_id(), entry.target.layer_uid()).rasters.push(i);
                 }
             }
             index.scene_order = document.composition_order.value().and_then(|order| {
@@ -409,9 +424,10 @@ pub(crate) mod index {
                 .map(move |&i| &objects[i])
         }
 
-        /// A pure frame-independent answer of this revision, computed once.
+        /// A pure frame-independent answer of this revision, computed once for each Solo view: a Solo hides and shows layers.
         pub(crate) fn flag(&self, key: &'static str, compute: impl FnOnce() -> bool) -> bool {
-            if let Some(known) = self.flags.lock().ok().and_then(|m| m.get(key).copied()) {
+            let key = (key, crate::object_frame_packet::solo_view::view_key());
+            if let Some(known) = self.flags.lock().ok().and_then(|m| m.get(&key).copied()) {
                 return known;
             }
             let value = compute();
@@ -419,6 +435,26 @@ pub(crate) mod index {
                 memo.insert(key, value);
             }
             value
+        }
+
+        /// The revision without the parent links it cannot draw (render_vector_eval_links.rs), built at most once: `compute` must
+        /// not read the Solo view.
+        #[cfg(feature = "evaluation")]
+        pub(crate) fn cut_links(
+            &self,
+            compute: impl FnOnce() -> Option<crate::revision::PresentedValue>,
+        ) -> Option<&crate::revision::PresentedValue> {
+            self.cut_links.get_or_init(compute).as_ref()
+        }
+
+        /// Indices of the document's image entries on that context and layer, in document order.
+        pub(crate) fn layer_raster_indices(&self, context: &str, layer: &str) -> &[usize] {
+            self.slot(context, layer).map_or(&[], |slot| &slot.rasters)
+        }
+
+        /// Whether the document holds an item (image, Text or any other family) on that context and layer.
+        pub(crate) fn layer_has_items(&self, context: &str, layer: &str) -> bool {
+            self.slot(context, layer).is_some_and(|slot| slot.items)
         }
 
         /// A pure per-layer answer of this revision, computed once (`ancestor`: the layer judged as a parent).

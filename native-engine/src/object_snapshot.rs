@@ -497,3 +497,23 @@ pub(crate) fn motion_holders_drawable(document: &ObjectDocument) -> [bool; 2] {
     };
     [holders_fully_consumed(document), holders_fully_consumed_with_motion(document)]
 }
+
+/// The revision the frames of `snapshot` are drawn from: without the parent links no join can draw (render_vector_eval_links.rs).
+pub(crate) fn drawn_revision(snapshot: &ObjectSnapshot) -> Option<ObjectSnapshot> {
+    #[cfg(feature = "evaluation")]
+    return crate::evaluation::object_vector_kernels::render_vector_eval::links::drawn_revision(snapshot);
+    #[cfg(not(feature = "evaluation"))]
+    {
+        let _ = snapshot;
+        None
+    }
+}
+
+/// Whether the document still draws once `layer` has its new parent: a link no join can draw, or one that would leave the frame
+/// unavailable (it was not before), is refused by the command instead of being cut out of every frame.
+#[cfg(feature = "evaluation")]
+pub(crate) fn parent_link_drawable(before: &ObjectDocument, after: &ObjectDocument, layer: usize) -> bool {
+    use crate::evaluation::object_vector_kernels::render_vector_eval::links::link_drawable;
+    // A v1 document has no links at all; its codec says so.
+    after.format_version() != 2 || link_drawable(after, layer) && (!motion_holders_drawable(before)[1] || motion_holders_drawable(after)[1])
+}

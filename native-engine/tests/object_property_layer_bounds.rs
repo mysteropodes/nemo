@@ -429,6 +429,19 @@ mod against_the_renderer {
             with_item(doc, "P", "rP", ("raster", json!({"assetId":"img","x":-50,"y":-30,"width":40,"height":40,"rotation":20,"opacity":1})));
         };
         check_with(&[("C", "P")], &pose, "C -> rect and image P", rect_and_image);
+        // With its eye off the parent draws nothing and still poses its children about what it holds: the box goes with them.
+        let hide = |doc: &mut Value| {
+            let layers = doc["layers"].as_array_mut().unwrap();
+            layers.iter_mut().find(|l| l["layerUid"] == "P").unwrap()["visible"] = json!(false);
+        };
+        check_with(&[("C", "P")], &pose, "C -> hidden image P", |doc: &mut Value| {
+            image_only(doc);
+            hide(doc);
+        });
+        check_with(&[("C", "P")], &pose, "C -> hidden rect and image P", |doc: &mut Value| {
+            rect_and_image(doc);
+            hide(doc);
+        });
     }
 
     #[test]

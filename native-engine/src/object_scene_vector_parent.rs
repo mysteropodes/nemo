@@ -12,7 +12,7 @@ use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, SnapshotIndex};
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
-use crate::object_render_scene::text_scene::parent_chain::turned_rect;
+use crate::object_render_scene::text_scene::parent_chain::{turned_rect, SceneParentChains};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use vello::kurbo::Rect;
@@ -64,17 +64,20 @@ pub(crate) fn source_layer_index(packet: &ObjectFramePacket, lookup: &SnapshotIn
     }
 }
 
+/// `chains`, the scene's chain owner, knows the bounds of an ancestor's Text and placed component items; it is the same for every
+/// call that shares `ancestors`.
 pub(crate) fn chain<'a>(
     packet: &'a ObjectFramePacket,
     start: usize,
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
+    chains: Option<&SceneParentChains>,
     ancestors: &Ancestors<'a>,
 ) -> Result<Vec<ChainEntry>, &'static str> {
     let layer = packet
         .source_layers()
         .get(start)
         .ok_or("parent source layer is unavailable")?;
-    let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+    let mut next = layer.pose_parent();
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
     let lookup = SnapshotIndex::of(packet.snapshot());
@@ -142,8 +145,11 @@ pub(crate) fn chain<'a>(
                                 .ok_or("ordinary parent has no retained geometry pivot")?,
                         )
                     };
-                    // Baseline Paper bounds of the ancestor take its images as well as its paths (the item chain's union).
-                    Ok(match (drawn, images(packet, index)) {
+                    // Baseline Paper bounds of the ancestor take its images, glyphs and placed component items as well as its paths
+                    // (the item chain's union).
+                    let media = SceneParentChains::media_bounds(chains, packet, index)?;
+                    let items = images(packet, index).into_iter().chain(media).reduce(|a, b| a.union(b));
+                    Ok(match (drawn, items) {
                         (Some(b), None) => [b.x + b.width / 2., b.y + b.height / 2.],
                         (drawn, Some(r)) => {
                             let r = drawn.map_or(r, |b| r.union(Rect::new(b.x, b.y, b.x + b.width, b.y + b.height)));
@@ -160,7 +166,7 @@ pub(crate) fn chain<'a>(
             }
             chain.push(ChainEntry { mat, pivot });
         }
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     Ok(chain)
 }
@@ -195,9 +201,10 @@ pub(crate) fn rest<'a>(
     ancestors: &Ancestors<'a>,
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
-    let frame = packet
-        .source_frame_for_layer(layer_index)
-        .ok_or("ordinary parent held source is unavailable")?;
+    // Before its first key the ancestor shows nothing: empty Paper bounds, as for a blank frame.
+    let Some(frame) = packet.source_frame_for_layer(layer_index) else {
+        return Ok(Vec::new());
+    };
     let posed = match poses.get(&layer_index) {
         Some(Ok(pose)) => Some(pose),
         Some(Err(reason)) => return Err(*reason),

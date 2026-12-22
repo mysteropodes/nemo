@@ -56,9 +56,7 @@ fn needed_text_layers(
                 needed.insert(index);
             }
             next = layer
-                .parent_layer_uid
-                .value()
-                .and_then(Option::as_deref)
+                .pose_parent()
                 .map(|uid| {
                     packet
                         .source_layers()

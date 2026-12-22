@@ -16,6 +16,7 @@ use crate::object_document::{
     PropertyHolder, PropertyHolderTarget, VECTOR_FAMILY,
 };
 use crate::object_frame_packet::{sample_property_raw, PropertySampleError};
+use crate::object_frame_packet::SnapshotIndex;
 use crate::revision::ObjectSnapshot;
 use serde_json::Number;
 
@@ -155,7 +156,8 @@ pub(crate) fn null_layer_motion_target(
 
 /// A drawing layer with nothing on it (no record, item, component instance or duplicator in any frame) may supply an
 /// ancestor pose like a Null: the baseline `legacyParentChainMats` composes its Motion around its empty Paper bounds, so a
-/// layer parented to a freshly added layer keeps rendering. Same unsupported-context checks as the Null; never a paint item.
+/// layer parented to a freshly added layer keeps rendering. So does one parented to a layer that never draws (a guide, an effect
+/// layer, a widget: `getEffectiveStrokes` answers an empty list for them). Never a paint item.
 pub(crate) fn empty_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
@@ -163,9 +165,16 @@ pub(crate) fn empty_layer_motion_target(
     empty_drawing_kind(document, target) && holds_nothing(document, target)
 }
 
-/// An ordinary drawing layer whose only content is its own records and items: not a Null, folder, guide, effect or widget
-/// layer, no component instance, duplicator, rig or blend. When nothing of it is held at a frame, its baseline pivot is the
-/// origin (empty Paper bounds); any other kind keeps its own pivot rule.
+/// `empty_layer_motion_target` through the lookups of the document.
+pub(crate) fn empty_layer_motion_target_at(document: &ObjectDocument, target: &PropertyHolderTarget, index: &SnapshotIndex) -> bool {
+    index.layer_object_indices(target.context_id(), target.layer_uid()).is_empty()
+        && !index.layer_has_items(target.context_id(), target.layer_uid())
+        && index.layer(target.layer_uid()).is_some_and(|at| motion_only(document, target, &document.layers()[at], false))
+}
+
+/// A layer whose only content is its own records and items: not a Null or folder, no component instance, duplicator or rig.
+/// When nothing of it is held at a frame, its baseline pivot is the origin (empty Paper bounds); any other kind keeps its own
+/// pivot rule.
 pub(crate) fn empty_drawing_kind(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
     motion_only_kind(document, target, false)
 }
@@ -181,37 +190,37 @@ fn holds_nothing(document: &ObjectDocument, target: &PropertyHolderTarget) -> bo
 }
 
 fn motion_only_kind(document: &ObjectDocument, target: &PropertyHolderTarget, null: bool) -> bool {
+    document
+        .layers()
+        .iter()
+        .find(|l| l.layer_uid() == target.layer_uid())
+        .is_some_and(|layer| motion_only(document, target, layer, null))
+}
+
+pub(super) fn motion_only(document: &ObjectDocument, target: &PropertyHolderTarget, layer: &crate::object_document::ObjectLayer, null: bool) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
         || target.stroke_id().is_some()
     {
         return false;
     }
-    let Some(layer) = document
-        .layers()
-        .iter()
-        .find(|l| l.layer_uid() == target.layer_uid())
-    else {
-        return false;
-    };
     let kind = if null {
         layer.is_null_layer()
     } else {
         !layer.is_null_layer()
             && !layer.is_folder_layer()
-            && !layer.is_guide_layer()
             && document.component_set().is_none_or(|set| set.instance(target.context_id(), target.layer_uid()).is_none())
     };
     kind
-        && !layer.is_effect_layer()
-        && layer.widget.value().is_none()
+        && (!null || (!layer.is_effect_layer() && layer.widget.value().is_none()))
         && layer.groups.value().is_none()
         && layer.rig.value().is_none()
         && !layer.folder_id.value().is_some_and(Option::is_some)
         && !layer.follow_path.value().is_some_and(Option::is_some)
         // #2257: a FOLDER (a Null kind) carries its own effect stack (`sceneEffectsOf`, the borrowed one included), which the
         // layered join applies to the flattened group; the baseline ignores a folder's blend and matte, so they are inert.
-        && ((null && layer.is_folder_layer())
+        // Nor does a layer with nothing to paint give them anything to apply to.
+        && (!null || layer.is_folder_layer()
             || (!layer.blend_mode().is_some_and(|v| v != "normal")
                 && layer.blend_keys.value().is_none()
                 && !layer.matte_mode().is_some_and(|v| v != "none")
@@ -338,7 +347,7 @@ pub(crate) fn holders_fully_consumed_with_motion(document: &ObjectDocument) -> b
     holders_consumed(document, true)
 }
 fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
-    if !crate::evaluation::object_vector_kernels::render_vector_eval::motion::visible_vector_parents_supported(document) {
+    if !crate::evaluation::object_vector_kernels::render_vector_eval::links::visible_links_drawable(document) {
         return false;
     }
     document.property_holders().is_none_or(|holders| {
@@ -358,10 +367,11 @@ fn holders_consumed(document: &ObjectDocument, evaluated: bool) -> bool {
             )
             .or(remaining);
             match remaining {
-                Some(ref remaining) if remaining.properties().is_empty() => remaining
-                    .controls
-                    .value()
-                    .is_none_or(|controls| controls.is_empty()),
+                // A widget keeps its controls beside the pose its children just consumed; they never paint.
+                Some(ref remaining) if remaining.properties().is_empty() => {
+                    remaining.controls.value().is_none_or(|controls| controls.is_empty())
+                        || crate::evaluation::object_vector_kernels::render_vector_eval::motion::widget_holder_consumed(document, remaining)
+                }
                 Some(ref remaining) => holder_consumed(document, &authored, remaining),
                 None => holder_consumed(document, &authored, holder),
             }
@@ -398,38 +408,34 @@ impl<'a> AuthoredRecords<'a> {
 
 /// A root component instance keeps its own layer Motion (`convertLayerToComponent` leaves `ld.motion` on the instance and
 /// `buildSceneJson` moves the placed shapes by the full `motionMat`). The placed-component paint applies its sampled
-/// Position, Anchor, Rotation and Scale about the placed bounds (object_component_render_scene.rs). Rotation and Scale
-/// over a component holding Text, a 3D instance, 3D keys, expressions, a parent or a dependent layer on the instance stay
-/// unavailable until their provider exists.
+/// Position, Anchor, Rotation and Scale about the placed bounds, then the instance's ancestors, and a layer parented to it turns
+/// about the same bounds (object_component_host_pose.rs). A 3D instance, 3D keys, expressions, an ancestor that cannot pose it or
+/// a layer that uses the instance as a matte, effect or path source stay unavailable until their provider exists.
 fn component_host_holder_consumed(document: &ObjectDocument, holder: &PropertyHolder) -> bool {
-    use crate::evaluation::object_vector_kernels::render_vector_eval::motion::{layer_is_referenced, ordinary_root_layer};
+    use crate::evaluation::object_vector_kernels::render_vector_eval::{ancestor_layer_motion_target, motion::layer_is_sourced};
     let target = holder.target();
-    let Some(instance) = document
+    if document
         .component_set()
         .and_then(|set| set.instance(target.context_id(), target.layer_uid()))
-    else {
+        .is_none()
+    {
         return false;
-    };
-    // The glyph path only takes a translation after camera and symMatrix.
-    let holds_text = document.item_records().is_some_and(|items| {
-        items.text_entries().iter().any(|text| text.target.context_id() == instance.symbol_id)
-    });
+    }
     // Base nulls `motionMat` for a 3D layer; a 3D instance has no projected placement here yet.
     let three_d = document
         .layers()
         .iter()
         .any(|layer| layer.layer_uid() == target.layer_uid() && layer.three_d.value() == Some(&true));
     !three_d
-        && ordinary_root_layer(document, target)
-        && !layer_is_referenced(document, target.layer_uid())
+        && ancestor_layer_motion_target(document, target)
+        && !layer_is_sourced(document, target.layer_uid())
         && holder.controls.value().is_none_or(|controls| controls.is_empty())
         && !holder.properties().is_empty()
         && holder.properties().iter().all(|property| {
-            let drawn = match property.property() {
-                "position" | "anchor" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset" => true,
-                "rotation" | "scale" => !holds_text,
-                _ => false,
-            };
+            let drawn = matches!(
+                property.property(),
+                "position" | "anchor" | "rotation" | "scale" | "opacity" | "timeLinkInOffset" | "timeLinkOutOffset"
+            );
             drawn && !property.expression.value().is_some_and(|code| code.enabled)
         })
 }
