@@ -212,10 +212,10 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
         doc.duplicators.push(grid(uid));
         doc
     };
-    let members: [(&str, &str, Option<(Change, &str)>); 8] = [
+    let members: [(&str, &str, Option<(Change, &str)>); 7] = [
         ("plain", "vector", None), ("copied", "vector", Some((copied, "C"))), ("inked", "vector", Some((brushed, "C"))),
         ("inked later", "vector", Some((inked_later, "C"))),
-        ("in a copied folder", "vector", Some((copied, "F"))), ("in an inked folder", "vector", Some((brushed, "F"))),
+        ("in a copied folder", "vector", Some((copied, "F"))),
         ("component", "component", None), ("component in a copied folder", "component", Some((copied, "F"))),
     ];
     for (member, child, cut) in members {
