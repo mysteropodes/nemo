@@ -50,7 +50,7 @@ test('the three operations are admitted, revisioned and nothing else is', () => 
   assert.throws(() => C.payload('command.document.object.item.edit', {}), TypeError);
   assert.throws(() => C.result('query.document.object', {}), TypeError);
   assert.equal(C.MAX_REQUEST_BYTES, 4096, 'the public transport bound is unchanged (lead decision to raise it)');
-  assert.equal(C.ENGINE_VECTOR_REQUEST_BYTES, 65536);
+  assert.equal(C.SELECTION_BYTES, 5246976);
 });
 
 test('every literal command payload is accepted, its operation is the only one that accepts it', () => {

@@ -52,11 +52,11 @@ pub(crate) fn regenerate_many(
         .objects
         .iter()
         .filter(|r| {
-            scope.owns(&r.target)
+            r.vector_ext
+                .value()
+                .is_some_and(|e| !e.fill_trace.missing())
+                && scope.owns(&r.target)
                 && r.solid_fill().is_some()
-                && r.vector_ext
-                    .value()
-                    .is_some_and(|e| !e.fill_trace.missing())
         })
         .map(|r| r.target.stroke_id.clone())
         .collect();

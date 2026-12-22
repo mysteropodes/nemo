@@ -3,7 +3,7 @@
 // (bounds and role, never refused for being outside the editable scope) and page geometry only for the records kept.
 const test=require('node:test'),assert=require('node:assert/strict');
 const Reads=require('../src/js/adapters/native-object-project-reads.js');
-function fixture(mode){
+function fixture(mode,wait=()=>{}){
   const pin={instanceId:'i',documentId:'d',lifecycleGeneration:1,contentRevision:0,documentSnapshotId:'native-object:d:0'};
   const presentation={...pin,owner:'native',status:'presented',contextId:'scene-root',frame:0,workId:'work-1',viewGeneration:1};
   const state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1,info:pin,presented:{...pin,available:true,presentation}};
@@ -13,7 +13,7 @@ function fixture(mode){
     {stableTarget:target('ribbon'),closed:true,count:20,matrix:[1,0,0,1,0,0],bounds:[0,10,19,10],role:'ribbon',filled:false}];
   const sent=[];let serial=0;
   const reads=Reads.create({state:()=>state,settled:async()=>{},requestId:()=>`q-${++serial}`,dispatch:async q=>{
-    sent.push(q);const p=q.payload;let result;const rev=state.info.contentRevision;
+    sent.push(q);await wait(q);const p=q.payload;let result;const rev=state.info.contentRevision;
     if(p.view){const {limit,...view}=p.view;
       if(mode==='bytes'||mode==='bytes-pose'){const end=Math.min(view.cursor+1,items.length);
         result={...view,atRevision:rev,documentSnapshotId:state.info.documentSnapshotId,total:items.length,nextCursor:end===items.length?null:end,preview:false,items:items.slice(view.cursor,end).map(i=>({...i}))};}
@@ -92,6 +92,20 @@ test('the layer\'s pose rides the hit-test listing to the reader, whichever page
   const f=fixture('pose');await f.read(()=>false);const again=await f.read(()=>false);
   assert.deepEqual(again.layerMatrix,[1,0,0,1,7,-3],'a cached listing keeps its pose');
   assert.equal(f.sent.filter(q=>q.payload.view).length,1);
+});
+test('a repaint of the same revision lists the layer again but keeps the outlines already read',async()=>{
+  const f=fixture();await f.read();
+  const count=()=>[f.sent.filter(q=>q.payload.view).length,f.sent.filter(q=>q.payload.stableTarget).length],[views,pages]=count();
+  f.state.presented={...f.pin,available:true,presentation:{...f.presentation,workId:'work-2',viewGeneration:2}};
+  assert.deepEqual((await f.read()).items[1].segments,f.outline);
+  assert.deepEqual(count(),[views+1,pages],'the outline of a record does not depend on the view');
+});
+test('the outlines of a selection are read together, not one round trip after another',async()=>{
+  let open=0,most=0;
+  const f=fixture(undefined,async q=>{if(!q.payload.stableTarget)return;most=Math.max(most,++open);await new Promise(done=>setImmediate(done));open--;});
+  const r=await f.read();
+  assert.equal(most,2,'both outlines were on their way at once');
+  assert.deepEqual(r.items.map(i=>i.segments.length),[2,20]);
 });
 test('evaluated vertex contours retain point-only offsets once per read and ignore legacy offset metadata',async()=>{
   const f=fixture('offsets');

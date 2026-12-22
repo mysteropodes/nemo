@@ -296,23 +296,19 @@ fn held_copy_reports_playhead_but_keeps_authored_source_and_cut_obeys_edit_mode(
 
 // Independently construct the complete expected response from canonical source records, then
 // tune only the legal request-id length. This covers the envelope, not merely the clip body.
-// A record holds at most 256 segments (about 18 KiB with these identities), so the fixture copies
-// `full` complete records plus one whose segment count is tuned: each added segment grows the
-// reply by under 127 bytes, so some count lands it in the id-tuning window below.
+// A record holds at most 256 segments, so the fixture copies as many complete records as fit (the first one short by `trim`) plus one whose
+// segment count is tuned: a segment grows the reply by under 127 bytes, so one count lands it in the id-tuning window below.
 fn bounded_fixture(action: &str, target_bytes: usize) -> (NativeObjectHistory, Value, Value) {
     let uid = "L".repeat(128);
-    let full = target_bytes / 20_000;
-    let ids: Vec<String> = (0..=full)
-        .map(|n| format!("{}{n:01}", "s".repeat(127)))
-        .collect();
-    for count in 2..=256 {
+    let build = |full: usize, trim: usize, count: usize| {
+        let ids: Vec<String> = (0..=full).map(|n| format!("{}{n:03}", "s".repeat(125))).collect();
         let records: Vec<Value> = ids
             .iter()
             .enumerate()
             .map(|(n, stroke)| {
                 let mut record = shape(&uid, stroke, 0, 0);
                 let point = record["geometry"]["segments"][0].clone();
-                let segments = if n == full { count } else { 256 };
+                let segments = if n == full { count } else { 256 - if n == 0 { trim } else { 0 } };
                 record["geometry"]["segments"] = json!(vec![point; segments]);
                 record
             })
@@ -324,28 +320,36 @@ fn bounded_fixture(action: &str, target_bytes: usize) -> (NativeObjectHistory, V
         )
         .unwrap();
         let named: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let mut r = request(&owner, "r", action, &uid, 0, "motion", &named);
+        let r = request(&owner, "r", action, &uid, 0, "motion", &named);
         let clip = clipboard(&owner, &uid, 0, 0, &named);
-        let mut expected = receipt(&r, u64::from(action == "cut"), action == "cut", clip);
+        let expected = receipt(&r, u64::from(action == "cut"), action == "cut", clip);
         let size = serde_json::to_vec(&expected).unwrap().len();
-        if size <= target_bytes && target_bytes - size <= 127 {
-            let id = "r".repeat(1 + target_bytes - size);
-            r["requestId"] = json!(id);
-            expected["requestId"] = r["requestId"].clone();
-            assert_eq!(serde_json::to_vec(&expected).unwrap().len(), target_bytes);
-            // No calls to the dispatcher or copy kernel were used to choose this oracle.
-            assert_eq!(owner.content_revision(), 0);
-            return (owner, r, expected);
-        }
-    }
-    panic!("could not construct the exact complete-envelope boundary")
+        (owner, r, expected, size)
+    };
+    let (none, one) = (build(0, 0, 2).3, build(1, 0, 2).3);
+    // One record more than fits, then the first one gives back the segments that are too many.
+    let full = (target_bytes - none).div_ceil(one - none);
+    let (large, next) = (build(full, 0, 2).3, build(full, 0, 3).3);
+    let segment = next - large;
+    let trim = (large - target_bytes.min(large)).div_ceil(segment);
+    let small = build(full, trim, 2).3;
+    let count = 2 + (target_bytes - small) / segment;
+    let (owner, mut r, mut expected, size) = build(full, trim, count);
+    assert!(size <= target_bytes && target_bytes - size <= 127, "{size} of {target_bytes}");
+    let id = "r".repeat(1 + target_bytes - size);
+    r["requestId"] = json!(id);
+    expected["requestId"] = r["requestId"].clone();
+    assert_eq!(serde_json::to_vec(&expected).unwrap().len(), target_bytes);
+    // No calls to the dispatcher or copy kernel were used to choose this oracle.
+    assert_eq!(owner.content_revision(), 0);
+    (owner, r, expected)
 }
 
-/// The shape clipboard returns its detached clip inline: a copy or cut reply may use 64 KiB (a refusal stays a compact 4096).
-const SHAPE_CLIP_REPLY: usize = 65_536;
+/// The shape clipboard returns its detached clip inline: a copy or cut reply may use the message budget (a refusal stays a compact 4096).
+const SHAPE_CLIP_REPLY: usize = crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 
 #[test]
-fn complete65536_byte_reply_succeeds_and65537_refuses_before_cut_or_history_mutation() {
+fn a_reply_of_the_whole_budget_succeeds_and_one_byte_more_refuses_before_cut_or_history_mutation() {
     for action in ["copy", "cut"] {
         let (mut owner, r, expected) = bounded_fixture(action, SHAPE_CLIP_REPLY);
         let response = dispatch(&mut owner, &r);

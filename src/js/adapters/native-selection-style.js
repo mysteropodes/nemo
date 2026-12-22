@@ -21,7 +21,7 @@
   else root.NemoNativeSelectionStyle = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var QUIET = 220, MAX_STEPS = 64, MAX_BYTES = 60000; // under the 65536-byte vector request cap
+  var QUIET = 220, MAX_STEPS = 16384, MAX_BYTES = 4800000, MAX_LAYERS = 64; // everything one listing can select; under the 5246976-byte request budget of a selection
   var jobs = new WeakMap();
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
   function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
@@ -270,7 +270,7 @@
     if (!now || !rows) { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
     (layerIdxs || []).forEach(function (i) { var row = rows[i]; if (row && typeof row.layerUid === 'string' && uids.indexOf(row.layerUid) < 0) uids.push(row.layerUid); });
     if (!uids.length) { notice(root, 'Replacing a colour is not available right now.'); return { status: 'unavailable', count: 0 }; }
-    if (uids.length > MAX_STEPS) { notice(root, 'Too many layers to replace a colour in at once ({max} at most).', { max: MAX_STEPS }); return { status: 'too_large', count: 0 }; }
+    if (uids.length > MAX_LAYERS) { notice(root, 'Too many layers to replace a colour in at once ({max} at most).', { max: MAX_LAYERS }); return { status: 'too_large', count: 0 }; }
     var origin = {}; ['instanceId', 'documentId', 'contentRevision', 'documentSnapshotId'].forEach(function (k) { origin[k] = now.pin[k]; });
     var result;
     try { result = await vector.recolourLayers(uids, a, b, { origin: origin }); } catch (_) { result = null; }

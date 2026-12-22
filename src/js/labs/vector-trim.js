@@ -138,7 +138,7 @@
   // first). A whole-removed stroke is deleted, a cut stroke's surviving head replaces it under its own id and every other
   // surviving piece is created with a fresh id, as applyPlan's splitAt/remove do. The presented items are never mutated:
   // the pieces are cut from a detached copy of each target's geometry, and the native revision re-presents the layer.
-  var MAX_NATIVE_STEPS = 64;
+  var MAX_NATIVE_STEPS = 16384; // the engine's batch bound
   function piecesOf(p) {
     var t = new Path({ insert: false, closed: p.closed, segments: p.target.segments.map(function (s) { return s.clone(); }) });
     if (p.closed) {

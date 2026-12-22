@@ -15,12 +15,12 @@
   const PARAMETRIC = 'command.document.object.parametric.edit', EFFECTS = 'command.document.object.path.effects.edit';
   const OPS = new Set([VECTOR, PARAMETRIC, EFFECTS]);
   const FAMILY = 'editable-vector-path';
-  // Full encoded request envelopes: vector edits may carry a complete 256-anchor record, and the Fill Brush commit
-  // (an edit-contract operation) a 256-segment outline; every other operation keeps the default bound. Replies remain bounded separately.
-  const MAX_REQUEST_BYTES = 4096, ENGINE_VECTOR_REQUEST_BYTES = 65536, FILL_BRUSH = 'command.document.object.fill.brush';
+  // Full encoded request envelopes: a vector batch names every shape of a selection (`SELECTION_BYTES`, the budget of the frames clipboard), the
+  // Fill Brush commit (an edit-contract operation) carries a 256-segment outline; every other operation keeps the default bound. Replies remain bounded separately.
+  const MAX_REQUEST_BYTES = 4096, OUTLINE_REQUEST_BYTES = 65536, SELECTION_BYTES = 5246976, MAX_STEPS = 16384, FILL_BRUSH = 'command.document.object.fill.brush';
   // #2361: a bitmap-brush Draw stroke carries a whole anchor record (its PNG is a staged file, never request bytes).
   const BITMAP_STROKE = 'command.document.object.brush.bitmap.stroke';
-  const requestByteLimit = (operation) => operation === VECTOR || operation === FILL_BRUSH || operation === BITMAP_STROKE ? ENGINE_VECTOR_REQUEST_BYTES : MAX_REQUEST_BYTES;
+  const requestByteLimit = (operation) => operation === VECTOR ? SELECTION_BYTES : operation === FILL_BRUSH || operation === BITMAP_STROKE ? OUTLINE_REQUEST_BYTES : MAX_REQUEST_BYTES;
   const MAX_ANCHORS = 256, MAX_FRAME = 4294967295;
   const CAPS = ['butt', 'round', 'square'], JOINS = ['miter', 'round', 'bevel'], ORDERS = ['fillFirst', 'strokeFirst'];
   const PROFILES = ['taper-in', 'taper-out', 'taper-both', 'bulge', 'even'];
@@ -307,8 +307,8 @@
       ids.forEach((id, at) => opaque(id, `${label}.layerUids[${at}]`)); HEX(payloadValue.from, `${label}.from`); HEX(payloadValue.to, `${label}.to`);
     }
     else if (key === 'ops') {
-      // #2361/#2362: 1..64 ordered create/replace/delete steps (and #2372 `order` steps: Bring to front / Send to back by `placement` front or back) on the layers of one context (#2372: a Select may span layers; a trimEnds batch is one layer), one revision and one undo entry.
-      if (!Array.isArray(payloadValue) || payloadValue.length < 1 || payloadValue.length > 64) fail(`${label} must hold 1 to 64 steps`);
+      // #2361/#2362: 1..16384 (everything one listing can select) ordered create/replace/delete steps (and #2372 `order` steps: Bring to front / Send to back by `placement` front or back) on the layers of one context (#2372: a Select may span layers; a trimEnds batch is one layer), one revision and one undo entry.
+      if (!Array.isArray(payloadValue) || payloadValue.length < 1 || payloadValue.length > MAX_STEPS) fail(`${label} must hold 1 to ${MAX_STEPS} steps`);
       const targets = payloadValue.map((op, at) => {
         const where = `${label}[${at}]`;
         if (!plain(op)) fail(`${where} must be an object`);
@@ -396,7 +396,7 @@
   const bytes = (text) => (typeof TextEncoder === 'function' ? new TextEncoder().encode(text).length : unescape(encodeURIComponent(text)).length);
   return Object.freeze(Object.assign({
     compose, record, reviewOwner, readRecord, readPaths, target, operationOf, members, bytes, FAMILY, VECTOR, PARAMETRIC, EFFECTS,
-    MAX_REQUEST_BYTES, ENGINE_VECTOR_REQUEST_BYTES, requestByteLimit, FX_TYPES, SHAPE_MEMBERS,
+    MAX_REQUEST_BYTES, SELECTION_BYTES, MAX_STEPS, requestByteLimit, FX_TYPES, SHAPE_MEMBERS,
     OPERATIONS: Object.freeze([VECTOR, PARAMETRIC, EFFECTS]),
   }, own));
 }));

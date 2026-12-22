@@ -52,7 +52,7 @@
   // Why the owner did not apply the edit, in words (the owner's classification, never a guess about geometry).
   function refusal(out, what) {
     if (out.code === 'stale_revision' || out.code === 'stale_selection') return 'The document changed — nothing was changed.';
-    // The owner refuses a clip whose complete reply would pass 64 KiB as invalid_request, before any cut publishes; a paste over 64 KiB never leaves the SDK.
+    // The owner refuses a clip whose complete reply would pass the 5246976-byte budget as invalid_request, before any cut publishes; a paste over it never leaves the SDK.
     if (out.code === 'request_too_large' || (out.code === 'invalid_request' && (what === 'Copy' || what === 'Cut'))) return 'Too much to ' + what.toLowerCase() + ' at once — select fewer shapes.';
     if (out.code === 'unavailable' || out.code === 'not_found') return what + ' is not available for this selection (locked, hidden or unsupported shapes are refused).';
     return what + ' could not be applied' + (out.message ? ': ' + out.message : '.');
@@ -77,21 +77,21 @@
     if (host.NemoNativeSelectionStyle && typeof host.NemoNativeSelectionStyle.flush === 'function') host.NemoNativeSelectionStyle.flush(host);
     var intent = intentFor(host, s), pin = livePin(s), layers = null, others = [];
     if (!intent) return fail(host, 'unavailable', what + ' is not available right now.');
-    var mine = paths.filter(function (p) { return p.data.nativeLayerIndex === dest; }), want = idsOf(mine), more = [];
+    var mine = paths.filter(function (p) { return p.data.nativeLayerIndex === dest; }), want = new Set(idsOf(mine)), more = [];
     paths.forEach(function (p) {
       var at = p.data.nativeLayerIndex, group = more.filter(function (g) { return g.idx === at; })[0];
       if (at === dest) return;
-      if (group) group.want.push(p.data.strokeId); else more.push({ idx: at, want: [p.data.strokeId] });
+      if (group) group.want.add(p.data.strokeId); else more.push({ idx: at, want: new Set([p.data.strokeId]) });
     });
     try {
       await I.presentedSettled(host);
-      layers = await I.layerPaths(host, function (item) { return want.indexOf(item.stableTarget.strokeId) >= 0; }, false, dest);
+      layers = await I.layerPaths(host, function (item) { return want.has(item.stableTarget.strokeId); }, false, dest);
       for (var k = 0; k < more.length && layers; k++) {
-        var group = more[k], read = await I.layerPaths(host, function (item) { return group.want.indexOf(item.stableTarget.strokeId) >= 0; }, false, group.idx);
-        if (!read || read.paths.length !== group.want.length || !samePin(read.pin, pin)) layers = null; else others.push({ layerUid: read.layerUid, ids: idsOf(read.paths) });
+        var group = more[k], read = await I.layerPaths(host, function (item) { return group.want.has(item.stableTarget.strokeId); }, false, group.idx);
+        if (!read || read.paths.length !== group.want.size || !samePin(read.pin, pin)) layers = null; else others.push({ layerUid: read.layerUid, ids: idsOf(read.paths) });
       }
     } catch (_) { layers = null; }
-    if (!layers || layers.paths.length !== want.length || !samePin(layers.pin, pin) || !samePin(livePin(s), pin)) return fail(host, 'stale', 'The selection changed — nothing was changed.');
+    if (!layers || layers.paths.length !== want.size || !samePin(layers.pin, pin) || !samePin(livePin(s), pin)) return fail(host, 'stale', 'The selection changed — nothing was changed.');
     return { I: I, intent: intent, original: paths, layers: layers, ids: idsOf(layers.paths), others: others, context: I.heldId(host), idx: dest };
   }
   function target(host, c, offset) {

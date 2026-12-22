@@ -11,7 +11,7 @@
   else { root.NemoNativeSelectionDelete = api; if (root.document) api.install(root); }
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 64, MAX_BYTES = 60000, busy = new WeakSet();
+  var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'], MAX_STEPS = 16384, MAX_BYTES = 4800000, busy = new WeakSet();
   function samePin(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
   // A native-only sentence is its own SM.t key (rows in adapters/i18n-native-select.js); {slots} are filled after the lookup; English without a table or row.
   function say(root, s, vars) { var v = s; try { var r = root.SM && typeof root.SM.t === 'function' ? root.SM.t(s) : null; if (typeof r === 'string' && r) v = r; } catch (_) { v = s; } Object.keys(vars || {}).forEach(function (k) { v = v.split('{' + k + '}').join(vars[k]); }); return v; }
@@ -26,11 +26,11 @@
   }
   // A record's delete steps: the record, and its linked fill (the ribbon's companion the listing named).
   function stepsOf(paths) {
-    var steps = [];
+    var steps = [], picked = new Set(paths.map(function (p) { return p.data.strokeId; }));
     paths.forEach(function (p) {
       var t = p.data.nativeStableTarget, link = p.data.linkedFill && p.data.linkedFill.data && p.data.linkedFill.data.strokeId;
       steps.push({ delete: t });
-      if (typeof link === 'string' && link && link !== t.strokeId && !paths.some(function (q) { return q.data.strokeId === link; })) steps.push({ delete: Object.assign({}, t, { strokeId: link }) });
+      if (typeof link === 'string' && link && link !== t.strokeId && !picked.has(link)) steps.push({ delete: Object.assign({}, t, { strokeId: link }) });
     });
     return steps;
   }
@@ -38,7 +38,7 @@
     var I = root.NemoSelectCanvasIntent, Labs = root.NemoNativeObjectLabs, route = Labs && Labs.desktop(root);
     if (root.NemoNativeSelectionStyle && typeof root.NemoNativeSelectionStyle.flush === 'function') root.NemoNativeSelectionStyle.flush(root);
     var G = root.NemoNativeGhostSelect; if (G && G.holds(root, sel)) return G.remove(root, sel); // #2372: a selection spanning keys is deleted key by key in one batch
-    if (sel.length > MAX_STEPS / 2) { notice(root, 'Too many items to delete at once ({max} at most).', { max: MAX_STEPS / 2 }); return 'refused'; }
+    if (sel.length > MAX_STEPS) { notice(root, 'Too many items to delete at once ({max} at most).', { max: MAX_STEPS }); return 'refused'; }
     if (!route || sel.some(function (p) { return !Number.isInteger(p.data.nativeLayerIndex); })) { notice(root, 'Deleting is not available right now.'); return 'refused'; }
     var before = I.presentedState(root) || await I.presentedSettled(root), layers = before && await I.reread(root, sel, false), again = I.presentedState(root) || await I.presentedSettled(root);
     if (!layers || !layers.complete || !again || !samePin(again.pin, before.pin)) { notice(root, 'The document changed — nothing was deleted.'); return 'stale'; }

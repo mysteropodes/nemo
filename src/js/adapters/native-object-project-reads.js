@@ -3,8 +3,7 @@
  * existing project queue; dispatch(request) uses the public native application route; requestId(kind) mints request IDs only.
  * `presented` is the actual native presented session with `.presentation`; image-mesh reads never reconstruct a view. */
 (function (root, factory) {
-  const node = typeof module === 'object' && module.exports;
-  const contract = node ? require('./native-object-query-contract.js') : root.NemoNativeObjectQueryContract;
+  const node = typeof module === 'object' && module.exports, contract = node ? require('./native-object-query-contract.js') : root.NemoNativeObjectQueryContract;
   const api = factory(contract, node ? require('./native-presented-strokes-pages.js') : root.NemoNativePresentedStrokesPages);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoNativeObjectProjectReads = api;
@@ -333,15 +332,16 @@
     // and with `centres` a kept ribbon also carries its centreline with widths (`center`, what sculpt deforms).
     // #2372: the listing of one layer (and the geometry paged for its records) is a pure function of the pinned revision, the
     // presentation (work id, view generation), the layer and the frame, so a hover that walks every visible layer on each move
-    // reads each unchanged layer once; any commit or re-presentation changes the key and reads afresh. At most 24, and 32,768 items besides the one read: oldest out.
+    // reads each unchanged layer once; any commit or re-presentation changes the key and reads afresh, a mere repaint keeps the outlines. At most 24, and 32,768 items besides the one read: oldest out.
     const presented = new Map();
     function presentedEntry(o, selector) {
       const key = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
         o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
       Array.from(presented).reverse().reduce((held, [old, e]) => { const all = held + (old === key || !e.items ? 0 : e.items.length); if (old !== key && all > 32768) presented.delete(old); return all; }, 0);
       if (!presented.has(key)) {
+        const same = Array.from(presented.values()).find((e) => samePins(e.info, o.info) && e.layerUid === selector.layerUid && e.frame === selector.frame);
         if (presented.size >= 24) presented.delete(presented.keys().next().value);
-        presented.set(key, { items: null, pose: null, geometry: new Map(), reading: null, info: o.info, layerUid: selector.layerUid, frame: selector.frame });
+        presented.set(key, { items: null, pose: null, geometry: same ? same.geometry : new Map(), reading: null, info: o.info, layerUid: selector.layerUid, frame: selector.frame });
       }
       return presented.get(key);
     }

@@ -5,11 +5,12 @@
 //! snapshot is read. The public capability declaration of these operations is
 //! closed (Root D10/D11/D12); this is the staged wire shape.
 use crate::object_document::object_deserialize;
+use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 
-const MAX_PAYLOAD_BYTES: usize = 65_536;
-const MAX_SELECTION: usize = 1024;
+/// The most shapes one operation combines: each is cut against the result so far, so the cost grows with the square of their number.
+const MAX_OPERANDS: usize = 1024;
 const MAX_FOOTPRINT_POINTS: usize = 1024;
 pub(super) const MAX_ID_BYTES: usize = 128;
 
@@ -71,7 +72,7 @@ object_deserialize!(FlattenPayload {
 });
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErrorCode> {
-    if bytes.len() > MAX_PAYLOAD_BYTES {
+    if bytes.len() > MESSAGE_BYTES {
         return Err(DispatchErrorCode::InvalidRequest);
     }
     serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)
@@ -87,7 +88,7 @@ pub(super) fn target_ok(layer_uid: &str, context_id: &str) -> bool {
 }
 
 pub(super) fn strokes_ok(strokes: &[String]) -> bool {
-    strokes.len() >= 2 && strokes.len() <= MAX_SELECTION && strokes.iter().all(|id| text_ok(id))
+    strokes.len() >= 2 && strokes.len() <= MAX_OPERANDS && strokes.iter().all(|id| text_ok(id))
 }
 
 /// A footprint ring has at least three finite points and a bounded count.
