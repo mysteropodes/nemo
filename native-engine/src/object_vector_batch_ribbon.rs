@@ -2,11 +2,14 @@
 //! (`data.centerSegments`, anchors it may densify under the brush) and `rebuildVectorBrushOutline`
 //! regenerates the ribbon from it with the stroke's own width profile, then re-syncs its linked fill
 //! backdrop to that same centreline (tools.js @1065e9d8). The outline comes from the shared pressure
-//! producer, exactly as Subselect and Trim derive it.
+//! producer, exactly as Subselect and Trim derive it. The other two records a batch derives from a named stroke are here too: the
+//! copy a pose stamp shifts, and a plain stroke under new geometry.
 use crate::object_document::object_group_kernels::object_boolean_ops::stack::MAX_SEGMENTS;
 use crate::object_document::pressure_geometry::{pressure_outline, profiled_outline, SegOut};
+use crate::commands::object_fill_owner::vector_edit::batch_ops::style::dabs::Cells;
+use crate::commands::object_fill_owner::vector_edit::is_vector_record;
 use crate::object_document::{
-    CenterSegment, ObjectDocument, ObjectPoint, ObjectRecord, ObjectSegment, ObjectTarget, Presence,
+    CenterSegment, ObjectGeometry, ObjectPoint, ObjectRecord, ObjectSegment, ObjectTarget, Presence,
 };
 use crate::request_receipts::DispatchErrorCode;
 use serde_json::Number;
@@ -24,15 +27,13 @@ fn point(p: [f64; 2]) -> Option<ObjectPoint> {
 
 /// The ribbon at `target` rebuilt on `center`, and its linked fill in the same cell re-synced to it.
 pub(super) fn reshape(
-    source: &ObjectDocument,
+    cells: &Cells<'_>,
     target: &ObjectTarget,
     center: Vec<CenterSegment>,
 ) -> Result<(ObjectRecord, Option<ObjectRecord>), DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
-    let existing = source
-        .objects
-        .iter()
-        .find(|r| &r.target == target)
+    let existing = cells
+        .get(target)
         .ok_or(DispatchErrorCode::NotFound)?;
     let ext = existing.vector_ext.value().ok_or(InvalidRequest)?;
     // A texture anchor, bitmap brush, fill or parametric shape derives its paint elsewhere.
@@ -47,18 +48,17 @@ pub(super) fn reshape(
     {
         return Err(InvalidRequest);
     }
-    rebuild(source, existing, center)
+    rebuild(cells, existing, center)
 }
 
 /// A pressure ribbon rebuilt on `center` from its own width profile, and its linked fill re-synced to it. The caller has
 /// decided that this record may be rebuilt (a sculpt refuses a texture anchor; a Select transform carries it).
 pub(super) fn rebuild(
-    source: &ObjectDocument,
+    cells: &Cells<'_>,
     existing: &ObjectRecord,
     center: Vec<CenterSegment>,
 ) -> Result<(ObjectRecord, Option<ObjectRecord>), DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
-    let target = &existing.target;
     let ext = existing.vector_ext.value().ok_or(InvalidRequest)?;
     let pressure = ext.pressure.value().ok_or(InvalidRequest)?;
     if pressure.center_segments.missing() || !(2..=256).contains(&center.len()) {
@@ -134,14 +134,11 @@ pub(super) fn rebuild(
         }
     }
     let fill = ext.linked_fill_id.value().and_then(|link| {
-        source.objects.iter().find(|r| {
-            r.target.context_id == target.context_id
-                && r.target.layer_uid == target.layer_uid
-                && r.target.frame_scope == target.frame_scope
-                && r.vector_ext.value().is_some_and(|e| {
-                    e.is_linked_fill_companion.value() == Some(&true)
-                        && e.linked_fill_id.value() == Some(link)
-                })
+        cells.kin(existing).into_iter().find(|r| {
+            r.vector_ext.value().is_some_and(|e| {
+                e.is_linked_fill_companion.value() == Some(&true)
+                    && e.linked_fill_id.value() == Some(link)
+            })
         })
     });
     let fill = match fill {
@@ -154,4 +151,62 @@ pub(super) fn rebuild(
         None => None,
     };
     Ok((ribbon, fill))
+}
+
+/// A geometry-less `clone` (#2362 pose stamp): any vector record copied as stored, its points shifted by `offset` (the
+/// baseline stamp translated the item, never its stored centreline), its texture group dropped as path bake's copies
+/// are, and its linked-fill identity renamed per batch so a stamped ribbon and its fill stay one pair beside the source.
+pub(super) fn shifted_copy(cells: &Cells<'_>, target: &ObjectTarget, offset: [f64; 2], links: &mut Vec<(String, String)>, revision: u64)
+    -> Result<ObjectRecord, DispatchErrorCode> {
+    let existing = cells.get(target).ok_or(DispatchErrorCode::NotFound)?;
+    if !is_vector_record(existing) || !offset.iter().all(|v| v.is_finite()) {
+        return Err(DispatchErrorCode::InvalidRequest);
+    }
+    let mut record = existing.clone();
+    if offset != [0.0, 0.0] {
+        for segment in &mut record.geometry.segments {
+            for (n, d) in [(&mut segment.point.x, offset[0]), (&mut segment.point.y, offset[1])] {
+                *n = n.as_f64().and_then(|v| Number::from_f64(v + d)).ok_or(DispatchErrorCode::InvalidRequest)?;
+            }
+        }
+    }
+    if let Presence::Present(ext) = &mut record.vector_ext {
+        if let Presence::Present(texture) = &mut ext.brush_texture {
+            texture.brush_group_id = Presence::Missing;
+        }
+        if let Presence::Present(link) = &mut ext.linked_fill_id {
+            let fresh = match links.iter().find(|(old, _)| old == link) {
+                Some((_, fresh)) => fresh.clone(),
+                None => {
+                    let fresh = format!("native-fill:{revision}:{}", links.len());
+                    links.push((link.clone(), fresh.clone()));
+                    fresh
+                }
+            };
+            *link = fresh;
+        }
+    }
+    Ok(record)
+}
+
+/// The plain vector stroke at `target` with `geometry` in its own spaces; a stroke whose outline is derived (a pressure
+/// ribbon from its centreline, a shape from its parameters, a texture from its anchor) is never reshaped here.
+pub(super) fn with_geometry(cells: &Cells<'_>, target: &ObjectTarget, geometry: ObjectGeometry) -> Result<ObjectRecord, DispatchErrorCode> {
+    let existing = cells.get(target).ok_or(DispatchErrorCode::NotFound)?;
+    // Ribbons, linked fills, fill/parametric shapes and textured or bitmap strokes derive their outline elsewhere.
+    let ribbon = existing.vector_ext.value().is_some_and(|ext| {
+        !ext.pressure.missing() || !ext.is_linked_fill_companion.missing() || ext.is_fill_shape.value() == Some(&true)
+            || !ext.param_shape.missing() || !ext.bitmap_brush.missing() || !ext.brush_texture.missing()
+    });
+    let old = &existing.geometry;
+    if !is_vector_record(existing) || ribbon || geometry.segments.len() < 2
+        || (old.kind.as_str(), old.coordinate_space.as_str(), old.handle_space.as_str())
+            != (geometry.kind.as_str(), geometry.coordinate_space.as_str(), geometry.handle_space.as_str())
+    {
+        return Err(DispatchErrorCode::InvalidRequest);
+    }
+    let mut record = existing.clone();
+    record.geometry = geometry;
+    record.drop_stale_point_types();
+    Ok(record)
 }

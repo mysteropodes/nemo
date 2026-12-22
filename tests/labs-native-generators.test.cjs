@@ -218,7 +218,7 @@ test('a refused or oversized pose stamp sends nothing partial and keeps the base
   assert.equal(await refused.labs.stampPose('p'), 0);
   assert.equal(refused.sent.length, 1);
   assert.deepEqual(refused.toasts, ['labsToastLayerInvalidLocked']);
-  const big = harness({ store: { 'nemo-labs-poses-p1': JSON.stringify({ p: Array.from({ length: 65 }, () => one) }) } });
+  const big = harness({ store: { 'nemo-labs-poses-p1': JSON.stringify({ p: Array.from({ length: 16385 }, () => one) }) } });
   assert.equal(await big.labs.stampPose('p'), 0);
   assert.equal(big.sent.length, 0);
   assert.equal(big.labs.stampPose('missing'), 0, 'an unknown pose answers synchronously, as the baseline');

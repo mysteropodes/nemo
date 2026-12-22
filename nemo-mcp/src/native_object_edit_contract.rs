@@ -14,6 +14,7 @@ const MAX_ID: usize = 128;
 const MAX_NAME: usize = 256;
 const MAX_LABEL: usize = 64;
 const MAX_ITEMS: usize = 1024;
+use crate::wire::native_clipboard_transport::MAX_SELECTION;
 
 #[path = "native_object_edit_fields.rs"]
 mod fields;
@@ -122,7 +123,7 @@ fn check(kind: K, value: &Value) -> bool {
         K::Frame => frame(value),
         K::Strokes(min) => value
             .as_array()
-            .is_some_and(|items| (min..=MAX_ITEMS).contains(&items.len()) && items.iter().all(uid)),
+            .is_some_and(|items| (min..=MAX_SELECTION).contains(&items.len()) && items.iter().all(uid)),
         K::Combine => value.as_str().is_some_and(|mode| {
             matches!(
                 mode,

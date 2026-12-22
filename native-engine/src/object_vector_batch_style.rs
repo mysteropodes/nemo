@@ -23,7 +23,7 @@ use crate::commands::object_fill_owner::vector_edit::batch_ops::gradient;
 use crate::commands::object_fill_owner::vector_edit::batch_ops::ribbon;
 use crate::commands::object_fill_owner::vector_edit::is_vector_record;
 use crate::object_document::{
-    object_deserialize, CenterSegment, ObjectDocument, ObjectRecord, ObjectTarget, Presence,
+    object_deserialize, CenterSegment, ObjectRecord, ObjectTarget, Presence,
     ProjectPresetCatalog, SolidFill, StoredGradient, StrokeAlong, WidthStop,
 };
 use crate::request_receipts::DispatchErrorCode;
@@ -193,7 +193,7 @@ fn peak(center: &[CenterSegment], profile: Option<&[WidthStop]>) -> f64 {
 
 /// The ribbon at `existing` with every width scaled so its peak is `width`, rebuilt from its centreline with its linked fill.
 fn resized(
-    source: &ObjectDocument,
+    cells: &dabs::Cells<'_>,
     existing: &ObjectRecord,
     width: f64,
 ) -> Result<(ObjectRecord, Option<ObjectRecord>), DispatchErrorCode> {
@@ -233,23 +233,19 @@ fn resized(
             stop.width = scale(&stop.width)?;
         }
     }
-    ribbon::rebuild(source, &scaled, moved)
+    ribbon::rebuild(cells, &scaled, moved)
 }
 
 /// The records `target` becomes under `style` (the named one first, then a ribbon's re-synced linked fill).
 pub(super) fn restyle(
-    source: &ObjectDocument,
+    cells: &dabs::Cells<'_>,
     target: &ObjectTarget,
     style: &Checked,
     catalog: Option<&ProjectPresetCatalog>,
     deleted: &mut Vec<ObjectTarget>,
 ) -> Result<Vec<ObjectRecord>, DispatchErrorCode> {
     use DispatchErrorCode::{InvalidRequest, NotFound, Unavailable};
-    let existing = source
-        .objects
-        .iter()
-        .find(|r| &r.target == target)
-        .ok_or(NotFound)?;
+    let existing = cells.get(target).ok_or(NotFound)?;
     if !is_vector_record(existing) {
         return Err(InvalidRequest);
     }
@@ -260,7 +256,7 @@ pub(super) fn restyle(
         return along::apply(existing, next.as_ref());
     }
     if let Some(feather) = style.detail.mask_feather() {
-        return detail::feather(source, existing, feather);
+        return detail::feather(cells.source, existing, feather);
     }
     if let Some(mode) = style.detail.mask_mode() {
         return detail::mode(existing, mode);
@@ -275,11 +271,11 @@ pub(super) fn restyle(
     let texture = ext.and_then(|e| e.brush_texture.value());
     let bitmap = ext.is_some_and(|e| !e.bitmap_brush.missing());
     let dab = texture.is_some_and(|t| t.is_brush_texture_copy.value() == Some(&true));
-    if dab && dabs::has_anchor(source, existing) {
+    if dab && dabs::has_anchor(cells, existing) {
         return Err(Unavailable);
     }
     let anchor = texture.is_some() && !dab;
-    let stored = if anchor { dabs::copies(source, existing) } else { Vec::new() };
+    let stored = if anchor { dabs::copies(cells, existing) } else { Vec::new() };
     if let Some(key) = style.detail.brush_preset() {
         // A re-textured anchor paints new dabs of its own: its stored ones go.
         let out = detail::preset(existing, key, catalog)?;
@@ -299,7 +295,7 @@ pub(super) fn restyle(
         }
     }
     if let Some(width) = style.width.filter(|_| ribbon_ink) {
-        let (resized, fill) = resized(source, existing, width)?;
+        let (resized, fill) = resized(cells, existing, width)?;
         record = resized;
         if let Some(fill) = fill {
             out.push(fill);

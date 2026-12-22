@@ -335,8 +335,10 @@
       const key = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
         o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
       if (!presented.has(key)) {
+        // A record's outline depends on the revision, the layer and the frame but not on the view (its query names none), so a mere repaint keeps it.
+        const cell = PIN.map((k) => o.info[k]).concat(selector.layerUid, selector.frame).join('|'), same = Array.from(presented.values()).find((e) => e.cell === cell);
         if (presented.size >= 24) presented.delete(presented.keys().next().value);
-        presented.set(key, { items: null, pose: null, geometry: new Map() });
+        presented.set(key, { cell: cell, items: null, pose: null, geometry: same ? same.geometry : new Map() });
       }
       return presented.get(key);
     }
@@ -359,10 +361,7 @@
         const k=stable(item.stableTarget)+(center?(centres==='motion'?'|c-motion':'|c'):''),hit=entry.geometry.get(k);if(hit)return hit;
         const g=await subselectGeometry(o,item.stableTarget,undefined,false,true,center,center&&centres!=='motion'?undefined:selector.frame);requireCurrent(o);entry.geometry.set(k,g);return g;
       };
-      for(const item of items){
-        // #2372: a raster image or text block has no outline to page; a kept one is hit as its painted rect/glyph box.
-        if(item.role==='raster'||item.role==='text'){if(typeof wanted!=='function'||wanted(item))item.segments=boxSegments(item.bounds);continue;}
-        if(typeof wanted==='function'&&!wanted(item))continue;
+      const outline=async(item)=>{
         const geometry=await geometryOf(item,false);
         if(geometry.closed!==item.closed||geometry.segments.length!==item.count)throw fault('uncorrelated','Presented geometry differs from its listing');
         // Native evaluated contour includes vertex offsets, path effects and the
@@ -370,7 +369,15 @@
         item.segments=geometry.segments;
         if(centres&&item.role==='ribbon'){const c=await geometryOf(item,true);
           item.center=c.segments.map((a,i)=>({point:a.point,handleIn:a.handleIn,handleOut:a.handleOut,width:c.widths[i]}));}
+      };
+      const kept=[];
+      for(const item of items){
+        if(typeof wanted==='function'&&!wanted(item))continue;
+        // #2372: a raster image or text block has no outline to page; a kept one is hit as its painted rect/glyph box.
+        if(item.role==='raster'||item.role==='text')item.segments=boxSegments(item.bounds);else kept.push(item);
       }
+      // Several outlines are read at a time: a selection of thousands of strokes would otherwise wait for one round trip per stroke.
+      for(let at=0;at<kept.length;at+=16)await Promise.all(kept.slice(at,at+16).map(outline));
       requireCurrent(o);return freeze({info:copyPins(o.info),presentation:o.presentation,items:items,layerMatrix:entry.pose?entry.pose.slice():null});
     }
     async function previewSubselect(selector,stableTarget,intent,pin){

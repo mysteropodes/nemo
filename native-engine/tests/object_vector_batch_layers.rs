@@ -109,3 +109,144 @@ fn a_trimmed_batch_stays_on_one_layer_and_another_context_is_refused() {
 
 #[path = "object_vector_recolour.rs"]
 mod recolour;
+
+// ---- A selection of any size: the baseline moves, restyles, restacks and deletes whatever is selected, in one gesture and one undo.
+
+fn step(op: &str, layer: &str, id: &str) -> Value {
+    match op {
+        "move" => move_by(layer, id),
+        "restyle" => restyle(layer, id),
+        "delete" => json!({"op":"delete","stableTarget":target(layer, 0, id)}),
+        end => json!({"op":"order","stableTarget":target(layer, 0, id),"placement":end}),
+    }
+}
+/// `count` strokes over two layers, in drawing order, with a ribbon-like linked fill pair and a texture anchor with two stored dabs on L1.
+fn crowd(version: u32, count: usize) -> (Value, Vec<(String, String)>) {
+    let mut records: Vec<Value> = Vec::new();
+    let named = |n: usize| (if n % 3 == 0 { "L2" } else { "L1" }.to_string(), format!("s-{n}"));
+    for n in 0..count {
+        let (layer, id) = named(n);
+        let mut record = record_at("A", &layer, 0, &id);
+        let texture = |copy: bool| {
+            if copy {
+                json!({"brushTexture":{"brushGroupId":"g","isBrushTextureCopy":true}})
+            } else {
+                json!({"brushTexture":{"brushGroupId":"g","brushTexturePreset":"charcoal-pencil","preTextureOpacity":1}})
+            }
+        };
+        match n {
+            4 => record["vectorExt"] = texture(false),
+            7 | 10 => record["vectorExt"] = texture(true),
+            _ => {}
+        }
+        records.push(record);
+    }
+    records.push(record_at("B", "L1", 1, "s-1"));
+    let mut document = document(version, records, None);
+    document["totalFrames"] = json!(4);
+    (document, (0..count).map(named).collect())
+}
+
+#[test]
+fn a_selection_of_hundreds_moves_restyles_restacks_and_deletes_as_one_revision_and_one_undo() {
+    for version in [1, 2] {
+        let (source, named) = crowd(version, 400);
+        for op in ["move", "restyle", "front", "back", "delete"] {
+            // A dab follows its anchor: the Select never names one beside it.
+            let picked: Vec<&(String, String)> = named.iter().filter(|(_, id)| id != "s-7" && id != "s-10").collect();
+            let mut owner = owner_of(&source);
+            let before = state(&owner);
+            let r = send(&mut owner, op, batch(picked.iter().map(|(layer, id)| step(op, layer, id)).collect()));
+            assert_eq!(r["ok"], true, "v{version} {op}: {}", r["error"]);
+            let receipt: Vec<&str> = r["result"]["strokeIds"].as_array().unwrap().iter().map(|id| id.as_str().unwrap()).collect();
+            assert_eq!(receipt, picked.iter().map(|(_, id)| id.as_str()).collect::<Vec<_>>(), "{op}: one receipt id per step, in order");
+            assert_eq!((owner.content_revision(), owner.history_depths()), (1, (1, 0)), "{op}: one revision, one entry");
+            let after = state(&owner);
+            if op == "delete" {
+                assert_eq!(objects(&after).len(), 1, "only the drawing on the other frame stays: the dabs go with their anchor");
+            }
+            owner.undo(1).unwrap();
+            assert_eq!(state(&owner), before, "{op}: one undo restores every stroke");
+            owner.redo(2).unwrap();
+            assert_eq!(state(&owner), after);
+        }
+    }
+}
+
+#[test]
+fn deleting_grouped_strokes_takes_them_out_of_their_group_in_the_same_step() {
+    let mut source = document(2, ["s-1", "s-2", "s-3", "s-4"].map(|id| record_at("A", "L1", 0, id)).to_vec(), None);
+    source["objects"].as_array_mut().unwrap().push(record_at("B", "L1", 5, "s-3"));
+    let members = ["s-1", "s-2", "s-3"].map(|id| json!({"strokeId":id,"groupId":"g"}));
+    source["layers"][0]["groups"] = json!({"contextId":"scene-root","entries":[{"gid":"g","order":["s-1","s-2","s-3"]}],
+        "members":members});
+    source["compositionOrder"] = document(2, objects(&source).to_vec(), None)["compositionOrder"].clone();
+    let named = |state: &Value| state["layers"][0]["groups"]["entries"].as_array().unwrap().iter().map(|e| e["order"].clone()).collect::<Vec<_>>();
+    for (ids, left) in [(vec!["s-1"], vec![json!(["s-2", "s-3"])]), (vec!["s-1", "s-2", "s-4"], vec![]), (vec!["s-3"], vec![json!(["s-1", "s-2", "s-3"])])] {
+        let mut owner = owner_of(&source);
+        let before = state(&owner);
+        let r = send(&mut owner, "grouped", batch(ids.iter().map(|id| step("delete", "L1", id)).collect()));
+        assert_eq!(r["ok"], true, "{ids:?}: {}", r["error"]);
+        assert_eq!(named(&state(&owner)), left, "{ids:?}: a stroke another frame still draws stays grouped");
+        owner.undo(1).unwrap();
+        assert_eq!(state(&owner), before);
+    }
+}
+
+#[test]
+fn a_batch_is_its_steps_applied_one_after_the_other() {
+    // Runs of one kind are applied in one pass: the document must be the one the steps give in turn, whatever the order of the kinds.
+    let mut seed = 7u64;
+    let mut next = |bound: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(seed >> 33).unwrap() % bound
+    };
+    for round in 0..40 {
+        let version = 1 + round % 2;
+        let (source, mut left) = crowd(u32::try_from(version).unwrap(), 14);
+        let mut steps: Vec<Value> = Vec::new();
+        let mut restyled: Vec<String> = Vec::new();
+        for _ in 0..6 {
+            let op = ["front", "back", "delete", "front", "restyle"][next(5)];
+            for _ in 0..=next(4) {
+                let (layer, id) = left[next(left.len())].clone();
+                let dab = id == "s-7" || id == "s-10";
+                if dab || left.len() < 5 || (op == "restyle" && restyled.contains(&id)) {
+                    continue;
+                }
+                if op == "restyle" {
+                    restyled.push(id.clone());
+                }
+                if op == "delete" {
+                    left.retain(|(_, other)| *other != id && !(id == "s-4" && (other == "s-7" || other == "s-10")));
+                }
+                steps.push(step(op, &layer, &id));
+            }
+        }
+        if steps.is_empty() {
+            continue;
+        }
+        let (mut whole, mut turns) = (owner_of(&source), owner_of(&source));
+        let r = send(&mut whole, "whole", batch(steps.clone()));
+        assert_eq!(r["ok"], true, "round {round}: {r} {steps:?}");
+        for (at, one) in steps.iter().enumerate() {
+            let r = send(&mut turns, &format!("turn-{at}"), batch(vec![one.clone()]));
+            assert_eq!(r["ok"], true, "round {round} step {at}: {r}");
+        }
+        assert_eq!(state(&whole), state(&turns), "round {round}: {steps:?}");
+        assert_eq!(whole.content_revision() == 0, turns.content_revision() == 0, "round {round}: a batch that changes nothing is no revision");
+    }
+}
+
+#[test]
+fn a_batch_names_as_many_strokes_as_the_presented_listing_and_not_one_more() {
+    let mut owner = owner_of(&document(1, seeds(), None));
+    let before = state(&owner);
+    let mut refused = |steps: usize| {
+        let ops = (0..steps).map(|n| json!({"op":"delete","stableTarget":target("L1", 0, &format!("n{n}"))})).collect();
+        send(&mut owner, &format!("many-{steps}"), batch(ops))["error"]["code"].clone()
+    };
+    assert_eq!(refused(16_384), "not_found", "every step is read and looked up");
+    assert_eq!(refused(16_385), "invalid_request");
+    assert_eq!((state(&owner), owner.history_depths()), (before, (0, 0)));
+}

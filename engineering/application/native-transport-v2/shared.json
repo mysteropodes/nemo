@@ -5246,8 +5246,8 @@
             ]
           }
         },
-        "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to65536 bytes; overflow refuses before cut publication.",
-        "x-maxEncodedResponseBytes": 65536
+        "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to 5246976 bytes; overflow refuses before cut publication.",
+        "x-maxEncodedResponseBytes": 5246976
       }
     },
     "ObjectClipboardCutResult": {
@@ -5280,8 +5280,8 @@
             ]
           }
         },
-        "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to65536 bytes; overflow refuses before cut publication.",
-        "x-maxEncodedResponseBytes": 65536,
+        "description": "Retained shape clipboard from the pinned native snapshot; clipboard contextId, layerUid and requested frame match the request. Complete encoded correlated response is limited to 5246976 bytes; overflow refuses before cut publication.",
+        "x-maxEncodedResponseBytes": 5246976,
         "allOf": [
           {
             "if": {

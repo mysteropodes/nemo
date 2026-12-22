@@ -6,6 +6,7 @@ use super::object_boolean_ops_tests::{
 };
 use super::*;
 use crate::object_codec::decode_storage_project;
+use crate::request_receipts::frame_clipboard_transport::MESSAGE_BYTES;
 use serde_json::{json, Value};
 
 type Frozen = (Vec<u8>, (usize, usize), u64);
@@ -62,8 +63,8 @@ fn payloads_are_strict_object_only_and_bounded() {
             "{text}"
         );
     }
-    // the same bound as the group payloads: 64 KiB for the whole payload
-    let long = format!("{}{}", " ".repeat(70_000), ok);
+    // the same bound as the group payloads: the message budget for the whole payload
+    let long = format!("{}{}", " ".repeat(MESSAGE_BYTES), ok);
     assert_eq!(
         raw_op(&owner, &long),
         Err(DispatchErrorCode::InvalidRequest)

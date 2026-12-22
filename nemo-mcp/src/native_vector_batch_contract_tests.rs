@@ -67,7 +67,8 @@ fn a_batch_names_admitted_steps_on_one_layer_and_its_receipt_follows_them() {
 
 #[test]
 fn malformed_steps_trimmed_layers_bounds_and_members_are_refused() {
-    let many: Vec<Value> = (0..65).map(|_| json!({"op":"create","record":record("L1","")})).collect();
+    let many: Vec<Value> = (0..16_385).map(|n| json!({"op":"delete","stableTarget":target("L1",&format!("s{n}"))})).collect();
+    assert!(contract_request(VECTOR, &json!({"command":"object.vector.batch","ops":many[1..]})), "everything one listing can select");
     let mut cases = vec![
         json!({"command":"object.vector.batch","ops":[]}),
         json!({"command":"object.vector.batch","ops":many}),

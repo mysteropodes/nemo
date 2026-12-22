@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "a208d287d8c2e8af5fb9cdbc5f5b8d26437a33b2",
-  "describe": "a208d287d"
+  "head": "1477cb3505751d053d1e7bc58aef0b21a330016b",
+  "describe": "1477cb350"
  },
- "inputsDigest": "9a769beea2fd889117f3adbb92f3d70bab0311425c11fe080389db0602041999",
+ "inputsDigest": "1bab363ec0cef877036cd0551294edb1db2748bf6979e9f989a18f1ff4d7fa17",
  "states": [
   "inventoried",
   "characterized",
@@ -1216,7 +1216,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11272 updateCombinePanel()",
      "src/js/timeline.js:11288 updateCombinePanel()"
     ]
@@ -1316,7 +1316,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11272 updateCombinePanel()",
      "src/js/timeline.js:11288 updateCombinePanel()"
     ]
@@ -1416,7 +1416,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11272 updateCombinePanel()",
      "src/js/timeline.js:11288 updateCombinePanel()"
     ]
@@ -1469,7 +1469,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11272 updateCombinePanel()",
      "src/js/timeline.js:11288 updateCombinePanel()"
     ]

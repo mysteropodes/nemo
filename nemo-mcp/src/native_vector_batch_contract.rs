@@ -20,7 +20,9 @@ use super::{target, trim_clip};
 use crate::native_contract::exact;
 use serde_json::Value;
 
-const MAX_OPS: usize = 64;
+use crate::wire::native_clipboard_transport::MAX_SELECTION as MAX_OPS;
+/// The most layers one palette recolour names.
+const MAX_LAYERS: usize = 64;
 
 /// One step's addressed target, when the step is one of the three admitted shapes.
 fn step(op: &Value) -> Option<&Value> {
@@ -208,7 +210,7 @@ pub(super) fn recolour_request(payload: &Value) -> bool {
         && hex(&body["from"])
         && hex(&body["to"])
         && body["layerUids"].as_array().is_some_and(|uids| {
-            (1..=MAX_OPS).contains(&uids.len())
+            (1..=MAX_LAYERS).contains(&uids.len())
                 && uids.iter().enumerate().all(|(at, uid)| uid.as_str().is_some_and(|u| !u.is_empty()) && !uids[..at].contains(uid))
         })
 }

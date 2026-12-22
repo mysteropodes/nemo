@@ -14,7 +14,7 @@ pub(super) enum K {
     Name,
     GroupName,
     Frame,
-    /// Stroke identities: at least this many, at most 1024.
+    /// Stroke identities: at least this many, at most 16,384 (everything one listing can select).
     Strokes(usize),
     Combine,
     Boolean,

@@ -203,11 +203,13 @@ fn the_catalog_declares_each_operation_once_under_five_owner_descriptors() {
         assert_eq!(descriptor["authority"]["adapterOwnsWritableMirror"], false);
         assert_eq!(descriptor["availability"]["state"], "available");
         // A Fill Brush outline carries up to 256 segments: the fill descriptor declares the engine payload bound.
-        // The selection-edit family carries the shape clipboard, whose clip rides inline (paste request, copy and cut reply).
-        let bound = if suffix.starts_with("fill.") || family(suffix) == "native.object.selection-edit" {
-            65536
-        } else {
-            4096
+        // The families that name a whole selection declare the message bound (`requestBytesByOperation` keeps their other commands at 4096).
+        let bound = match family(suffix) {
+            _ if suffix.starts_with("fill.") => 65536,
+            "native.object.selection-edit" | "native.object.group" | "native.object.boolean" => {
+                crate::wire::native_clipboard_transport::MESSAGE_BYTES
+            }
+            _ => 4096,
         };
         assert_eq!(descriptor["resourceBoundary"]["maxRequestBytes"], bound, "{suffix}");
         declared += 1;

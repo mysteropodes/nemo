@@ -5,11 +5,10 @@
 //! snapshot is read. The public capability declaration of these operations is
 //! closed (Root D10/D11/D12); this is the staged wire shape.
 use crate::object_document::object_deserialize;
+use crate::request_receipts::frame_clipboard_transport::{MAX_SELECTION, MESSAGE_BYTES};
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
 
-const MAX_PAYLOAD_BYTES: usize = 65_536;
-const MAX_SELECTION: usize = 1024;
 const MAX_FOOTPRINT_POINTS: usize = 1024;
 pub(super) const MAX_ID_BYTES: usize = 128;
 
@@ -71,7 +70,7 @@ object_deserialize!(FlattenPayload {
 });
 
 pub(super) fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, DispatchErrorCode> {
-    if bytes.len() > MAX_PAYLOAD_BYTES {
+    if bytes.len() > MESSAGE_BYTES {
         return Err(DispatchErrorCode::InvalidRequest);
     }
     serde_json::from_slice(bytes).map_err(|_| DispatchErrorCode::InvalidRequest)

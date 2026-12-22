@@ -91,9 +91,9 @@ test('the Select transform refusals show the fr sentence through the real toast 
   assert.equal((await run('fr', [selPath({ nativeRole: 'raster' })], flat))[1], FR('Flattening images is not available on native projects yet.'));
   assert.equal((await run('fr', [selPath({ nativeRole: 'raster' }), selPath({ nativeRole: 'text' })], flat))[1], FR('Flattening text and images is not available on native projects yet.'));
   assert.equal((await run('fr', [selPath({ nativeRole: 'odd' })], [1, 0, 0, 1, 0, 0]))[1], FR('Transforming this item is not available on native projects yet.'));
-  assert.equal((await run('fr', many(65, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], 'Trop d’éléments à transformer en une fois (64 au maximum).');
-  assert.equal((await run('ja', many(65, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], '一度に変形できる項目が多すぎます（最大 64 件）。');
-  for (const lang of ['none', 'miss', 'en']) assert.equal((await run(lang, many(65, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], 'Too many items to transform at once (64 at most).');
+  assert.equal((await run('fr', many(16385, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], 'Trop d’éléments à transformer en une fois (16384 au maximum).');
+  assert.equal((await run('ja', many(16385, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], '一度に変形できる項目が多すぎます（最大 16384 件）。');
+  for (const lang of ['none', 'miss', 'en']) assert.equal((await run(lang, many(16385, { nativeRole: 'plain' }), [1, 0, 0, 1, 0, 0]))[1], 'Too many items to transform at once (16384 at most).');
   assert.equal((await run('none', [selPath({ nativeRole: 'text' })], flat))[1], 'Flattening text is not available on native projects yet.');
 });
 
@@ -103,9 +103,9 @@ test('delete, reorder and restyle: the slotted "too many" sentence is translated
   const wire = (lang, n) => host(lang, Object.assign({ selectedPaths: many(n, { nativeRole: 'plain' }), NemoNativeObjectLabs: Labs,
     NemoSelectCanvasIntent: { objectProject: () => true, pickContext: () => 'c' }, NemoNativeSelectOverlay: { selectionContext: () => 'c' },
     NemoNativeSelectionSteps: { valid: () => ({ a: 1 }), alone: () => 'x' } }, NOW));
-  const cases = [['delete', (h) => Delete.removeSelection(h), 33, 'Trop d’éléments à supprimer en une fois (32 au maximum).', 'Too many items to delete at once (32 at most).'],
-    ['order', (h) => Order.order(h, 'front'), 65, 'Trop d’éléments à réordonner en une fois (64 au maximum).', 'Too many items to reorder at once (64 at most).'],
-    ['restyle', (h) => Style.apply(h, { fill: '#112233' }), 65, 'Trop d’éléments dont modifier le style en une fois (64 au maximum).', 'Too many items to restyle at once (64 at most).']];
+  const cases = [['delete', (h) => Delete.removeSelection(h), 16385, 'Trop d’éléments à supprimer en une fois (16384 au maximum).', 'Too many items to delete at once (16384 at most).'],
+    ['order', (h) => Order.order(h, 'front'), 16385, 'Trop d’éléments à réordonner en une fois (16384 au maximum).', 'Too many items to reorder at once (16384 at most).'],
+    ['restyle', (h) => Style.apply(h, { fill: '#112233' }), 16385, 'Trop d’éléments dont modifier le style en une fois (16384 au maximum).', 'Too many items to restyle at once (16384 at most).']];
   for (const [name, go, n, fr, en] of cases) {
     let h = wire('fr', n); const outcome = await go(h); assert.equal(typeof outcome === 'object' ? outcome.status : outcome, name === 'restyle' ? 'too_large' : 'refused', name); assert.equal(h.toasts[0], fr, name);
     for (const lang of ['none', 'miss']) { h = wire(lang, n); await go(h); assert.equal(h.toasts[0], en, name + ' ' + lang); }

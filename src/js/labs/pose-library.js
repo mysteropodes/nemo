@@ -51,7 +51,7 @@
   // Native authority (U34, #2362): every stroke of the pose is created in ONE native vector batch keyed with what a held
   // cell showed (the baseline ensureKeyframe()), each with a fresh id, without its brush group and moved by this stamp's
   // offset only. Returns a Promise of the stamped count.
-  var MAX_NATIVE_STAMP = 64;
+  var MAX_NATIVE_STAMP = 16384; // the engine's batch bound
   function nativeStamp(native, name, snap, opts) {
     var toast = function (text) { if (typeof showToast === 'function') showToast(text); };
     var layerUid = native.layerUid(state.activeLayerIdx);

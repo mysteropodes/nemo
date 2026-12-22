@@ -46,25 +46,21 @@ const OP_PROPERTY_TRACK_EDIT: &str = "command.document.object.property.track.edi
 const OP_OBJECT_ITEM: &str = "command.document.object.item.edit";
 const OP_OBJECT_VECTOR: &str = "command.document.object.vector.edit";
 const OP_IMAGE_MESH_EDIT: &str = "command.document.object.image.mesh.edit";
-const OP_CLIPBOARD_PASTE: &str = "command.document.object.clipboard.paste";
 const OP_FILL_BRUSH: &str = "command.document.object.fill.brush";
 const MAX_MESSAGE_BYTES: usize = families::DEFAULT_REQUEST_BYTES;
 
-/// Request-envelope bound per operation: only the vector, image-mesh and Fill Brush edits may carry a bounded body
-/// (a hand-drawn mask or Fill Brush outline is hundreds of points; the transport admits the same 65,536 bytes).
+/// Request-envelope bound per operation: the vector, image-mesh and Fill Brush edits may carry a bounded body (a Fill Brush outline is hundreds of
+/// points; the transport admits the same 65,536 bytes), and a command over a whole selection names up to thousands of shapes.
 fn request_limit(operation: &str) -> usize {
     if let Some(family) = families::owner(operation) {
-        family.request_limit
-    } else if frame_clipboard_transport::owns(operation) {
-        frame_clipboard_transport::request_limit(operation)
-    } else if operation == OP_OBJECT_VECTOR || operation == OP_IMAGE_MESH_EDIT || operation == OP_FILL_BRUSH {
+        return family.request_limit;
+    }
+    let body = if operation == OP_OBJECT_VECTOR || operation == OP_IMAGE_MESH_EDIT || operation == OP_FILL_BRUSH {
         MAX_VECTOR_REQUEST_BYTES
-    } else if operation == OP_CLIPBOARD_PASTE {
-        // The pasted clip rides inline (the reply limit of copy and cut is in `frame_clipboard_transport`).
-        frame_clipboard_transport::SHAPE_CLIP_BYTES
     } else {
         MAX_MESSAGE_BYTES
-    }
+    };
+    frame_clipboard_transport::request_limit(operation).max(body)
 }
 const MAX_SAFE_REVISION: u64 = 9_007_199_254_740_991;
 
