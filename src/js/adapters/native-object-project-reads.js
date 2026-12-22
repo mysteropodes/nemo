@@ -4,10 +4,10 @@
  * `presented` is the actual native presented session with `.presentation`; image-mesh reads never reconstruct a view. */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports, contract = node ? require('./native-object-query-contract.js') : root.NemoNativeObjectQueryContract;
-  const api = factory(contract, node ? require('./native-subselect-contract.js') : root.NemoNativeSubselectContract);
+  const api = factory(contract, node ? require('./native-subselect-contract.js') : root.NemoNativeSubselectContract, node ? require('./native-presented-strokes-pages.js') : root.NemoNativePresentedStrokesPages);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NemoNativeObjectProjectReads = api;
-}(typeof globalThis === 'object' ? globalThis : this, function (QueryContract, Subselect) {
+}(typeof globalThis === 'object' ? globalThis : this, function (QueryContract, Subselect, StrokePages) {
   'use strict';
   if (!QueryContract) throw new TypeError('native object query contract is required');
   const OP = 'query.document.object';
@@ -288,13 +288,16 @@
       return freeze({ info: copyPins(o.info), presentation: o.presentation, layerUid: selector.layerUid, frames: frames });
     }
     async function subselectGeometry(o, stableTarget, intent, paint, hitTest, center, atFrame) {
-      let cursor=0,segments=[],total=null,closed=null,widths=[],pointTypes=[],typed=false;
-      for(;;){
+      let segments=[],total=null,closed=null,widths=[],pointTypes=[],typed=false;
+      const read=async cursor=>{
         const page={cursor:cursor,limit:16};if(intent!==undefined)page.preview=intent;if(paint)page.paint=true;if(hitTest)page.hitTest=true;if(center)page.center=true;if(atFrame!==undefined)page.atFrame=atFrame;
-        const r=(await queryBody(o,{atRevision:o.info.contentRevision,documentSnapshotId:o.info.documentSnapshotId,stableTarget:stableTarget,subselect:page})).subselect;
+        return (await queryBody(o,{atRevision:o.info.contentRevision,documentSnapshotId:o.info.documentSnapshotId,stableTarget:stableTarget,subselect:page})).subselect;
+      };
+      // Every page but the last holds 16 segments (the contract checks it), so the first page names the others and they are read a few at a time.
+      const first=await read(0),starts=[];for(let at=16;at<first.total;at+=16)starts.push(at);
+      for(const r of [first].concat(await StrokePages.lanes(starts,read))){
         if(total!==null&&(r.total!==total||r.closed!==closed))throw fault('uncorrelated','Subselect geometry changed between pages');
         total=r.total;closed=r.closed;segments=segments.concat(r.segments);if(center)widths=widths.concat(r.widths);if(own(r,'pointTypes')){typed=true;pointTypes=pointTypes.concat(r.pointTypes);}
-        if(r.nextCursor===null)break;cursor=r.nextCursor;
       }
       requireCurrent(o);if(center)return {closed:closed,segments:segments,widths:widths};
       // #2356: the type each vertex shows, when the plain editable read lists it (a ribbon centreline has none).
@@ -329,38 +332,30 @@
     // #2362: Select and the Labs knife read every painted record of the presented layer (the hit-test listing: bounds
     // and role, never refused for being outside the editable scope); geometry is paged only for the records `wanted` keeps,
     // and with `centres` a kept ribbon also carries its centreline with widths (`center`, what sculpt deforms).
-    // #2372: the listing of one layer (and the geometry paged for its records) is a pure function of the pinned revision, the
-    // presentation (work id, view generation), the layer and the frame, so a hover that walks every visible layer on each move
-    // reads each unchanged layer once; any commit or re-presentation changes the key and reads afresh. At most 24, and 32,768 items besides the one read: oldest out.
-    const presented = new Map();
-    function presentedEntry(o, selector) {
-      const key = [o.info.instanceId, o.info.documentId, o.info.lifecycleGeneration, o.info.contentRevision, o.info.documentSnapshotId,
-        o.workId, o.viewGeneration, selector.layerUid, selector.frame].join('|');
-      Array.from(presented).reverse().reduce((held, [old, e]) => { const all = held + (old === key || !e.items ? 0 : e.items.length); if (old !== key && all > 32768) presented.delete(old); return all; }, 0);
-      if (!presented.has(key)) {
-        // A record's outline depends on the revision, the layer and the frame but not on the view (its query names none), so a mere repaint keeps it.
-        const cell = PIN.map((k) => o.info[k]).concat(selector.layerUid, selector.frame).join('|'), same = Array.from(presented.values()).find((e) => e.cell === cell);
-        if (presented.size >= 24) presented.delete(presented.keys().next().value);
-        presented.set(key, { cell: cell, items: null, pose: null, geometry: same ? same.geometry : new Map() });
-      }
-      return presented.get(key);
-    }
-    async function readPresentedStrokes(selector,pin,wanted,centres){
+    // #2372: an unchanged layer is listed once, whatever hovers over it (native-presented-strokes-pages.js holds the listings).
+    const presented = StrokePages.cache({ same: samePins, stable: stable, list: Subselect.readItems });
+    async function readPresentedStrokes(selector,pin,wanted,centres,carry){
       if(!exact(selector,['contextId','layerUid','frame'],[])||!readContext(selector.contextId)||!text(selector.layerUid)||!integer(selector.frame,0,4294967295)||!pins(pin))throw fault('invalid_request','Invalid presented-stroke selection');
       const o=origin(selector,pin);if(!o)throw fault('unavailable','Presented strokes need a current native presentation');
-      await settle(o);const entry=presentedEntry(o,selector);let items;
+      await settle(o);const entry=presented.entry(o,selector);let items;
       if(entry.items)items=entry.items.map(i=>Object.assign({},i));
       else{
-        // A hover and the refresh of a selection ask for the same listing at the same moment: it is read once.
-        const reading=entry.reading||(entry.reading=Subselect.readItems(listing(o,selector,{hitTest:true})).finally(()=>{entry.reading=null;}));
-        const listed=await reading;items=listed.items.map(i=>Object.assign({},i));
-        requireCurrent(o);entry.items=listed.items;entry.pose=listed.pose;
+        if(!entry.reading||carry&&!entry.carried){entry.carried=!!carry;entry.reading=presented.list(entry,listing(o,selector,{hitTest:true}),carry);}
+        const reading=entry.reading,read=await reading.finally(()=>{if(entry.reading===reading)entry.reading=null;}); // shared with the Elements panel
+        requireCurrent(o);items=read.items.map(i=>Object.assign({},i));entry.items=items.map(i=>Object.assign({},i));entry.pose=read.pose?read.pose.slice():null;
       }
       const geometryOf=async(item,center)=>{
         const k=stable(item.stableTarget)+(center?(centres==='motion'?'|c-motion':'|c'):''),hit=entry.geometry.get(k);if(hit)return hit;
         const g=await subselectGeometry(o,item.stableTarget,undefined,false,true,center,center&&centres!=='motion'?undefined:selector.frame);requireCurrent(o);entry.geometry.set(k,g);return g;
       };
-      const outline=async(item)=>{
+      // More than a few outlines are read in bulk: a selection of thousands of strokes would otherwise wait for one round trip per stroke.
+      const shown=items.filter(i=>i.role!=='raster'&&i.role!=='text'&&(typeof wanted!=='function'||wanted(i))),missing=shown.filter(i=>!entry.geometry.has(stable(i.stableTarget)));
+      if(missing.length>4)await Subselect.readOutlines(listing(o,selector,{hitTest:true}),items,missing,(item,geometry)=>entry.geometry.set(stable(item.stableTarget),geometry));
+      await StrokePages.lanes(shown,async(item)=>{await geometryOf(item,false);if(centres&&item.role==='ribbon')await geometryOf(item,true);}); // the loop below finds them held
+      for(const item of items){
+        // #2372: a raster image or text block has no outline to page; a kept one is hit as its painted rect/glyph box.
+        if(item.role==='raster'||item.role==='text'){if(typeof wanted!=='function'||wanted(item))item.segments=boxSegments(item.bounds);continue;}
+        if(typeof wanted==='function'&&!wanted(item))continue;
         const geometry=await geometryOf(item,false);
         if(geometry.closed!==item.closed||geometry.segments.length!==item.count)throw fault('uncorrelated','Presented geometry differs from its listing');
         // Native evaluated contour includes vertex offsets, path effects and the
@@ -368,17 +363,7 @@
         item.segments=geometry.segments;
         if(centres&&item.role==='ribbon'){const c=await geometryOf(item,true);
           item.center=c.segments.map((a,i)=>({point:a.point,handleIn:a.handleIn,handleOut:a.handleOut,width:c.widths[i]}));}
-      };
-      const kept=[];
-      for(const item of items){
-        if(typeof wanted==='function'&&!wanted(item))continue;
-        // #2372: a raster image or text block has no outline to page; a kept one is hit as its painted rect/glyph box.
-        if(item.role==='raster'||item.role==='text')item.segments=boxSegments(item.bounds);else kept.push(item);
       }
-      // More than a few outlines are read in bulk: a selection of thousands of strokes would otherwise wait for one round trip per stroke.
-      const missing=kept.filter(item=>!entry.geometry.has(stable(item.stableTarget)));
-      if(missing.length>4)await Subselect.readOutlines(listing(o,selector,{hitTest:true}),items,missing,(item,geometry)=>entry.geometry.set(stable(item.stableTarget),geometry));
-      for(let at=0;at<kept.length;at+=16)await Promise.all(kept.slice(at,at+16).map(outline));
       requireCurrent(o);return freeze({info:copyPins(o.info),presentation:o.presentation,items:items,layerMatrix:entry.pose?entry.pose.slice():null});
     }
     async function previewSubselect(selector,stableTarget,intent,pin){

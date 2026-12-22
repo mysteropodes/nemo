@@ -64,7 +64,7 @@ test('every literal payload is accepted and every one-member mutation is refused
   assert.throws(() => contract.payload(P + 'layer.delete', VALID.find(([s])=>s==='layer.duplicate')[1]), TypeError, 'a payload of another operation');
 });
 
-test('bounds mirror the owner: ids 128 bytes, names 256, labels 64, selections 16384, footprint 3..1024, frame u32', () => {
+test('bounds mirror the owner: ids 128 bytes, names 256, labels 64, selections 16384, boolean operands 1024, footprint 3..1024, frame u32', () => {
   const base = (suffix) => VALID.find(([s]) => s === suffix)[1];
   const ok = (suffix, patch) => contract.payload(P + suffix, { ...base(suffix), ...patch });
   const no = (suffix, patch) => assert.throws(() => contract.payload(P + suffix, { ...base(suffix), ...patch }), TypeError, suffix + JSON.stringify(patch).slice(0, 60));
@@ -74,6 +74,8 @@ test('bounds mirror the owner: ids 128 bytes, names 256, labels 64, selections 1
   ok('layer.split', { labels: { shape: 's'.repeat(64), stroke: 't' } }); no('layer.split', { labels: { shape: 's'.repeat(65), stroke: 't' } });
   ok('selection.delete', { strokeIds: Array.from({ length: 16384 }, (_, i) => 's' + i) });
   no('selection.delete', { strokeIds: Array.from({ length: 16385 }, (_, i) => 's' + i) });
+  ok('boolean.apply', { strokeIds: Array.from({ length: 1024 }, (_, i) => 's' + i) }); // each operand is cut against the result so far
+  no('boolean.apply', { strokeIds: Array.from({ length: 1025 }, (_, i) => 's' + i) });
   ok('boolean.apply', { frame: 4294967295 }); no('boolean.apply', { frame: 4294967296 }); no('boolean.apply', { frame: -1 }); no('boolean.apply', { frame: 0.5 }); no('boolean.apply', { frame: '0' });
   no('boolean.apply', { strokeIds: ['stroke-1'] }); no('boolean.apply', { mode: 'none' });
   no('boolean.erase', { footprint: [[0, 0], [1, 1]] }); no('boolean.erase', { footprint: [[0, 0], [1, 1], [NaN, 2]] });

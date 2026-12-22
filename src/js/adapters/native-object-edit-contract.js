@@ -87,7 +87,7 @@
   }
 
   const uid = (v, at) => text(v, MAX_ID, at), layerUid = opaque;
-  const uids = (min) => (v, at) => list(v, at, min, MAX_SELECTION, (item, i) => text(item, MAX_ID, i));
+  const uids = (min, max = MAX_SELECTION) => (v, at) => list(v, at, min, max, (item, i) => text(item, MAX_ID, i));
   const FIELDS = {
     subselectTarget: v=>{if(!Subselect.target(v))fail('Invalid subselect target');},
     subselectIntent: v=>{if(!Subselect.intent(v))fail('Invalid subselect intent');},
@@ -116,7 +116,7 @@
     gap: (v, at) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${at} must be a finite number`); },
     selection: selection, name: (v, at) => { if (typeof v !== 'string') fail(`${at} must be a string`); },
     contextId: uid, groupId: uid, strokeId: uid, frame: frame,
-    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2),
+    groupName: (v, at) => text(v, MAX_NAME, at), strokeIds1: uids(1), strokeIds0: uids(0), strokeIds2: uids(2, MAX_ITEMS), // MAX_ITEMS: the operands of one boolean
     combineMode: (v, at) => oneOf(v, COMBINE_MODES, at), booleanMode: (v, at) => oneOf(v, BOOLEAN_MODES, at),
     editMode: (v, at) => oneOf(v, EDIT_MODES, at), labels: labels, clip: clip, footprint: footprint,
   };

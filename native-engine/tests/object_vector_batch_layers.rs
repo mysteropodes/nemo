@@ -250,3 +250,34 @@ fn a_batch_names_as_many_strokes_as_the_presented_listing_and_not_one_more() {
     assert_eq!(refused(16_385), "invalid_request");
     assert_eq!((state(&owner), owner.history_depths()), (before, (0, 0)));
 }
+
+#[test]
+fn a_batch_creates_a_thousand_strokes_in_order_as_one_undo() {
+    // A stamp of a crowded pose: the document is not copied and its ids are not tried again for every stroke.
+    let mut owner = owner_of(&document(1, vec![record_at("A", "L1", 0, "native-stroke:1:2"), record_at("A", "L1", 0, "native-stroke:1:04")], None));
+    let before = state(&owner);
+    let mut ops = vec![json!({"op":"create","record":record_at("A", "L1", 0, "")})];
+    ops.extend((0..998).map(|_| json!({"op":"clone","stableTarget":target("L1", 0, "native-stroke:1:2"),"frame":0,"offset":[1.0, 2.0]})));
+    ops.push(json!({"op":"copy","fromStep":0,"frame":1}));
+    let r = send(&mut owner, "stamp", batch(ops));
+    assert_eq!(r["ok"], true, "{r}");
+    let ids: Vec<String> = (0..=1000).filter(|n| *n != 2).map(|n| format!("native-stroke:1:{n}")).collect();
+    assert_eq!(r["result"]["strokeIds"], json!(ids), "the first free numbers of the revision, a name already taken left out");
+    assert_eq!(objects(&state(&owner)).len(), 1002);
+    assert_eq!(owner.history_depths(), (1, 0));
+    owner.undo(1).unwrap();
+    assert_eq!(state(&owner), before);
+}
+
+#[test]
+fn deleting_a_thousand_pairs_dissolves_every_group_and_leaves_the_others() {
+    let mut source = document(1, (0..2004).map(|n| record_at("A", "L1", 0, &format!("s-{n}"))).collect(), None);
+    let entry = |n: usize| json!({"gid":format!("g-{n}"),"order":[format!("s-{}", 2 * n), format!("s-{}", 2 * n + 1)]});
+    let members: Vec<Value> = (0..2004).map(|n| json!({"strokeId":format!("s-{n}"),"groupId":format!("g-{}", n / 2)})).collect();
+    source["layers"][0]["groups"] = json!({"contextId":"scene-root","entries":(0..1002).map(entry).collect::<Vec<_>>(),"members":members});
+    let mut owner = owner_of(&source);
+    let r = send(&mut owner, "pairs", batch((0..2000).map(|n| step("delete", "L1", &format!("s-{n}"))).collect()));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(state(&owner)["layers"][0]["groups"]["entries"].as_array().unwrap().len(), 2);
+    assert_eq!(objects(&state(&owner)).len(), 4);
+}

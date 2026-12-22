@@ -38,7 +38,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 2,
-            "maxItems": 16384,
+            "maxItems": 1024,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }

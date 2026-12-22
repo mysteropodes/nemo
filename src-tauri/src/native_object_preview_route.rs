@@ -1,6 +1,6 @@
 //! Private synchronous application route; no transport or capability activation.
 use crate::application_mcp::ApplicationMcp;
-use crate::native_dispatch::NativeObjectHost;
+use crate::native_dispatch::{NativeObjectHost, ObjectPreviewAhead};
 use native_engine::{
     compositor::Compositor,
     desktop_viewport::{DesktopViewportHost, PresentationReceipt, SurfacePort},
@@ -34,6 +34,28 @@ impl ApplicationMcp {
         operation: impl FnOnce(&mut NativeObjectHost) -> Result<T, String>,
     ) -> Result<T, String> {
         self.with_object_preview_owner_for_preview(lifecycle_generation, expected, None, operation)
+    }
+
+    /// Evaluate a preview's frame before its presenting turn, from any thread. It holds the native owner only while it
+    /// evaluates, admits nothing and changes nothing: the presenting turn repeats every check and evaluates the frame itself
+    /// whenever this returns `None` or the document moved in between.
+    pub(crate) fn object_preview_ahead(
+        &self,
+        lifecycle_generation: u64,
+        expected: &ObjectFrameSelector<'_>,
+    ) -> Option<ObjectPreviewAhead> {
+        let mut authority = self.native.lock().ok()?;
+        let owner = authority
+            .active_mut(lifecycle_generation)
+            .ok()?
+            .as_any_mut()
+            .downcast_mut::<NativeObjectHost>()?;
+        // An unwind here must not poison the shared application lock; the presenting turn meets it again and reports it.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            owner.evaluate_object_preview_ahead(expected)
+        }))
+        .ok()
+        .flatten()
     }
 
     /// Only the private desktop preview route supplies this exact pending-event
