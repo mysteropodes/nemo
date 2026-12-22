@@ -36,6 +36,11 @@
     const W = win.NemoNativePresentationWait, s = session(win);
     return !!W && !!s && W.busy((f) => s.readPresentedObjectSession(f));
   }
+  // A repaint makes a new presentation of the same picture: same revision, context, frame and view. What was read or placed on it still holds.
+  function samePicture(a, b) {
+    if (a === b) return true;
+    return !!a && !!b && samePin(a, b) && ['owner', 'status', 'contextId', 'frame'].every((k) => a[k] === b[k]) && JSON.stringify(a.view) === JSON.stringify(b.view);
+  }
   // The proof that the widgets are read from the presentation the user is looking at, at the playhead.
   // `held` (optional): the entered component's context id, for the Motion canvas gizmo of a component layer; every other caller proves the scene root.
   function proofNow(win, method, held) {
@@ -52,7 +57,7 @@
         try {
           const live = session(win), why = [], now = live && live.readPresentedObjectSession((c) => why.push(c));
           return live === s && live.isActive() && !win.state.playing && win.state.currentFrame === p.frame && samePin(live.info(), info) &&
-            live.readSubscriptionGeneration() === ticket && (now ? now.presentation === p : !strict && why[0] === 'queue-pending');
+            live.readSubscriptionGeneration() === ticket && (now ? samePicture(now.presentation, p) : !strict && why[0] === 'queue-pending');
         } catch (_) { return false; }
       };
       return { session: s, info, presentation: p, selector: { contextId: held || 'scene-root', frame: p.frame }, current };
@@ -60,7 +65,10 @@
   }
   function mappingFor(win, entry) {
     const m = win.NemoNativeViewportUnderlay && win.NemoNativeViewportUnderlay.canvasMapping;
-    if (!m || !m.bounds || !m.point || !m.screen || !m.matchesView || !m.matchesView(win, entry.proof.presentation)) return null;
+    if (!m || !m.bounds || !m.point || !m.screen || !m.matchesView) return null;
+    const read = entry.proof.presentation, Held = win.NemoNativeHeldEdit, s = session(win), now = s && s.readPresentedObjectSession();
+    const shown = now ? now.presentation : null, back = !now && Held ? Held.returning(s) : null;
+    if (!samePicture(back, read) && !m.matchesView(win, samePicture(shown, read) ? shown : read)) return null;
     try {
       const bounds = m.bounds(win, entry.proof.info);
       return bounds ? { api: m, bounds, presentation: entry.proof.presentation, canvasW: entry.proof.info.canvasW, canvasH: entry.proof.info.canvasH } : null;
@@ -397,5 +405,5 @@
     if (!controllers.has(win)) controllers.set(win, create(win));
     return controllers.get(win);
   }
-  return Object.freeze({ create, desktop, active, session, proofNow, mappingFor, toLocal, toWorld, moveTarget, MOVE_REASON });
+  return Object.freeze({ create, desktop, active, session, queueBusy, proofNow, mappingFor, toLocal, toWorld, moveTarget, MOVE_REASON });
 }));

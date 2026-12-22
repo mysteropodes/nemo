@@ -13,6 +13,7 @@ const Lasso = require('../src/js/adapters/native-select-lasso.js');
 const Group = require('../src/js/adapters/native-select-group.js');
 const Menu = require('../src/js/adapters/native-select-menu.js');
 const Wait = require('../src/js/adapters/native-presentation-wait.js');
+const Held = require('../src/js/adapters/native-held-edit.js');
 const Paper = require('./helpers/native-import-paper.cjs');
 
 function el(tag) {
@@ -35,6 +36,10 @@ function harness(items, options = {}) {
     async readPresentedStrokes(_selector, _pin, wanted, centres) {
       return { items: store.map((item) => { const { segments, center, ...rest } = item; return wanted(rest) ? { ...rest, segments, ...(centres && center ? { center } : {}) } : rest; }) };
     } };
+  const shows = []; // what the canvas is asked to draw before the release
+  let shown = null;
+  session.heldPreview = { shown: () => (shown && shown.contentRevision === pin.contentRevision ? shown : (shown = { ...pin, frame: 0 })),
+    stands: (of) => of === session.heldPreview.shown(), show: async (edit) => { shows.push(edit); }, restore: async (of) => { if (of === session.heldPreview.shown()) shows.push('committed'); } };
   const root = { NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'anim2d', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
     selectedPaths: [], updateUI() { if (options.busyOnRepaint) busy = true; }, SMEngineBridge: { renderNow() {} }, showToast: (t) => toasts.push(t),
     document: { body, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) }), createElementNS: (_n, tag) => el(tag),
@@ -42,7 +47,9 @@ function harness(items, options = {}) {
     requestAnimationFrame: (fn) => frames.push(fn),
     NemoNativeObjectProject: { desktop: () => session, selectLayerUI: () => true },
     NemoNativeViewportUnderlay: { canvasMapping: { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0] } },
+    NemoNativeHeldEdit: options.held ? Held : undefined,
     NemoNativeObjectLabs: { desktop: () => ({ batchStrokes: async (layerUid, frame, steps, batchOptions) => {
+      if (batchOptions && batchOptions.hold) { const { hold, ...rest } = batchOptions; hold('vector', JSON.parse(JSON.stringify({ layerUid, frame, steps, options: rest }))); return { status: 'held' }; }
       if (steps.every((s) => s.restyle)) { // a pivot write (A-select-skew-anchor-lasso): the engine stores the members on the listed record
         batches.push({ layerUid, frame, steps, options: batchOptions });
         steps.forEach((s) => { const it = store.find((i) => i.stableTarget.strokeId === s.restyle.stableTarget.strokeId), st = s.restyle.style;
@@ -75,7 +82,7 @@ function harness(items, options = {}) {
   const target = { setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true };
   const ev = (x, y, extra) => ({ button: 0, pointerId: 1, buttons: 1, clientX: x, clientY: y, shiftKey: false, altKey: false, currentTarget: target,
     stopImmediatePropagation() {}, preventDefault() {}, ...extra });
-  const h = { root, intent, toasts, batches, store, body, listeners, frames,
+  const h = { root, intent, toasts, batches, shows, store, body, listeners, frames,
     busy: (on) => { busy = on; }, runFrames: () => { frames.splice(0).forEach((f) => f()); }, // one animation frame: callbacks queued meanwhile wait for the next
     setPin: (n) => { pin = { ...pin, ...n }; },
     press: (x, y, extra) => intent.down(ev(x, y, extra)), drag: (x, y, extra) => intent.move(ev(x, y, extra)), release: (x, y, extra) => intent.up(ev(x, y, { buttons: 0, ...extra })),
@@ -1002,5 +1009,60 @@ test('#2371: releasing a move, a scale or a rotate drag asks native to take over
     h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); await h.release(to[0], to[1]); await settle();
     assert.equal(h.batches.length, 1, String(from));
     assert.equal(h.batches[0].options.owner, 'reclaim', String(from));
+  }
+});
+
+test('the strokes follow the drag: each held picture is the batch the release sends, and it stays until that batch is presented', async () => {
+  const redraw = async (h) => { h.runFrames(); await settle(); };
+  for (const [from, to] of [[[35, 35], [65, 50]], [[120, 120], [170, 170]]]) { // move, corner scale
+    const h = harness([BIG, FAR], { held: true });
+    await h.select(35, 35);
+    h.press(from[0], from[1]); h.drag(from[0] + 8, from[1] + 8); h.drag(to[0], to[1]); await settle(); await redraw(h);
+    assert.equal(h.shows.length, 1, 'two moves in one refresh are one picture');
+    assert.equal(h.batches.length, 0, 'nothing is written before the release');
+    await h.release(to[0], to[1]); await settle();
+    assert.equal(h.batches.length, 1);
+    const sent = JSON.parse(JSON.stringify(h.batches[0])); sent.steps.forEach((step) => { delete step.before; });
+    assert.deepEqual(h.shows, [{ operation: 'vector', payload: sent }], 'the same batch, and no committed repaint after it');
+  }
+});
+
+test('a cancelled, refused or returned stroke drag shows the committed picture again; a copy drag holds nothing', async () => {
+  const start = async (options, extra) => { const h = harness([BIG], { held: true, ...options }); await h.select(35, 35);
+    h.press(35, 35, extra); h.drag(65, 50, extra); await settle(); h.runFrames(); await settle(); return h; };
+  const escaped = await start();
+  escaped.key('Escape'); await settle();
+  assert.deepEqual([escaped.shows.length, escaped.shows[1], escaped.batches.length], [2, 'committed', 0]);
+  const refused = await start({ refuse: true });
+  await refused.release(65, 50); await settle();
+  assert.equal(refused.shows.at(-1), 'committed');
+  const back = await start();
+  back.drag(35, 35); await settle(); back.runFrames(); await settle();
+  assert.equal(back.shows.at(-1), 'committed');
+  await back.release(35, 35); await settle();
+  assert.equal(back.batches.length, 0);
+  const moved = await start();
+  moved.setPin({ contentRevision: 7, documentSnapshotId: 's7' });
+  moved.drag(80, 60); await settle(); moved.runFrames(); await settle();
+  assert.equal(moved.shows.length, 1, 'nothing more is held once the document moved on, and its own picture is not repainted');
+  const copy = await start({}, { altKey: true });
+  assert.deepEqual(copy.shows, []);
+});
+
+test('a stroke drag that begins right after Escape, while the committed picture is on its way, is not lost', async () => {
+  for (const [from, to] of [[[35, 35], [65, 50]], [[120, 120], [170, 170]]]) { // move, corner scale
+    const h = harness([BIG], { held: true }), port = h.root.NemoNativeObjectProject.desktop().heldPreview;
+    const restore = port.restore; let back;
+    port.restore = () => { port.restore = restore; h.busy(true); return new Promise((done) => { back = () => { h.busy(false); h.shows.push('committed'); done(); }; }); };
+    await h.select(35, 35);
+    h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); h.runFrames(); await settle();
+    h.key('Escape'); h.release(to[0], to[1]); await settle();
+    h.press(from[0], from[1]); h.drag(to[0], to[1]); await settle(); h.runFrames(); await settle();
+    assert.deepEqual(h.shows.slice(1), [], 'nothing is drawn before the committed picture');
+    back(); await settle(); h.runFrames(); await settle();
+    assert.equal(h.shows[1], 'committed');
+    await h.release(to[0], to[1]); await settle();
+    assert.equal(h.batches.length, 1, String(from));
+    assert.deepEqual(h.toasts, []);
   }
 });

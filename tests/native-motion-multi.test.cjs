@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..', 'src', 'js', 'adapters');
-const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-motion-multi.js'];
+const SOURCES = ['native-object-widget-ui.js', 'native-motion-canvas-math.js', 'native-held-edit.js', 'native-motion-multi.js'];
 const CURVE = path.join(__dirname, '..', 'src', 'js', 'animation', 'curve.js');
 const PIN = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
 const BASE = { bounds: [100, 100, 300, 200], position: [0, 0], anchor: [0, 0], rotation: [0], scale: [100, 100] };
@@ -34,6 +34,7 @@ function harness(options) {
       reads.push(selector.view);
       const v = selector.view, vals = Object.assign({}, values, (o.perLayer || {})[v.target && v.target.layerUid]);
       if (v.kind === 'layerBounds') {
+        if (o.overtaken > 0) { o.overtaken -= 1; throw new Error('Native metadata owner or presentation changed'); }
         if (o.boundsError) { const e = new Error('unavailable'); e.code = o.boundsError; throw e; }
         return { kind: 'layerBounds', bounds: vals.bounds, parentLayerUid: layer.parentLayerUid, parentAffine: vals.parentAffine || [1, 0, 0, 1, 0, 0], frame: v.frame };
       }
@@ -48,6 +49,8 @@ function harness(options) {
       return { ok: true, result: { applied: true, historyEntriesAdded: 1 } };
     },
   };
+  const held = []; // what the canvas is asked to show before the release
+  session.heldPreview = { shown: () => (busyQueue ? null : session.readPresentedObjectSession().presentation), show: async (edit) => { held.push(edit); }, stands: (of) => of === session.readPresentedObjectSession().presentation, restore: async () => { held.push('committed'); } };
   if (o.component) sandbox.NemoNativeComponentContext = { presented: () => ({ contextId: 'comp-a', totalFrames: 12, fps: 12 }), layers: () => [Object.assign({ layerUid: 'in-1', visible: true, locked: false }, o.row)] };
   sandbox.NemoNativeObjectProject = { desktop: () => session };
   sandbox.NemoNativeViewportUnderlay = { canvasMapping: Object.freeze({ bounds: () => ({ left: 0, top: 0, width: 960, height: 540 }), matchesView: () => true,
@@ -58,6 +61,7 @@ function harness(options) {
     removeChild(c) { this.children.splice(this.children.indexOf(c), 1); this.firstChild = this.children[0]; c.parentNode = null; } }; return n; };
   sandbox.document = { body: make('body'), documentElement: make('html'), addEventListener(type, fn, opts) { listeners.push({ type, fn, opts }); },
     getElementById: (id) => (id === 'canvas-area' ? area : null), createElementNS: (ns, name) => make(name) };
+  sandbox.addEventListener = sandbox.document.addEventListener;
   sandbox.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(CURVE, 'utf8'), sandbox, { filename: 'curve.js' });
@@ -71,7 +75,7 @@ function harness(options) {
   };
   const at = (x, y, extra) => Object.assign({ clientX: x + pan.dx, clientY: y + pan.dy }, extra);
   const overlay = () => sandbox.document.body.children.find((c) => c.attrs['data-native-motion-multi'] !== undefined);
-  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
+  return { sandbox, ctl, flush, fire, at, toasts, reads, edits, held, listeners, overlay, bump: () => { revision += 1; }, busy: (v) => { busyQueue = v; }, layer,
     ready: async () => { await ctl.refresh(); flush(); },
     drag: async (from, to, extra, up) => { const d = fire('pointerdown', at(from[0], from[1], extra)); fire('pointermove', at(to[0], to[1], extra)); const u = up === false ? null : fire('pointerup', at(to[0], to[1], extra)); await new Promise((r) => setTimeout(r, 0)); return { d, u }; } };
 }
@@ -168,4 +172,35 @@ test('the union-box overlay sits under the start screen and the modals, like the
   await h.ready();
   const z = Number(h.overlay().style.zIndex);
   assert.ok(Number.isFinite(z) && z > 0 && z < pageLayers(), 'z-index ' + z + ' is under ' + pageLayers());
+});
+test('every selected layer follows the drag: the held picture is the batch the release sends, and Escape shows the committed one', async () => {
+  const h = harness({ perLayer: TWO }); await h.ready();
+  h.fire('pointerdown', h.at(200, 150)); h.fire('pointermove', h.at(230, 160)); h.fire('pointermove', h.at(260, 170));
+  h.flush(); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([h.held.length, h.edits.length], [1, 0]);
+  h.fire('pointerup', h.at(260, 170)); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(plain(h.held[0]), { operation: 'command.document.object.property.batch', payload: batch(h)[0] });
+  assert.equal(h.edits.length, 1);
+  const c = harness({ perLayer: TWO }); await c.ready();
+  c.fire('pointerdown', c.at(200, 150)); c.fire('pointermove', c.at(260, 170)); c.flush(); await new Promise((r) => setTimeout(r, 0));
+  c.fire('keydown', { key: 'Escape' }); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([c.held.length, c.held[1], c.edits.length], [2, 'committed', 0]);
+  const b = harness({ perLayer: TWO }); await b.ready();
+  b.fire('pointerdown', b.at(200, 150)); b.fire('pointermove', b.at(260, 170)); b.flush(); await new Promise((r) => setTimeout(r, 0));
+  b.fire('blur', {}); b.fire('pointerup', b.at(260, 170)); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([b.held.length, b.held[1], b.edits.length], [2, 'committed', 0], 'the window lost the pointer: nothing is written');
+});
+
+test('a box read overtaken by a later picture of the same revision is read again, a few times at most', async () => {
+  const bounds = (h) => h.reads.filter((v) => v.kind === 'layerBounds').length;
+  const refresh = async (h, n) => { for (let i = 0; i < n; i++) await h.ctl.refresh(); h.flush(); };
+  const once = harness({ overtaken: 1 });
+  await refresh(once, 1);
+  assert.equal(once.ctl.data(), null, 'not a box of the layers that happened to be read');
+  await refresh(once, 3);
+  assert.equal(once.ctl.data().length, 2, 'the box is back without a scrub or a new selection');
+  assert.equal(bounds(once), 4);
+  const never = harness({ overtaken: 100 });
+  await refresh(never, 20);
+  assert.equal(bounds(never), 12, 'the first read and five more, of two layers');
 });

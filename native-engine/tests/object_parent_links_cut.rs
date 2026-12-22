@@ -183,3 +183,44 @@ fn a_page_undrawn_under_a_solo_draws_once_it_is_off() {
         assert_eq!(Drawn::of(&owner).unwrap().points(0).len(), doc.draw().unwrap().points(0).len());
     }
 }
+
+/// Only the pose of a link is left out: the layer stays in its folder, so the folder's eye, Solo, time range and place in the
+/// stack hold for it as they do for a member that can be linked.
+#[test]
+fn a_member_whose_link_is_cut_stays_in_its_folder() {
+    let page = |child: &str, change: &str| {
+        let mut doc = Doc::of(&[("C", child, Some("F")), ("Z", "vector", None), ("F", "folder", Some("G")), ("G", "folder", None)]);
+        let range = json!({"inPoint":3,"outPoint":4});
+        match change {
+            "F hidden" => doc.layers[2]["visible"] = json!(false),
+            "F out of range" => doc.layers[2]["range"] = range,
+            "G hidden" => doc.layers[3]["visible"] = json!(false),
+            "G out of range" => doc.layers[3]["range"] = range,
+            _ => {}
+        }
+        doc
+    };
+    let cases = [
+        ("shown", None, 0, true), ("F hidden", None, 0, false), ("F out of range", None, 0, false), ("F out of range", None, 3, true),
+        ("G out of range", None, 0, false), ("G out of range", None, 3, true), ("G hidden", None, 0, true),
+        ("F soloed", Some("F"), 0, true), ("F hidden", Some("F"), 0, true), ("Z soloed", Some("Z"), 0, false), ("G soloed", Some("G"), 0, false),
+    ];
+    type Cut = fn(Doc, &str) -> Doc;
+    let members: [(&str, &str, Option<(Cut, &str)>); 7] = [
+        ("plain", "vector", None), ("copied", "vector", Some((copied, "C"))), ("inked", "vector", Some((brushed, "C"))),
+        ("in a copied folder", "vector", Some((copied, "F"))), ("in an inked folder", "vector", Some((brushed, "F"))),
+        ("component", "component", None), ("component in a copied folder", "component", Some((copied, "F"))),
+    ];
+    for (member, child, cut) in members {
+        for (change, solo, frame, want) in cases {
+            let doc = page(child, change);
+            let owner = match cut { Some((cut, uid)) => cut(doc, uid), None => doc }.owner();
+            let _solo = solo.map(|uid: &str| solo_view::enter("scene-root", &[uid.to_owned()]));
+            assert_eq!(Drawn::shows(&owner, "scene-root", frame, 0), want, "{member}, {change}, solo {solo:?}, frame {frame}");
+        }
+    }
+    let ranks = |doc: Doc| crate::object_render_scene::folder_ranks(&doc.draw().unwrap().packet);
+    let plain = ranks(page("vector", "shown"));
+    assert!(plain.as_ref().is_some_and(|ranks| ranks[&0].0 == 2), "painted at the folder's place: {plain:?}");
+    assert_eq!(ranks(copied(page("vector", "shown"), "C")), plain);
+}

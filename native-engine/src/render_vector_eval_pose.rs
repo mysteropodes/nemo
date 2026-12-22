@@ -220,7 +220,7 @@ fn motion_target(
             return true;
         }
         // A 3D ancestor still contributes its 2D Motion to the layers parented to it (baseline `computeMotionMat`).
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     true
 }

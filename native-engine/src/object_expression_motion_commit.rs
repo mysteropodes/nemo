@@ -61,6 +61,7 @@ pub struct ObjectMotionFrameControl {
     diagnostics: Vec<PublishedDiagnostic>,
     committed_without_source: Option<ObjectMotionEffectsCommit>,
     ahead: Option<replay::FrameAhead>,
+    held_timeouts: replay::HeldTimeouts,
 }
 impl ObjectMotionFrameControl {
     pub fn has_pending(&self) -> bool {

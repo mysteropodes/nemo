@@ -252,3 +252,19 @@ fn ghost_request_validation_and_refusals_are_typed_and_leave_a_stable_identity()
 mod fidelity;
 #[path = "object_ghost_all_keys.rs"]
 mod all_keys;
+
+#[test]
+fn a_held_picture_keeps_the_ghosts_of_the_revision_it_is_held_over() {
+    let owner = owner();
+    let s = snapshot(&owner);
+    let request = request(GhostMode::Tinted, 40.);
+    let ghosts = prepare_ghost_underlay(&s, &request, 3);
+    let id = |tail: &str| format!("{}{tail}", s.snapshot_id().rsplit_once(':').unwrap().0);
+    assert!(ghosts.is_for(s.snapshot_id(), 3));
+    assert!(ghosts.is_for(&id(":1:held-7"), 3), "an edit held over that document");
+    assert!(!ghosts.is_for(&id(":1:held-7"), 2), "never at another frame");
+    assert!(!ghosts.is_for(&id(":1"), 3), "never on a committed revision that is not theirs");
+    assert!(!ghosts.is_for("native-object:other:1:held-7", 3));
+    let again = prepare_ghost_underlay(&s, &request, 3);
+    assert!(std::sync::Arc::ptr_eq(&ghosts, &again), "the drag asks for the committed revision and finds them made");
+}

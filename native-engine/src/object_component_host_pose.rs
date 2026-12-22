@@ -137,7 +137,7 @@ pub(super) fn host_pose<'a>(
         }
     };
     let layer = &packet.source_layers()[index];
-    let parented = layer.parent_layer_uid.value().is_some_and(Option::is_some);
+    let parented = layer.pose_parent().is_some();
     // A 3D layer ignores its parents (baseline `is3D`: `parentChain = []`).
     let parents = if parented && layer.three_d.value() != Some(&true) {
         parent::chain(packet, index, &packet_poses(packet), Some(chains), ancestors).map_err(|reason| unavailable(index, reason))?

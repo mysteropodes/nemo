@@ -8,7 +8,7 @@ pub(crate) fn ancestor_affine(snapshot: &ObjectSnapshot, context_id: &str, uid: 
     let layers = context_layers(snapshot, context_id).ok_or("the context is not a declared component")?;
     let parent_of = |at: &str| {
         layers.iter().find(|l| l.layer_uid() == at).and_then(|l| {
-            l.parent_layer_uid.value().and_then(Option::as_deref).filter(|p| !p.is_empty()).map(str::to_owned)
+            l.pose_parent().filter(|p| !p.is_empty()).map(str::to_owned)
         })
     };
     if context_id == "scene-root" && crate::evaluation::object_vector_kernels::render_vector_eval::links::cut_above(snapshot, uid) {
@@ -193,9 +193,7 @@ pub(super) fn world_union(
             current = layers
                 .iter()
                 .find(|l| l.layer_uid() == at)?
-                .parent_layer_uid
-                .value()
-                .and_then(Option::as_deref)
+                .pose_parent()
                 .filter(|p| !p.is_empty())
                 .map(str::to_owned);
         }

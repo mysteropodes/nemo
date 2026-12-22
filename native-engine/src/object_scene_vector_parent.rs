@@ -78,7 +78,7 @@ pub(crate) fn chain<'a>(
         .source_layers()
         .get(start)
         .ok_or("parent source layer is unavailable")?;
-    let mut next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+    let mut next = layer.pose_parent();
     let mut seen = BTreeSet::from([start]);
     let mut chain = Vec::new();
     let lookup = SnapshotIndex::of(packet.snapshot());
@@ -167,7 +167,7 @@ pub(crate) fn chain<'a>(
             }
             chain.push(ChainEntry { mat, pivot });
         }
-        next = layer.parent_layer_uid.value().and_then(Option::as_deref);
+        next = layer.pose_parent();
     }
     Ok(chain)
 }
@@ -290,7 +290,7 @@ pub(super) fn apply(
 pub(super) fn entered_opacity(packet: &ObjectFramePacket, index: usize) -> Result<Option<f64>, &'static str> {
     let layers = packet.source_layers();
     let lookup = SnapshotIndex::of(packet.snapshot());
-    let mut next = layers.get(index).and_then(|l| l.parent_layer_uid.value()).and_then(Option::as_deref);
+    let mut next = layers.get(index).and_then(|l| l.pose_parent());
     if next.is_none() {
         return Ok(None);
     }
@@ -313,7 +313,7 @@ pub(super) fn entered_opacity(packet: &ObjectFramePacket, index: usize) -> Resul
             return Err("component parent geometry Motion awaits its entered-component consumer");
         }
         opacity *= (values.opacity / 100.).max(0.);
-        next = layers[at].parent_layer_uid.value().and_then(Option::as_deref);
+        next = layers[at].pose_parent();
     }
     if !opacity.is_finite() {
         return Err("parent opacity product is not finite");

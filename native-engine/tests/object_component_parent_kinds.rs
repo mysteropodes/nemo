@@ -2,9 +2,10 @@
 //! `buildSceneJson` multiplies a layer's opacity by its ancestors' (`op *= mat.op`, `imgOp *= mat.op`); the placed instance gives
 //! each inner layer its own Motion only (`getEffectiveStrokes`). A component stores layer opacity and no other Motion.
 use super::fixture::{Doc, Drawn};
-use super::{assert_points, draws};
+use super::{assert_points, brushed, draws};
 use crate::history::NativeObjectHistory;
 use crate::object_codec::decode_storage_project;
+use crate::object_frame_packet::solo_view;
 use serde_json::{json, Value};
 
 const CHILDREN: [&str; 9] =
@@ -108,4 +109,27 @@ fn the_placed_component_reads_no_inner_parent() {
     assert_eq!(paint(&linked), vec![0.8]);
     assert_eq!(paint(&linked), paint(&free));
     assert_points("placed", &linked.points(0), &free.points(0));
+}
+
+/// A folder of an entered component gives its members its eye, its Solo and its time range, whatever they hold.
+#[test]
+fn a_member_follows_the_eye_solo_and_range_of_its_folder() {
+    let cases = [
+        ("shown", None, 0, true), ("hidden", None, 0, false), ("out of range", None, 0, false), ("out of range", None, 3, true),
+        ("outer out of range", None, 0, false), ("hidden", Some("F"), 0, true), ("shown", Some("Z"), 0, false),
+    ];
+    for inked in [false, true] {
+        for (change, solo, frame, want) in cases {
+            let mut doc = Doc::of(&[("C", "vector", Some("F")), ("Z", "vector", None), ("F", "folder", Some("G")), ("G", "folder", None)]);
+            match change {
+                "hidden" => doc.layers[2]["visible"] = json!(false),
+                "out of range" => doc.layers[2]["range"] = json!({"inPoint":3,"outPoint":4}),
+                "outer out of range" => doc.layers[3]["range"] = json!({"inPoint":3,"outPoint":4}),
+                _ => {}
+            }
+            let owner = owner(&if inked { brushed(doc, "C") } else { doc });
+            let _solo = solo.map(|uid: &str| solo_view::enter("comp", &[uid.to_owned()]));
+            assert_eq!(Drawn::shows(&owner, "comp", frame, 0), want, "inked {inked}, {change}, solo {solo:?}, frame {frame}");
+        }
+    }
 }
