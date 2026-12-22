@@ -75,7 +75,7 @@ async function playing(ms, fps = 24) {
       const nav = q.navigation;
       if (q.contentRevision !== revision) return { status: 'stale-discarded' };
       r.shown.push({ frame: q.frame, zoom: nav ? nav.zoom : 1, revision: q.contentRevision });
-      return Object.assign({ status: 'presented', workId: 'w' + (++work), viewGeneration: work }, nav ? { view: projected(nav) } : {});
+      return Object.assign({ status: 'presented', workId: 'w' + (++work), viewGeneration: work }, q.alphaChecker ? { alphaChecker: true } : {}, nav ? { view: projected(nav) } : {});
     }
     if (q.operation === 'command.document.object.layer.policy.edit') return commit(q, () => { const layer = layers.find((l) => l.layerUid === q.payload.layerUid); layer[q.payload.flag] = q.payload.value; if (layer.threeD === false) delete layer.threeD; });
     if (command === 'nemo_native_object_dispatch') {
@@ -279,6 +279,31 @@ test('a click just after playback ends by itself applies, on the last frame', as
   await until(() => r.layer(0).visible === false, 'the eye');
   await until(() => r.session.readPresentedObjectSession(), 'the last frame');
   assert.deepEqual([r.state.playing, r.shown.at(-1), r.toasts], [false, { frame: r.state.waOut, zoom: 1, revision: 1 }, []]);
+});
+test('a click that waits when another document is opened is said, not lost in silence', async (t) => {
+  const r = await playing(45), { desktop } = r.root.NemoNativeObjectProject;
+  t.after(r.stop);
+  await r.late();
+  r.root.NemoNativeObjectProject = { ...r.root.NemoNativeObjectProject, desktop };
+  r.button(0, 'eye').click(); r.root.SM.toggleLayerLock(1);
+  r.root.NemoNativeObjectProject.desktop = () => null;
+  await until(() => r.toasts.length === 2, 'both notices');
+  r.root.NemoNativeObjectProject.desktop = desktop;
+  assert.deepEqual(r.toasts, ['Native layer visibility was not confirmed.', 'Native layer policy was not confirmed.']);
+  assert.deepEqual(r.commands, []);
+});
+test('a view change while the picture of a click is being drawn does not make the click report a failure', async (t) => {
+  const r = await playing(45);
+  t.after(r.stop);
+  for (const name of ['eye', 'lock']) {
+    await r.stop();
+    const commands = r.commands.length;
+    const work = r.button(1, name).click()[0];
+    await until(() => r.commands.length === commands + 1 && r.inFlight === 1, name + ' being drawn');
+    r.state.previewAlphaBg = name === 'eye'; r.session.renderPreview(r.state.currentFrame);
+    await until(() => r.inFlight === 0 && r.session.readPresentedObjectSession(), 'the frame in the new view');
+    assert.deepEqual([!!await work, r.shown.at(-1).revision, r.toasts], [true, r.commands.length, []], name);
+  }
 });
 test('a zoom between two frames of a slow document is drawn at once, on the frame that is on screen', async (t) => {
   const r = await playing(20, 2);

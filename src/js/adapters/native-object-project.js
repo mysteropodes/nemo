@@ -293,7 +293,7 @@
         try{await present(ports.frame?ports.frame():0);}catch(unpresented){if(!historyAction&&ports.notice)ports.notice(unpresented.message);}
         throw Object.assign(new Error('Native command refused: '+(receipt.error&&receipt.error.code||'unavailable')),{refusal:receipt.error&&typeof receipt.error.message==='string'?{code:receipt.error.code,message:receipt.error.message}:undefined});
       }
-      await present(ports.frame?ports.frame():0);return receipt;
+      await present(ports.frame?ports.frame():0,undefined,undefined,undefined,true);return receipt; // the edit stands whatever the view became meanwhile: that change repaints
     });}
     // #2256: `inContext` (the component command route of the vector family only) accepts the presentation of the ENTERED context, never another.
     function currentPresentation(origin,ticket,inContext){var held=ports.context&&ports.context();return !openingRequested&&!synchronizing&&active()&&origin&&(inContext?!!held&&origin.presentation.contextId===held.contextId:!held)&&origin.presentation===presentation&&view.matches(presentation,info)&&same(info,origin)&&ticket===subscriptionTicket&&

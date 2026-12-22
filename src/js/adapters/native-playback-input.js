@@ -22,25 +22,45 @@
     return !!a && !!b && ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (key) { return a[key] === b[key]; });
   }
   // `scheduler` is the play clock (native-opacity-motion-surface.js createPlaybackScheduler). A click that still waits from before a
-  // Stop holds the new clock too, and so does an edit made with playback stopped whose frame is not drawn yet. With neither, the clock is
-  // free again well before the first frame it has to ask for.
+  // Stop holds the new clock too, and so does an edit made with playback stopped that is not over yet (`watch`) or whose frame is not
+  // drawn yet. With none, the frame is on screen and the clock runs from the start: a hold would let its time pass and drop the first
+  // frames.
   function begin(root, scheduler) {
-    var run = runs.get(root) || { waiting: 0, line: Promise.resolve(), editing: false, entering: false, release: null };
+    var run = runOf(root);
     run.scheduler = scheduler;
     run.last = { watched: false }; // the stop of this playback, to come
-    runs.set(root, run);
     if (run.waiting) run.release = scheduler.hold();
-    else holdUntilShown(root, scheduler.hold());
+    else if (run.watched || !shows(root, sessionOf(root))) holdUntilShown(root, scheduler.hold(), run.watched);
   }
-  function holdUntilShown(root, release) {
+  function runOf(root) {
+    var run = runs.get(root);
+    if (!run) {
+      run = { scheduler: null, waiting: 0, line: Promise.resolve(), editing: false, entering: false, release: null, last: null, watched: null };
+      runs.set(root, run);
+    }
+    return run;
+  }
+  // `work` is an edit that still checks the presented frame after its command: a clock that starts meanwhile waits for it. Returns `work`.
+  function watch(root, work) {
+    var run = runOf(root), done = function () { if (run.watched === work) run.watched = null; };
+    run.watched = work;
+    work.then(done, done);
+    return work;
+  }
+  function holdUntilShown(root, release, work) {
     var session = sessionOf(root), origin = session && session.info();
     if (!origin) release();
-    else settled(root, session, origin).catch(function () {}).then(release);
+    else settled(root, session, origin).then(function () { return work; }).catch(function () {}).then(release);
+  }
+  // The committed frame at the playhead is on screen and the project queue is idle.
+  function shows(root, session) {
+    var shown = session && session.readPresentedObjectSession();
+    return !!shown && shown.presentation.frame === root.state.currentFrame;
   }
   // Playing, or stopped with the last frame still on its way.
   function active(root) {
     var run = runs.get(root);
-    return !!run && (run.waiting > 0 || !!root.state && root.state.playing === true || landing(root, run));
+    return !!run && !!run.scheduler && (run.waiting > 0 || !!root.state && root.state.playing === true || landing(root, run));
   }
   // The stop presents its frame once more and the panels read it, so the document is at rest only when `settled` says so.
   function landing(root, run) {
@@ -58,14 +78,13 @@
     var idle = 0;
     for (var end = Date.now() + LIMIT_MS; Date.now() < end; await delay(STEP_MS)) {
       if (sessionOf(root) !== session || !session.isActive() || !sameDocument(origin, session.info())) return false;
-      var shown = session.readPresentedObjectSession();
-      idle = shown && shown.presentation.frame === root.state.currentFrame ? idle + 1 : 0;
+      idle = shows(root, session) ? idle + 1 : 0;
       if (idle === 2) return true;
     }
     throw new Error('The played frame did not settle');
   }
   // Null when nothing plays and nothing waits: the caller goes on as usual. Otherwise a promise of what `run(session)` returns, called
-  // once in click order; `run` reads the layer again, because an earlier click may have changed it.
+  // once in click order, and rejected when it was not called; `run` reads the layer again, because an earlier click may have changed it.
   function edit(root, run) {
     var line = runs.get(root);
     if (!active(root) || line.entering) return null;
@@ -73,7 +92,7 @@
     if (!origin) return null;
     if (line.waiting++ === 0) line.release = line.scheduler.hold();
     var work = line.line.then(async function () {
-      if (!await settled(root, session, origin)) return false;
+      if (!await settled(root, session, origin)) throw Object.assign(new Error('Another document is open'), { code: 'stale_origin' });
       var result;
       line.editing = true;
       try {
@@ -102,9 +121,10 @@
       return apply(live.info().layers.findIndex(function (row) { return !!layer && row.layerUid === layer.layerUid; }));
     });
   }
-  // For a check made after such an edit: panels may read the new revision while it is being drawn, and the check needs the idle queue.
+  // For a check made after such an edit, or inside a watched one: panels may read the new revision while it is being drawn, or a view
+  // change draw it again, and the check needs the idle queue.
   function idle(root, value) {
-    var session = active(root) && sessionOf(root);
+    var session = (active(root) || runOf(root).watched) && sessionOf(root);
     return session ? settled(root, session, session.info()).then(function () { return value; }) : value;
   }
   // A jump of the playhead asked while such an edit is on its way to the engine goes after it: the edit moves the revision under it.
@@ -112,5 +132,5 @@
     var line = runs.get(root);
     return line && line.editing ? line.line.then(go) : go();
   }
-  return Object.freeze({ begin: begin, active: active, edit: edit, editRow: editRow, idle: idle, move: move });
+  return Object.freeze({ begin: begin, active: active, edit: edit, editRow: editRow, watch: watch, idle: idle, move: move });
 }));
