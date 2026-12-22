@@ -40,6 +40,11 @@ test('the hit-test listing names every record and pages geometry only for the re
   const all=await fixture().read();
   assert.deepEqual(all.items[1].segments,f.outline,'without a filter every painted outline is paged (16 + 4)');
 });
+test('two readers of one presentation share one listing, and a third finds it held',async()=>{
+  const f=fixture(),[a,b]=await Promise.all([f.read(()=>false),f.read(()=>false)]);
+  assert.deepEqual(a.items,b.items);await f.read(()=>false);
+  assert.equal(f.sent.filter(q=>q.payload.view).length,1);
+});
 test('a listing the engine shortened to its byte cap is followed by nextCursor until every record is read (#2372 SEL-PAGE)',async()=>{
   const f=fixture('bytes'),r=await f.read(item=>item.role==='plain');
   assert.deepEqual(r.items.map(i=>[i.stableTarget.strokeId,i.role]),[['ink','plain'],['ribbon','ribbon']]);
