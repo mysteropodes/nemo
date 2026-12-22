@@ -167,6 +167,20 @@ fn a_held_edit_request_is_bounded_and_never_a_revision_proof() {
     ] {
         assert!(!admitted(&raw(bad)));
     }
+    // Over a selection it is as large as the command its release sends, and a later move names the steps kept.
+    let selection = |key: &str| json!({"key":key,"matrices":[[1,0,0,1,5,0]]});
+    let over = |size: usize| json!({"operation":HELD,"payload":{"value":"v".repeat(size)},"selection":selection("s1")});
+    assert!(admitted(&raw(over(4_800_000))));
+    assert!(!admitted(&raw(over(5_300_000))));
+    assert!(admitted(&raw(json!({"operation":HELD,"selection":selection("s1")}))));
+    for bad in [
+        json!({"operation":HELD,"selection":null}),
+        json!({"operation":HELD,"selection":selection("")}),
+        json!({"operation":HELD,"payload":[],"selection":selection("s1")}),
+        json!({"operation":HELD,"selection":{"key":"s1"}}),
+    ] {
+        assert!(!admitted(&raw(bad)));
+    }
     let proof = json!({"subscriptionId":"s","event":{"instanceId":"held-owner","documentId":"held-document",
         "lifecycleGeneration":1,"requestId":"r","fromRevision":0,"toRevision":1}});
     let mut both = raw(held(1));
@@ -174,6 +188,34 @@ fn a_held_edit_request_is_bounded_and_never_a_revision_proof() {
     assert!(!admitted(&both));
     both["heldEdit"] = Value::Null;
     assert!(admitted(&both), "the proof alone is a valid request");
+}
+
+#[test]
+fn a_held_selection_keeps_its_steps_until_another_selection_or_an_ordinary_preview() {
+    use crate::application_mcp::{HeldEdit, HeldSelections};
+    let kept = HeldSelections::default();
+    let ops = |a: Value, b: Value| json!({"command":"object.vector.batch","ops":[{"op":"reshape","matrix":a},{"op":"noop"},{"op":"reshape","matrix":b}]});
+    let sent = |key: &str, payload: Value, matrices: Value| {
+        let mut held: HeldEdit =
+            serde_json::from_value(json!({"operation":HELD,"payload":payload,"selection":{"key":key,"matrices":matrices}})).unwrap();
+        kept.complete(Some(&mut held)).map(|()| held.payload)
+    };
+    let missing = Err("held_selection_missing");
+    let (near, far) = (json!([1, 0, 0, 1, 5, 0]), json!([1, 0, 0, 1, 0.1, 7]));
+    assert_eq!(sent("a", Value::Null, json!([near])), missing);
+    assert_eq!(sent("a", ops(json!([1]), json!([0])), json!([near, far])).unwrap(), ops(far.clone(), near.clone()));
+    assert_eq!(sent("a", Value::Null, json!([far, near])).unwrap(), ops(near.clone(), far.clone()));
+    // A step naming no matrix of the move refuses it; the steps stay.
+    assert_eq!(sent("a", Value::Null, json!([near])).unwrap_err(), "invalid_request");
+    assert_eq!(sent("a", Value::Null, json!([near, near])).unwrap(), ops(near.clone(), near.clone()));
+    // A command that is not over a selection keeps its payload as it came, and does not end the drag.
+    let mut plain: HeldEdit = serde_json::from_value(json!({"operation":HELD,"payload":ops(json!([0]), json!([0]))})).unwrap();
+    kept.complete(Some(&mut plain)).unwrap();
+    assert_eq!(plain.payload, ops(json!([0]), json!([0])));
+    assert!(sent("b", ops(json!([0]), json!([0])), json!([far])).is_ok());
+    assert_eq!(sent("a", Value::Null, json!([near, near])), missing);
+    kept.complete(None).unwrap();
+    assert_eq!(sent("b", Value::Null, json!([far])), missing);
 }
 
 #[test]
