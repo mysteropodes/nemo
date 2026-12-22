@@ -39,6 +39,24 @@ pub(super) fn grid(uid: &str) -> Value {
     json!({"contextId":"scene-root","layerUid":uid,"duplicator":{"mode":"grid","rows":2,"cols":2,"spacingX":30,"spacingY":30}})
 }
 
+/// The layer also holds a bitmap-brush stroke.
+pub(super) fn brushed(mut doc: Doc, uid: &str) -> Doc {
+    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
+        "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
+    doc.element(uid, &format!("b{uid}"), 1);
+    doc
+}
+/// The layer holds a bitmap-brush stroke on its drawing of frame 3: it can neither follow nor pose, and frame 0 draws no ink.
+pub(super) fn inked_later(mut doc: Doc, uid: &str) -> Doc {
+    let at = doc.layers.iter().position(|l| l["layerUid"] == uid).unwrap();
+    doc.layers[at]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
+    let mut ink = brushed(Doc::default(), uid).raster.remove(0);
+    ink["target"]["frameScope"]["frame"] = json!(3);
+    doc.raster.push(ink);
+    doc.later.push(json!({"layerUid":uid,"strokeId":format!("b{uid}"),"naturalPosition":0,"order":{}}));
+    doc
+}
+
 /// A document of `(uid, kind, parent)` layers in paint order, each kind's content 200 px right of the previous one's.
 #[derive(Default)]
 pub(super) struct Doc {

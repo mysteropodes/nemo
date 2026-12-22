@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 #[allow(dead_code)]
 #[path = "object_parent_kinds_fixture.rs"]
 mod fixture;
-use fixture::{Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
+use fixture::{inked_later, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
 
 /// Four copies of the 100 by 60 rectangle at (0, 20), 30 px apart: they cover (0, 20) to (130, 110).
 const CENTRE: Point = [65., 65.];
@@ -137,6 +137,8 @@ fn an_object_duplicator_takes_its_motion_and_follows_or_poses_other_layers() {
     points("its own Motion", page(None, None).pose("H", &POSED), 1, &|p| POSED.apply(centre, p));
     points("a child", page(Some("H"), None).pose("H", &POSED), 0, &|p| POSED.apply(centre, p));
     points("a parent", page(None, Some("N")).pose("H", &OWN).pose("N", &POSED), 1, &|p| POSED.apply([450., 55.], OWN.apply(centre, p)));
+    // A parent with bitmap ink cannot pose the copies: they stay where they are and the page is drawn.
+    points("a parent with ink", inked_later(page(None, Some("C")), "C"), 1, &|p| p);
 }
 
 /// Undoing the switch: one copy, or a duplicator with nothing to copy, leaves an ordinary layer.

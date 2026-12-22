@@ -10,7 +10,7 @@ use serde_json::json;
 
 #[path = "object_parent_kinds_fixture.rs"]
 mod fixture;
-use fixture::{grid, target, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
+use fixture::{brushed, grid, inked_later, target, Doc, Drawn, Point, Pose, MOVED, OWN, POSED};
 
 /// The point a layer of this kind turns about, from what it draws with no Motion.
 fn centre(rest: &Drawn, layer: usize, kind: &str) -> Point {
@@ -251,23 +251,6 @@ fn every_accepted_link_draws() {
             assert_eq!(link(&Doc::of(&spec)), Ok(true), "{child} to {parent}");
         }
     }
-}
-/// The layer also holds a bitmap-brush stroke.
-fn brushed(mut doc: Doc, uid: &str) -> Doc {
-    doc.raster.push(json!({"target":target(uid, &format!("b{uid}")),"item":{"assetId":"ink","x":16,"y":16,"width":8,"height":8,
-        "opacity":1,"isBitmapBrush":true,"isBrushTextureCopy":true,"brushGroupId":"ink"}}));
-    doc.element(uid, &format!("b{uid}"), 1);
-    doc
-}
-/// The layer holds a bitmap-brush stroke on its drawing of frame 3: it can neither follow nor pose, and frame 0 draws no ink.
-fn inked_later(mut doc: Doc, uid: &str) -> Doc {
-    let at = doc.layers.iter().position(|l| l["layerUid"] == uid).unwrap();
-    doc.layers[at]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
-    let mut ink = brushed(Doc::default(), uid).raster.remove(0);
-    ink["target"]["frameScope"]["frame"] = json!(3);
-    doc.raster.push(ink);
-    doc.later.push(json!({"layerUid":uid,"strokeId":format!("b{uid}"),"naturalPosition":0,"order":{}}));
-    doc
 }
 /// What still cannot follow or be followed is refused when the link is made, and the page keeps drawing.
 #[test]
