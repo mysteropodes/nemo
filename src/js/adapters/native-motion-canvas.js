@@ -28,7 +28,7 @@
   const UNBOXED_COMPONENT = 'The Motion box of a component is not available on a native project yet. Use the property fields.';
 
   function create(win) {
-    let cached = null, noticed = '', serial = 0, drag = null, busy = false, overlay = null, queued = false, watching = false, signature = '';
+    let cached = null, noticed = '', serial = 0, drag = null, busy = false, overlay = null, queued = false, watching = false, signature = '', retried = { key: null, times: 0 };
     const widgets = () => win.NemoNativeObjectWidgetUI;
     const toast = (m) => { try { if (win.showToast) win.showToast(m, 'warn'); } catch (_) { /* presentation only */ } };
     const motion = () => !!win.state && win.state.appMode === 'motion' && win.state.playing !== true;
@@ -100,6 +100,13 @@
       if (!error || error.code !== 'unavailable' || noticed === layer.layerUid) return;
       noticed = layer.layerUid; toast(layer.kind === 'component' ? UNBOXED_COMPONENT : UNBOXED);
     }
+    // A read overtaken by a later presentation of the same revision (the pictures that follow a release) says nothing about the layer:
+    // the next frame of `watch` reads again, a few times at most, or the gizmo would stay away until the playhead moves.
+    function overtaken(entry, error) {
+      if (error && error.code === 'unavailable') return;
+      retried = retried.key === entry.key ? { key: entry.key, times: retried.times + 1 } : { key: entry.key, times: 1 };
+      if (retried.times <= 5) entry.key = null;
+    }
     const keyOf = (proof, layer) => JSON.stringify([PIN.map((k) => proof.info[k]), proof.selector.contextId, proof.selector.frame, layer.layerUid]);
     function refresh() {
       const W = widgets(), held = heldNow(), proof = W && active() && motion() ? W.proofNow(win, 'readProperty', held ? held.contextId : undefined) : null;
@@ -112,7 +119,7 @@
       const token = serial, entry = { key, proof, layer, read: null, promise: null };
       cached = entry;
       entry.promise = load(proof, layer).then((read) => { if (token === serial && cached === entry) { entry.read = read; paint(); } return token === serial ? read : null; },
-        (error) => { if (token === serial && cached === entry) { entry.read = null; unboxed(error, layer); paint(); } return null; }).then((r) => { if (cached === entry) entry.promise = null; return r; });
+        (error) => { if (token === serial && cached === entry) { entry.read = null; overtaken(entry, error); unboxed(error, layer); paint(); } return null; }).then((r) => { if (cached === entry) entry.promise = null; return r; });
       return entry.promise;
     }
     function watch() {

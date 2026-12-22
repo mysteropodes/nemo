@@ -32,6 +32,7 @@ function harness(options) {
       reads.push(selector.view);
       const v = selector.view;
       if (v.kind === 'layerBounds') {
+        if (o.overtaken > 0) { o.overtaken -= 1; throw new Error('Native metadata owner or presentation changed'); }
         if (o.boundsError) { const e = new Error('unavailable'); e.code = o.boundsError; throw e; }
         return { kind: 'layerBounds', bounds: values.bounds, parentLayerUid: layer.parentLayerUid, parentAffine: values.parentAffine || [1, 0, 0, 1, 0, 0], frame: v.frame };
       }
@@ -340,4 +341,19 @@ test('the drawing follows the drag: each held picture is the command the release
   c.fire('pointerdown', c.at(200, 150)); c.fire('pointermove', c.at(260, 170)); c.flush(); await new Promise((r) => setTimeout(r, 0));
   c.fire('keydown', { key: 'Escape' }); await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual([c.held.length, c.held[1], c.edits.length], [2, 'committed', 0]);
+});
+
+test('a gizmo read overtaken by a later picture of the same revision is read again, a few times at most', async () => {
+  const frames = async (h, n) => { for (let i = 0; i < n; i++) { h.flush(); await new Promise((r) => setTimeout(r, 0)); } };
+  const bounds = (h) => h.reads.filter((v) => v.kind === 'layerBounds').length, drawn = (h) => !!h.overlay() && h.overlay().children.length > 0;
+  const once = harness({ overtaken: 2 });
+  once.fire('pointermove', once.at(5, 5)); // starts the per-frame watch, as the timer does
+  await frames(once, 12);
+  assert.equal(drawn(once), true, 'the box is back without a scrub or a new selection');
+  assert.equal(bounds(once), 3);
+  assert.deepEqual(once.toasts, [], 'an overtaken read says nothing about the layer');
+  const never = harness({ overtaken: 100 });
+  never.fire('pointermove', never.at(5, 5));
+  await frames(never, 30);
+  assert.equal(bounds(never), 6, 'the first read and five more');
 });
