@@ -147,8 +147,8 @@
 
   // The reshape steps that smooth `ids` by `amount` over a fresh read of their geometry (a ribbon with its centreline).
   async function smoothSteps(root, ids, layerIdx, amount) {
-    var I = root.NemoSelectCanvasIntent, Point = root.Point || root.paper.Point, touched = [];
-    var fresh = await I.layerPaths(root, function (item) { return ids.indexOf(item.stableTarget.strokeId) >= 0; }, true, layerIdx);
+    var I = root.NemoSelectCanvasIntent, Point = root.Point || root.paper.Point, touched = [], wanted = new Set(ids);
+    var fresh = await I.layerPaths(root, function (item) { return wanted.has(item.stableTarget.strokeId); }, true, layerIdx);
     if (!fresh) return null;
     fresh.paths.forEach(function (p) {
       var role = p.data.nativeRole, cs = p.data.centerSegments;

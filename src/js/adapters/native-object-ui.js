@@ -344,7 +344,8 @@
         var session=ports.currentSession(),owned=session&&typeof session.blocksLegacy==='function'?session.blocksLegacy():null;
         if(owned===false)return original[name].apply(this,arguments);
         if(owned!==true||!session.isActive())return false;
-        var later=playing(root).edit(root,function(){return bound[name](index);});if(later)return later.catch(function(){return false;});
+        var later=playing(root).editRow(root,index,bound[name]);
+        if(later)return later.catch(function(){return false;});
         var info=session.info();if(!info||ports.projectionReady(info)!==true||!confirmed(root,info,session.readPresentedObjectSession()))return false;
         if(name==='toggleShyMode'){
           if(typeof ports.readShyMode!=='function'||typeof ports.setShyMode!=='function')return false;
@@ -393,7 +394,7 @@
     view.controls.forEach(function(controls){controls.slice(2,4).forEach(function(button){button.disabled=!ready;});});
     return ready;
   }
-  function playing(root){return root.NemoNativePlaybackInput||{active:function(){return false;},edit:function(){return null;},idle:function(root,value){return value;}};}
+  function playing(root){return root.NemoNativePlaybackInput||{active:function(){return false;},edit:function(){return null;},editRow:function(){return null;},idle:function(root,value){return value;}};}
   function policyPort(ports){try{var value=typeof ports.layerPolicy==='function'&&ports.layerPolicy();return value&&typeof value.edit==='function'?value:null;}catch(_){return null;}}
   function retirePolicy(root){policyEpochs.set(root,(policyEpochs.get(root)||0)+1);policyTasks.delete(root);views.delete(root);}
   function policySelection(root){return JSON.stringify([root.state.appMode,root.state.activeLayerIdx,root._layerSel||[]]);}

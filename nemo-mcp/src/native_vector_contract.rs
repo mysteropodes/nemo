@@ -2,7 +2,7 @@
 //! the object read returns. Shape and receipt validation only: the one native owner repeats every rule on the original
 //! bytes. Mirrored by `src/js/adapters/native-object-vector-contract.js`.
 use crate::contract::{
-    NativeApplicationRequest, NativeApplicationResponse, NATIVE_MAX_MESSAGE_BYTES,
+    NativeApplicationRequest, NativeApplicationResponse,
 };
 use crate::native_contract::{exact, frame};
 use serde_json::Value;
@@ -304,7 +304,7 @@ pub(crate) fn result(operation: &str, payload: &Value, value: &Value) -> bool {
 }
 
 /// A successful receipt belongs to the request owner and advances the revision by exactly its own disposition: one when
-/// applied, none for an exact no-op. Complete responses stay within the public 4096-byte bound.
+/// applied, none for an exact no-op. Complete responses stay within the operation's reply bound: 4096 bytes, larger for a batch.
 pub(crate) fn response_matches(
     request: &NativeApplicationRequest,
     response: &NativeApplicationResponse,
@@ -322,7 +322,7 @@ pub(crate) fn response_matches(
             .expected_revision
             .and_then(|before| before.checked_add(u64::from(value["applied"] == true)))
             == Some(response.content_revision)
-        && serde_json::to_vec(response).is_ok_and(|bytes| bytes.len() <= NATIVE_MAX_MESSAGE_BYTES)
+        && serde_json::to_vec(response).is_ok_and(|bytes| bytes.len() <= crate::wire::native_response_byte_limit(&request.operation))
 }
 
 #[cfg(test)]

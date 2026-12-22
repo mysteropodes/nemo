@@ -101,7 +101,7 @@
       const maps = dicts.map((dict) => Stroke.toRecord(dict, { layerUid, frame, strokeId: '', contextId: context }, { opacity: options && options.opacity }));
       const refused = maps.find((map) => !map.ok);
       if (refused) return Promise.resolve(mapped(refused));
-      // The vector edit envelope is bounded at 64 KiB: refuse up front, typed, instead of a transport refusal.
+      // The symmetry copies of one stroke are bounded at 64 KiB: refuse up front, typed, instead of a transport refusal.
       if (JSON.stringify(maps.map((map) => map.record)).length > 60000) return Promise.resolve(Object.freeze({ status: 'unavailable', reason: 'symmetry_too_large' }));
       return send(Contract.VECTOR, placed({ command: 'object.vector.createMany', records: maps.map((map) => map.record) }, options), options,
         (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds, unmapped: maps.map((map) => map.unmapped) }), context);
@@ -129,7 +129,7 @@
         if (step.restyle !== undefined) { ops.push({ op: 'restyle', stableTarget: step.restyle.stableTarget, style: step.restyle.style, frame: at }); continue; }
         // {order: {stableTarget, mode: 'front'|'back'}} (#2372 Bring to front / Send to back): the presented record or item goes to that end of its layer's stack in the cell `at`, with its linked fill or texture dabs.
         if (step.order !== undefined) { ops.push({ op: 'order', stableTarget: step.order.stableTarget, placement: step.order.mode, frame: at }); continue; }
-        // {copy: i, frame}: step i's stroke again on `frame`, sent once (#2362 multiframe stamps stay under the 64 KiB budget).
+        // {copy: i, frame}: step i's stroke again on `frame`, sent once (#2362 multiframe stamps).
         if (step.copy !== undefined) { ops.push(Object.assign({ op: 'copy', fromStep: step.copy, frame: at }, step.placement ? { placement: step.placement } : {},
           step.keyframe === 'copy' ? { keyframe: 'copy' } : {})); continue; }
         const replacing = step.replace !== undefined;
@@ -143,6 +143,11 @@
         options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {},
         // #2371 slice 2: `options.owner` 'stamp' (tagOwner) or 'reclaim' (forkIfForeignOwner without a team folder) sends the current profile.
         Owner.batchMembers(options && options.owner));
+      // `options.hold(operation, body)` takes the batch instead of the owner: a drag shows it before its release sends it (native-held-edit.js).
+      if (options && typeof options.hold === 'function') {
+        options.hold(Contract.VECTOR, body);
+        return Promise.resolve(Object.freeze({ status: 'held' }));
+      }
       return send(Contract.VECTOR, body, options, (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds }), context);
     }
     // #2372 PAL-REPLACE across frames: every stored frame of `layerUids` (1..64 layers of the held context) has the colour `from` replaced by `to`

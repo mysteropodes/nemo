@@ -320,3 +320,75 @@ fn a_frame_refused_ahead_runs_its_expressions_once_and_keeps_every_effect_of_the
         assert_eq!(control.requires_revision(), own.requires_revision());
     }
 }
+
+const HELD_EDIT: &str = "command.document.object.property.edit";
+fn moved(x: i64) -> Value {
+    json!({"command":"object.property.edit","target":{"contextId":"scene-root","layerUid":"E"},"property":"position",
+        "action":{"kind":"setValue","frame":0,"values":[x, 0]}})
+}
+/// The picture of `x` held over the current revision, as the drag's turn prepares it; `control` is the committed owner's.
+fn held_values(o: &crate::history::NativeObjectHistory, control: &mut ObjectMotionFrameControl, x: i64) -> Vec<f64> {
+    let over = o.acquire_snapshot(o.content_revision()).unwrap();
+    let mut held = o.held_edit(HELD_EDIT, moved(x)).unwrap();
+    let scope = crate::object_document::FrameScopeKind::Authored;
+    let ahead = control.evaluate_held(&over, &mut held, "scene-root", scope, 2).unwrap();
+    let shown = held.acquire_snapshot(held.content_revision()).unwrap();
+    let mut own = ObjectMotionFrameControl::default();
+    own.adopt_ahead(ahead);
+    let entered = calls();
+    let packet = prepare(&held, &shown, 2, &mut own).unwrap();
+    // A second read of the same picture, a locked camera for one, only replays it.
+    assert_eq!(x_values(&prepare(&held, &shown, 2, &mut own).unwrap()), x_values(&packet));
+    assert_eq!(calls(), entered, "the presenting turn runs no expression");
+    assert!(!own.has_pending(), "a held picture leaves nothing to finalize");
+    x_values(&packet)
+}
+/// The picture the release of `x` ends on, its effects finalized as the host finalizes them.
+fn released_values(o: &mut crate::history::NativeObjectHistory, x: i64) -> Vec<f64> {
+    let request = serde_json::from_value(json!({"apiVersion":2,"requestId":format!("release-{x}"),"instanceId":o.instance_id(),
+        "documentId":o.document_id(),"expectedRevision":o.content_revision(),"operation":HELD_EDIT,"payload":moved(x)})).unwrap();
+    assert!(o.try_dispatch_object_command(&request).unwrap().unwrap().is_ok());
+    let mut control = ObjectMotionFrameControl::default();
+    for _ in 0..3 {
+        let s = o.acquire_snapshot(o.content_revision()).unwrap();
+        if let Ok(packet) = prepare(o, &s, 2, &mut control) {
+            return x_values(&packet);
+        }
+        finalize_object_motion_frame_effects_for_owner(o, &pins(&s, 2), &[2], &mut control).unwrap();
+    }
+    panic!("the released frame never settles");
+}
+
+#[test]
+fn a_held_picture_shows_a_failing_expression_as_the_release_will_and_a_loop_spends_its_limit_once() {
+    for (code, stops) in [("throw new Error('x')", false), ("while(true){}", true), ("[frame*2,0]", false)] {
+        let mut doc = fixture(code);
+        doc["propertyHolders"][0]["properties"][0]["static"] = json!([3, 0]);
+        add_effector(&mut doc, "E", "L0", json!([{"property":"position","static":[0,0]}]));
+        let mut o = owner(doc);
+        let over = o.acquire_snapshot(0).unwrap();
+        let before = encode_storage_project(over.document()).unwrap();
+        // The committed frame of a failing expression, settled as before any drag.
+        let mut control = ObjectMotionFrameControl::default();
+        let committed = prepare(&o, &over, 2, &mut control);
+        assert_eq!(committed.is_ok(), code.starts_with('['), "{code}: {:?}", committed.err());
+        let pending = control.pending_frames();
+
+        let first = held_values(&o, &mut control, 10);
+        let start = calls();
+        let mut last = Vec::new();
+        for x in 11..21 {
+            last = held_values(&o, &mut control, x);
+        }
+        assert_eq!(calls() == start, stops, "{code}: only the expression that ran out of time is not run again");
+        assert_eq!(control.pending_frames(), pending, "{code}: the committed effects wait as they did");
+        assert_eq!((o.content_revision(), o.history_depths()), (0, (0, 0)));
+        assert_eq!(encode_storage_project(o.acquire_snapshot(0).unwrap().document()).unwrap(), before);
+        assert_eq!(first.len(), last.len());
+        assert_eq!(released_values(&mut o, 20), last, "{code}: the release changes nothing on screen");
+        // The timeouts belong to the revision they were met on.
+        let start = calls();
+        held_values(&o, &mut control, 30);
+        assert_eq!(calls() == start, stops, "{code}: a disabled expression of the new revision does not run");
+    }
+}

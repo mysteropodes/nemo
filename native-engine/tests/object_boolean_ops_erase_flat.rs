@@ -352,3 +352,86 @@ fn an_erased_hole_in_an_outlined_rectangle_is_never_stroked_along_its_slit() {
     let middle = corner.midpoint(hole);
     assert!(drawn.segments().all(|piece| piece.nearest(middle, 1e-9).distance_sq > 1.0));
 }
+
+#[test]
+fn a_bite_that_leaves_a_collapsed_sliver_deletes_the_target_as_the_baseline_shows_it() {
+    // The tip of a leftover triangle sticks 0.4 px out of the footprint: the baseline folds its three anchors onto one, which paints nothing.
+    let tip = [(950.768, 477.833), (946.425, 474.138), (951.773, 475.857)];
+    let footprint = stadium((957.955, 470.455), (925.227, 470.455), 7.0);
+    let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+    for target in [legacy("L0", "t", 0, &tip, RED), vector("L0", "t", 0, &tip, &outlined)] {
+        let doc = document(2, vec![target, legacy("L0", "u", 0, &square(0.0, 0.0, 10.0), BLUE)], None, None);
+        let mut owner = owner_of(&doc);
+        let before = bytes(&owner);
+        assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &footprint)), Ok(true));
+        assert_eq!(ids_of(&frame_records(&state(&owner), "L0", 0)), ["u"]);
+        assert_eq!(owner.history_depths(), (1, 0));
+        owner.undo(1).unwrap();
+        assert_eq!(bytes(&owner), before, "one undo brings the leftover back");
+    }
+}
+
+#[test]
+fn a_closed_line_with_no_area_goes_when_the_eraser_touches_it_and_stays_when_it_does_not() {
+    let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+    let line = [(26.0, 0.0), (30.0, 0.0)];
+    let mut owner = owner_of(&document(2, vec![vector("L0", "t", 0, &line, &outlined)], None, None));
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(100.0, 100.0, 10.0))), Ok(false));
+    assert_eq!(ids_of(&frame_records(&state(&owner), "L0", 0)), ["t"]);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &square(27.0, -5.0, 15.0))), Ok(true));
+    assert!(frame_records(&state(&owner), "L0", 0).is_empty(), "nothing with an area is left to cut");
+}
+
+/// Each island's left end, right end and area, the eraser having bitten `target`.
+fn bitten(target: Value, footprint: &[(f64, f64)]) -> Vec<(f64, f64, f64)> {
+    let mut owner = owner_of(&document(2, vec![target], None, None));
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", footprint)), Ok(true));
+    let measure = |record: &Value| {
+        let ring = ring_points(record);
+        let (left, right) = xs(&ring);
+        (left, right, shoelace(&ring).abs())
+    };
+    frame_records(&state(&owner), "L0", 0).iter().map(measure).collect()
+}
+
+#[test]
+fn a_thin_line_or_bar_nibbled_at_one_end_keeps_the_rest() {
+    let end = stadium((500.0, 100.0), (490.0, 100.0), 10.0);
+    for width in [0.5, 1.0, 1.4] {
+        let pen = VectorSpec { fill: None, stroke: Some(BLUE), width, closed: false, ..VectorSpec::default() };
+        let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+        let bar = rect(100.0, 100.0 - width / 2.0, 400.0, width);
+        for target in [
+            vector("L0", "t", 0, &[(100.0, 100.0), (500.0, 100.0)], &pen),
+            legacy("L0", "t", 0, &bar, RED),
+            vector("L0", "t", 0, &bar, &outlined),
+        ] {
+            let left = bitten(target, &end);
+            assert_eq!(left.len(), 1, "width {width}: {left:?}");
+            let (from, to, area) = left[0];
+            assert!((from - 100.0).abs() < 1.0 && (to - 480.0).abs() < 1.0, "width {width}: {left:?}");
+            assert!((area - 380.0 * width).abs() < 2.0, "width {width}: {left:?}");
+        }
+    }
+}
+
+#[test]
+fn a_bite_that_leaves_a_thin_strip_of_a_bigger_shape_keeps_the_strip() {
+    // a 400 x 20 bar swept lengthwise: only its bottom pixel sticks out
+    let sweep = stadium((80.0, 109.0), (520.0, 109.0), 10.0);
+    let left = bitten(legacy("L0", "t", 0, &rect(100.0, 100.0, 400.0, 20.0), RED), &sweep);
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!((left[0].2 - 400.0).abs() < 2.0, "the strip is 400 x 1: {left:?}");
+}
+
+#[test]
+fn a_line_with_no_area_beside_the_sweep_stays() {
+    // the line lies in the box of the diagonal sweep, 50 px away from it
+    let outlined = VectorSpec { stroke: Some([0.0, 0.6, 0.0, 1.0]), ..VectorSpec::default() };
+    let line = vector("L0", "t", 0, &[(100.0, 100.0), (160.0, 100.0)], &outlined);
+    let mut owner = owner_of(&document(2, vec![line], None, None));
+    let before = bytes(&owner);
+    let sweep = stadium((50.0, 300.0), (300.0, 50.0), 7.0);
+    assert_eq!(apply(&mut owner, "erase", &erase("L0", 0, "t", &sweep)), Ok(false));
+    assert_eq!(bytes(&owner), before);
+}

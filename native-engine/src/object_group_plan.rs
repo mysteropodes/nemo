@@ -14,6 +14,8 @@
 //! After every edit a group that fell below two entries is dissolved in the
 //! SAME plan (repeatedly, in table order), where the baseline left such
 //! single-entry survivors behind.
+use std::collections::HashMap;
+
 use crate::object_document::object_group_kernels::object_group_hierarchy::{
     CombineMode, GroupError, GroupLayer,
 };
@@ -125,13 +127,15 @@ fn too_deep(layer: &GroupLayer) -> bool {
 
 /// Stroke ids to item slots of the kernel layer, in the caller's order.
 fn slots(layer: &GroupLayer, strokes: &[String]) -> Result<Vec<usize>, GroupPlanError> {
+    let mut at: HashMap<&str, usize> = HashMap::with_capacity(layer.items().len());
+    for (slot, item) in layer.items().iter().enumerate() {
+        at.entry(item.stroke_id.as_str()).or_insert(slot);
+    }
     strokes
         .iter()
         .map(|id| {
-            layer
-                .items()
-                .iter()
-                .position(|item| item.stroke_id == *id)
+            at.get(id.as_str())
+                .copied()
                 .ok_or_else(|| GroupPlanError::UnknownStroke(id.clone()))
         })
         .collect()

@@ -15,36 +15,48 @@ pub(crate) const WRAPPER_BYTES: usize = 4096;
 // Authenticated TCP and MCP ingress only; SDK structured stdout duplicates/escapes
 // the native reply and has separately derived resource accounting, not this cap.
 pub(crate) const FRAME_BYTES: usize = MESSAGE_BYTES + WRAPPER_BYTES;
+/// The most shapes one command names: everything the presented listing can select.
+pub(crate) const MAX_SELECTION: usize = 16_384;
+/// The commands that name every shape of a selection, each in one request, one revision and one undo entry (the engine's own list).
+/// Their replies name the shapes again, and the shape clipboard (`object.clipboard.*`) carries its detached clip inline.
+fn selects(op: &str) -> bool {
+    matches!(
+        op,
+        "command.document.object.vector.edit"
+            | "command.document.object.selection.delete"
+            | "command.document.object.selection.duplicate"
+            | "command.document.object.clipboard.copy"
+            | "command.document.object.clipboard.cut"
+            | "command.document.object.clipboard.paste"
+            | "command.document.object.group.create"
+            | "command.document.object.group.ungroup"
+            | "command.document.object.group.combine"
+            | "command.document.object.boolean.apply"
+    )
+}
+/// The commands with the larger message budget.
 pub(crate) fn owns(op: &str) -> bool {
     matches!(
         op,
         "command.document.object.frames.clipboard.copy"
             | "command.document.object.frames.clipboard.cut"
             | "command.document.object.frames.clipboard.paste"
-    )
+    ) || selects(op)
 }
 pub(crate) fn response_limit(op: &str) -> usize {
     if matches!(
         op,
         "command.document.object.frames.clipboard.copy"
             | "command.document.object.frames.clipboard.cut"
-    ) {
+    ) || selects(op)
+    {
         MESSAGE_BYTES
     } else {
         4096
     }
 }
-/// The shape clipboard (`object.clipboard.copy` / `cut`) returns its detached clip inline: 64 KiB, the engine's clip bound.
-pub(crate) const SHAPE_CLIP_BYTES: usize = 65_536;
 pub fn native_response_byte_limit(operation: &str) -> usize {
-    if matches!(
-        operation,
-        "command.document.object.clipboard.copy" | "command.document.object.clipboard.cut"
-    ) {
-        SHAPE_CLIP_BYTES
-    } else {
-        response_limit(operation)
-    }
+    response_limit(operation)
 }
 pub(crate) fn data_admitted(cells: &Value) -> bool {
     let Some(cells) = cells.as_array() else {

@@ -5,8 +5,9 @@
 //! The same helper is intended for every lane that adds or removes a record (group, boolean, duplicator,
 //! frame edit), so those lanes never grow a second copy.
 use crate::object_document::{
-    AuthoredOrder, FrameScopeKind, ObjectTarget, OrderElement, OrderPlan, OrderScope, Presence,
+    AuthoredOrder, FrameScope, FrameScopeKind, ObjectTarget, OrderElement, OrderPlan, OrderScope, Presence,
 };
+use std::collections::{HashMap, HashSet};
 
 /// Why a plan could not be maintained; the caller maps these to typed dispatch errors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +113,58 @@ pub(crate) fn remove_element(
     for element in &mut scope.elements {
         if element.layer_uid == target.layer_uid && element.natural_position > removed {
             element.natural_position -= 1;
+        }
+    }
+    Ok(())
+}
+
+/// `remove_element` for many targets in one pass: the elements that stay close the gaps in their own layer's stack.
+pub(crate) fn remove_elements(
+    plan: &mut OrderPlan,
+    targets: &[ObjectTarget],
+) -> Result<(), OrderEditError> {
+    type Stacks<'a> = HashMap<&'a str, HashSet<&'a str>>;
+    let mut gone: HashMap<(&str, &FrameScope), Stacks<'_>> = HashMap::new();
+    for target in targets {
+        if target.frame_scope.kind != FrameScopeKind::Authored {
+            return Err(OrderEditError::ReferenceScope);
+        }
+        let cell = gone.entry((&target.context_id, &target.frame_scope)).or_default();
+        cell.entry(&target.layer_uid).or_default().insert(&target.stroke_id);
+    }
+    for ((context_id, frame_scope), layers) in gone {
+        let context = plan
+            .contexts
+            .iter_mut()
+            .find(|context| context.context_id == context_id)
+            .ok_or(OrderEditError::ContextAbsent)?;
+        let scope = context
+            .scopes
+            .iter_mut()
+            .find(|scope| &scope.frame_scope == frame_scope)
+            .ok_or(OrderEditError::ElementAbsent)?;
+        // The positions each layer loses, ascending: an element moves down by the number of them below it.
+        let mut lost: HashMap<&str, Vec<u32>> = HashMap::new();
+        scope.elements.retain(|element| {
+            let layer = layers.get_key_value(element.layer_uid.as_str());
+            let Some((layer, _)) = layer.filter(|(_, ids)| ids.contains(element.stroke_id.as_str())) else {
+                return true;
+            };
+            lost.entry(layer).or_default().push(element.natural_position);
+            false
+        });
+        for (layer, ids) in &layers {
+            let positions = lost.entry(layer).or_default();
+            if positions.len() != ids.len() {
+                return Err(OrderEditError::ElementAbsent);
+            }
+            positions.sort_unstable();
+        }
+        for element in &mut scope.elements {
+            if let Some(positions) = lost.get(element.layer_uid.as_str()) {
+                let below = positions.partition_point(|at| *at < element.natural_position);
+                element.natural_position -= u32::try_from(below).map_err(|_| OrderEditError::PositionOverflow)?;
+            }
         }
     }
     Ok(())

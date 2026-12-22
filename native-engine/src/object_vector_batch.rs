@@ -11,7 +11,7 @@
 //! (#2372) names a record or stored item and only the style members to change (fill, stroke, width, opacity), so one panel edit over a
 //! mixed selection is one entry.
 use crate::commands::object_fill_owner::vector_edit::create_ops::{copy_key as keyframe_copy, create_in, trim_records, Placement, Trim};
-use crate::commands::object_fill_owner::vector_edit::{delete_in, is_vector_record, replace_in, Edit, VectorEditKind};
+use crate::commands::object_fill_owner::vector_edit::{replace_at, Edit, VectorEditKind};
 use crate::commands::object_fill_owner::object_frame_edit_document::DocumentEdit;
 use crate::commands::object_fill_owner::vector_edit::cells;
 use crate::commands::ObjectFillOwner;
@@ -19,9 +19,13 @@ use crate::object_document::object_group_kernels::object_boolean_ops::stack::Sco
 use crate::object_document::object_group_kernels::object_fill_trace_ops::regenerate::regenerate;
 use crate::object_document::{object_deserialize, CenterSegment, ObjectDocument, ObjectGeometry, ObjectRecord, ObjectTarget, Presence};
 use crate::object_snapshot::ObjectSnapshot;
+pub(super) use style::dabs::Cells;
+use ribbon::{shifted_copy, with_geometry};
 use style::dabs::step;
+use crate::request_receipts::frame_clipboard_transport::MAX_SELECTION;
 use crate::request_receipts::DispatchErrorCode;
 use serde::Deserialize;
+use std::collections::HashSet;
 #[path = "object_vector_batch_ribbon.rs"]
 mod ribbon;
 #[path = "object_vector_batch_items.rs"]
@@ -39,12 +43,11 @@ mod order_step;
 #[path = "object_vector_batch_rebake.rs"]
 pub(super) mod rebake;
 #[path = "object_vector_batch_delete.rs"]
-mod delete;
+pub(super) mod delete;
+pub(super) use delete::Places;
 
-/// One batch is a bounded gesture, never a document rewrite; the encoded request stays under the vector budget.
-pub(crate) const MAX_BATCH_OPS: usize = 64;
 /// The records a batch may rewrite after its transforms bring their companions (a texture anchor's copies).
-const MAX_EXPANDED_OPS: usize = 1024;
+const MAX_EXPANDED_OPS: usize = 65_536;
 
 #[derive(Debug)]
 pub(super) struct BatchOp {
@@ -76,66 +79,20 @@ object_deserialize!(BatchOp {
     #[serde(default)] style: Presence<style::Style>
 });
 
-/// A geometry-less `clone` (#2362 pose stamp): any vector record copied as stored, its points shifted by `offset` (the
-/// baseline stamp translated the item, never its stored centreline), its texture group dropped as path bake's copies
-/// are, and its linked-fill identity renamed per batch so a stamped ribbon and its fill stay one pair beside the source.
-fn shifted_copy(source: &ObjectDocument, target: &ObjectTarget, offset: [f64; 2], links: &mut Vec<(String, String)>, revision: u64)
-    -> Result<ObjectRecord, DispatchErrorCode> {
-    let existing = source.objects.iter().find(|r| &r.target == target).ok_or(DispatchErrorCode::NotFound)?;
-    if !is_vector_record(existing) || !offset.iter().all(|v| v.is_finite()) {
-        return Err(DispatchErrorCode::InvalidRequest);
-    }
-    let mut record = existing.clone();
-    if offset != [0.0, 0.0] {
-        for segment in &mut record.geometry.segments {
-            for (n, d) in [(&mut segment.point.x, offset[0]), (&mut segment.point.y, offset[1])] {
-                *n = n.as_f64().and_then(|v| serde_json::Number::from_f64(v + d)).ok_or(DispatchErrorCode::InvalidRequest)?;
-            }
-        }
-    }
-    if let Presence::Present(ext) = &mut record.vector_ext {
-        if let Presence::Present(texture) = &mut ext.brush_texture {
-            texture.brush_group_id = Presence::Missing;
-        }
-        if let Presence::Present(link) = &mut ext.linked_fill_id {
-            let fresh = match links.iter().find(|(old, _)| old == link) {
-                Some((_, fresh)) => fresh.clone(),
-                None => {
-                    let fresh = format!("native-fill:{revision}:{}", links.len());
-                    links.push((link.clone(), fresh.clone()));
-                    fresh
-                }
-            };
-            *link = fresh;
-        }
-    }
-    Ok(record)
+fn named_by(op: &BatchOp) -> Option<&ObjectTarget> {
+    op.record.value().map(|r| &r.target).or_else(|| op.stable_target.value())
 }
-
-/// The plain vector stroke at `target` with `geometry` in its own spaces; a stroke whose outline is derived (a pressure
-/// ribbon from its centreline, a shape from its parameters, a texture from its anchor) is never reshaped here.
-fn with_geometry(source: &ObjectDocument, target: &ObjectTarget, geometry: ObjectGeometry) -> Result<ObjectRecord, DispatchErrorCode> {
-    let existing = source.objects.iter().find(|r| &r.target == target).ok_or(DispatchErrorCode::NotFound)?;
-    // Ribbons, linked fills, fill/parametric shapes and textured or bitmap strokes derive their outline elsewhere.
-    let ribbon = existing.vector_ext.value().is_some_and(|ext| {
-        !ext.pressure.missing() || !ext.is_linked_fill_companion.missing() || ext.is_fill_shape.value() == Some(&true)
-            || !ext.param_shape.missing() || !ext.bitmap_brush.missing() || !ext.brush_texture.missing()
-    });
-    let old = &existing.geometry;
-    if !is_vector_record(existing) || ribbon || geometry.segments.len() < 2
-        || (old.kind.as_str(), old.coordinate_space.as_str(), old.handle_space.as_str())
-            != (geometry.kind.as_str(), geometry.coordinate_space.as_str(), geometry.handle_space.as_str())
-    {
-        return Err(DispatchErrorCode::InvalidRequest);
-    }
-    let mut record = existing.clone();
-    record.geometry = geometry;
-    record.drop_stale_point_types();
-    Ok(record)
-}
-
 fn target_of(op: &BatchOp) -> Option<ObjectTarget> {
-    op.record.value().map(|r| r.target.clone()).or_else(|| op.stable_target.value().cloned())
+    named_by(op).cloned()
+}
+
+/// One expanded step: whether its cell is keyed with a copy, the linked fill it re-syncs, whether the receipt leaves it out, its item swap.
+struct Step {
+    op: BatchOp,
+    copy: bool,
+    fill: Option<ObjectRecord>,
+    companion: bool,
+    swap: Option<items::ItemSwap>,
 }
 
 /// The first target any step addresses: a `copy` addresses its source's, so it never names a context of its own.
@@ -148,7 +105,7 @@ type Expanded = (Vec<BatchOp>, Vec<bool>, Vec<Option<items::ItemSwap>>, u32);
 
 /// A `reshape` with a `matrix` (#2372 Select) becomes the replaces of the records it moves: the named record, its linked
 /// fill and the copies of its texture group, each retargeted to the held cell's `frame` as a geometry reshape is.
-fn expand_transforms(origin: &ObjectSnapshot, base: &ObjectDocument, ops: Vec<BatchOp>, skip_unavailable: bool) -> Result<Expanded, DispatchErrorCode> {
+fn expand_transforms(origin: &ObjectSnapshot, base: &Cells<'_>, ops: Vec<BatchOp>, skip_unavailable: bool) -> Result<Expanded, DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
     // The receipt lists one stroke id per REQUESTED step; the companions a transform brings are not steps of their own.
     let (mut out, mut companion) = (Vec::with_capacity(ops.len()), Vec::with_capacity(ops.len()));
@@ -157,7 +114,8 @@ fn expand_transforms(origin: &ObjectSnapshot, base: &ObjectDocument, ops: Vec<Ba
     // `fromStep` (an index into the requested steps) is resolved here, before the indices shift.
     let mut starts: Vec<usize> = Vec::with_capacity(ops.len());
     // The targets restyled so far: two steps on one record would each start from the origin and the second would drop the first.
-    let mut restyled: Vec<ObjectTarget> = Vec::new();
+    let mut restyled: HashSet<ObjectTarget> = HashSet::new();
+    let mut landed: HashSet<ObjectTarget> = HashSet::new();
     // A batch is atomic: a restyle the engine cannot do refuses it whole. Only a request that sets `skipUnavailable` (the Select
     // panel: the baseline skipped a texture anchor the edit would unhide) restyles what it can; each skipped step stays in the receipt
     // as a no-op naming its target, and a batch where every step is skipped is still refused.
@@ -199,15 +157,15 @@ fn expand_transforms(origin: &ObjectSnapshot, base: &ObjectDocument, ops: Vec<Ba
             };
             if op.op != "restyle" || !op.record.missing() || !op.from_step.missing() || !op.placement.missing() || !op.keyframe.missing()
                 || !op.geometry.missing() || !op.center.missing() || !op.offset.missing() || !op.matrix.missing() || (!op.frame.missing() && frame.is_none())
-                || restyled.contains(&target)
+                || !restyled.insert(target.clone())
             {
                 return Err(InvalidRequest);
             }
-            restyled.push(target.clone());
             let style = spec.checked()?;
             if let Some(swap) = items::restyle(base, &target, frame, &style)? {
                 out.push(step("item", Presence::Missing, Presence::Present(swap.target().clone())));
                 companion.push(false);
+                landed.insert(swap.target().clone());
                 swaps.push(Some(swap));
                 continue;
             }
@@ -267,7 +225,7 @@ fn expand_transforms(origin: &ObjectSnapshot, base: &ObjectDocument, ops: Vec<Ba
         if let Some(swap) = items::transform(base, &target, frame, matrix)? {
             // Refused by where the swap LANDS: two steps writing one cell would silently overwrite each other, and a step that
             // retargets `frame` never lands on its source target.
-            if swaps.iter().flatten().any(|s| s.target() == swap.target()) {
+            if !landed.insert(swap.target().clone()) {
                 return Err(InvalidRequest);
             }
             // The step names the cell it lands in, so a copy key promotes a held frame for an item as it does for a vector.
@@ -296,10 +254,12 @@ fn expand_transforms(origin: &ObjectSnapshot, base: &ObjectDocument, ops: Vec<Ba
 /// The edit and the bitmap companions it asks to re-bake or drop (`rebake`), which the caller applies to the project in the same revision.
 pub(super) fn batch(origin: &ObjectSnapshot, base: &ObjectDocument, context: &str, ops: Vec<BatchOp>, copy_key: bool, trim: Option<Trim>, skip_unavailable: bool) -> Result<(Edit, Vec<rebake::Rebake>), DispatchErrorCode> {
     use DispatchErrorCode::InvalidRequest;
-    if !(1..=MAX_BATCH_OPS).contains(&ops.len()) {
+    if !(1..=MAX_SELECTION).contains(&ops.len()) {
         return Err(InvalidRequest);
     }
-    let (mut ops, companions, swaps, skipped) = expand_transforms(origin, base, ops, skip_unavailable)?;
+    let named: Vec<ObjectTarget> = ops.iter().filter_map(target_of).collect();
+    let cells = Cells::of(base, named.iter());
+    let (mut ops, companions, swaps, skipped) = expand_transforms(origin, &cells, ops, skip_unavailable)?;
     // `copy` {fromStep, frame}: the record of an EARLIER create (or copy) step, retargeted to `frame` and then a create in
     // every respect; a stroke and its companion stamped on n frames cost one record each, not n.
     let mut links: Vec<(String, String)> = Vec::new();
@@ -323,7 +283,7 @@ pub(super) fn batch(origin: &ObjectSnapshot, base: &ObjectDocument, context: &st
                 return Err(InvalidRequest);
             }
             let offset = op.offset.value().copied().unwrap_or([0.0, 0.0]);
-            let mut record = shifted_copy(base, &target, offset, &mut links, origin.content_revision())?;
+            let mut record = shifted_copy(&cells, &target, offset, &mut links, origin.content_revision())?;
             (record.target.frame_scope.frame, record.target.stroke_id) = (frame, String::new());
             (op.op, op.record, op.stable_target, op.frame, op.offset) =
                 ("create".into(), Presence::Present(record), Presence::Missing, Presence::Missing, Presence::Missing);
@@ -341,8 +301,8 @@ pub(super) fn batch(origin: &ObjectSnapshot, base: &ObjectDocument, context: &st
             }
             // A reshape's `frame` is the held cell it edits (its copy-keyed copy keeps the stroke id); a clone is new there.
             let (mut record, fill) = match (std::mem::take(&mut op.center), std::mem::take(&mut op.geometry)) {
-                (Presence::Present(center), _) => ribbon::reshape(base, &target, center)?,
-                (_, Presence::Present(geometry)) => (with_geometry(base, &target, geometry)?, None),
+                (Presence::Present(center), _) => ribbon::reshape(&cells, &target, center)?,
+                (_, Presence::Present(geometry)) => (with_geometry(&cells, &target, geometry)?, None),
                 _ => return Err(InvalidRequest),
             };
             record.target.frame_scope.frame = frame.unwrap_or(target.frame_scope.frame);
@@ -442,67 +402,102 @@ pub(super) fn batch(origin: &ObjectSnapshot, base: &ObjectDocument, context: &st
     }
     let (mut stroke_ids, mut changed) = (Vec::new(), false);
     let mut rebakes: Vec<rebake::Rebake> = Vec::new();
-    for ((((op, copy), fill), companion), swap) in ops.into_iter().zip(keyed).zip(fills).zip(companions).zip(swaps) {
+    let places = Places::of(&document, &ops);
+    // A linked fill follows its walls after every step (`regenerate`); a document that traces none has nothing to regenerate.
+    let traces = |r: &ObjectRecord| r.vector_ext.value().is_some_and(|e| !e.fill_trace.missing());
+    let traced = document.objects.iter().any(traces) || ops.iter().filter_map(|op| op.record.value()).any(traces);
+    let regenerated = |document: ObjectDocument, target: &ObjectTarget, touched: &[String]| {
+        let scope = Scope { context_id: target.context_id.clone(), layer_uid: target.layer_uid.clone(), frame: target.frame_scope.frame };
+        touched.iter().filter(|_| traced).try_fold(document, |document, stroke_id| {
+            regenerate(document, &scope, stroke_id, revision).map_err(|error| ObjectFillOwner::fill_plan_error(&error))
+        })
+    };
+    if ops.iter().any(|op| named_by(op).is_none_or(|target| target.context_id != first.context_id)) {
+        return Err(InvalidRequest);
+    }
+    let steps = ops.into_iter().zip(keyed).zip(fills).zip(companions).zip(swaps);
+    let mut steps = steps.map(|((((op, copy), fill), companion), swap)| Step { op, copy, fill, companion, swap }).peekable();
+    // Consecutive steps of one kind over a selection (items, orders, deletes) are applied in one pass, with the result of applying them in turn.
+    while let Some(Step { op, copy, fill, companion, swap }) = steps.next() {
         let target = target_of(&op).ok_or(InvalidRequest)?;
-        if target.context_id != first.context_id {
-            return Err(InvalidRequest);
-        }
-        if op.op == "noop" {
-            stroke_ids.push(target.stroke_id.clone());
+        if let Some(swap) = swap {
+            stroke_ids.push(target.stroke_id);
+            let mut run = vec![swap];
+            while let Some(swap) = steps.next_if(|s| s.swap.is_some()).and_then(|s| s.swap) {
+                stroke_ids.push(swap.target().stroke_id.clone());
+                run.push(swap);
+            }
+            changed |= items::apply(&mut document, run)?;
             continue;
         }
-        if let Some(swap) = swap {
-            stroke_ids.push(target.stroke_id.clone());
-            changed |= items::apply(&mut document, swap)?;
+        if op.op == "noop" {
+            stroke_ids.push(target.stroke_id);
             continue;
         }
         if op.op == "order" {
             // Stacking changes nothing a fill trace reads, so no step regenerates; the receipt names the one target.
-            let edit = order_step::order_in(&document, &target, order_step::Mode::parse(&op.placement)?)?;
-            (document, changed) = (edit.document, changed | edit.changed);
             stroke_ids.push(target.stroke_id.clone());
+            let mut run = vec![(target, order_step::Mode::parse(&op.placement)?)];
+            while let Some(next) = steps.next_if(|s| s.op.op == "order") {
+                let target = target_of(&next.op).ok_or(InvalidRequest)?;
+                stroke_ids.push(target.stroke_id.clone());
+                run.push((target, order_step::Mode::parse(&next.op.placement)?));
+            }
+            changed |= order_step::run(&mut document, &run)?;
             continue;
         }
-        let edit = match (op.op.as_str(), op.record, op.stable_target) {
+        if op.op == "delete" {
+            let mut run: Vec<ObjectTarget> = Vec::new();
+            let mut next = Some((op, companion));
+            while let Some((op, companion)) = next {
+                let target = target_of(&op).ok_or(InvalidRequest)?;
+                if !companion {
+                    stroke_ids.push(target.stroke_id.clone());
+                }
+                if op.op == "delete" {
+                    if !op.record.missing() || !op.placement.missing() {
+                        return Err(InvalidRequest);
+                    }
+                    run.push(target);
+                }
+                next = steps.next_if(|s| s.op.op == "delete" || s.op.op == "noop").map(|s| (s.op, s.companion));
+            }
+            for part in run.chunks(if traced { 1 } else { run.len() }) {
+                delete::run(&mut document, &places, part, &mut rebakes)?;
+                document = regenerated(document, &part[0], &[part[0].stroke_id.clone()])?;
+            }
+            changed = true;
+            continue;
+        }
+        let mut step_changed;
+        let mut touched = match (op.op.as_str(), op.record, op.stable_target) {
             ("create", Presence::Present(record), Presence::Missing) => {
                 let placement = Placement::parse("object.vector.create", &op.placement)?;
-                create_in(&document, revision, vec![record], placement, None, copy, VectorEditKind::Create)?
+                let edit = create_in(document, revision, vec![record], placement, None, copy, VectorEditKind::Create)?;
+                (document, step_changed) = (edit.document, edit.changed);
+                edit.stroke_ids
             }
             ("replace", Presence::Present(record), Presence::Missing) if op.placement.missing() => {
+                let at = places.find(&document, &record.target);
                 // A bitmap anchor whose centreline or spec changed (or that stopped being one) leaves its baked companion stale.
-                rebake::note(&mut rebakes, document.objects.iter().find(|r| r.target == record.target), &record);
-                replace_in(&document, record)?
-            }
-            ("delete", Presence::Missing, Presence::Present(target)) if op.placement.missing() => {
-                delete::note_companion(&document, &target, &mut rebakes); // a bitmap brush anchor takes its baked companion image with it
-                delete_in(&document, target)?
+                rebake::note(&mut rebakes, at.map(|at| &document.objects[at]), &record);
+                step_changed = replace_at(&mut document, at, record)?;
+                vec![target.stroke_id.clone()]
             }
             _ => return Err(InvalidRequest),
         };
-        let mut next = edit.document;
-        let mut regenerated = edit.stroke_ids.clone();
-        let mut step_changed = edit.changed;
+        if !companion {
+            stroke_ids.extend(touched.iter().cloned());
+        }
         if let Some(fill) = fill {
-            let synced = replace_in(&next, fill)?;
-            next = synced.document;
-            step_changed |= synced.changed;
-            regenerated.extend(synced.stroke_ids);
+            touched.push(fill.target.stroke_id.clone());
+            let at = places.find(&document, &fill.target);
+            step_changed |= replace_at(&mut document, at, fill)?;
         }
         if step_changed {
-            let scope = Scope {
-                context_id: target.context_id.clone(),
-                layer_uid: target.layer_uid.clone(),
-                frame: target.frame_scope.frame,
-            };
-            for stroke_id in &regenerated {
-                next = regenerate(next, &scope, stroke_id, revision).map_err(|error| ObjectFillOwner::fill_plan_error(&error))?;
-            }
+            document = regenerated(document, &target, &touched)?;
         }
-        document = next;
         changed |= step_changed;
-        if !companion {
-            stroke_ids.extend(edit.stroke_ids);
-        }
     }
     let edit = Edit { document, kind: VectorEditKind::Batch, stroke_id: stroke_ids.first().cloned().unwrap_or_default(), stroke_ids, changed, skipped };
     Ok((edit, rebakes))

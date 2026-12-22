@@ -35,7 +35,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -67,7 +67,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }
@@ -113,7 +113,7 @@
           "strokeIds": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 1024,
+            "maxItems": 16384,
             "items": {
               "$ref": "#/$defs/ObjectEditId"
             }

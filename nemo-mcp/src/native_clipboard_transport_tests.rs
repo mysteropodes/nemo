@@ -278,29 +278,38 @@ async fn unrelated_stdio_bom_and_cr_still_count_against_original_outer_limit() {
     reader.read_to_string(&mut output).await.unwrap();
     assert_eq!(output, "null\n");
 }
-// The shape clipboard (object.clipboard.*) carries its detached clip inline: a paste request and a copy or cut reply get 64 KiB, every
-// other selection-edit operation keeps 4096 (X-shape-clipboard-duplicate).
+// A command over a selection names every shape of it, and the shape clipboard carries its detached clip inline (X-shape-clipboard-duplicate):
+// request and reply get the message budget. The commands over one shape or layer keep 4096.
 fn shape(op: &str) -> String {
     format!("command.document.object.{op}")
 }
 #[test]
-fn shape_clip_budgets_are_64kib_for_the_paste_request_and_the_copy_cut_replies_only() {
+fn a_command_over_a_selection_has_the_message_budget_both_ways_and_no_other_does() {
     use crate::wire::{
         native_request_byte_limit as request_limit, native_response_byte_limit as reply_limit,
     };
-    assert_eq!(request_limit(&shape("clipboard.paste")), 65_536);
-    assert_eq!(reply_limit(&shape("clipboard.paste")), 4096);
-    for op in ["clipboard.copy", "clipboard.cut"] {
-        assert_eq!(request_limit(&shape(op)), 4096, "{op}");
-        assert_eq!(reply_limit(&shape(op)), 65_536, "{op}");
+    for op in [
+        "vector.edit",
+        "selection.delete",
+        "selection.duplicate",
+        "clipboard.copy",
+        "clipboard.cut",
+        "clipboard.paste",
+        "group.create",
+        "group.ungroup",
+        "group.combine",
+        "boolean.apply",
+    ] {
+        assert_eq!(request_limit(&shape(op)), MESSAGE_BYTES, "{op}");
+        assert_eq!(reply_limit(&shape(op)), MESSAGE_BYTES, "{op}");
     }
-    for op in ["selection.delete", "selection.duplicate", "layer.split"] {
+    for op in ["group.rename", "shape.rename", "layer.split"] {
         assert_eq!(request_limit(&shape(op)), 4096, "{op}");
         assert_eq!(reply_limit(&shape(op)), 4096, "{op}");
     }
 }
 #[test]
-fn a_shape_paste_request_between_4096_and_65536_bytes_is_admitted_and_one_over_is_not() {
+fn a_shape_paste_request_above_65536_bytes_is_admitted_and_one_over_the_message_budget_is_not() {
     // Actual copy results carry complete canonical geometry, not empty DTO stubs.
     let cases: serde_json::Value = serde_json::from_str(include_str!(
         "../../engineering/application/examples/native-object-v1/cases.json"
@@ -322,13 +331,13 @@ fn a_shape_paste_request_between_4096_and_65536_bytes_is_admitted_and_one_over_i
         .unwrap()
     };
     let size = |q: &NativeApplicationRequest| serde_json::to_vec(q).unwrap().len();
-    let (small, mid, over) = (paste(2), paste(40), paste(160));
+    let (small, mid, over) = (paste(2), paste(1500), paste(16_000));
     assert!(size(&small) < 4096 && small.validate_input().is_ok());
     let mut incomplete = small.clone();
     incomplete.payload["clip"]["records"][0]["geometry"] = json!({});
     assert!(incomplete.validate_input().is_err(), "empty geometry is outside the public shape contract");
-    assert!(size(&mid) > 4096 && size(&mid) <= 65_536, "{}", size(&mid));
+    assert!(size(&mid) > 65_536 && size(&mid) <= MESSAGE_BYTES, "{}", size(&mid));
     assert!(mid.validate_input().is_ok());
-    assert!(size(&over) > 65_536, "{}", size(&over));
+    assert!(size(&over) > MESSAGE_BYTES, "{}", size(&over));
     assert!(over.validate_input().is_err());
 }

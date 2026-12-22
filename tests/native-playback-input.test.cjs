@@ -57,7 +57,7 @@ async function playing(ms, fps = 24) {
   function commit(request, change) {
     assert.equal(request.expectedRevision, revision);
     if (request.payload.flag !== 'threeD') undo.push(structuredClone(layers)); // as in the engine: the 3D switch is a revision, not an undo step
-    change(); revision++;
+    change(); if (r.alongside) r.alongside(layers); revision++;
     r.commands.push(request.payload);
     return { apiVersion: 2, requestId: request.requestId, instanceId: 'instance', documentId: 'document', contentRevision: revision, ok: true, result: { applied: true, historyEntriesAdded: request.payload.flag === 'threeD' ? 0 : 1 } };
   }
@@ -77,7 +77,7 @@ async function playing(ms, fps = 24) {
       r.shown.push({ frame: q.frame, zoom: nav ? nav.zoom : 1, revision: q.contentRevision });
       return Object.assign({ status: 'presented', workId: 'w' + (++work), viewGeneration: work }, nav ? { view: projected(nav) } : {});
     }
-    if (q.operation === 'command.document.object.layer.policy.edit') return commit(q, () => { layers.find((l) => l.layerUid === q.payload.layerUid)[q.payload.flag] = q.payload.value; });
+    if (q.operation === 'command.document.object.layer.policy.edit') return commit(q, () => { const layer = layers.find((l) => l.layerUid === q.payload.layerUid); layer[q.payload.flag] = q.payload.value; if (layer.threeD === false) delete layer.threeD; });
     if (command === 'nemo_native_object_dispatch') {
       assert.deepEqual([q.payload.command, q.expectedRevision], ['object.undo', revision]);
       layers.splice(0, layers.length, ...undo.pop()); revision++;
@@ -190,6 +190,39 @@ for (const ms of [20, 45, 100]) {
     assert.deepEqual([r.state.playing, r.shown.at(-1).frame, r.layer(0).visible], [false, 120, false]);
     assert.deepEqual(r.toasts, []);
   });
+  test(`${ms} ms per frame: a click while the last frame is still on its way after Stop applies once, without a message`, async (t) => {
+    const r = await playing(ms);
+    t.after(r.stop);
+    for (const [name, read] of [['eye', (l) => l.visible === false], ['lock', (l) => l.locked === true], ['shy', (l) => l.shy === true], ['3d', (l) => l.threeD === true]]) {
+      const commands = r.commands.length, steps = r.undo.length;
+      if (!r.state.playing) { r.root.startPlay(); await r.played(2); }
+      await r.late();
+      r.root.stopPlay();
+      const at = r.state.currentFrame;
+      r.button(1, name).click();
+      await until(() => read(r.layer(1)), name);
+      await until(() => r.session.readPresentedObjectSession(), 'the edited frame'); await wait(2 * ms);
+      assert.deepEqual([r.state.playing, r.state.currentFrame, r.shown.at(-1)], [false, at, { frame: at, zoom: 1, revision: r.commands.length }], name);
+      assert.deepEqual([r.commands.length, r.undo.length], [commands + 1, steps + (name === '3d' ? 0 : 1)], name);
+    }
+    assert.deepEqual(r.toasts, []);
+  });
+  test(`${ms} ms per frame: a click with playback stopped, then Play before its frame is drawn, loses neither`, async (t) => {
+    const r = await playing(ms);
+    t.after(r.stop);
+    for (const [name, read] of [['eye', (l) => l.visible === false], ['lock', (l) => l.locked === true], ['shy', (l) => l.shy === true], ['3d', (l) => l.threeD === true]]) {
+      for (const pause of [0, 5, ms / 2, ms, 1.5 * ms]) {
+        await r.stop();
+        const commands = r.commands.length, before = read(r.layer(1));
+        r.button(1, name).click();
+        if (pause) await wait(pause);
+        r.root.startPlay();
+        await until(() => r.commands.length === commands + 1, name + ' ' + pause);
+        await r.played(3);
+        assert.deepEqual([r.state.playing, read(r.layer(1)), r.shown.at(-1).revision, r.toasts], [true, !before, r.commands.length, []], name + ' ' + pause);
+      }
+    }
+  });
   test(`${ms} ms per frame: wheel zoom during Play zooms every tick and playback goes on`, async (t) => {
     const r = await playing(ms);
     t.after(r.stop);
@@ -226,6 +259,27 @@ for (const ms of [20, 45, 100]) {
     assert.deepEqual([r.shown.at(-1).frame, r.toasts], [110, []]);
   });
 }
+test('Ctrl+L and the menu shy wait during Play for the layer they were asked for, whatever row it is on by then', async (t) => {
+  const r = await playing(45);
+  t.after(r.stop);
+  await r.late();
+  r.alongside = (layers) => { r.alongside = null; layers.reverse(); };
+  r.button(0, 'eye').click(); r.root.SM.toggleLayerLock(1); r.root.SM.toggleLayerShy();
+  r.state.activeLayerIdx = 1;
+  await until(() => r.commands.length === 3, 'three commands');
+  await goesOn(r);
+  assert.deepEqual(r.commands.map((c) => [c.layerUid, c.flag || 'visible']), [['a', 'visible'], ['b', 'locked'], ['a', 'shy']]);
+});
+test('a click just after playback ends by itself applies, on the last frame', async (t) => {
+  const r = await playing(45);
+  t.after(r.stop);
+  r.state.loopPlayback = false; r.state.waOut = r.state.currentFrame + 4;
+  await until(() => !r.state.playing, 'the end');
+  r.button(0, 'eye').click();
+  await until(() => r.layer(0).visible === false, 'the eye');
+  await until(() => r.session.readPresentedObjectSession(), 'the last frame');
+  assert.deepEqual([r.state.playing, r.shown.at(-1), r.toasts], [false, { frame: r.state.waOut, zoom: 1, revision: 1 }, []]);
+});
 test('a zoom between two frames of a slow document is drawn at once, on the frame that is on screen', async (t) => {
   const r = await playing(20, 2);
   t.after(r.stop);

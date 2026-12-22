@@ -22,16 +22,35 @@
     return !!a && !!b && ['instanceId', 'documentId', 'lifecycleGeneration'].every(function (key) { return a[key] === b[key]; });
   }
   // `scheduler` is the play clock (native-opacity-motion-surface.js createPlaybackScheduler). A click that still waits from before a
-  // Stop holds the new clock too.
+  // Stop holds the new clock too, and so does an edit made with playback stopped whose frame is not drawn yet. With neither, the clock is
+  // free again well before the first frame it has to ask for.
   function begin(root, scheduler) {
     var run = runs.get(root) || { waiting: 0, line: Promise.resolve(), editing: false, entering: false, release: null };
     run.scheduler = scheduler;
-    if (run.waiting) run.release = scheduler.hold();
+    run.last = { watched: false }; // the stop of this playback, to come
     runs.set(root, run);
+    if (run.waiting) run.release = scheduler.hold();
+    else holdUntilShown(root, scheduler.hold());
   }
+  function holdUntilShown(root, release) {
+    var session = sessionOf(root), origin = session && session.info();
+    if (!origin) release();
+    else settled(root, session, origin).catch(function () {}).then(release);
+  }
+  // Playing, or stopped with the last frame still on its way.
   function active(root) {
     var run = runs.get(root);
-    return !!run && (run.waiting > 0 || !!root.state && root.state.playing === true);
+    return !!run && (run.waiting > 0 || !!root.state && root.state.playing === true || landing(root, run));
+  }
+  // The stop presents its frame once more and the panels read it, so the document is at rest only when `settled` says so.
+  function landing(root, run) {
+    var last = run.last, session = last && !last.watched && sessionOf(root);
+    if (!last || session === null) return false;
+    if (!last.watched) {
+      last.watched = true;
+      settled(root, session, session.info()).catch(function () {}).then(function () { if (run.last === last) run.last = null; });
+    }
+    return true;
   }
   // Resolves true once the committed frame is on screen and the project queue is idle, false once the document is another one. Idle twice
   // in a row: a frame that has just landed wakes the panels one turn later, and what they read takes the queue again.
@@ -74,6 +93,15 @@
     line.line = work.catch(function () {});
     return work;
   }
+  // The same for an entry that takes a row (the active one by default). A click that waits keeps its layer, not its row: an edit before it
+  // may move the rows, or the user the active one. `apply` gets the row the layer is on by then, -1 when it is gone.
+  function editRow(root, index, apply) {
+    var session = active(root) && sessionOf(root), info = session && session.info();
+    var layer = info && info.layers[index == null ? root.state.activeLayerIdx : index];
+    return edit(root, function (live) {
+      return apply(live.info().layers.findIndex(function (row) { return !!layer && row.layerUid === layer.layerUid; }));
+    });
+  }
   // For a check made after such an edit: panels may read the new revision while it is being drawn, and the check needs the idle queue.
   function idle(root, value) {
     var session = active(root) && sessionOf(root);
@@ -84,5 +112,5 @@
     var line = runs.get(root);
     return line && line.editing ? line.line.then(go) : go();
   }
-  return Object.freeze({ begin: begin, active: active, edit: edit, idle: idle, move: move });
+  return Object.freeze({ begin: begin, active: active, edit: edit, editRow: editRow, idle: idle, move: move });
 }));
