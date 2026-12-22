@@ -382,3 +382,6 @@ fn dashes_scale_as_the_baseline_draws_them() {
         assert_eq!(stroke(Some(&even), own, None, true), (width * 1.5, dash.clone()), "moving vertex");
     }
 }
+
+#[path = "object_parent_links_cut.rs"]
+mod cut;

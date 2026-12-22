@@ -58,6 +58,12 @@ impl ProjectRevisionValue {
     }
 }
 
+/// A derived value without pins: undo and redo publish one stored value under several content revisions, so whatever is kept for
+/// that value must be wrapped in the pins of the snapshot that asks (`ObjectSnapshot::presenting`).
+#[cfg(feature = "evaluation")]
+#[derive(Debug, Clone)]
+pub(crate) struct PresentedValue(Arc<ProjectRevisionValue>);
+
 #[derive(Debug, Clone)]
 pub struct ObjectSnapshot {
     instance_id: String,
@@ -142,11 +148,16 @@ impl ObjectSnapshot {
         let strong: Arc<dyn std::any::Any + Send + Sync> = strong;
         Arc::downgrade(&strong)
     }
-    /// The same revision, under the same pins, read as `document`: a derived view for the frame that cannot draw every parent
-    /// link of the stored one. It is never published, so no authored state changes.
+    /// The value of this revision around `document`: a derived view for the frame that cannot draw every parent link of the
+    /// stored one. It is never published, so no authored state changes.
     #[cfg(feature = "evaluation")]
-    pub(crate) fn presenting(&self, document: ObjectDocument) -> Self {
-        Self { value: Arc::new(self.value.with_drawing(document)), ..self.clone() }
+    pub(crate) fn presentation(&self, document: ObjectDocument) -> PresentedValue {
+        PresentedValue(Arc::new(self.value.with_drawing(document)))
+    }
+    /// This revision, under its own pins, read as `value`.
+    #[cfg(feature = "evaluation")]
+    pub(crate) fn presenting(&self, value: &PresentedValue) -> Self {
+        Self { value: Arc::clone(&value.0), ..self.clone() }
     }
     pub fn instance_id(&self) -> &str {
         &self.instance_id
