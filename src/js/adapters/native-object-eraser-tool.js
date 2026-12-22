@@ -276,8 +276,9 @@
       try { await before; while ((t.queue.length || t.points.length) && !t.cancelled) await cut(t); if (t.joined) prime(t); }
       catch (error) { t.cancelled = true; once(error && error.message || 'La gomme est indisponible.'); }
       finally {
-        t.running = false; running--;
+        t.running = false;
         if (t.turned && root.state.currentFrame !== t.frame) try { await t.session.renderPreview(root.state.currentFrame); } catch (_) { /* the next paint presents it */ }
+        running--; // only now: an undo waiting for this gesture must not be overtaken by a redo asked for during that repaint
       }
       return { status: t.cancelled ? 'cancelled' : 'done' };
     }

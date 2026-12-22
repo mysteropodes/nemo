@@ -297,14 +297,19 @@ test('an undo that slips in before a joined cut ends the gesture: no try after t
   assert.equal(f.log.length, 1); assert.deepEqual(f.toasts, []);
 });
 
-test('an undo asked for after the release runs once the waiting cuts are made, and at once when there are none', async () => {
-  const Operations = require('../src/js/application/native-opacity-operations.js'), Surface = require('../src/js/adapters/native-opacity-legacy-surface.js');
-  const { f, open, last } = await held({}); let cutover;
+// The UI undo and redo as the app publishes them, over the eraser of `f`: what reaches the project is logged.
+function historyOf(f) {
+  const Operations = require('../src/js/application/native-opacity-operations.js'), Surface = require('../src/js/adapters/native-opacity-legacy-surface.js'); let cutover;
   f.session.historyFromUi = async (action) => { f.log.push(action); return 'done'; };
   Object.assign(f.root, { NemoNativeEraserToolController: f.tool, __TAURI__: { core: { invoke() {} } }, SM: { importJSON() {} } });
   const surface = { installGuard() {}, wrap() { return () => {}; }, publish(_, published) { cutover = published; return () => {}; } };
   const ports = { surface, objectProject: () => f.session, pendingEdit: Surface.desktopPorts(f.root, {}).pendingEdit };
   Operations.create({ blocksLegacy: () => false }, ports, {}, { create: () => ({}) }, { create: () => ({}) }).install();
+  return cutover;
+}
+
+test('an undo asked for after the release runs once the waiting cuts are made, and at once when there are none', async () => {
+  const { f, open, last } = await held({}), cutover = historyOf(f);
   assert.equal(f.tool.pending(), null, 'the pointer is still down: nothing to wait for');
   f.tool.handle('up', f.ev(...last));
   const undone = cutover.historyFromUi('undo');
@@ -315,6 +320,34 @@ test('an undo asked for after the release runs once the waiting cuts are made, a
   assert.deepEqual(f.log.slice(at + 1).map((r) => [r.payload.joinHistory, covers(r, 150, 180)]), [[undefined, true]]);
   assert.equal(f.tool.pending(), null);
   const now = cutover.historyFromUi('undo'); assert.equal(f.log.at(-1), 'undo'); await now;
+});
+
+test('a redo asked for while the artist\'s own frame is presented again does not overtake an undo that is waiting', async () => {
+  const { f, open, last } = await held({}), cutover = historyOf(f);
+  f.tool.handle('up', f.ev(...last)); f.root.state.currentFrame = 3; f.shown.frame = 3;
+  const present = f.session.renderPreview; let redone;
+  f.session.renderPreview = async (frame) => { if (frame === 3) { redone = cutover.historyFromUi('redo'); await new Promise((done) => setTimeout(done, 10)); } return present(frame); };
+  const undone = cutover.historyFromUi('undo');
+  open(); await undone; await redone;
+  assert.deepEqual(f.log.filter((r) => typeof r === 'string'), ['undo', 'redo']);
+});
+
+test('an undo that waited does not reach a project opened meanwhile', async () => {
+  const { f, open, last } = await held({}), cutover = historyOf(f);
+  f.tool.handle('up', f.ev(...last));
+  const undone = cutover.historyFromUi('undo');
+  f.flags.pin = { documentId: 'other' }; open();
+  assert.deepEqual(await undone, { status: 'cancelled' }); assert.deepEqual(f.log, []);
+});
+
+test('an undo waits only so long: a layer read that never answers, or several gestures behind it, do not hold it', async () => {
+  const f = await fixture(), cutover = historyOf(f);
+  f.root.NemoSelectCanvasIntent.layerPaths = () => new Promise(() => {});
+  for (const x of [120, 160, 200]) { f.tool.handle('down', f.ev(x, 150)); f.tool.handle('up', f.ev(x, 150)); }
+  assert.ok(f.tool.pending());
+  const at = Date.now();
+  assert.equal(await cutover.historyFromUi('undo'), 'done');
+  assert.ok(Date.now() - at >= 1500 && Date.now() - at < 4500, String(Date.now() - at));
 });
 
 test('what was drawn before the release is cut even when the tool, the layer or the frame changes right after it, or the pointer is cancelled', async () => {

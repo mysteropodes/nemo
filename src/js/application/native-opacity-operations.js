@@ -66,6 +66,10 @@
       function (session) { return publishedSession === session; });
     var v1 = v1Module.create(lifecycle, ports, contract);
     function objectProject(){var p=ports.objectProject&&ports.objectProject();return p&&p.blocksLegacy()?p:null;}
+    function projectKey(p){var pin=p.info();return pin?[pin.instanceId,pin.documentId,pin.lifecycleGeneration].join('|'):null;}
+    // A UI undo waits at most this long for the edits drawn before it, however many they are and even if one never ends.
+    var EDIT_WAIT=2500;
+    function bounded(pending){return new Promise(function(done){var timer=setTimeout(done,EDIT_WAIT),end=function(){clearTimeout(timer);done();};pending.then(end,end);});}
     function routed(name,original){return function(){var p=objectProject();return p?p[name].apply(p,arguments):original.apply(null,arguments);};}
     // #2375: the N12 opacity job renders 1x over the project background only; a scaled or transparent request is refused.
     // `pngRefusal` lets the exporter refuse it before any picker; the object project honours both options.
@@ -304,8 +308,10 @@
         exportPng: routed('exportPng',opaquePng), pngRefusal: pngRefusal, releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
         historyFromUi: function (action, requestId) {
           var p=objectProject();if(!p)return history(action, requestId, 'ui');
-          var run=function(){return p.historyFromUi(action,requestId);},pending=ports.pendingEdit&&ports.pendingEdit();
-          return pending?pending.then(run,run):run();
+          var pending=ports.pendingEdit&&ports.pendingEdit();if(!pending)return p.historyFromUi(action,requestId);
+          var key=projectKey(p);
+          // Another project opened meanwhile never receives the step that was meant for the one before it.
+          return bounded(pending).then(function(){return objectProject()===p&&projectKey(p)===key?p.historyFromUi(action,requestId):{status:'cancelled'};});
         }
       }), Object.freeze({ importJSON: importJSON, finishOpenAfterReveal: finishOpenAfterReveal,
         release: function (kind) { return lifecycle.releaseCurrent(kind || 'document-replacement'); }
