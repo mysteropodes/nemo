@@ -452,3 +452,29 @@ fn an_effect_layer_is_refused_alone_and_inside_a_selection_with_the_baseline_rea
         "control"
     );
 }
+
+/// `lifted` holds `parentLayerUid`: the first source gives its parent to the instance, the others keep theirs inside.
+#[test]
+fn the_first_merged_layer_gives_its_parent_to_the_instance() {
+    let linked = |uid, stroke, parent: Option<&str>| layer(uid, uid, &[(0, stroke)]).with(json!({"parentLayerUid":parent}));
+    for (first, second, on_instance) in [(Some("c"), Some("a"), None), (Some("p"), Some("a"), Some("p")), (None, Some("c"), None)] {
+        let doc = document(
+            &[linked("a", "ia", first), linked("b", "ib", second), linked("c", "ic", None), linked("p", "ip", None)],
+            json!({}),
+        );
+        let after = wire(&plan_convert(&decode(&doc), 1, &uids(&["a", "b", "c"])).unwrap().document);
+        let inside = after["componentTables"]["components"]["components"][0]["layers"].as_array().unwrap();
+        let parents: Vec<_> = inside.iter().map(|l| l["parentLayerUid"].as_str()).collect();
+        assert_eq!(parents, [None, second, None], "{first:?}");
+        assert_eq!(after["layers"][0]["parentLayerUid"].as_str(), on_instance, "{first:?}");
+        decode(&after);
+    }
+    // A later layer that follows one left outside is still refused.
+    let doc = document(&[linked("a", "ia", None), linked("b", "ib", Some("p")), linked("p", "ip", None)], json!({}));
+    let plan = plan_convert(&decode(&doc), 1, &uids(&["a", "b"]));
+    assert!(plan.is_err() || encode_refuses(&plan.unwrap().document));
+}
+
+fn encode_refuses(document: &ObjectDocument) -> bool {
+    crate::object_codec::encode_storage_project(document).is_err()
+}

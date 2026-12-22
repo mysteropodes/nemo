@@ -101,3 +101,5 @@ pub(crate) mod object_storyboard_chain;
 #[path = "object_component_evaluate.rs"]
 #[allow(dead_code)]
 pub(crate) mod object_component_evaluate;
+#[path = "object_component_extent.rs"]
+pub(crate) mod object_component_extent;

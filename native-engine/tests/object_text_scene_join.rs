@@ -203,7 +203,7 @@ fn real_area_text_preserves_storage_presence_and_bounds() {
     assert_eq!(support::state(&o), before);
 }
 #[test]
-fn parented_text_refuses_atomically_and_keeps_old_witness_usable() {
+fn a_parented_mixed_layer_draws_and_keeps_old_witness_usable() {
     let o = owner(&drawing());
     let snap = support::head(&o);
     let good = plan(&snap, 0);
@@ -220,8 +220,8 @@ fn parented_text_refuses_atomically_and_keeps_old_witness_usable() {
         .unwrap()
         .push(json!({"layerUid":"parent","naturalPosition":1,"order":{}}));
     doc["layers"][0]["parentLayerUid"] = json!("parent");
-    // Top-level ordered-v2 storage preserves static parents. This mixed layer
-    // still has visible vector content without a parent-transform consumer.
+    // Top-level ordered-v2 storage preserves static parents. The drawing of this mixed layer
+    // takes the chain its Text and images use.
     use crate::object_codec::{decode_ordered_project, decode_storage_project};
     let encoded = serde_json::to_vec(&doc).unwrap();
     decode_ordered_project(&encoded).unwrap();
@@ -230,11 +230,7 @@ fn parented_text_refuses_atomically_and_keeps_old_witness_usable() {
     let parented_before = support::state(&parented);
     let parented_snapshot = support::head(&parented);
     assert_eq!(*parented_snapshot.document(), admitted);
-    assert_eq!(
-        prepare_object_exposure_frame(&parented_snapshot, &selector(&parented_snapshot, 0))
-            .unwrap_err(),
-        crate::object_frame_packet::ObjectFrameError::Unavailable
-    );
+    assert_eq!(labels(&plan(&parented_snapshot, 0)), labels(&good));
     assert_eq!(support::state(&parented), parented_before);
     assert_eq!(serde_json::to_vec(&doc).unwrap(), encoded);
     assert_eq!(support::state(&o), bytes);
@@ -429,33 +425,27 @@ fn text_alpha_edit_history_and_full_reopen_keep_old_ink_and_resource_versions() 
     require_text_alpha(&old, 64);
 }
 #[test]
-fn text_alpha_never_admits_other_layer_properties_or_enabled_expressions() {
+fn text_alpha_never_admits_enabled_expressions() {
     let base = alpha_drawing(json!({"property":"opacity","static":[50]}));
-    let mut other = base.clone();
-    other["propertyHolders"][0]["properties"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"property":"positionZ","static":[0]}));
     let mut active = base.clone();
     active["propertyHolders"][0]["properties"][0]["expression"] =
         json!({"enabled":true,"code":"50"});
-    for doc in [other, active] {
-        let o = owner(&doc);
-        let snapshot = support::head(&o);
-        let bytes = crate::object_codec::encode_storage_project(snapshot.document()).unwrap();
-        assert!(prepare_object_exposure_frame(&snapshot, &selector(&snapshot, 7)).is_err());
-        assert_eq!(
-            crate::object_codec::encode_storage_project(snapshot.document()).unwrap(),
-            bytes
-        );
-        assert_eq!(o.history_depths(), (0, 0));
-    }
-    // Position, like the rest of the layer pose, is consumed with the Text by the shared vector batch.
+    let o = owner(&active);
+    let snapshot = support::head(&o);
+    let bytes = crate::object_codec::encode_storage_project(snapshot.document()).unwrap();
+    assert!(prepare_object_exposure_frame(&snapshot, &selector(&snapshot, 7)).is_err());
+    assert_eq!(
+        crate::object_codec::encode_storage_project(snapshot.document()).unwrap(),
+        bytes
+    );
+    assert_eq!(o.history_depths(), (0, 0));
+    // Position, like the rest of the layer pose, is consumed with the Text by the shared vector batch; a 3D key is dormant while
+    // the switch is off, as on a layer of paths alone.
     let mut posed = base.clone();
     posed["propertyHolders"][0]["properties"]
         .as_array_mut()
         .unwrap()
-        .push(json!({"property":"position","static":[0,0]}));
+        .extend([json!({"property":"position","static":[0,0]}), json!({"property":"positionZ","static":[0]})]);
     let o = owner(&posed);
     let snapshot = support::head(&o);
     assert!(prepare_object_exposure_frame(&snapshot, &selector(&snapshot, 7)).is_ok());

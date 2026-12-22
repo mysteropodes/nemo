@@ -146,9 +146,8 @@ pub(super) fn compose(
     // this snapshot lookup. Never substitute identity for an unconsumed guide
     // parent, rig or path-effect transform. No new parent architecture here.
     if target_layer
-        .parent_layer_uid
-        .value()
-        .is_some_and(Option::is_some)
+        .pose_parent()
+        .is_some()
         || target_layer.rig().is_some()
         || target_layer.groups.value().is_some()
         || target_layer.path_fx().is_some_and(|fx| !fx.is_empty())
