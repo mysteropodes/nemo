@@ -139,6 +139,11 @@
     target[name] = wrapped;
     return function () { if (target[name] === wrapped) target[name] = original; };
   }
+  // While playing, a document edit takes its turn between two frames and playback goes on (native-playback-input.js); otherwise it runs now.
+  function betweenPlayedFrames(root, run) {
+    var input = root.NemoNativePlaybackInput;
+    return input && input.edit(root, run) || run();
+  }
   function wrapObjectVisibility(root, objectProject, allow) {
     var target = root && root.SM, original = target && target.toggleLayerVis;
     if (typeof original !== 'function') return function () {};
@@ -158,7 +163,7 @@
           var uid = rows[index].layerUid;
           if (typeof uid !== 'string' || !uid ||
               info.layers.filter(function (layer) { return layer.layerUid === uid; }).length !== 1) return false;
-          var pending = project.toggleLayerVisibility(uid);
+          var pending = betweenPlayedFrames(root, function () { return project.toggleLayerVisibility(uid); });
           if (!pending || typeof pending.then !== 'function') return false;
           Promise.resolve(pending).catch(function () {
             try { if (root.showToast) root.showToast('Native layer visibility was not confirmed.'); }
@@ -416,6 +421,7 @@
         wrapObjectVisibility: function (objectProject, allow) {
           return wrapObjectVisibility(root, objectProject, allow);
         },
+        betweenPlayedFrames: function (run) { return betweenPlayedFrames(root, run); },
         extensionOpen: function () {
           return !!(root.SMPlugin && typeof root.SMPlugin.openCount === 'function' && root.SMPlugin.openCount() > 0) ||
             !!(root.SMPanelUI && typeof root.SMPanelUI.openCount === 'function' && root.SMPanelUI.openCount() > 0);

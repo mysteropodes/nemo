@@ -3162,6 +3162,18 @@
       ]
     },
     {
+      "id": "app.native.playback-input.adapter",
+      "layer": "adapters",
+      "dir": "src/js/adapters",
+      "files": [
+        "native-playback-input.js"
+      ],
+      "sizeProfile": "Platform/engine adapter",
+      "publicApi": [
+        "native-playback-input.js"
+      ]
+    },
+    {
       "id": "app.motion.canvas-intent.adapter",
       "layer": "adapters",
       "dir": "src/js/adapters",

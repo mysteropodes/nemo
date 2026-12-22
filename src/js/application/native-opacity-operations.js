@@ -298,11 +298,17 @@
         prepared: function(){var p=objectProject();return p?p.info():lifecycle.prepared();}, identity: routed('identity',lifecycle.identity),
         projectSelection: function(){if(objectProject())return [];return lifecycle.projectSelection.apply(null,arguments);},
         persistenceJSON: routed('persistenceJSON',lifecycle.persistenceJSON), renderPreview: routed('renderPreview',viewport.renderPreview),
-        presentPreview: routed('presentPreview',viewport.presentPreview),
+        // The object session takes "a view change meanwhile is fine" second; the second argument of the old viewport is another one.
+        presentPreview: function (frame, anyView) { var p = objectProject(); return p ? p.presentPreview(frame, anyView) : viewport.presentPreview(frame); },
         get exportSvg(){var p=objectProject();return p?p.exportSvg:undefined;},get exportLottie(){var p=objectProject();return p?p.exportLottie:undefined;},
         get exportRive(){var p=objectProject();return p?p.exportRive:undefined;},
         exportPng: routed('exportPng',opaquePng), pngRefusal: pngRefusal, releaseCurrent: routed('releaseCurrent',lifecycle.releaseCurrent),
-        historyFromUi: function (action, requestId) { var p=objectProject();return p?p.historyFromUi(action,requestId):history(action, requestId, 'ui'); }
+        historyFromUi: function (action, requestId) {
+          var p = objectProject();
+          if (!p) return history(action, requestId, 'ui');
+          function run() { return p.historyFromUi(action, requestId); }
+          return typeof surface.betweenPlayedFrames === 'function' ? surface.betweenPlayedFrames(run) : run();
+        }
       }), Object.freeze({ importJSON: importJSON, finishOpenAfterReveal: finishOpenAfterReveal,
         release: function (kind) { return lifecycle.releaseCurrent(kind || 'document-replacement'); }
       }), Object.freeze({ handle: handleV1, legacy: legacyIntent, meta: function () {

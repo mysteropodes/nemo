@@ -178,11 +178,13 @@
   // submission. Refused direct requests and genuinely later renders stay live.
   function previewScheduling(ports) {
     var rendering = null, wanted = null, renderSerial = 0, retiredThrough = 0;
-    function submit(frame, allowSuperseded, renderIntent) {
+    var host = ports.host || {}, direct = null, directs = 0;
+    function submit(frame, allowSuperseded, intent) {
       if (ports.opening() || ports.synchronizing() || !ports.active()) {
         return Promise.reject(new Error('Native project Open or synchronization is in progress'));
       }
       var submitted = ports.owner();
+      var renderIntent = intent === null ? null : intent.serial;
       var retire = renderIntent === null ? renderSerial : null;
       return ports.enqueue(async function () {
         // Supersession never bypasses an owner-epoch refusal.
@@ -190,32 +192,46 @@
         if (renderIntent !== null && renderIntent <= retiredThrough) {
           return ports.presented();
         }
+        // A render repaints what is on screen: a frame presented since it was asked for is the one to draw, never the frame before it.
+        if (intent !== null && intent.directs !== directs && ports.presented()) frame = ports.presented().frame;
         var receipt = await ports.present(frame, undefined, undefined, undefined, allowSuperseded);
         // The owner has already validated the receipt, view and matrix here.
         // A rejection above must not consume any valid pending render intent.
-        if (retire !== null) retiredThrough = Math.max(retiredThrough, retire);
+        if (retire !== null) {
+          retiredThrough = Math.max(retiredThrough, retire);
+          directs++;
+        }
         return receipt;
       });
     }
     function presentPreview(frame, allowSuperseded) {
-      return submit(frame, allowSuperseded, null);
+      var work = submit(frame, allowSuperseded, null);
+      direct = work.catch(function () {});
+      return work;
+    }
+    // While playing, the next frame shows a new view by itself: a render waits for the frame on its way and for the play clock's own
+    // request. That request retires the render; only a clock with time to spare leaves it something to draw.
+    async function playedFrameFirst() {
+      await direct;
+      await host.playTurn();
     }
     function renderPreview(frame) {
       if (!ports.active() || ports.opening()) return Promise.resolve(null);
       ports.readView();
-      wanted = { frame: frame, serial: ++renderSerial };
+      wanted = { frame: frame, serial: ++renderSerial, directs: directs };
       if (rendering) return rendering;
       rendering = (async function () {
         var receipt;
         while (wanted !== null) {
+          if (host.playing && host.playing()) await playedFrameFirst();
           var latest = wanted;
           wanted = null;
-          receipt = await submit(latest.frame, true, latest.serial);
+          if (latest !== null) receipt = await submit(latest.frame, true, latest);
         }
         return receipt;
       }()).catch(function (error) {
         wanted = null;
-        ports.notice(error);
+        if (host.notice) host.notice(error.message);
         return null;
       }).finally(function () {
         rendering = null;

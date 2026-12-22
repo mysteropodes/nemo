@@ -131,6 +131,13 @@
     });
   }
   function flag(host, uid, name, value) {
+    // While playing, the click takes its turn between two frames and turns over what the row then shows (native-playback-input.js).
+    var input = host.NemoNativePlaybackInput, on = function () {
+      var c = context(host), row = ((c && c.layers(host)) || []).find(function (r) { return r.layerUid === uid; });
+      return !!row && (name === 'visible' ? row.visible !== false : row[name] === true);
+    };
+    var flips = on() !== value, later = input && input.edit(host, function () { return flag(host, uid, name, flips ? !on() : value); });
+    if (later) return later.then(function (r) { return r || { ok: false, code: CODES.stale }; }, refusal);
     if (name === 'visible') return send(host, 'layer.visibility.set', function (rows) { return rows.some(function (row) { return row.layerUid === uid; }) ? { command: 'object.layer.visibility.set', body: { layerUid: uid, visible: value } } : null; });
     return send(host, 'layer.policy.edit', function (rows) { return rows.some(function (row) { return row.layerUid === uid; }) ? { command: 'object.layer.policy.edit', body: { layerUid: uid, flag: name, value: value } } : null; });
   }
