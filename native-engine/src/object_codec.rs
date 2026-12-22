@@ -333,7 +333,7 @@ pub(crate) fn validate_layer_organization(
         .map_err(|message| ObjectCodecError::new(ObjectCodecErrorKind::Invalid, message))
 }
 
-/// Legacy and component-symbol content retain their original parent refusal.
+/// Legacy v1 content retains its original parent refusal (scene and component layers use `validate_scene_content`).
 pub(crate) fn validate_content(
     total_frames: u32,
     declared_layers: &[ObjectLayer],

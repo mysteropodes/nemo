@@ -4,7 +4,9 @@
 //!
 //! Order: the component set (identity, instance resolution, exposedProps and
 //! frame keys, nested components refused) and each component's inner layers
-//! and strokes through `validate_content` with complete contexts; then the
+//! and strokes through `validate_scene_content` with complete contexts (a parent
+//! link between two layers of the same component is admitted as a valid UID graph:
+//! the baseline `setLayerParent` works on the entered component's layers); then the
 //! StoryBoard against the component symbols; then the duplicators against
 //! every layer of every context. A duplicator or effector layer MAY also be a
 //! component instance: the baseline puts no guard on it (`toggleLayerDuplicator`
@@ -13,7 +15,7 @@
 //! carries that data unchanged; compositing it is the evaluation joins' work. Sound `assetId` resolution needs
 //! the project inventory and therefore runs at project level, not here.
 //! Nothing is published by this function; it only answers.
-use crate::object_codec::{validate_content, ObjectCodecError, ObjectCodecErrorKind};
+use crate::object_codec::{validate_scene_content, ObjectCodecError, ObjectCodecErrorKind};
 use crate::object_document::object_component_record_kernels::object_component_records::{
     ComponentRecordError, SCENE_CONTEXT,
 };
@@ -92,7 +94,7 @@ pub(crate) fn validate_component_tables(
     if let Some(set) = tables.components.value() {
         set.validate(scene_layers).map_err(component_error)?;
         for component in &set.components {
-            validate_content(
+            validate_scene_content(
                 component.total_frames,
                 &component.layers,
                 &component.objects,

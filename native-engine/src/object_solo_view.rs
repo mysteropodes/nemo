@@ -43,6 +43,14 @@ pub fn enter(context_id: &str, soloed: &[String]) -> SoloViewScope {
     }
 }
 
+/// The view open on this thread: the shown context and its soloed layers; `None` without a Solo.
+pub(crate) type ViewKey = Option<(String, Vec<String>)>;
+
+/// What an answer that reads `layer_visible` depends on beside the document: a memo of such an answer is keyed by it.
+pub(crate) fn view_key() -> ViewKey {
+    VIEW.with(|view| view.borrow().as_ref().map(|view| (view.context_id.clone(), view.soloed.clone())))
+}
+
 /// The folder layer `layer` hangs from (one level, baseline `_layerFolderParent`); `None` for a layer under no folder layer.
 fn folder_parent<'a>(layers: &'a [ObjectLayer], layer: &ObjectLayer) -> Option<&'a ObjectLayer> {
     layer

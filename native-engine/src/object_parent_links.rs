@@ -3,7 +3,7 @@ use crate::object_codec::{validate_content_inner, ObjectCodecError, ObjectCodecE
 use crate::object_document::{ObjectLayer, ObjectRecord};
 use std::collections::HashMap;
 
-/// Existing scene-content admission plus parent graph integrity; legacy/symbol callers opt out.
+/// Existing scene-content admission plus parent graph integrity, for the scene and each component's own layers; legacy opts out.
 pub(crate) fn validate_scene_content(
     total_frames: u32,
     declared_layers: &[ObjectLayer],

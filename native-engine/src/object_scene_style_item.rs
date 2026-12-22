@@ -141,6 +141,10 @@ impl<'a> Placement<'a> {
     fn stroke_scale(&self) -> f64 {
         self.chain.map_or(1.0, PaintPose::stroke_scale)
     }
+
+    fn dash_scale(&self) -> f64 {
+        self.chain.map_or(1.0, PaintPose::dash_scale)
+    }
 }
 
 fn vector_style(
@@ -171,7 +175,7 @@ fn vector_style(
         None => None,
         Some(paint) => Some(ItemStroke {
             paint: solid_of(paint, opacity)?,
-            stroke: stroke_of(body, placement.stroke_scale())?,
+            stroke: stroke_of(body, placement.stroke_scale(), placement.dash_scale())?,
             along: along_of(record, opacity)?,
         }),
     };
@@ -351,7 +355,7 @@ fn along_of(record: &ObjectRecord, opacity: f64) -> Result<Option<[SceneSolid; 2
 }
 
 /// The L07-B composition of `scene_stroke`, minus the css color the native paint replaces.
-fn stroke_of(body: &VectorBody, stroke_scale: f64) -> Result<SceneStroke, StyleUnavailable> {
+fn stroke_of(body: &VectorBody, stroke_scale: f64, dash_scale: f64) -> Result<SceneStroke, StyleUnavailable> {
     let width = body
         .stroke_width
         .as_f64()
@@ -363,6 +367,7 @@ fn stroke_of(body: &VectorBody, stroke_scale: f64) -> Result<SceneStroke, StyleU
             pattern.push(
                 entry
                     .as_f64()
+                    .map(|length| length * dash_scale)
                     .ok_or(StyleUnavailable::Stroke(StrokeError::NonFiniteDashEntry))?,
             );
         }
@@ -377,7 +382,7 @@ fn stroke_of(body: &VectorBody, stroke_scale: f64) -> Result<SceneStroke, StyleU
         join: Some(body.stroke_join.clone()),
         miter_limit: body.miter_limit.value().and_then(Number::as_f64),
         dash_offset: if dash.is_some() {
-            body.dash_offset.value().and_then(Number::as_f64)
+            body.dash_offset.value().and_then(Number::as_f64).map(|offset| offset * dash_scale)
         } else {
             None
         },

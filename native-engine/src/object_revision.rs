@@ -46,6 +46,23 @@ enum ProjectRevisionValue {
     BareDrawing(ObjectDocument),
     Project(ProjectEnvelope),
 }
+impl ProjectRevisionValue {
+    /// The same settings and media around another drawing.
+    fn with_drawing(&self, document: ObjectDocument) -> Self {
+        match self {
+            ProjectRevisionValue::BareDrawing(_) => ProjectRevisionValue::BareDrawing(document),
+            ProjectRevisionValue::Project(project) => {
+                ProjectRevisionValue::Project(project.with_drawing(document))
+            }
+        }
+    }
+}
+
+/// A derived value without pins: undo and redo publish one stored value under several content revisions, so whatever is kept for
+/// that value must be wrapped in the pins of the snapshot that asks (`ObjectSnapshot::presenting`).
+#[cfg(feature = "evaluation")]
+#[derive(Debug, Clone)]
+pub(crate) struct PresentedValue(Arc<ProjectRevisionValue>);
 
 #[derive(Debug, Clone)]
 pub struct ObjectSnapshot {
@@ -138,6 +155,17 @@ impl ObjectSnapshot {
         let strong: Arc<dyn std::any::Any + Send + Sync> = strong;
         Arc::downgrade(&strong)
     }
+    /// The value of this revision around `document`: a derived view for the frame that cannot draw every parent link of the
+    /// stored one. It is never published, so no authored state changes.
+    #[cfg(feature = "evaluation")]
+    pub(crate) fn presentation(&self, document: ObjectDocument) -> PresentedValue {
+        PresentedValue(Arc::new(self.value.with_drawing(document)))
+    }
+    /// This revision, under its own pins, read as `value`.
+    #[cfg(feature = "evaluation")]
+    pub(crate) fn presenting(&self, value: &PresentedValue) -> Self {
+        Self { value: Arc::clone(&value.0), ..self.clone() }
+    }
     pub fn instance_id(&self) -> &str {
         &self.instance_id
     }
@@ -225,13 +253,7 @@ impl ObjectRevisionOwner {
             .acquire(self.content_revision)
             .ok_or("current revision absent")?;
         asset_admission::validate_drawing_only(current.document(), &document)?;
-        let value = match current.value.as_ref() {
-            ProjectRevisionValue::BareDrawing(_) => ProjectRevisionValue::BareDrawing(document),
-            ProjectRevisionValue::Project(project) => {
-                ProjectRevisionValue::Project(project.with_drawing(document))
-            }
-        };
-        self.advance(Arc::new(value))
+        self.advance(Arc::new(current.value.with_drawing(document)))
     }
     /// Existing allocation only. No caller can attach/replace through this seam.
     pub(crate) fn publish_reference(

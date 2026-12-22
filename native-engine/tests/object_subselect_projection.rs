@@ -138,7 +138,7 @@ fn check_parent_edits(parametric: bool) {
             &intent,
         )
         .unwrap();
-        let preview = super::matrices_with_preview(&packet, 0, Some(&candidate)).unwrap()[&0];
+        let preview = super::matrices_with_preview(&packet, 0, Some(&candidate), None).unwrap()[&0];
         assert_eq!(support::bytes(&owner), before);
         let q = json!({"apiVersion":2,"requestId":format!("type-{}",edit["intent"]["pointType"].as_str().unwrap()),"instanceId":owner.instance_id(),"documentId":owner.document_id(),"operation":"command.document.object.subselect.edit","expectedRevision":owner.content_revision(),"payload":{"command":"object.subselect.edit","stableTarget":support::target("L1",0,"s-0"),"intent":edit_intent}});
         let r = owner
@@ -239,7 +239,7 @@ fn pressure_preview_and_commit_use_the_painted_pivot_under_scaled_rotated_parent
     let candidate =
         crate::object_codec::subselect::record::plan(&snapshot.document().objects()[0], &intent)
             .unwrap();
-    let preview = super::matrices_with_preview(&packet, 0, Some(&candidate)).unwrap()[&0];
+    let preview = super::matrices_with_preview(&packet, 0, Some(&candidate), None).unwrap()[&0];
     // Negative control: substituting the editable centerline for the painted
     // ribbon changes both the layer rest bounds and the element Motion pivot.
     let mut center_pivot = candidate.clone();
@@ -260,7 +260,7 @@ fn pressure_preview_and_commit_use_the_painted_pivot_under_scaled_rotated_parent
             handle_out: s.handle_out.clone(),
         })
         .collect();
-    let wrong = super::matrices_with_preview(&packet, 0, Some(&center_pivot)).unwrap()[&0];
+    let wrong = super::matrices_with_preview(&packet, 0, Some(&center_pivot), None).unwrap()[&0];
     assert!(preview.iter().zip(wrong).any(|(a, b)| (a - b).abs() > 1e-3));
     assert_eq!(support::bytes(&owner), before, "preview is detached");
     let q = json!({"apiVersion":2,"requestId":"pressure-parent","instanceId":owner.instance_id(),"documentId":owner.document_id(),"operation":"command.document.object.subselect.edit","expectedRevision":0,"payload":{"command":"object.subselect.edit","stableTarget":support::target("L1",0,"s-0"),"intent":case["intent"]}});
@@ -329,7 +329,7 @@ fn vertex_expression_failure_cannot_yield_a_rest_hit_transform() {
     let selector=ObjectFrameSelector {instance_id:s.instance_id(),document_id:s.document_id(),content_revision:0,
         document_snapshot_id:s.snapshot_id(),context_id:"scene-root",scope_kind:FrameScopeKind::Authored,frame:0};
     match prepare_object_frame(&s,&selector) {
-        Ok(packet) => assert!(super::matrices_hit_posed(&packet,0).is_err(),"paint refusal must remain a hit refusal"),
+        Ok(packet) => assert!(super::matrices_hit_posed(&packet,0,None).is_err(),"paint refusal must remain a hit refusal"),
         Err(error) => assert_eq!(error,crate::object_frame_packet::ObjectFrameError::Unavailable),
     }
 }

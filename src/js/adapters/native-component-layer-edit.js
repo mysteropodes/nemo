@@ -6,6 +6,8 @@
  * from the owner (NemoNativeComponentContext). No document, no Paper object, no fallback writer. A layer the entered view no longer lists
  * is refused as stale before anything is sent. Part 3 adds the drag-to-reorder of the rows (one layer.reorder), Split into layers (layer.split)
  * and the shy mark (layer.policy.edit flag shy) with the baseline's hint toast. Rename is the layer list's inline rename (lane C), not offered here.
+ * Parent A: the baseline's setLayerParent parents two of the entered component's layers (state.layers is the component's); the row menu opens
+ * the shared Parent A picker (NemoNativeLayerParent.parentMenuItems) over these rows and sends ONE layer.parent.set with the held contextId.
  * In Motion the row menu also offers "Add a marker on this layer" (markers.js -> native-layer-marker-ui.js, layer.marker.add in this context). */
 (function (root, factory) {
   var api = factory(root);
@@ -32,6 +34,7 @@
     var name = suffix(op);
     if (EDIT.indexOf(name) >= 0) return root.NemoNativeObjectEditContract;
     if (name === 'layer.cut') return root.NemoNativeLayerPlayheadCutContract;
+    if (name === 'layer.parent.set') return root.NemoNativeObjectRigContract;
     return null;
   }
   var contract = Object.freeze({
@@ -198,6 +201,38 @@
     }, event);
   }
 
+  // The rows of the entered component as the Parent A picker's adapter; a pick is one layer.parent.set at the playhead of the component.
+  function parentAdapter(host) {
+    var rows = function () { var c = context(host); return (c && c.layers(host)) || []; };
+    var field = function (i, key) { var row = rows()[i]; return row && typeof row[key] === 'string' && row[key] ? row[key] : null; };
+    var known = function (list, uid) { return list.some(function (row) { return row.layerUid === uid; }); };
+    return Object.freeze({
+      count: function () { return rows().length; }, layerUid: function (i) { return field(i, 'layerUid'); }, nameOf: function (i) { return field(i, 'name') || ''; },
+      rowKind: function (i) { return field(i, 'layerKind'); }, parentUidOf: function (i) { return field(i, 'parentLayerUid'); },
+      descendants: function (li) {
+        var all = rows(), mine = field(li, 'layerUid'), out = new Set();
+        all.forEach(function (row, i) {
+          for (var at = row, seen = new Set(); at && at.parentLayerUid && !seen.has(at.parentLayerUid); at = all.find(function (r) { return r.layerUid === at.parentLayerUid; })) {
+            if (at.parentLayerUid === mine) { out.add(i); break; }
+            seen.add(at.parentLayerUid);
+          }
+        });
+        return out;
+      },
+      setParent: function (li, parent, frame) {
+        var uid = field(li, 'layerUid');
+        return send(host, 'layer.parent.set', function (list) {
+          if (!uid || !known(list, uid) || (parent !== null && !known(list, parent))) return null;
+          return { command: 'object.layer.parent.set', body: { layerUid: uid, parentLayerUid: parent, frame: frame } };
+        }).then(function (r) { if (!r.ok) throw { code: r.code === CODES.invalid || r.code === CODES.stale ? 'not_found' : r.code }; return r; });
+      },
+    });
+  }
+  function parentMenu(host, x, y, index) {
+    var picker = host.NemoNativeLayerParent;
+    if (picker && typeof picker.parentMenuItems === 'function') host.showContextMenu(x, y, picker.parentMenuItems(host, parentAdapter(host), index));
+  }
+
   var WORDS = { hsCannotDeleteLastLayer: 'The last layer cannot be deleted', ctxDuplicateLayer: 'Duplicate the layer', ctxDeleteLayer: 'Delete the layer',
     ctxCutAtPlayhead: 'Cut at the playhead  (⌘⇧D)', ctxSplitIntoLayers: 'Split into layers', ctxMarkAsShy: 'Mark as « shy »', ctxRemoveShyMark: 'Remove the « shy » mark',
     ctxAddMarkerOnLayer: 'Add a marker on this layer' };
@@ -238,6 +273,7 @@
         { label: word(host, 'ctxDuplicateLayer', WORDS.ctxDuplicateLayer), action: function () { Promise.resolve(duplicate(host, layer.layerUid)).then(function (r) { report(host, r); }); } },
         { label: word(host, 'ctxDeleteLayer', WORDS.ctxDeleteLayer), action: function () { Promise.resolve(remove(host)).then(function (r) { report(host, r); }); } },
         { sep: true },
+        { label: word(host, 'Parent A…', 'Parent A…'), action: function () { parentMenu(host, e.clientX, e.clientY, index); } },
         { label: word(host, 'ctxSplitIntoLayers', WORDS.ctxSplitIntoLayers), action: function () { Promise.resolve(split(host, layer.layerUid)).then(function (r) { report(host, r); }); } },
         { label: word(host, 'ctxCutAtPlayhead', WORDS.ctxCutAtPlayhead), action: function () { cut(host, index); } },
         { label: layer.shy === true ? word(host, 'ctxRemoveShyMark', WORDS.ctxRemoveShyMark) : word(host, 'ctxMarkAsShy', WORDS.ctxMarkAsShy),
@@ -248,5 +284,5 @@
     var begin = function (e) { if (e.button === 0 && !(e.target && e.target.closest && e.target.closest('.lico'))) armReorder(host, layer.layerUid, e); };
     row.addEventListener('mousedown', begin); row.addEventListener('pointerdown', begin);
   }
-  return Object.freeze({ held: held, create: create, duplicate: duplicate, remove: remove, flag: flag, cut: cut, split: split, shy: shy, reorder: reorder, armReorder: armReorder, toolbar: toolbar, decorate: decorate, CODES: CODES });
+  return Object.freeze({ held: held, create: create, duplicate: duplicate, remove: remove, flag: flag, cut: cut, split: split, shy: shy, reorder: reorder, armReorder: armReorder, toolbar: toolbar, decorate: decorate, parentAdapter: parentAdapter, CODES: CODES });
 }));

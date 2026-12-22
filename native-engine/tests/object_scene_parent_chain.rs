@@ -460,10 +460,10 @@ fn italic_text_is_sheared_before_the_parented_chain_on_the_production_route() {
     );
 }
 
-/// #2927: P (no record of its own, scaled) hosts a duplicator or a component instance. Only an ordinary empty drawing layer
-/// pivots about the origin; these hosts keep needing their composed geometry, so the Text/raster child is still refused.
+/// #2927: P (no record of its own, scaled) hosts a duplicator or a component instance. A duplicator host keeps
+/// needing its composed geometry, so the Text/raster child is still refused; an instance that places nothing pivots about the origin.
 #[test]
-fn an_empty_duplicator_or_component_host_parent_is_not_pivoted_about_the_origin() {
+fn an_empty_component_host_parent_pivots_about_the_origin_and_a_duplicator_host_does_not() {
     for host in ["duplicator", "instance"] {
         let mut doc = drawing();
         doc["objects"] = json!([]);
@@ -485,6 +485,10 @@ fn an_empty_duplicator_or_component_host_parent_is_not_pivoted_about_the_origin(
         assert_eq!(c[0].pivot, [0.0, 0.0], "the same P with nothing at all pivots about the origin");
         let s = snapshot(&owner(&doc));
         let p = pins(&s, 0);
+        if host == "instance" {
+            assert_eq!(plan(&s, 0).native_parent_chains().chain(0).unwrap()[0].pivot, [0.0, 0.0], "{host}");
+            continue;
+        }
         let scene = prepare_object_exposure_frame(&s, &p).map(|packet| prepare_object_render_scene(&packet, &p).map(|_| ()));
         assert!(!matches!(scene, Ok(Ok(()))), "{host}: {scene:?}");
     }
