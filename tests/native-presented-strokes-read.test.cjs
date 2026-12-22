@@ -125,7 +125,7 @@ function crowded(totals){
   const sizes=typeof totals==='number'?{L:totals}:totals;
   const target=(layer,n)=>({contextId:'scene-root',layerUid:layer,strokeId:'s'+n,frameScope:{kind:'authored',frame:0}}),state={active:true,opening:false,pending:0,synchronizing:false,projectionReady:true,ticket:1};
   const item=(layer,n)=>({stableTarget:target(layer,n),closed:true,count:4,matrix:[1,0,0,1,0,0],bounds:[n,0,n+1,1],role:'plain',filled:true});
-  const outlined=(layer,n)=>({stableTarget:target(layer,n),closed:true,outline:[0,1,2,3].map(k=>[n+k,k,1,2,3,4])});
+  const outlined=(layer,n)=>({stableTarget:target(layer,n),closed:true,outline:[0,1,2,3].map(k=>[n+k,k+100*state.info.contentRevision,1,2,3,4])}); // an edit moves every stroke
   const f={state,pages:0,cursors:[]};let serial=0;
   f.at=revision=>{
     const pin={instanceId:'i',documentId:'d',lifecycleGeneration:1,contentRevision:revision,documentSnapshotId:`native-object:d:${revision}`};
@@ -159,6 +159,15 @@ test('the outlines of a large selection come in bulk pages, only for the strokes
   assert.equal(r.items[0].segments,undefined);
   await f.read('L',i=>number(i)>=900);
   assert.equal(f.pages,7,'only the hundred more');
+});
+test('every stroke of a selection gets its outline, and a new revision reads all of them again',async()=>{
+  const f=crowded(40),tops=r=>r.items.map(i=>i.segments&&i.segments[0].point[1]);
+  assert.deepEqual(tops(await f.read('L',()=>true)),Array(40).fill(0));
+  f.at(1);assert.deepEqual(tops(await f.read('L',()=>true)),Array(40).fill(100));
+  const few=fixture();await few.read();few.outline[3]={point:[3,77],handleIn:[0,0],handleOut:[0,0]}; // one by one, for a few
+  const next={...few.pin,contentRevision:1,documentSnapshotId:'native-object:d:1'};
+  few.state.info=next;few.state.presented={...next,available:true,presentation:{...few.presentation,...next}};
+  assert.deepEqual((await few.read()).items[1].segments[3].point,[3,77]);
 });
 test('an edit between two bulk pages ends the read as stale, with nothing half read',async()=>{
   const f=crowded(2000);let asked=0;

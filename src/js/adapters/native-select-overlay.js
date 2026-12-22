@@ -249,10 +249,11 @@
   // or { paths, by, box } (the selection as it is, the world affine it is carried by and the box it then has, see carried)
   // and/or { marquee: [x0, y0, x1, y1] } in world space; null ends it. Nothing here writes the document.
   function preview(root, spec) {
-    var s = state(root), ctx = ctxNow(root);
+    var s = state(root), ctx = ctxNow(root), ends = !spec && !!s.sel && !!s.prev && !!s.prev.paths;
     s.prev = spec && ctx !== null ? { paths: spec.paths || null, by: spec.by || null, box: spec.box || null, marquee: spec.marquee || null, lasso: spec.lasso || null, ctx: ctx } : null;
     if (!s.prev || !s.prev.by) s.lines = null;
-    refresh(root, true);
+    if (ends) s.sig = ''; // the selection's own drawing takes its place, once the canvas can be read: no moment without a box
+    refresh(root, !ends);
   }
   // Hover box of one picked path (null clears). A path already selected shows its selection box instead.
   function hover(root, path) {

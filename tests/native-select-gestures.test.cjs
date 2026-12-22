@@ -144,6 +144,13 @@ test('a refused move puts the box back', async () => {
   await h.release(100, 85); await settle();
   assert.equal(boxLeft(h), 20);
 });
+test('Escape while the canvas cannot be read leaves no moment without a box', async () => {
+  const h = harness([BIG, FAR]);
+  await h.select(70, 70);
+  h.press(70, 70); h.drag(90, 80); h.drag(100, 85); await settle(); assert.equal(boxLeft(h), 50);
+  h.busy(true); h.key('Escape'); h.runFrames(); assert.equal(boxLeft(h), 50, 'the drawing stays with the picture');
+  h.busy(false); h.runFrames(); assert.equal(boxLeft(h), 20, 'and goes back with it');
+});
 test('a drag of many shapes moves their outlines as one group, and its box is the box of the moved shapes', async () => {
   const many = Array.from({ length: 40 }, (_, i) => quad('s' + i, 10 + i, 10 + i, 60 + i, 60 + i)), h = harness(many);
   await h.root.NemoNativeSelectGesture.selectAll();
