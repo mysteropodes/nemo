@@ -7,8 +7,9 @@
  * To follow the pointer, each cut takes EVERY sample received since the last one (native-eraser-sweep.js plans one `object.boolean.erase` per record, through
  * the existing group intent: the engine subtracts, splits islands, keys a held cell), sends them as one queue action and repaints once. The first cut of a
  * gesture adds the undo entry and the next ones send `joinHistory`: ONE undo/redo step per drag, the baseline's single pushUndo. Hits are read from the
- * presented layer (NemoSelectCanvasIntent.layerPaths); after a cut only the records it touched are read again (`carry`). A change of document, frame, layer
- * or tool under the gesture (an undo, a scrub) ends it with no further write. There is no Paper/WASM writer to fall back to. */
+ * presented layer (NemoSelectCanvasIntent.layerPaths); after a cut only the records it touched are read again (`carry`). The release, a pointer cancel, or a
+ * change of tool, layer or frame ends the gesture: it takes no new sample, and those it already has are still cut, as the baseline had cut them on arrival (the
+ * gesture's own frame is presented again for that). A change of the document (an undo) ends it with no further write. There is no Paper/WASM writer. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
   var api = factory(node ? require('./native-object-draw-resize.js') : root.NemoNativeDrawResize, node ? require('./native-eraser-sweep.js') : root.NemoNativeEraserSweep);
@@ -20,6 +21,9 @@
   var VECTOR = { plain: 1, ribbon: 1, fill: 1, shape: 1, brush: 1, mask: 1 };
   // eraser-bridge.js @1065e9d8 has no mode check: it bites in Animation 2D and in Motion (the hit's presented matrix carries the layer's Motion into the record's own space, feedback #135).
   var MODES = { anim2d: 1, motion: 1 };
+  var REFUSALS = 16, FEW = 4; // refused commands one record may cost per cut while its sweep is sent in smaller pieces, and once a whole sweep was refused
+  var PATIENCE = 2000; // ms a layer that cannot be read is waited for once the pointer is up; while it is down the samples just wait
+  var ISLANDS = 32; // new pieces of one record looked for per command
   function same(a, b) { return !!a && !!b && PINS.every(function (k) { return a[k] === b[k]; }); }
   function fail(message) { throw new Error(message); }
   function consume(e) { if (e && e.stopImmediatePropagation) e.stopImmediatePropagation(); if (e && e.preventDefault) e.preventDefault(); }
@@ -78,7 +82,7 @@
       circle.setAttribute('cx', e.clientX - v.bounds.left); circle.setAttribute('cy', e.clientY - v.bounds.top); circle.setAttribute('r', radius * v.scale);
     }
     function hideRing() { if (ring) { ring.remove(); ring = null; } }
-    function hover(e) { try { var v = view(); if (v) { last = v; showRing(v, e, radiusFor(e)); warmUp(v); } else if (last) showRing(last, e, radiusFor(e)); } catch (_) { /* a missing presentation shows no ring */ } }
+    function hover(e) { try { var v = view(); if (v) { last = v; showRing(v, e, radiusFor(e)); warmUp(v); } else if (last) showRing(last, e, radiusFor(e)); return v; } catch (_) { return null; /* a missing presentation shows no ring */ } }
     // tools.js editRefusalReason @1065e9d8, in its order (a component and a duplicator force-lock their layer, so they are said before "locked"), then the cases only native has.
     function refusal(layer, row) {
       var Stroke = root.NemoNativeObjectVectorStroke, st = root.state;
@@ -102,19 +106,23 @@
       if (!layer) fail('S\u00e9lectionne un calque de dessin.');
       var why = refusal(layer, row); if (why) fail(why);
       return { session: s, pointer: e.pointerId, layerIdx: st.activeLayerIdx, layerUid: layer.layerUid, context: contextId(), frame: st.currentFrame, id: null, rev: null, queue: [], points: [],
-        stab: [], last: null, joined: false, misses: 0, cancelled: false, running: false, ended: false };
+        size: st.eraserSize, level: Math.min(3, st.stabilizer || 0), view: null, stab: [], last: null, joined: false, refused: {}, misses: 0, blind: 0, endedAt: 0, turned: false,
+        cancelled: false, running: false, ended: false };
     }
     function holds(t) {
-      var s = session(), st = root.state;
-      return !retired && !t.cancelled && s === t.session && s.isActive() && s.blocksLegacy() && st.tool === 'eraser' && st.currentFrame === t.frame && st.activeLayerIdx === t.layerIdx && contextId() === t.context;
+      var s = session();
+      return !retired && !t.cancelled && s === t.session && s.isActive() && s.blocksLegacy() && contextId() === t.context;
     }
+    // Whether the pointer may go on drawing: the tool, the frame and the layer it was pressed with.
+    function draws(t) { var st = root.state; return holds(t) && st.tool === 'eraser' && st.currentFrame === t.frame && st.activeLayerIdx === t.layerIdx; }
+    // No more samples; `run` cuts the ones already there.
+    function finish() { var t = drag; drag = null; t.ended = true; t.endedAt = Date.now(); release(t); }
     function cancel() { if (sizer) sizer.cancel(); if (drag) { var t = drag; drag = null; t.cancelled = true; t.queue.length = t.points.length = 0; release(t); } return { status: 'cancelled' }; }
     function release(t) { try { var el = root.document.getElementById('canvas-area') || root.document.getElementById('drawing-canvas'); if (el.releasePointerCapture) el.releasePointerCapture(t.pointer); } catch (_) { /* already released */ } }
     // stabilizeErasePoint: a moving average of the last 3 / 6 / 10 samples for Low / Medium / High (the higher modeler levels act as High).
     function stabilize(t, p) {
-      var level = Math.min(3, root.state.stabilizer || 0);
-      if (!level) { t.stab.length = 0; return p; }
-      t.stab.push(p); while (t.stab.length > (level === 1 ? 3 : level === 2 ? 6 : 10)) t.stab.shift();
+      if (!t.level) return p;
+      t.stab.push(p); while (t.stab.length > (t.level === 1 ? 3 : t.level === 2 ? 6 : 10)) t.stab.shift();
       return [t.stab.reduce(function (a, q) { return a + q[0]; }, 0) / t.stab.length, t.stab.reduce(function (a, q) { return a + q[1]; }, 0) / t.stab.length];
     }
     // The erases of one plan, one after the other in one queue action: the pin moves with each receipt and the project is reconciled once.
@@ -125,26 +133,55 @@
       await base.batch(async function (submit) {
         var made = Group.createGroupIntent({ requestId: base.requestId, submit: submit, declared: function (op) { return Contract.admitted(op) && base.readDeclared() === true; },
           pin: function () { var pin = base.pin(); return pin && Object.assign({}, pin, { contentRevision: Math.max(pin.contentRevision, rev) }); } });
-        for (var k = 0; k < cuts.length && !t.cancelled; k++) {
-          var data = cuts[k].path.data, points = data.nativeMatrix ? Sweep.inRecord(cuts[k].ring, data.nativeMatrix) : cuts[k].ring;
-          if (!points) continue;
-          var input = { layerUid: layers.layerUid, contextId: t.context, frame: layers.frame, strokeId: data.strokeId, footprint: points };
+        // One erase; null when it is not refused, else the refusal.
+        async function erase(cut, id, ring) {
+          var data = cut.path.data, points = data.nativeMatrix ? Sweep.inRecord(ring, data.nativeMatrix) : ring;
+          if (!points) return null;
+          var input = { layerUid: layers.layerUid, contextId: t.context, frame: layers.frame, strokeId: id, footprint: points };
           if (t.joined) input.joinHistory = true;
           var out = await made.booleanErase(input);
-          if (out.ok && out.applied) { t.joined = true; follow(data.strokeId, rev, out.revision); rev = out.revision; }
-          else if (!out.ok) outcome(t, out);
+          if (!out.ok) return out;
+          if (out.applied) { t.joined = true; follow(data.strokeId, rev, out.revision); rev = out.revision; cut.made.push(rev); }
+          return null;
+        }
+        // The same ring on every piece of the record: itself and the islands this cut has split from it (the owner names them by the revision that made them).
+        async function eraseAll(cut, ring) {
+          var refusal = await erase(cut, cut.path.data.strokeId, ring), revisions = cut.made.slice();
+          if (refusal && refusal.code === 'not_found' && revisions.length) refusal = null;
+          if (cut.pieces) for (var m = 0; m < revisions.length; m++) for (var i = 0; i < ISLANDS && !ends(t, refusal); i++) {
+            var out = await erase(cut, 'native-stroke:' + revisions[m] + ':' + i, ring);
+            if (out && out.code === 'not_found') break;
+            refusal = out || refusal;
+          }
+          return refusal;
+        }
+        for (var k = 0; k < cuts.length && !t.cancelled; k++) {
+          var cut = cuts[k], id = cut.path.data.strokeId, left = [cut.parts], refusals = 0, some = false, refusal = null;
+          cut.made = []; cut.pieces = false;
+          // A joined ring the owner refuses is sent again in halves, down to one capsule: only what is refused by itself is lost.
+          while (left.length && !t.cancelled) {
+            var parts = left.shift(), ring = cut.pieces ? Sweep.join(parts) : cut.ring, why = ring ? await eraseAll(cut, ring) : null;
+            if (ring && !why) { some = true; continue; }
+            if (why) { refusal = why; if (ends(t, why)) break; if (++refusals >= (t.refused[id] ? FEW : REFUSALS)) break; }
+            cut.pieces = true;
+            if (parts.length > 1) left.push(parts.slice(0, parts.length >> 1), parts.slice(parts.length >> 1));
+          }
+          if (t.cancelled) break;
+          if (some) delete t.refused[id];
+          else if (refusal) { t.refused[id] = true; once(refusal.code === 'request_too_large' ? 'La gomme est trop grande pour cette forme.' : 'La gomme ne peut pas couper cette forme.'); }
         }
       });
       t.rev = rev;
     }
     // The erases since the layer was last read, without a gap: the next read names them, so native lists again only the records they cut.
     function follow(strokeId, before, after) {
-      if (!chain || chain.to !== before) { chain = null; return; }
+      // A command can only leave the revision after the one it was planned on, or another edit came in between and the listing says more than these erases.
+      if (!chain || chain.to !== before || after !== before + 1) { chain = null; return; }
       if (chain.strokeIds.indexOf(strokeId) < 0) chain.strokeIds.push(strokeId);
       chain.to = after;
     }
-    async function readLayer(id, revision, layerIdx, wanted) {
-      var frame = root.state.currentFrame, carry = chain && chain.id === id && chain.layerIdx === layerIdx && chain.frame === frame && chain.to === revision && chain.strokeIds.length ?
+    async function readLayer(id, revision, layerIdx, wanted, frame) {
+      var carry = chain && chain.id === id && chain.layerIdx === layerIdx && chain.frame === frame && chain.to === revision && chain.strokeIds.length ?
         { revision: chain.from, strokeIds: chain.strokeIds.slice() } : undefined;
       var layers = await root.NemoSelectCanvasIntent.layerPaths(root, wanted, false, layerIdx, carry);
       chain = layers ? { id: id, layerIdx: layerIdx, frame: frame, from: revision, to: revision, strokeIds: [] } : null;
@@ -156,45 +193,60 @@
       var st = root.state, row = st.layers && st.layers[st.activeLayerIdx], key = row && [idOf(v.pin), v.pin.contentRevision, v.presentation.workId, v.presentation.viewGeneration, st.currentFrame, row.layerUid].join('|');
       if (!key || drag || warm && (warm.key === key || !warm.done)) return;
       var mine = warm = { key: key, done: false };
-      mine.read = readLayer(idOf(v.pin), v.pin.contentRevision, st.activeLayerIdx, function () { return false; }).catch(function () { return null; }).then(function () { mine.done = true; });
+      mine.read = readLayer(idOf(v.pin), v.pin.contentRevision, st.activeLayerIdx, function () { return false; }, st.currentFrame).catch(function () { return null; }).then(function () { mine.done = true; });
     }
     // Caught up with the pointer: what the last cut changed is listed now, for the next sample (or press) and for the panels that follow the document.
     function prime(t) {
-      ready(t).then(function (v) { return v && holds(t) && v.pin.contentRevision === t.rev ? readLayer(t.id, t.rev, t.layerIdx, function () { return false; }) : null; }).catch(function () { /* the next cut reads for itself */ });
+      if (!draws(t)) return;
+      ready(t).then(function (v) { return v && draws(t) && v.pin.contentRevision === t.rev ? readLayer(t.id, t.rev, t.layerIdx, function () { return false; }, t.frame) : null; }).catch(function () { /* the next cut reads for itself */ });
     }
-    // The gesture's own writes move the revision on: the presented canvas is the next one only once the session has caught up with the last bite.
+    // The gesture's own writes move the revision on: the presented canvas is the next one only once the session has caught up with the last bite. When the
+    // artist went to another frame right after the release, the gesture's frame is presented once more to cut what is left on it. Null: not readable now.
     async function ready(t) {
       var W = root.NemoNativePresentationWait, read = function (why) {
-        try { var v = view(why); return v && t.rev !== null && v.pin.contentRevision < t.rev ? null : v; } catch (_) { return null; } };
+        try { var v = view(why); return v && (v.presentation.frame !== t.frame || t.rev !== null && v.pin.contentRevision < t.rev) ? null : v; } catch (_) { return null; } };
+      if (root.state.currentFrame !== t.frame && t.ended && !root.state.playing && !read() && typeof t.session.renderPreview === 'function') {
+        t.turned = true;
+        try { await t.session.renderPreview(t.frame); } catch (_) { /* asked for again on the next round */ }
+      }
       if (!W) return read();
-      var r = await W.await(root, { read: read, ready: function (v) { return !!v; }, holds: function () { return holds(t); }, notice: 'Le canevas est occupé — la gomme s’est arrêtée.' }, { tries: 128, ms: 8 });
+      var r = await W.await(root, { read: read, ready: function (v) { return !!v; }, holds: function () { return holds(t); } }, { tries: 32, ms: 8 });
       return r.ready ? r.value : null;
     }
+    // The canvas or the layer cannot be read this instant (another read holds the queue): the samples wait and are cut on a later round. The gesture is given
+    // up only when that lasts after the pointer is up.
+    async function wait(t) {
+      var now = Date.now();
+      if (!t.misses++) t.blind = now;
+      if (t.ended && now - Math.max(t.endedAt, t.blind) > PATIENCE) { t.cancelled = true; once('Le canevas est occupé — la gomme s’est arrêtée.'); return; }
+      await pause(Math.min(50, 8 * t.misses));
+    }
+    function place(sample, v) { var w = Mapping.point({ clientX: sample.x, clientY: sample.y }, { bounds: v.bounds, canvasW: v.pin.canvasW, canvasH: v.pin.canvasH, presentation: v.presentation }); return [w.x, w.y]; }
     // One cut: every sample received so far, planned on the layer as it is now, committed as one action.
     async function cut(t) {
       var v = await ready(t);
-      // An undo, a scrub or another edit ended the gesture: the document is not the one the last cut left. No further write.
-      if (!v || !holds(t) || t.id && (t.id !== idOf(v.pin) || v.pin.contentRevision !== t.rev)) { t.cancelled = true; return; }
-      t.id = idOf(v.pin); t.rev = v.pin.contentRevision; last = v;
+      // An undo or another edit: the document is not the one the last cut left. No further write.
+      if (!holds(t) || v && t.id && (t.id !== idOf(v.pin) || v.pin.contentRevision !== t.rev)) { t.cancelled = true; return; }
+      if (!v) return wait(t);
+      t.id = idOf(v.pin); t.rev = v.pin.contentRevision; t.view = v;
       if (warm && !warm.done) await warm.read;
-      t.queue.splice(0).forEach(function (sample) {
-        var w = Mapping.point({ clientX: sample.x, clientY: sample.y }, { bounds: v.bounds, canvasW: v.pin.canvasW, canvasH: v.pin.canvasH, presentation: v.presentation });
-        t.points.push({ p: stabilize(t, [w.x, w.y]), r: sample.r });
-      });
-      var reach = function (r) { return Math.max(8, r) / v.scale; }, box = [Infinity, Infinity, -Infinity, -Infinity];
+      t.queue.splice(0).forEach(function (sample) { t.points.push({ p: stabilize(t, sample.p || place(sample, v)), r: sample.r }); });
+      var reach = function (r) { return Math.max(8, r) / v.scale; }, box = [Infinity, Infinity, -Infinity, -Infinity], layers = null;
       t.points.concat(t.last ? [{ p: t.last, r: t.points[0].r }] : []).forEach(function (s) {
         var far = s.r + reach(s.r); box = [Math.min(box[0], s.p[0] - far), Math.min(box[1], s.p[1] - far), Math.max(box[2], s.p[0] + far), Math.max(box[3], s.p[1] + far)]; });
-      var layers = await readLayer(t.id, t.rev, t.layerIdx, function (item, b) {
-        return !!VECTOR[item.role] && b[0] <= box[2] && b[2] >= box[0] && b[1] <= box[3] && b[3] >= box[1]; });
-      if (!holds(t)) return;
-      // Not readable this instant (another read holds the queue): the samples wait and are cut on the next round, never dropped.
-      if (!layers) { if (++t.misses > 40) { t.cancelled = true; once('Le canevas est occupé — la gomme s’est arrêtée.'); } else await pause(8); return; }
+      try {
+        layers = await readLayer(t.id, t.rev, t.layerIdx, function (item, b) {
+          return !!VECTOR[item.role] && b[0] <= box[2] && b[2] >= box[0] && b[1] <= box[3] && b[3] >= box[1]; }, t.frame);
+      } catch (error) { if (shows(t)) throw error; } // a refusal of this very canvas is said; one that moved on under the read is read again
+      if (!holds(t)) { t.cancelled = true; return; }
+      if (!layers || layers.frame !== t.frame) return wait(t);
       t.misses = 0;
       var Point = root.Point || root.paper.Point;
-      var plan = Sweep.plan({ points: t.points, from: t.last, size: root.state.eraserSize, tolerance: reach, paths: layers.paths, at: function (p) { return new Point(p[0], p[1]); } });
+      var plan = Sweep.plan({ points: t.points, from: t.last, size: t.size, tolerance: reach, paths: layers.paths, at: function (p) { return new Point(p[0], p[1]); } });
       t.points.splice(0, plan.used); t.last = plan.last;
       if (plan.cuts.length) { await commit(t, layers, plan.cuts); await caughtUp(t); }
     }
+    function shows(t) { try { var v = view(); return !!v && v.presentation.frame === t.frame && v.pin.contentRevision === t.rev; } catch (_) { return false; } }
     function pause(ms) { return new Promise(function (done) { (root.setTimeout || setTimeout)(done, ms); }); }
     // The next bite is pinned to the revision the last one produced: wait (bounded) for the session to report it.
     async function caughtUp(t) {
@@ -204,36 +256,45 @@
         await pause(5);
       }
     }
-    // A foreign change ends the gesture; a refusal of one shape (curved beyond the owner's limits, animated, too large) is said once and the sweep goes on.
-    function outcome(t, out) {
-      if (['stale_revision', 'wrong_document', 'wrong_instance', 'cancelled_before_dispatch', 'stale_selection'].indexOf(out.code) >= 0) { t.cancelled = true; return; }
-      if (out.indeterminate) { t.cancelled = true; notice('La gomme n’a pas pu confirmer la dernière coupe.'); return; }
-      once(out.code === 'request_too_large' ? 'La gomme est trop grande pour cette forme.' : 'La gomme ne peut pas couper cette forme.');
+    // Whether a refusal ends the gesture: a foreign change, or a cut nobody can confirm. Any other is about one shape and the sweep goes on.
+    function ends(t, out) {
+      if (!out || t.cancelled) return t.cancelled;
+      if (out.indeterminate) notice('La gomme n’a pas pu confirmer la dernière coupe.');
+      else if (['stale_revision', 'wrong_document', 'wrong_instance', 'cancelled_before_dispatch', 'stale_selection'].indexOf(out.code) < 0) return false;
+      t.cancelled = true;
+      return true;
     }
     async function run(t, before) {
       t.running = true;
       try { await before; while ((t.queue.length || t.points.length) && !t.cancelled) await cut(t); if (t.joined) prime(t); }
       catch (error) { t.cancelled = true; once(error && error.message || 'La gomme est indisponible.'); }
-      finally { t.running = false; }
+      finally {
+        t.running = false;
+        if (t.turned && root.state.currentFrame !== t.frame) try { await t.session.renderPreview(root.state.currentFrame); } catch (_) { /* the next paint presents it */ }
+      }
       return { status: t.cancelled ? 'cancelled' : 'done' };
     }
-    function push(t, e) {
+    // A sample is placed on the canvas the artist saw it on: a pan or a zoom before its cut does not move it. The first ones may come before any is proven.
+    function push(t, e, v) {
+      if (v) t.view = v;
       var events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
-      (events && events.length ? events : [e]).forEach(function (s) { t.queue.push({ x: s.clientX, y: s.clientY, r: radiusFor(s) }); });
+      (events && events.length ? events : [e]).forEach(function (s) {
+        var sample = { x: s.clientX, y: s.clientY, r: radiusFor(s) };
+        if (t.view) sample.p = place(sample, t.view);
+        t.queue.push(sample);
+      });
       if (!t.running) { var before = settled; settled = run(t, before); }
     }
     function handle(kind, e) {
       if (retired) return false;
-      if (root.state.tool !== 'eraser') { hideRing(); if (drag) cancel(); return false; }
+      if (root.state.tool !== 'eraser') { hideRing(); if (drag) finish(); return false; }
       if (!nativeMode()) return false;
       if (sizer && sizer.active()) return sizer.handle(kind, e);
       if (drag) {
         consume(e);
         if (e.pointerId !== drag.pointer) return true;
-        if (kind === 'cancel') { cancel(); return true; }
-        if (!holds(drag)) { cancel(); return true; }
-        if (kind === 'move') { hover(e); push(drag, e); }
-        if (kind === 'up') { var t = drag; drag = null; release(t); t.ended = true; }
+        if (kind === 'up' || kind === 'cancel' || !draws(drag)) finish();
+        else if (kind === 'move') push(drag, e, hover(e));
         return true;
       }
       if (!stage(e)) return true;
@@ -246,7 +307,7 @@
         if (!drag) return true;
         var el = root.document.getElementById('canvas-area') || root.document.getElementById('drawing-canvas');
         if (el.setPointerCapture) try { el.setPointerCapture(e.pointerId); } catch (_) { /* a replayed press has no pointer left */ }
-        hover(e); push(drag, e);
+        push(drag, e, hover(e));
       } catch (error) { cancel(); notice(error.message || 'La gomme est indisponible.'); }
       return true;
     }

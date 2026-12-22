@@ -5,14 +5,16 @@ use crate::evaluation::motion_parent_chain::{
 };
 use crate::evaluation::object_image_mesh_kernels::rig_pose_eval::RigPoseEvaluation;
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
+    ancestor_motion_target_at, common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
     is_vector_record, EvalSegment, EvaluatedVector,
 };
 use crate::object_frame_packet::projection::layer_bounds;
 use crate::object_frame_packet::ObjectFramePacket;
 use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use crate::evaluation::object_vector_kernels::render_vector_eval::params::legacy_record_rest;
+use crate::object_render_scene::text_scene::parent_chain::turned_rect;
 use std::collections::{BTreeMap, BTreeSet};
+use vello::kurbo::Rect;
 
 pub(super) fn chain(
     packet: &ObjectFramePacket,
@@ -49,6 +51,7 @@ pub(super) fn chain(
         let document = packet.snapshot().document();
         if !common_layer_motion_target_at(packet.snapshot(), &target)
             && !crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &target)
+            && !ancestor_motion_target_at(packet.snapshot(), &target)
         {
             return Err("ordinary vector parent has no complete native content consumer");
         }
@@ -83,14 +86,24 @@ pub(super) fn chain(
                 Some(base) => base,
                 None => {
                     let vectors = rest(packet, index, poses)?;
-                    if vectors.is_empty() {
-                        // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
-                        [0., 0.]
+                    let drawn = if vectors.is_empty() {
+                        None
                     } else {
-                        let bounds = layer_bounds(&vectors)
-                            .map_err(|_| "ordinary parent cubic bounds are unavailable")?
-                            .ok_or("ordinary parent has no retained geometry pivot")?;
-                        [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.]
+                        Some(
+                            layer_bounds(&vectors)
+                                .map_err(|_| "ordinary parent cubic bounds are unavailable")?
+                                .ok_or("ordinary parent has no retained geometry pivot")?,
+                        )
+                    };
+                    // Baseline Paper bounds of the ancestor take its images as well as its paths (the item chain's union).
+                    match (drawn, images(packet, index)) {
+                        (Some(b), None) => [b.x + b.width / 2., b.y + b.height / 2.],
+                        (drawn, Some(r)) => {
+                            let r = drawn.map_or(r, |b| r.union(Rect::new(b.x, b.y, b.x + b.width, b.y + b.height)));
+                            [r.center().x, r.center().y]
+                        }
+                        // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
+                        (None, None) => [0., 0.],
                     }
                 }
             };
@@ -103,6 +116,29 @@ pub(super) fn chain(
         next = layer.parent_layer_uid.value().and_then(Option::as_deref);
     }
     Ok(chain)
+}
+
+/// The union of the still images the ancestor holds at its held frame (`ancestor_motion_target_at` admits plain ones only).
+fn images(packet: &ObjectFramePacket, layer_index: usize) -> Option<Rect> {
+    let layer = &packet.source_layers()[layer_index];
+    let frame = packet.source_frame_for_layer(layer_index)?;
+    packet
+        .snapshot()
+        .document()
+        .item_records()?
+        .raster_entries()
+        .iter()
+        .filter(|e| {
+            e.target.context_id() == packet.context_id()
+                && e.target.layer_uid() == layer.layer_uid()
+                && e.target.scope_kind() == packet.scope_kind()
+                && e.target.frame() == frame
+        })
+        .map(|e| {
+            let r = e.item.display_rect();
+            turned_rect(r.x, r.y, r.width, r.height, r.rotation)
+        })
+        .reduce(|a, b| a.union(b))
 }
 
 fn rest(

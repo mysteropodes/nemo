@@ -24,10 +24,11 @@ function shape(id, x0, y0, x1, y1, extra = {}) {
     hitTest(at, o) { const t = o.tolerance || 0; return at.x >= x0 - t && at.x <= x1 + t && at.y >= y0 - t && at.y <= y1 + t ? { item: this } : null; } };
 }
 async function fixture(options = {}) {
+  const shown = { frame: null, asked: [] }; // the frame native presents, when it is not simply the current one
   const log = [], reads = [], toasts = [], batches = [], carries = [];
   const h = createHarness({ strokes: {}, sessionStyle: true, step: (request) => {
     log.push(structuredClone(request));
-    if (options.refuse && options.refuse(request, log.length)) return { error: { code: 'unavailable', message: 'refused' } };
+    const why = options.refuse && options.refuse(request, log.length); if (why) return { error: { code: typeof why === 'string' ? why : 'unavailable', message: 'refused' } };
     const applied = options.applied ? options.applied(request, log.length) : true;
     return { applied, result: { applied, historyEntriesAdded: applied ? (request.payload.joinHistory === true ? 0 : 1) : 0 } };
   } });
@@ -39,7 +40,8 @@ async function fixture(options = {}) {
     getElementById: (id) => ({ 'drawing-canvas': canvas, 'canvas-area': area }[id] || fields[id] || null), createElementNS: (ns, tag) => new El(tag) };
   const session = { blocksLegacy: () => true, isActive: () => true, requestId: (l) => h.ports.requestId(l),
     info: () => ({ ...h.ports.pin(), canvasW: 640, canvasH: 360, lifecycleGeneration: 1, layers: [{ layerUid: 'layer-a', locked: flags.locked, visible: flags.visible, ...flags.facts }] }),
-    readPresentedObjectSession(why) { if (options.busy && options.busy()) { if (why) why('queue-pending'); return null; } const pin = session.info(); return { ...pin, presentation: { ...pin, owner: 'native', status: 'presented', frame: root.state.currentFrame } }; } };
+    readPresentedObjectSession(why) { if (options.busy && options.busy()) { if (why) why('queue-pending'); return null; } const pin = session.info(); return { ...pin, presentation: { ...pin, owner: 'native', status: 'presented', frame: shown.frame ?? root.state.currentFrame } }; },
+    async renderPreview(frame) { shown.asked.push(frame); shown.frame = frame; } };
   const world = options.shapes || [shape('s1', 100, 100, 300, 200)];
   const root = { document: doc, Point: Pt, state: { tool: 'eraser', appMode: 'anim2d', playing: false, currentFrame: 0, activeLayerIdx: 0, eraserSize: 14, stabilizer: 0, pressureMin: 5, pressureMax: 170,
       layers: [{ layerUid: 'layer-a' }] },
@@ -49,13 +51,13 @@ async function fixture(options = {}) {
     NemoSelectCanvasIntent: { async layerPaths(r, wanted, centres, idx, carry) {
       if (options.unreadable && options.unreadable()) return null;
       reads.push(idx); carries.push(carry); const paths = typeof world === 'function' ? world() : world;
-      return { layerUid: 'layer-a', frame: root.state.currentFrame, paths: paths.filter((p) => wanted({ role: p.data.nativeRole || 'shape' }, p.bounds || [-1e9, -1e9, 1e9, 1e9])) }; } } };
+      return { layerUid: 'layer-a', frame: shown.frame ?? root.state.currentFrame, paths: paths.filter((p) => wanted({ role: p.data.nativeRole || 'shape' }, p.bounds || [-1e9, -1e9, 1e9, 1e9])) }; } } };
   root.window = root;
   const mapping = { point: (e) => ({ x: e.clientX, y: e.clientY }), transform: () => [1, 0, 0, 1, 0, 0], matchesView: () => true };
   const tool = Eraser.create(root, { mapping });
   const ev = (x, y, extra = {}) => ({ pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, target: area, stopped: false, prevented: false,
     stopImmediatePropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }, ...extra });
-  return { tool, root, h, log, toasts, reads, batches, carries, flags, area, canvas, body, fields, session, ev,
+  return { tool, root, h, shown, log, toasts, reads, batches, carries, flags, area, canvas, body, fields, session, ev,
     async send(kind, x, y, extra) { const e = ev(x, y, extra); const handled = tool.handle(kind, e); await tool.whenSettled(); await new Promise(setImmediate); return { handled, e }; } };
 }
 const bbox = (points) => ({ x0: Math.min(...points.map((p) => p[0])), x1: Math.max(...points.map((p) => p[0])), y0: Math.min(...points.map((p) => p[1])), y1: Math.max(...points.map((p) => p[1])) });
@@ -203,6 +205,83 @@ test('what the pointer drew while a cut was in flight is cut whole by the next o
   assert.deepEqual(f.log.map((r) => r.payload.joinHistory === true), f.log.map((_, i) => i > 0), 'one undo entry for the gesture');
   assert.deepEqual(f.log.map((r) => r.expectedRevision), f.log.map((_, i) => 7 + i), 'every command pinned to the revision the one before it left');
   assert.ok(f.log.every((r) => JSON.stringify(r).length <= 4096));
+});
+
+// A gesture whose first cut is held in the queue: the samples of `path` wait behind it until `open()`.
+async function held(options, path = Array.from({ length: 16 }, (_, i) => [110 + i * 12, 150])) {
+  let open; const gate = new Promise((done) => { open = done; });
+  const f = await fixture({ ...options, gate: (n) => (n === 1 ? gate : null) });
+  f.tool.handle('down', f.ev(...path[0])); await new Promise((done) => setTimeout(done, 20));
+  assert.equal(f.batches.length, 1, 'the first cut is on its way');
+  path.slice(1).forEach((at) => f.tool.handle('move', f.ev(...at)));
+  return { f, open, last: path.at(-1) };
+}
+const covers = (request, x, y) => { const b = bbox(request.payload.footprint); return b.x0 <= x && x <= b.x1 && b.y0 <= y && y <= b.y1; };
+
+test('a joined cut the owner refuses is sent again in smaller pieces, on every island it made: only the refused spot is lost, nothing is said', async () => {
+  const alive = new Set(['s1']), applied = [];
+  const { f, open, last } = await held({ refuse(request) {
+    if (!alive.has(request.payload.strokeId)) return 'not_found';
+    if (covers(request, 200, 150)) return true;
+    applied.push(request); alive.add('native-stroke:' + (request.expectedRevision + 1) + ':0'); return false; } });
+  f.tool.handle('up', f.ev(...last)); open(); await f.tool.whenSettled();
+  for (let x = 110; x <= 290; x += 2) if (x < 176 || x > 224) assert.ok(applied.some((r) => r.payload.strokeId === 's1' && covers(r, x, 150)), 'not erased at ' + x);
+  assert.ok(applied.some((r) => r.payload.strokeId.startsWith('native-stroke:')), 'the pieces the first ones split off are cut too');
+  assert.deepEqual(f.toasts, []);
+  assert.deepEqual(applied.map((r) => r.payload.joinHistory === true), applied.map((_, i) => i > 0), 'still one undo entry');
+});
+
+test('a sweep refused in every piece is said once, after a bounded number of tries', async () => {
+  const { f, open, last } = await held({ refuse: () => true });
+  open(); await f.tool.whenSettled();
+  assert.deepEqual(f.toasts, ['La gomme ne peut pas couper cette forme.']);
+  const first = f.log.length; assert.ok(first <= 1 + 16, String(first));
+  await f.send('move', last[0] + 5, last[1]); await f.send('up', last[0] + 5, last[1]);
+  assert.ok(f.log.length <= first + 4, 'and fewer once it is known');
+});
+
+test('an edit that came in while the first cut waited is not taken for one of the gesture\'s own erases', async () => {
+  const { f, open, last } = await held({});
+  f.h.state.revision += 1;
+  f.tool.handle('up', f.ev(...last)); open(); await f.tool.whenSettled();
+  assert.ok(f.carries.length >= 2);
+  assert.ok(f.carries.every((c) => c === undefined), 'the layer is listed in full: ' + JSON.stringify(f.carries));
+});
+
+test('what was drawn before the release is cut even when the tool, the layer or the frame changes right after it, or the pointer is cancelled', async () => {
+  const whole = (f, why) => { for (let x = 110; x <= 290; x += 5) assert.ok(f.log.some((r) => r.payload.frame === 0 && covers(r, x, 150)), why + ': not erased at ' + x); };
+  for (const [why, leave] of [
+    ['tool', (f) => { f.root.state.tool = 'draw'; f.tool.handle('move', f.ev(400, 20)); }],
+    ['layer', (f) => { f.root.state.activeLayerIdx = 1; }],
+    ['size', (f) => { f.root.state.eraserSize = 2; }],
+  ]) {
+    const { f, open, last } = await held({});
+    f.tool.handle('up', f.ev(...last)); leave(f); open(); await f.tool.whenSettled();
+    whole(f, why); assert.deepEqual(f.toasts, []);
+  }
+  const cancelled = await held({});
+  cancelled.f.tool.handle('cancel', cancelled.f.ev(...cancelled.last)); cancelled.open(); await cancelled.f.tool.whenSettled();
+  whole(cancelled.f, 'pointer cancel');
+  const { f, open, last } = await held({});
+  f.tool.handle('up', f.ev(...last)); f.root.state.currentFrame = 3; f.shown.frame = 3; open(); await f.tool.whenSettled();
+  whole(f, 'frame');
+  assert.deepEqual([f.shown.asked[0], f.shown.asked.at(-1)], [0, 3], 'the frame of the gesture is presented for its last cut, then the artist\'s own again');
+});
+
+test('a layer that cannot be read for a while loses nothing while the pointer is down, and is given up only some time after the release', async () => {
+  let blind = false;
+  const f = await fixture({ unreadable: () => blind });
+  await f.send('down', 110, 150);
+  blind = true;
+  for (let x = 120; x <= 200; x += 10) f.tool.handle('move', f.ev(x, 150));
+  await new Promise((done) => setTimeout(done, 900));
+  assert.equal(f.tool.isDragging(), true); assert.deepEqual(f.toasts, []);
+  blind = false; f.tool.handle('move', f.ev(210, 150)); f.tool.handle('up', f.ev(210, 150)); await f.tool.whenSettled();
+  for (let x = 110; x <= 210; x += 5) assert.ok(f.log.some((r) => covers(r, x, 150)), 'not erased at ' + x);
+  const g = await fixture({ unreadable: () => true }), at = Date.now();
+  g.tool.handle('down', g.ev(110, 150)); g.tool.handle('up', g.ev(110, 150)); await g.tool.whenSettled();
+  assert.ok(Date.now() - at >= 1500 && Date.now() - at < 6000, 'a bounded wait');
+  assert.deepEqual(g.toasts, ['Le canevas est occupé — la gomme s’est arrêtée.']);
 });
 
 test('after a cut the layer is read again with the records it cut, and a layer that cannot be read yet loses no sample', async () => {

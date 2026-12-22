@@ -4,8 +4,8 @@
  *                        ring per command, and A minus (c1 u c2) is (A minus c1) minus c2, so one command cuts what several did
  *   plan(input)          every sample waiting since the last cut -> which records to cut and with which ring, one command per record. The hit rule is the
  *                        baseline's (eraseAt: the top-most item under the point, exact before tolerance), judged against what this same sweep already cut
- *                        away. The plan stops before the first sample it cannot join (a loop that closes, a record left and met again): the next plan,
- *                        on the re-read layer, goes on from there, so no part of the path is ever dropped. */
+ *                        away. A plan takes as many samples as it can join in one ring per record (not a loop that closes, nor a record left and met
+ *                        again): the next plan, on the re-read layer, goes on from there, so no part of the path is ever dropped. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -36,20 +36,31 @@
     return points.reduce(function (b, p) { return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
   }
   function apart(a, b) { return a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]; }
+  // The edges of a ring as [ax, ay, ux, uy]: a start and a unit direction. Kept beside the ring: a plan asks for the same few many times.
+  var known = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function edges(ring) {
+    var out = known && known.get(ring);
+    if (out) return out;
+    out = [];
+    ring.forEach(function (a, i) {
+      var b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], length = Math.sqrt(dx * dx + dy * dy);
+      if (length >= EPS) out.push([a[0], a[1], dx / length, dy / length]);
+    });
+    if (known) known.set(ring, out);
+    return out;
+  }
   // Signed distance of `p` to the line of the edge a->b, positive on the inner side of a counter-clockwise ring.
   function side(a, b, p) { return ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]); }
   function inside(ring, p) {
-    for (var i = 0; i < ring.length; i++) { var a = ring[i], b = ring[(i + 1) % ring.length]; if ((a[0] !== b[0] || a[1] !== b[1]) && side(a, b, p) < -EPS) return false; }
+    for (var i = 0, all = edges(ring); i < all.length; i++) { var e = all[i]; if (e[2] * (p[1] - e[1]) - e[3] * (p[0] - e[0]) < -EPS) return false; }
     return true;
   }
   // The part [t0, t1] of the segment p->q strictly inside the convex `ring`, or null. An edge the two share is dropped by the later part only (`later`).
   function covered(p, q, ring, later) {
     var t0 = 0, t1 = 1;
-    for (var i = 0; i < ring.length; i++) {
-      var a = ring[i], b = ring[(i + 1) % ring.length];
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < EPS) continue;
-      var dp = side(a, b, p), dq = side(a, b, q);
-      if (Math.abs(dp) <= EPS && Math.abs(dq) <= EPS) { if (later && (q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1]) > 0) continue; return null; }
+    for (var i = 0, all = edges(ring); i < all.length; i++) {
+      var e = all[i], dp = e[2] * (p[1] - e[1]) - e[3] * (p[0] - e[0]), dq = e[2] * (q[1] - e[1]) - e[3] * (q[0] - e[0]);
+      if (Math.abs(dp) <= EPS && Math.abs(dq) <= EPS) { if (later && (q[0] - p[0]) * e[2] + (q[1] - p[1]) * e[3] > 0) continue; return null; }
       if (dp <= EPS && dq <= EPS) return null;
       if (dp < 0) t0 = Math.max(t0, dp / (dp - dq)); else if (dq < 0) t1 = Math.min(t1, dp / (dp - dq));
       if (t1 - t0 < 1e-9) return null;
@@ -89,9 +100,10 @@
     return out.length >= 3 && area(out) >= least - 1e-3 ? out : null;
   }
   // input: points [{ p, r }] in world units, `from` the previous sample (or null), `size` the nominal eraser size, `tolerance(r)`, `paths` bottom first
-  // (each with data.strokeId and hitTest), `at(p)` a hit-test point. Returns { used, last, cuts: [{ path, ring }] }.
+  // (each with data.strokeId and hitTest), `at(p)` a hit-test point. Returns { used, last, cuts: [{ path, ring, parts }] }: `parts` are the capsules the
+  // ring joins, in the order they were drawn, for a caller that has to send them in smaller pieces.
   function plan(input) {
-    var bites = {}, rings = {}, order = [], last = input.from, widest = 0, n = 0;
+    var bites = {}, order = [], last = input.from, widest = 0, n = 0, ends = [];
     function gone(id, p) { return !!bites[id] && bites[id].some(function (part) { return inside(part, p); }); }
     // Outside its painted bounds a record cannot answer: the hit test itself is the costly part.
     function near(path, p, reach) {
@@ -118,20 +130,37 @@
       var to = input.points[n].p, r = input.points[n].r, gap = last ? Math.hypot(to[0] - last[0], to[1] - last[1]) : 0;
       // A sample that moved less than half a unit is the same disc again: it waits for the next one, unless it is the last or presses harder.
       if (n && gap < 0.5 && r <= widest && n < input.points.length - 1) continue;
-      var part = swept(last, to, r), steps = last ? Math.min(40, Math.max(1, Math.ceil(gap / Math.max(1, input.size / 4)))) : 1, hits = {}, next = {}, joined = true;
+      var part = swept(last, to, r), steps = last ? Math.min(40, Math.max(1, Math.ceil(gap / Math.max(1, input.size / 4)))) : 1, hits = {};
       for (var i = 1; i <= steps; i++) {
         var hit = hitAt(last ? [last[0] + (to[0] - last[0]) * i / steps, last[1] + (to[1] - last[1]) * i / steps] : to, input.tolerance(r));
         if (hit) hits[hit.data.strokeId] = hit;
       }
-      Object.keys(hits).forEach(function (id) {
-        next[id] = union((bites[id] || []).concat([part]));
-        if (!next[id] || bites[id] && next[id].length > RING) joined = false;
-      });
-      if (!joined) break;
-      Object.keys(hits).forEach(function (id) { if (!bites[id]) { bites[id] = []; order.push(hits[id]); } bites[id].push(part); rings[id] = next[id]; });
+      Object.keys(hits).forEach(function (id) { if (!bites[id]) { bites[id] = []; order.push(hits[id]); } bites[id].push(part); });
       last = to; widest = r;
+      // The samples a plan may end at: where the sweep then stands and how many capsules each record had by then.
+      ends.push({ used: n + 1, last: last, counts: order.map(function (path) { return bites[path.data.strokeId].length; }) });
     }
-    return { used: n, last: last, cuts: order.map(function (path) { return { path: path, ring: rounded(rings[path.data.strokeId]) }; }) };
+    // One ring per record over the first samples up to `end`, or null when a record's capsules do not make one that fits a command.
+    function rings(end) {
+      var out = [];
+      for (var k = 0; k < end.counts.length; k++) {
+        var parts = bites[order[k].data.strokeId].slice(0, end.counts[k]), ring = union(parts);
+        if (!ring || parts.length > 1 && ring.length > RING) return null;
+        out.push({ path: order[k], ring: rounded(ring), parts: parts });
+      }
+      return out;
+    }
+    if (!ends.length) return { used: n, last: last, cuts: [] };
+    // Joining costs more with every capsule, so all of them are tried at once; when that fails, the longest start that works is looked for by halves.
+    var cuts = rings(ends[ends.length - 1]), used = n, low = 0, high = ends.length - 1;
+    if (!cuts) {
+      cuts = rings(ends[0]) || [];
+      while (high - low > 1) { var middle = low + high >> 1, some = rings(ends[middle]); if (some) { low = middle; cuts = some; } else high = middle; }
+      used = ends[low].used; last = ends[low].last;
+    }
+    return { used: used, last: last, cuts: cuts };
   }
-  return Object.freeze({ capsule: capsule, inRecord: inRecord, union: union, plan: plan, area: area, swept: swept });
+  // Some of a cut's `parts` as one ring, or null when they do not make one.
+  function join(parts) { var ring = union(parts); return ring && rounded(ring); }
+  return Object.freeze({ capsule: capsule, join: join, inRecord: inRecord, union: union, plan: plan, area: area, swept: swept });
 }));
