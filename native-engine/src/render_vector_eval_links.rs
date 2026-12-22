@@ -22,14 +22,15 @@ fn parent_of(document: &ObjectDocument, layer: usize) -> Option<&str> {
 }
 
 /// The parent links of one document, judged in one pass: every layer once, its parent before it. A link is drawn when the parent
-/// can pose what follows it, a layer that shows a drawing can take that pose, and no more than `CHAIN_NODE_LIMIT` drawn links lead
-/// up from the layer. A layer keeps its own link when only one further up is cut; a link in a loop is cut.
+/// can pose what follows it, a layer that holds a drawing can take that pose, and no more than `CHAIN_NODE_LIMIT` drawn links lead
+/// up from the layer. A layer keeps its own link when only one further up is cut; a link in a loop is cut. Hidden layers are judged
+/// like the others: the answer is kept with the document, and must not depend on the eyes a Solo view changes.
 struct Links {
     /// Per layer: its own link is drawn, or it has none.
     drawn: Vec<bool>,
     /// Per layer: every link of its chain is drawn.
     whole: Vec<bool>,
-    /// Without the cut, a frame would not be drawn.
+    /// Without the cut, a frame could be left undrawn.
     blocking: bool,
 }
 
@@ -41,7 +42,6 @@ impl Links {
             return None;
         }
         let index = &SnapshotIndex::build(document);
-        let shown = crate::object_frame_packet::solo_view::layer_visibility("scene-root", layers);
         let instances = document.component_set().map_or(&[][..], |set| &set.instances);
         let components: std::collections::HashSet<&str> =
             instances.iter().filter(|i| i.context_id() == "scene-root").map(|i| i.layer_uid()).collect();
@@ -64,7 +64,7 @@ impl Links {
                 };
                 let above = index.layer(uid).and_then(|parent| Some((parent, depth[parent]? + 1)));
                 let own = layers[at].layer_uid();
-                let drawing = shown[at] && !index.layer_object_indices("scene-root", own).is_empty();
+                let drawing = !index.layer_object_indices("scene-root", own).is_empty();
                 let deep = above.is_some_and(|(_, depth)| depth > CHAIN_NODE_LIMIT);
                 let drawn = above.is_some_and(|(parent, _)| {
                     !deep
@@ -73,7 +73,7 @@ impl Links {
                 });
                 links.drawn[at] = drawn;
                 links.whole[at] = drawn && above.is_some_and(|(parent, _)| links.whole[parent]);
-                links.blocking |= deep || (!links.whole[at] && (drawing || (shown[at] && components.contains(own))));
+                links.blocking |= deep || (!links.whole[at] && (drawing || components.contains(own)));
                 depth[at] = Some(above.filter(|_| drawn).map_or(0, |(_, depth)| depth));
             }
         }
@@ -86,7 +86,7 @@ pub(crate) fn link_drawable(document: &ObjectDocument, layer: usize) -> bool {
     Links::of(document).is_none_or(|links| links.whole[layer])
 }
 
-/// Whether every shown drawing and placed component can follow the parents it names, and no chain is too long. Images and Text
+/// Whether every drawing and placed component can follow the parents it names, and no chain is too long. Images and Text
 /// report their own chain.
 pub(super) fn visible_links_drawable(document: &ObjectDocument) -> bool {
     Links::of(document).is_none_or(|links| !links.blocking)
