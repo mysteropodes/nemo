@@ -61,6 +61,17 @@ test('a listing that changed in any other way is never carried', async () => {
   const held = old.map((i) => ({ ...i, stableTarget: { ...i.stableTarget, frameScope: { kind: 'authored', frame: 9 } } }));
   assert.equal(await Pages.carry(listing(cut, []), { items: held, pose: prior.pose }, change), null, 'a held cell was keyed by the cut');
 });
+test('after an erase the outlines of the other records are kept, and none of the erased one', async () => {
+  const cache = Pages.cache({ same: (a, b) => a.contentRevision === b.contentRevision, stable: (t) => t.strokeId, list: () => { throw new Error('the whole listing is not read again'); } });
+  const at = (revision) => ({ info: { instanceId: 'i', documentId: 'd', lifecycleGeneration: 1, contentRevision: revision, documentSnapshotId: 's' + revision }, workId: 'w' + revision, viewGeneration: 1 });
+  const old = Array.from({ length: 40 }, (_, i) => item('s' + i, i)), layer = { layerUid: 'L', frame: 0 }, prior = cache.entry(at(0), layer);
+  Object.assign(prior, { items: old, pose: [1, 0, 0, 1, 0, 0] });
+  for (const id of ['s19', 's20', 's21']) for (const end of ['', '|c', '|c-motion']) prior.geometry.set(id + end, { of: id + end });
+  const cut = old.slice(); cut.splice(20, 1, item('s20', 20), item('n', 20.5)); // the first island keeps the id of the record that was cut
+  const now = cache.entry(at(1), layer);
+  assert.equal((await cache.list(now, listing(cut, []), { revision: 0, strokeIds: ['s20'] })).items.length, 41);
+  assert.deepEqual([...now.geometry.keys()], ['s19', 's19|c', 's19|c-motion', 's21', 's21|c', 's21|c-motion']);
+});
 
 function queue(outcome) {
   const seen = [];

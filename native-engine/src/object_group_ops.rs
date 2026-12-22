@@ -26,7 +26,7 @@ use crate::request_receipts::DispatchErrorCode;
 #[path = "object_group_payload.rs"]
 mod wire;
 use wire::{
-    parse, strokes_ok, target_ok, text_ok, CombinePayload, ExitPayload, GroupPayload, ModePayload,
+    operands_ok, parse, strokes_ok, target_ok, text_ok, CombinePayload, ExitPayload, GroupPayload, ModePayload,
     RenamePayload, ShapeRenamePayload, UngroupPayload, MAX_ID_BYTES, MAX_NAME_BYTES,
 };
 use crate::object_document::ShapeRenameError;
@@ -187,7 +187,7 @@ impl ObjectFillOwner {
         if payload.command != "object.group.combine"
             || !target_ok(&payload.layer_uid, &payload.context_id)
             || !text_ok(&payload.group_id, MAX_ID_BYTES)
-            || !strokes_ok(&payload.stroke_ids)
+            || !operands_ok(&payload.stroke_ids)
         {
             return Err(DispatchErrorCode::InvalidRequest);
         }

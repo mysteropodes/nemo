@@ -118,6 +118,13 @@
     var now = root.selectedPaths || [];
     return now.length === sel.length && now.every(function (p, at) { return p && p.data && p.data.strokeId === sel[at].data.strokeId; });
   }
+  // True when the frame, layer, tool or document the edit was sent in (`ctx`) is not shown any more: its selection ends, as in the baseline.
+  function left(root, sel, ctx) {
+    var O = root.NemoNativeSelectOverlay;
+    if (!O || typeof O.sameScope !== 'function' || O.sameScope(ctx, root.NemoSelectCanvasIntent.pickContext(root))) return false;
+    if (stands(root, sel)) { root.selectedPaths = []; root.state.selectedStrokeIndices = []; }
+    return true;
+  }
   // The baseline moves the items themselves, so its box is in place, ready for the next drag, at the release. Reading a large selection back takes
   // a moment: until then the selection is the one that was sent, moved by the matrix the engine applied.
   function land(root, sel, m, angle) {
@@ -134,14 +141,15 @@
   }
   // The committed strokes as fresh presented paths (the old transient ones hold the geometry from before). A vector record's box angle comes
   // back from the engine's listing (the turn was stored in the same batch); an image or text block has no stored one, so it keeps the session's.
-  async function reselect(root, sel, angle) {
-    var I = root.NemoSelectCanvasIntent, angles = {}, fresh = null;
+  async function reselect(root, sel, angle, ctx) {
+    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, angles = {}, fresh = null;
     sel.forEach(function (p) { angles[p.data.strokeId] = (p.data.boxAngle || 0) + (angle || 0); });
     for (var tries = 0; tries < 2 && !fresh; tries++) {
       if (tries) await new Promise(function (done) { (root.setTimeout || setTimeout)(done, 120); });
       try { fresh = await I.reread(root, sel, false); } catch (_) { fresh = null; }
     }
-    if (!stands(root, sel)) return; // the user picked something else while the read waited: their selection stands
+    if (!stands(root, sel) || left(root, sel, ctx)) return; // the user picked something else while the read waited: their selection stands
+    if (!fresh && O && typeof O.holding === 'function' && O.holding(root) > 1) return; // a later edit of it is on its way: that one reads it back
     root.selectedPaths = fresh ? fresh.paths.map(function (p) { if (angles[p.data.strokeId] && (p.data.nativeRole === 'raster' || p.data.nativeRole === 'text')) p.data.boxAngle = angles[p.data.strokeId] % 360; return p; }) : [];
     root.state.selectedStrokeIndices = [];
   }
@@ -177,11 +185,16 @@
     if (o.release) o.release();
     // #2371 slice 2: a canvas drag takes over what another profile owns (select-bridge.js forkIfForeignOwner on move/scale/rotate/distort); the fields and the nudge do not.
     var owner = o.reclaim ? { owner: 'reclaim' } : {};
-    var O = root.NemoNativeSelectOverlay, hold = function (on) { if (O && typeof O.hold === 'function') O.hold(root, on); };
+    var ctx = I.pickContext(root), O = root.NemoNativeSelectOverlay, hold = function (on) { if (O && typeof O.hold === 'function') O.hold(root, on); };
     hold(true);
     try { result = steps ? await route.batchStrokes(layers.layerUid, layers.frame, steps, Object.assign({ select: true, inherit: !!root.state && root.state.appMode === 'motion' }, owner)) : null; } catch (_) { result = null; } // Motion: the inherited key is edited in place
     if (!result || result.status !== 'applied') { hold(false); notice(root, 'The transform could not be applied.'); return 'failed'; }
-    try { land(root, sel, m, o.angle); if (o.landed) o.landed(); await reselect(root, sel, o.angle); } finally { hold(false); }
+    try {
+      if (left(root, sel, ctx)) return 'applied';
+      land(root, sel, m, o.angle);
+      if (o.landed) o.landed();
+      await reselect(root, sel, o.angle, ctx);
+    } finally { hold(false); }
     return 'applied';
   }
   // The batch commitMatrix would send for `m`, handed to `show` unsent, for the picture of a drag before its release. The records are read once, when

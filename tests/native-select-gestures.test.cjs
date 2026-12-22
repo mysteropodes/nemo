@@ -151,6 +151,58 @@ test('a refused move puts the box back', async () => {
   await h.release(100, 85); await settle();
   assert.equal(boxLeft(h), 20);
 });
+// A drag of A by (30, 15), released. `during` runs after the write is applied and before its answer is back.
+async function moved(h, during) {
+  const applied = h.root.NemoNativeObjectLabs.desktop;
+  h.root.NemoNativeObjectLabs.desktop = () => { const route = applied(); return { batchStrokes: async (...a) => { const r = await route.batchStrokes(...a); await during(h.batches.length); return r; } }; };
+  await h.select(70, 70);
+  h.press(70, 70); h.drag(90, 80); h.drag(100, 85);
+  return h.release(100, 85);
+}
+const until = async (done) => { for (let i = 0; i < 200 && !done(); i++) await tick(); };
+const pickFar = async (h) => { h.root.selectedPaths = (await Intent.layerPaths(h.root, (i) => i.stableTarget.strokeId === 'B', false, 0)).paths; Overlay.show(h.root); return h.root.selectedPaths; };
+test('a refused move leaves nothing held: the box ends with the next change of the document', async () => {
+  const h = harness([BIG, FAR], { refuse: true });
+  await moved(h, () => {}); await settle();
+  assert.equal(Overlay.holding(h.root), 0);
+  h.setPin({ contentRevision: 9, documentSnapshotId: 's9' }); Overlay.notify(h.root); h.runFrames();
+  assert.equal(h.svg(), undefined);
+});
+test('a shape picked while a move is on its way stays selected, whether the write or the read back is what it waits for', async () => {
+  let picked = null, h = harness([BIG, FAR]);
+  await moved(h, async () => { picked = await pickFar(h); }); await settle();
+  assert.equal(h.root.selectedPaths, picked); assert.deepEqual(h.ids(), ['B']); assert.equal(boxLeft(h), 150);
+  let answered = false, open = null; const options = { reading: () => (answered ? new Promise((done) => { open = done; }) : null) };
+  h = harness([BIG, FAR], options);
+  const end = moved(h, () => { answered = true; }); await until(() => open);
+  assert.equal(boxLeft(h), 50); assert.ok(open);
+  answered = false; picked = await pickFar(h); open(); await end; await settle();
+  assert.equal(h.root.selectedPaths, picked); assert.equal(boxLeft(h), 150);
+});
+test('a frame shown while a move is on its way does not get its box, whether the write or the read back is what it waits for', async () => {
+  const goTo = (h, frame) => { const session = h.root.NemoNativeObjectProject.desktop(); session.readPresentedObjectSession = () => ({ presentation: { ...session.info(), frame } }); h.root.state.currentFrame = frame; };
+  let away = false, h = harness([BIG, FAR], { reading: () => (away ? new Promise(() => {}) : null) }); // nothing to read back: the shapes are not on this frame
+  moved(h, () => { goTo(h, 1); away = true; }); await until(() => away); await settle(); h.runFrames();
+  assert.equal(h.svg(), undefined); assert.deepEqual(h.ids(), []); assert.equal(Overlay.holding(h.root), 0);
+  let answered = false, open = null; const options = { reading: () => (answered ? new Promise((done) => { open = done; }) : null) };
+  h = harness([BIG, FAR], options);
+  const end = moved(h, () => { answered = true; }); await until(() => open);
+  assert.equal(boxLeft(h), 50); assert.ok(open);
+  answered = false; goTo(h, 1); open(); await end; await settle(); h.runFrames();
+  assert.equal(h.svg(), undefined); assert.deepEqual(h.ids(), []);
+});
+test('a move that cannot be read back keeps the selection while a second one is on its way', async () => {
+  let failing = false, first = null, sent = null; const h = harness([BIG, FAR], { reading: () => { if (failing) throw new Error('unreadable'); return first ? new Promise((_, refuse) => { const f = first; first = null; f(refuse); }) : null; } });
+  let refuse = null;
+  const end = moved(h, (n) => (n === 1 ? void (first = (r) => { refuse = r; }) : new Promise((done) => { sent = done; }))); await until(() => refuse);
+  assert.ok(refuse, 'the first move is being read back');
+  h.press(150, 135); h.drag(160, 145); h.drag(170, 155); const next = h.release(170, 155); await until(() => sent);
+  assert.ok(sent, 'the second one is on its way'); assert.equal(Overlay.holding(h.root), 2);
+  failing = true; refuse(new Error('unreadable')); await end;
+  assert.deepEqual(h.ids(), ['A']); assert.deepEqual([boxLeft(h), boxRight(h)], [50, 170]);
+  failing = false; sent(); await next; await settle();
+  assert.deepEqual(h.ids(), ['A']); assert.equal(boxRight(h), 170); assert.notEqual(Overlay.selectionContext(h.root), null);
+});
 test('Escape while the canvas cannot be read leaves no moment without a box', async () => {
   const h = harness([BIG, FAR]);
   await h.select(70, 70);

@@ -15,7 +15,7 @@
   else root.NemoNativeSelectionBoolean = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var MAX_OPERANDS = 1024; // the engine's bound on one operation: each shape is cut against the result so far
+  var MAX_OPERANDS = 1024; // the engine's bound on one operation or combine group: each shape is cut against the result so far
   var MODES = ['unite', 'subtract', 'intersect', 'exclude'], PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   var VECTOR_ONLY = { raster: 'Boolean operations need vector shapes — images cannot be combined.', text: 'Boolean operations need vector shapes — text cannot be combined.' };
   var jobs = new WeakMap(), intents = new WeakMap();
@@ -81,7 +81,10 @@
     }
     var paths = selected(host);
     if (paths.length !== shown.length) { notice(host, 'Select shapes on the canvas first.'); return { status: 'refused' }; }
-    if (!combine && paths.length > MAX_OPERANDS) { notice(host, 'Too many shapes for one boolean operation ({max} at most).', { max: MAX_OPERANDS }); return { status: 'too_large' }; }
+    if (paths.length > MAX_OPERANDS) {
+      notice(host, combine ? 'Too many shapes for one combine group ({max} at most).' : 'Too many shapes for one boolean operation ({max} at most).', { max: MAX_OPERANDS });
+      return { status: 'too_large' };
+    }
     var other = paths.find(function (p) { return VECTOR_ONLY[p.data.nativeRole]; });
     if (other) { notice(host, VECTOR_ONLY[other.data.nativeRole]); return { status: 'refused' }; }
     if (paths.some(function (p) { return p.data.nativeLayerIndex !== paths[0].data.nativeLayerIndex; })) {

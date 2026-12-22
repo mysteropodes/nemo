@@ -17,7 +17,7 @@ pub(super) enum K {
     /// Stroke identities: at least this many, at most 16,384 (everything one listing can select).
     Strokes(usize),
     /// The two to 1024 shapes of one boolean operation.
-    Operands,
+    Operands(usize),
     Combine,
     Boolean,
     EditMode,
@@ -98,7 +98,7 @@ pub(super) static SPECS: [(&str, &str, &[Member]); 22] = [
             ("contextId", K::Uid, false),
             ("groupId", K::Uid, false),
             ("mode", K::Combine, false),
-            ("strokeIds", K::Strokes(1), false),
+            ("strokeIds", K::Operands(1), false),
         ],
     ),
     (
@@ -193,7 +193,7 @@ pub(super) static SPECS: [(&str, &str, &[Member]); 22] = [
             ("layerUid", K::Uid, false),
             ("contextId", K::Uid, false),
             ("frame", K::Frame, false),
-            ("strokeIds", K::Operands, false),
+            ("strokeIds", K::Operands(2), false),
         ],
     ),
     (

@@ -139,6 +139,7 @@
     for(let next=0;next<at.length;){
       let last=next;while(last+1<at.length&&at[last+1]-at[next]<PAGE)last++;
       const r=await page(at[next],at[last]-at[next]+1,{outlines:true});
+      if(r.total!==items.length)throw Object.assign(new Error('Listed items changed between pages'),{code:'uncorrelated'});
       for(;next<at.length&&at[next]<r.cursor+r.items.length;next++){
         const item=items[at[next]],sent=r.items[at[next]-r.cursor];
         if(!sameTarget(item.stableTarget,sent.stableTarget))throw Object.assign(new Error('An outline names another item'),{code:'uncorrelated'});

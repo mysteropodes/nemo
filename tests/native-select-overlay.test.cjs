@@ -116,6 +116,18 @@ test('a stale tool, frame, layer, revision or selection removes the overlay', ()
   }
 });
 
+test('while an edit is on its way the box outlives the revision it makes, but not a change of frame, tool, layer or document', () => {
+  const edited = (h) => h.setPin({ contentRevision: 1, documentSnapshotId: 'native-object:d:1' });
+  const ends = [(h) => { h.root.state.currentFrame = 3; }, (h) => { h.root.state.tool = 'draw'; }, (h) => { h.root.state.activeLayerIdx = 1; }, (h) => h.setPin({ documentId: 'another tab' })];
+  for (const end of [null, ...ends]) {
+    const h = harness(), shown = () => { Overlay.notify(h.root); h.tick(); return h.svgs().length; };
+    Intent.applyPick(h.root, h.quad('a', SQUARE), false);
+    Overlay.hold(h.root, true); edited(h);
+    assert.equal(shown(), 1);
+    if (end) end(h); else Overlay.hold(h.root, false);
+    assert.equal(shown(), 0, String(end));
+  }
+});
 test('pan and zoom redraw the same overlay in place on a change event; an unchanged view is untouched', () => {
   const h = harness();
   Intent.applyPick(h.root, h.quad('a', SQUARE), false);

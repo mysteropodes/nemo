@@ -202,8 +202,12 @@
     s.scheduled = true;
     root.requestAnimationFrame(function () { s.scheduled = false; refresh(root, false); });
   }
-  // The pick context minus the document pins: the tool, mode, frame, layer and entered symbol a selection was made in.
-  function sameScope(a, b) { try { return typeof a === 'string' && typeof b === 'string' && JSON.stringify(JSON.parse(a).slice(0, 5)) === JSON.stringify(JSON.parse(b).slice(0, 5)); } catch (_) { return false; } }
+  // What a selection was made in: the pick context without the revision of its document - the tool, mode, frame, layer, entered symbol and document.
+  function scopeOf(ctx) {
+    var c = JSON.parse(ctx), pin = c[5] || [];
+    return JSON.stringify(c.slice(0, 5).concat(pin[0] || null, pin[1] || null));
+  }
+  function sameScope(a, b) { try { return typeof a === 'string' && typeof b === 'string' && scopeOf(a) === scopeOf(b); } catch (_) { return false; } }
   // #2372: an Undo/Redo or a History jump restores the document under the held selection. The baseline rebound its selection to the restored
   // items (restoreLayersSnapshot -> SMSelectBridge.refreshAfterDocumentRestore), so the panels and the box showed the restored state. Here the
   // selection drawn for this same tool, mode, frame and layer is read again at the new revision: a dynamic shape's panel shows the restored
@@ -227,6 +231,8 @@
     if (on) s.hold = ctxNow(root);
     else if (!s.holds) { s.hold = null; refresh(root, false); }
   }
+  // How many edits of the drawn selection are on their way.
+  function holding(root) { return state(root).holds || 0; }
   // The selection changed (applyPick): redraw from root.selectedPaths; an empty selection draws nothing. `landed`: the paths are the selection moved
   // here by its own commit, not yet read back. They are drawn and can be dragged again; the panels wait for the read (selectionContext).
   function show(root, landed) {
@@ -287,5 +293,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));

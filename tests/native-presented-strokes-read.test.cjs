@@ -179,6 +179,16 @@ test('an edit between two bulk pages ends the read as stale, with nothing half r
   await assert.rejects(f.read('L',()=>{if(!asked++)Promise.resolve().then(()=>f.at(1));return true;}),{code:'stale_revision'});
   assert.equal((await f.read('L',()=>true)).items.filter(i=>i.segments.length===4).length,2000,'and the next read is whole');
 });
+test('an outline that names another item, and a listing whose total changes between two pages, are refused',async()=>{
+  const S=require('../src/js/adapters/native-subselect-contract.js'),target=n=>({contextId:'scene-root',layerUid:'L',strokeId:'s'+n,frameScope:{kind:'authored',frame:0}});
+  const items=Array.from({length:600},(_,n)=>({stableTarget:target(n)})),sent=n=>({stableTarget:target(n),closed:false,outline:[[n,0,0,0,0,0]]});
+  const page=(name,total)=>async(cursor,limit)=>({cursor,total:total(cursor),items:Array.from({length:Math.min(limit,600-cursor)},(_,i)=>sent(name(cursor+i))),nextCursor:cursor+limit<600?cursor+limit:null});
+  const read=async(name,total)=>{const taken=[];try{await S.readOutlines(page(name,total),items,items,(item,g)=>taken.push([item.stableTarget.strokeId,g.segments[0].point[0]]));return taken;}catch(e){assert.ok(taken.every(([id,x])=>id==='s'+x));return e.code;}};
+  assert.equal((await read(n=>n,()=>600)).length,600);
+  assert.equal(await read(n=>n===3?4:n===4?3:n,()=>600),'uncorrelated','two items changed places');
+  assert.equal(await read(n=>n,cursor=>cursor?601:600),'uncorrelated','one item more on the second page');
+  await assert.rejects(S.readItems(page(n=>n,cursor=>cursor?601:600)),{code:'uncorrelated'});
+});
 test('a vertex preview asks for the page of its stroke, not for every page before it',async()=>{
   const f=crowded(2000),strokes=(await f.editable()).items;
   assert.equal(strokes.length,2000);
