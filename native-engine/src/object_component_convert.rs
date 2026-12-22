@@ -17,8 +17,8 @@
 //! - several layers: each source becomes an inner layer (same layerUid, unlocked,
 //!   groups, path effects and rig carried) in index order, the block is replaced by ONE
 //!   new locked "Composant" instance at the position of the first source, and the
-//!   first source's duplicator descriptor and time window (in point, out point, time
-//!   link; its markers stay inside) move to it (`firstSrc.duplicator`, `lifted`);
+//!   first source's duplicator descriptor, parent link and time window (in point, out
+//!   point, time link; its markers stay inside) move to it (`firstSrc.duplicator`, `lifted`);
 //! - the component is named `ld.name + ' (Comp)'` (one layer) or `'Composant'`;
 //! - a StoryBoard instance module is added (`SMStoryboard.addInstanceAuto`).
 //!
@@ -311,6 +311,7 @@ fn convert_merge(
     let mut inner_layers: Vec<ObjectLayer> = Vec::new();
     let mut moved: Vec<ObjectRecord> = Vec::new();
     let mut window = Presence::Missing;
+    let mut parent = None;
     for &index in indices {
         let source = &document.layers[index];
         moved.extend(retarget_objects(
@@ -325,11 +326,18 @@ fn convert_merge(
         inner.groups = retarget_groups(&source.groups, &symbol_id);
         if inner_layers.is_empty() {
             window = lift_window(&mut inner);
+            // The instance takes the first source's parent; one that moved inside no longer exists beside it.
+            if let Presence::Present(link) = &mut inner.parent_layer_uid {
+                parent = link.take().filter(|uid| indices.iter().all(|&at| document.layers[at].layer_uid != *uid));
+            }
         }
         inner_layers.push(inner);
     }
     let mut instance = ObjectLayer::identified(instance_uid.clone());
     instance.range = window;
+    if parent.is_some() {
+        instance.parent_layer_uid = Presence::Present(parent);
+    }
     instance.name = Presence::Present("Composant".to_string());
     instance.visible = Presence::Present(true);
     instance.locked = Presence::Present(true);
