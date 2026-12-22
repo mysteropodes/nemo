@@ -4,49 +4,10 @@ use crate::object_render_scene::{
     object_scene_producer_contour::batch::subselect, listed_entries, ObjectCompositionWitness,
     PaintEntry,
 };
-use crate::object_snapshot::{SubselectReadItem, SubselectReadProjection};
-use std::sync::Mutex;
+use crate::object_snapshot::{Listing, SubselectReadItem, SubselectReadProjection};
 
-/// Listings one presented witness keeps: the layers read last, in either form.
-const KEPT_LISTINGS: usize = 4;
 /// Most items one listing may hold.
 const MAX_ITEMS: usize = 16_384;
-
-/// The finished selection listings of one witness, oldest first. A client pages a listing eight items at a time, so without
-/// this each page would build the whole layer again. A witness describes one revision and one frame; a clone starts empty.
-#[derive(Debug, Default)]
-pub(super) struct Listings(Mutex<Vec<Listing>>);
-#[derive(Debug)]
-struct Listing {
-    layer_uid: String,
-    preview: Option<serde_json::Value>,
-    hit_test: bool,
-    projection: SubselectReadProjection,
-}
-impl Clone for Listings {
-    fn clone(&self) -> Self {
-        Self::default()
-    }
-}
-impl Listings {
-    fn find(&self, layer_uid: &str, preview: Option<&serde_json::Value>, hit_test: bool) -> Option<SubselectReadProjection> {
-        let kept = self.0.lock().ok()?;
-        kept.iter()
-            .find(|l| l.layer_uid == layer_uid && l.preview.as_ref() == preview && l.hit_test == hit_test)
-            .map(|l| l.projection.clone())
-    }
-    fn keep(&self, listing: Listing) {
-        let Ok(mut kept) = self.0.lock() else { return };
-        // A vertex drag sends a new preview at every move: only the last one is worth keeping.
-        if listing.preview.is_some() {
-            kept.retain(|l| l.preview.is_none());
-        }
-        if kept.len() >= KEPT_LISTINGS {
-            kept.remove(0);
-        }
-        kept.push(listing);
-    }
-}
 
 impl ObjectCompositionWitness {
     /// The listing of one layer, built once for all its pages.
@@ -56,11 +17,11 @@ impl ObjectCompositionWitness {
         preview: Option<&serde_json::Value>,
         hit_test: bool,
     ) -> Result<SubselectReadProjection, &'static str> {
-        if let Some(kept) = self.listings.find(layer_uid, preview, hit_test) {
+        if let Some(kept) = self.plan().listings().find(layer_uid, preview, hit_test) {
             return Ok(kept);
         }
         let projection = self.build_subselect_projection(layer_uid, preview, hit_test)?;
-        self.listings.keep(Listing {
+        self.plan().listings().keep(Listing {
             layer_uid: layer_uid.into(),
             preview: preview.cloned(),
             hit_test,

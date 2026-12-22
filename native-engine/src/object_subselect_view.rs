@@ -7,7 +7,7 @@ use crate::request_receipts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SubselectReadItem {
@@ -141,6 +141,44 @@ impl SubselectReadProjection {
         self.work = work;
         self.generation = generation;
         Ok(self)
+    }
+}
+/// Listings one paint plan keeps: the layers read last, in either form.
+const KEPT_LISTINGS: usize = 4;
+
+/// The finished selection listings of one paint plan, oldest first. A client pages a listing eight items at a time, so without
+/// this each page would build the whole layer again. A plan describes one revision and one frame; a clone starts empty.
+#[derive(Debug, Default)]
+pub(crate) struct Listings(Mutex<Vec<Listing>>);
+#[derive(Debug)]
+pub(crate) struct Listing {
+    pub(crate) layer_uid: String,
+    pub(crate) preview: Option<serde_json::Value>,
+    pub(crate) hit_test: bool,
+    pub(crate) projection: SubselectReadProjection,
+}
+impl Clone for Listings {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+impl Listings {
+    pub(crate) fn find(&self, layer_uid: &str, preview: Option<&serde_json::Value>, hit_test: bool) -> Option<SubselectReadProjection> {
+        let kept = self.0.lock().ok()?;
+        kept.iter()
+            .find(|l| l.layer_uid == layer_uid && l.preview.as_ref() == preview && l.hit_test == hit_test)
+            .map(|l| l.projection.clone())
+    }
+    pub(crate) fn keep(&self, listing: Listing) {
+        let Ok(mut kept) = self.0.lock() else { return };
+        // A vertex drag sends a new preview at every move: only the last one is worth keeping.
+        if listing.preview.is_some() {
+            kept.retain(|l| l.preview.is_none());
+        }
+        if kept.len() >= KEPT_LISTINGS {
+            kept.remove(0);
+        }
+        kept.push(listing);
     }
 }
 struct Payload {

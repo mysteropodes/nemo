@@ -155,8 +155,6 @@ pub struct ObjectCompositionWitness {
     /// Viewport-only onion / Ghost All frames drawn under the live paint sequence; never on an export witness.
     #[cfg(all(feature = "application", feature = "project_media_codec"))]
     ghosts: Option<Arc<ghost_underlay::GhostUnderlay>>,
-    /// The last selection listings read from this witness; they go with it when another revision is presented.
-    listings: subselect_projection::Listings,
 }
 
 pub fn prepare_object_composition(
@@ -187,7 +185,6 @@ pub fn prepare_object_composition(
         rasters: None,
         #[cfg(all(feature = "application", feature = "project_media_codec"))]
         ghosts: None,
-        listings: Default::default(),
     };
     #[cfg(all(feature = "application", feature = "project_media_codec"))]
     {
