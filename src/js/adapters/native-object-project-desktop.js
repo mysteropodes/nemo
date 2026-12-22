@@ -368,7 +368,7 @@
         if(!stamp)return;
         // Let the completed resource's promise continuations publish their caches
         // before another controller enters the same native queue.
-        setTimeout(function(){try{
+        function settled(){try{
           if(version!==presentationVersion)return;
           var current=presentationStamp(info);
           if(!current||current.session!==stamp.session||current.info!==stamp.info||current.ticket!==stamp.ticket||
@@ -378,6 +378,10 @@
           if(shown&&root.state&&root.state.playing!==true)settingsDiagnostic(root,'preview-presented',shown);
           settingsNotice('presented',info);
           renderCameraViewLock(root);
+          // While playing, the baseline refreshes nothing below per frame. Stop presents the committed frame again (stopPlay ->
+          // goToFrame) with `playing` already false, and that presentation runs all of it once; a document replaced during Play is
+          // not presented by Stop but by its own opening.
+          if(root.state&&root.state.playing===true)return;
           // A timing read refused while this queue was busy needs the settled
           // presentation signal; its existing readiness pin deduplicates reads.
           if(shown&&root.state&&shown.frame===root.state.currentFrame&&
@@ -398,7 +402,10 @@
           if(shown&&root.state&&root.state.appMode==='motion'&&shown.frame===root.state.currentFrame)
             refreshMotionInspector(root);
           if(shown)openDiagnostic(root,'camera-presented',cameraPresentedCode(shown));
-        }catch(_){}},0);
+        }catch(_){}}
+        // While playing, the scheduler asks for the next frame in a later turn of the same line (native-playback-tick.js).
+        var tick=root.state&&root.state.playing===true&&root.NemoNativePlaybackTick;
+        if(tick)tick.turn(root,settled);else setTimeout(settled,0);
       },
       changed:function(info,lease){if(root.NemoNativeObjectProjectFile&&root.NemoNativeObjectProjectFile.hasProjection(root))return publishRevision(info,lease);
         else{if(root.SMReference)root.SMReference.refreshNative();if(root.SMProject)root.SMProject.refreshActiveTabDirtyDot();}},

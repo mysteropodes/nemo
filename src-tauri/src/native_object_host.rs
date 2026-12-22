@@ -42,6 +42,7 @@ mod motion_effects;
 mod export;
 #[path = "native_object_preview.rs"]
 mod preview;
+pub(crate) use preview::prepare::ObjectPreviewAhead;
 
 /// Brackets one object preview's present for the desktop's occlusion diagnostics: before register
 /// the host reports its request pins and composed work, and the caller closes the scope with the
