@@ -9,7 +9,7 @@ const VALUES = { position: [0, 0], anchor: [0, 0], rotation: [0], scale: [100, 1
 const idle = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => setImmediate(resolve)); };
 
 async function open(box) {
-  const layers = BOXES[box].map((layerUid) => ({ layerUid, visible: true, locked: false })), waiting = [], drawn = [], edits = [], toasts = [], frames = [], listeners = [];
+  const layers = BOXES[box].map((layerUid) => ({ layerUid, visible: true, locked: false })), waiting = [], refused = [], drawn = [], edits = [], toasts = [], notices = [], frames = [], listeners = [];
   let installed = false, auto = true, work = 0;
   const info = () => ({ apiVersion: 2, instanceId: 'instance', documentId: 'document', lifecycleGeneration: 1, documentSnapshotId: 's0', contentRevision: 0, canvasW: 320, canvasH: 180, fps: 24,
     totalFrames: 21, documentDigest: 'a'.repeat(64), byteCount: 1000, layers, reference: null, undoDepth: 0, redoDepth: 0 });
@@ -19,14 +19,15 @@ async function open(box) {
     if (command === 'nemo_native_object_bootstrap') { installed = true; return { ...info(), requestId: request.requestId, resourceCount: 0, viewportAvailable: false }; }
     if (command === 'nemo_native_object_reference') return { ...info(), requestId: request.requestId };
     assert.equal(command, 'nemo_native_object_preview');
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const id = ++work;
-      waiting.push(() => { drawn.push(request.heldEdit ? 'held' : 'committed'); resolve({ status: 'presented', workId: 'w' + id, viewGeneration: id }); });
+      if (!auto) refused.push(() => { waiting.shift(); reject(new Error('could not draw')); });
+      waiting.push(() => { refused.shift(); drawn.push(request.heldEdit ? 'held' : 'committed'); resolve({ status: 'presented', workId: 'w' + id, viewGeneration: id }); });
       if (auto) waiting.shift()();
     });
   }
   const mapping = () => ({ cssBounds: { x: 0, y: 0, width: 320, height: 180 }, physicalExtent: { width: 320, height: 180 }, compositionExtent: { width: 320, height: 180 }, reportedDpr: 1 });
-  const native = Project.create({ invoke, mapping, frame: () => 0 });
+  const native = Project.create({ invoke, mapping, frame: () => 0, notice: (m) => notices.push(m) });
   await native.openPath('/p.json'); await native.presentPreview(0);
   auto = false; drawn.length = 0;
   const write = async (payload, pin, current) => { assert.equal(current(), true); edits.push(payload); return { ok: true, result: { applied: true, historyEntriesAdded: 1 } }; };
@@ -43,8 +44,9 @@ async function open(box) {
     NemoNativeViewportUnderlay: { canvasMapping: Object.assign({}, Underlay.canvasMapping, { bounds: () => ({ left: 0, top: 0, width: 320, height: 180 }), point: (e) => ({ x: e.clientX, y: e.clientY }), screen: (p) => p }) } };
   const control = require('../src/js/adapters/' + box + '.js').create(win);
   control.install(); await control.refresh();
-  const r = { drawn, edits, toasts, session, control, waiting, idle };
+  const r = { drawn, edits, toasts, notices, session, control, waiting, idle };
   r.fire = (type, x, y, extra) => listeners.filter((l) => l[0] === type).forEach((l) => l[1](Object.assign({ target: canvas, button: 0, pointerId: 1, clientX: x, clientY: y, stopImmediatePropagation() {}, preventDefault() {} }, extra)));
+  r.fail = async () => { assert.ok(refused.length, 'a picture is being drawn'); refused.shift()(); await idle(); };
   // One screen refresh for the pictures alone: the per-frame refresh of the box, which would take the new presentation up, comes late here.
   r.pictures = async () => { frames.splice(0).forEach((fn) => fn()); await idle(); };
   r.land = async () => { assert.ok(waiting.length, 'a picture is being drawn'); waiting.shift()(); await idle(); };
@@ -98,6 +100,20 @@ for (const box of Object.keys(BOXES)) {
     quick.fire('pointerdown', 150, 80); quick.fire('pointermove', 165, 80); assert.equal(quick.control.dragging(), true);
     quick.fire('pointerup', 165, 80); await quick.rest(); await new Promise((resolve) => setTimeout(resolve, 90));
     assert.deepEqual(quick.moved(), [both([15, 0])]);
+  });
+  test(box + ': a committed picture that cannot be drawn after a release is said, and the next drag works', async (t) => {
+    const lost = [], take = (error) => lost.push(error);
+    process.on('unhandledRejection', take);
+    t.after(() => process.removeListener('unhandledRejection', take));
+    const r = await open(box);
+    r.fire('pointerdown', 150, 80); r.fire('pointermove', 170, 90); await r.pictures(); await r.land();
+    r.fire('pointermove', 150, 80); r.fire('pointerup', 150, 80); await r.idle();
+    await r.fail();
+    assert.equal(r.notices.length, 1); assert.match(r.notices[0], /could not draw/);
+    const again = r.session.presentPreview(0); await r.idle(); await r.land(); await again; await r.rest();
+    r.fire('pointerdown', 150, 80); r.fire('pointermove', 165, 80); r.fire('pointerup', 165, 80); await r.rest();
+    assert.deepEqual(r.moved(), [both([15, 0])]);
+    assert.deepEqual(lost, []);
   });
   test(box + ': another frame still ends the drag', async () => {
     const r = await open(box);

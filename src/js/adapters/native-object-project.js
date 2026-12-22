@@ -257,7 +257,7 @@
       present: present,
       readView: function(){return view.read(requireActive());},
       presented: function(){return presentation;},
-      notice: function(error){if(ports.notice)ports.notice(error.message);}
+      host: ports
     });
     var presentPreview = previewScheduling.presentPreview; /* #2381: closing the project with no replacement; hooks only, the sequence lives in native-object-project-close.js */ var closeHooks={isActive:active,opening:function(){return openingRequested;},enqueue:enqueue,requestId:requestId,invoke:invokeTracked,status:status,verify:verifyOwner,retire:retireSubscription,attach:attachSubscription,fence:fence,lock:function(){var held={info:info,presentation:presentation,bounds:presentationBounds,phase:phase};openingRequested=true;openingCancelled=false;previewScheduling.clearWanted();phase='opening';presentation=null;if(ports.surfaceChanged)ports.surfaceChanged(null);return held;},restore:function(held){info=held.info;phase=held.phase;presentation=held.presentation;if(held.presentation&&ports.surfaceChanged)ports.surfaceChanged(held.presentation,held.bounds);},done:function(){info=null;presentation=null;presentationBounds=null;phase='idle';},unlock:function(){openingRequested=false;openingCancelled=false;}};
     var occlusion=typeof ports.subscribeWindowOcclusion==='function'?Exposure.occlusionWake(ports.subscribeWindowOcclusion,function(){
@@ -293,7 +293,7 @@
         try{await present(ports.frame?ports.frame():0);}catch(unpresented){if(!historyAction&&ports.notice)ports.notice(unpresented.message);}
         throw Object.assign(new Error('Native command refused: '+(receipt.error&&receipt.error.code||'unavailable')),{refusal:receipt.error&&typeof receipt.error.message==='string'?{code:receipt.error.code,message:receipt.error.message}:undefined});
       }
-      await present(ports.frame?ports.frame():0);return receipt;
+      await present(ports.frame?ports.frame():0,undefined,undefined,undefined,true);return receipt; // the edit stands whatever the view became meanwhile: that change repaints
     });}
     // #2256: `inContext` (the component command route of the vector family only) accepts the presentation of the ENTERED context, never another.
     function currentPresentation(origin,ticket,inContext){var held=ports.context&&ports.context();return !openingRequested&&!synchronizing&&active()&&origin&&(inContext?!!held&&origin.presentation.contextId===held.contextId:!held)&&origin.presentation===presentation&&view.matches(presentation,info)&&same(info,origin)&&ticket===subscriptionTicket&&
@@ -429,7 +429,7 @@
       beginViewportNavigation:function(kind,point){return active()&&!openingRequested&&!synchronizing&&presentation&&same(info,presentation)&&(!ports.projectionReady||ports.projectionReady(info))&&(!ports.subscriptionActive||ports.subscriptionActive())?view.begin(presentation,info,ports.frame(),ports.mapping(info),presentationBounds,kind,point):(openDiagnostic('navigation-begin','owner-unavailable'),null);},updateViewportNavigation:function(token,point,factor,target){try{if(!active()||openingRequested||synchronizing||!presentation||!same(info,presentation)||ports.projectionReady&&!ports.projectionReady(info)||ports.subscriptionActive&&!ports.subscriptionActive())throw new Error('Native navigation owner is unavailable');view.update(token,info,ports.frame(),ports.mapping(info),point,factor,target);openDiagnostic('navigation-update','view-updated');return renderPreview(ports.frame());}catch(error){openDiagnostic('navigation-update','rejected');return Promise.reject(error);}},presentPreview:presentPreview,renderPreview:renderPreview,exportPng:exporter('png'),exportSvg:exporter('svg'),exportLottie:exporter('lottie'),exportRive:exporter('rive'),readPresentedObjectSession:presentedSession,
       captureSaveSession:capturePresentationSession,capturePresentationSession:capturePresentationSession,acquirePin:acquirePin,savePinned:function(request){return raw('nemo_native_object_save_as',request);},
       getNativeIdentity:function(){if(phase==='idle')return null;var pin=requireActive();return {documentId:pin.documentId,generation:pin.lifecycleGeneration};},
-      identity:requireActive,heldPreview:heldPreview,requestRelease:function(){return false;},releaseCurrent:function(){return false;},
+      identity:requireActive,busy:function(){return pending!==0;},heldPreview:heldPreview,requestRelease:function(){return false;},releaseCurrent:function(){return false;},
       persistenceJSON:function(){throw new Error('Native project files must be saved through the native file command');}});
   }
   var desktops=new WeakMap(),uiBindings=new WeakMap();

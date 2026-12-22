@@ -407,6 +407,9 @@
         var tick=root.state&&root.state.playing===true&&root.NemoNativePlaybackTick;
         if(tick)tick.turn(root,settled);else setTimeout(settled,0);
       },
+      playing:function(){return !!root.state&&root.state.playing===true&&!!root.NemoNativePlaybackTick;},
+      // Two turns: the first may stand before the play clock's own request, the second never does.
+      playTurn:function(){var tick=root.NemoNativePlaybackTick;return new Promise(function(done){tick.turn(root,function(){tick.turn(root,done);});});},
       changed:function(info,lease){if(root.NemoNativeObjectProjectFile&&root.NemoNativeObjectProjectFile.hasProjection(root))return publishRevision(info,lease);
         else{if(root.SMReference)root.SMReference.refreshNative();if(root.SMProject)root.SMProject.refreshActiveTabDirtyDot();}},
       // #2372: after a confirmed Undo/Redo or History jump the held Select selection is read again at the restored revision (its panel values, its box).
