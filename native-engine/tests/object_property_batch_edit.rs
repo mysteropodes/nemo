@@ -148,15 +148,15 @@ mod parts;
 const EDIT: &str = "command.document.object.property.edit";
 const BATCH: &str = "command.document.object.property.batch";
 const VECTOR: &str = "command.document.object.vector.edit";
-/// `P` is the parent of a plain layer, of a layer clipped by its own mask and of a layer placing a component.
+/// `P` is the parent of `K`; beside them, a layer clipped by its own mask and a layer placing a component. (The renderer draws neither
+/// of those two once it has a parent, and moves the masked one only by its strokes.)
 fn family() -> Value {
-    let child = || json!({"parentLayerUid":"P"});
     let mut doc = parts::document(
         &[
             parts::layer("P", "Parent", &[(0, "p1")]),
-            parts::layer("K", "Child", &[(0, "k1"), (0, "k2")]).with(child()),
-            parts::layer("M", "Masked", &[(0, "m1"), (0, "m2")]).with(child()),
-            parts::layer("H", "Host", &[]).with(child()),
+            parts::layer("K", "Child", &[(0, "k1"), (0, "k2")]).with(json!({"parentLayerUid":"P"})),
+            parts::layer("M", "Masked", &[(0, "m1"), (0, "m2")]),
+            parts::layer("H", "Host", &[]),
         ],
         json!({}),
     );
@@ -218,9 +218,12 @@ fn the_held_picture_is_the_committed_one_for_children_a_component_and_a_mask() {
         (EDIT, one("P", "rotation", json!([40]))),
         (EDIT, one("P", "scale", json!([150, 60]))),
         (EDIT, one("P", "anchor", json!([5, 9]))),
+        (EDIT, one("K", "position", json!([3, 3]))),
         (EDIT, one("H", "position", json!([7, 8]))),
+        (EDIT, one("H", "rotation", json!([25]))),
+        (EDIT, one("M", "opacity", json!([50]))),
         (BATCH, json!({"command":"object.property.batch","edits":[
-            edit("P", "position", "setValue", 0, json!([4, 5])), edit("M", "rotation", "setValue", 0, json!([15]))]})),
+            edit("P", "position", "setValue", 0, json!([4, 5])), edit("H", "scale", "setValue", 0, json!([150, 90]))]})),
         (VECTOR, json!({"command":"object.vector.batch","ops":[
             {"op":"reshape","stableTarget":shape,"frame":0,"matrix":[1, 0, 0, 1, 12, 6]}]})),
     ];
