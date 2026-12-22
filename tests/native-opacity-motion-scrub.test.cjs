@@ -66,6 +66,22 @@ test('cancelled native static-opacity drag restores the authoritative field with
   assert.equal(h.input.value, '25');
 });
 
+test('a field that follows its scrub hears each value to show it, then one change, or that the drag was lost', () => {
+  const live = () => { const h = scrubHarness(); h.input.dataset.nativeScrubLive = 'true'; h.fire('pointerdown'); h.fire('pointermove', 101); h.fire('pointermove', 140); h.fire('pointermove', 160); return h; };
+  const moved = [{ type: 'native-scrub', value: '35' }, { type: 'native-scrub', value: '40' }];
+  const released = live();
+  assert.deepEqual(released.events, moved);
+  released.fire('pointerup', 160);
+  assert.deepEqual(released.events, moved.concat({ type: 'change', value: '40' }));
+  const cancelled = live();
+  cancelled.fire('pointercancel', 160);
+  assert.deepEqual(cancelled.events.map(e => e.type), ['native-scrub', 'native-scrub', 'native-scrub-cancel']);
+  assert.equal(cancelled.input.value, '25');
+  const blurred = live();
+  blurred.windowListeners.get('blur')();
+  assert.deepEqual(blurred.events.at(-1), { type: 'native-scrub-cancel', value: '25' });
+});
+
 require('./desktop/play-observer-publication.test.cjs');
 
 test('detached native opacity field cannot submit its retained pointer release', () => {

@@ -9,6 +9,7 @@ const Gesture = require('../src/js/adapters/native-select-gesture.js');
 const Pose = require('../src/js/adapters/native-layer-motion-pose.js');
 const Element = require('../src/js/adapters/native-motion-element.js');
 const Wait = require('../src/js/adapters/native-presentation-wait.js');
+const Held = require('../src/js/adapters/native-held-edit.js');
 const Paper = require('./helpers/native-import-paper.cjs');
 
 function el(tag) {
@@ -35,7 +36,9 @@ function harness(items, options = {}) {
     async readPresentedStrokes(_selector, _pin, wanted, centres) {
       return { layerMatrix: options.layerMatrix || [1, 0, 0, 1, 0, 0], items: store.map((item) => { const { segments, center, ...rest } = item; return wanted(rest) ? { ...rest, segments, ...(centres && center ? { center } : {}) } : rest; }) };
     } };
-  const root = { NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'motion', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
+  const shows = [], shown = { ...pin, frame: 0 }; // what the canvas is asked to draw before the release
+  session.heldPreview = { shown: () => shown, show: async (edit) => { shows.push(edit); }, stands: (of) => of === shown, restore: async () => { shows.push('committed'); } };
+  const root = { NemoNativeHeldEdit: Held, NemoNativePresentationWait: Wait, paper, Path: paper.Path, Point: paper.Point, Matrix: paper.Matrix, state: { tool: 'select', appMode: 'motion', currentFrame: 0, activeLayerIdx: 0, layers: [{ layerUid: 'L' }], selectedStrokeIndices: [] },
     selectedPaths: [], updateUI() { if (options.busyOnRepaint) busy = true; }, SMEngineBridge: { renderNow() {} }, showToast: (t) => toasts.push(t),
     document: { body, getElementById: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) }), createElementNS: (_n, tag) => el(tag),
       addEventListener: (type, fn) => listeners.push([type, fn]), removeEventListener: (type, fn) => { const at = listeners.findIndex((l) => l[0] === type && l[1] === fn); if (at >= 0) listeners.splice(at, 1); } },
@@ -57,7 +60,7 @@ function harness(items, options = {}) {
   const target = { setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true };
   const ev = (x, y, extra) => ({ button: 0, pointerId: 1, buttons: 1, clientX: x, clientY: y, shiftKey: false, altKey: false, currentTarget: target,
     stopImmediatePropagation() {}, preventDefault() {}, ...extra });
-  const h = { root, intent, toasts, batches, reads, edits, batchEdits, props, store, body, listeners, frames,
+  const h = { root, intent, toasts, batches, shows, reads, edits, batchEdits, props, store, body, listeners, frames,
     busy: (on) => { busy = on; }, runFrames: () => { frames.splice(0).forEach((f) => f()); }, // one animation frame: callbacks queued meanwhile wait for the next
     setPin: (n) => { pin = { ...pin, ...n }; },
     press: (x, y, extra) => intent.down(ev(x, y, extra)), drag: (x, y, extra) => intent.move(ev(x, y, extra)), release: (x, y, extra) => intent.up(ev(x, y, { buttons: 0, ...extra })),
@@ -173,4 +176,27 @@ test('outside Motion nothing is isolated and the double-click does nothing', asy
   h.root.state.appMode = 'anim2d';
   assert.equal(await dbl(h, 40, 40), false);
   assert.equal(Element.isolated(h.root), false);
+});
+
+test('the element follows the drag: each held picture is the edit the release sends, one or several shapes, and Escape shows the committed one', async () => {
+  const start = async (both) => {
+    const h = harness([BIG, OTHER], { layerMatrix: [2, 0, 0, 2, 0, 0] });
+    await dbl(h, 40, 40);
+    if (both) await h.select(160, 160, true);
+    h.frames.length = 0;
+    h.press(40, 40); h.drag(50, 45); await settle(); h.drag(70, 60); h.frames.splice(0).forEach((f) => f()); await settle();
+    return h;
+  };
+  for (const both of [false, true]) {
+    const h = await start(both);
+    assert.equal(h.shows.length, 1, 'one picture per refresh');
+    assert.deepEqual([h.edits.length, h.batchEdits.length], [0, 0], 'nothing is written before the release');
+    await h.release(70, 60); await settle();
+    const sent = both ? h.batchEdits : h.edits;
+    assert.equal(sent.length, 1);
+    assert.deepEqual(h.shows[0], { operation: 'command.document.' + sent[0].command, payload: sent[0] });
+  }
+  const c = await start(false);
+  c.key('Escape'); await settle();
+  assert.deepEqual([c.shows.at(-1), c.edits.length], ['committed', 0]);
 });

@@ -21,6 +21,7 @@
   const BLUE = 'rgba(74,158,255,.86)', RING = 'rgba(74,158,255,.67)', WHITE = 'rgba(255,255,255,1)', ACCENT = 'rgba(255,184,108,1)';
   const THRESHOLD = 3, MAX_EDITS = 64, MAX_LAYERS = 64, round = (v) => Math.round(v * 1e6) / 1e6, finite = (v) => Number.isFinite(v);
   const TOO_MANY = 'Too many layers are selected to be moved together. Select fewer layers.';
+  const OVERTAKEN = {};
   const CORNERS = ['nw', 'ne', 'se', 'sw'];
 
   const centroid = (l) => ({ x: CORNERS.reduce((s, k) => s + l.corners[k].x, 0) / 4, y: CORNERS.reduce((s, k) => s + l.corners[k].y, 0) / 4 });
@@ -77,7 +78,7 @@
   }
 
   function create(win) {
-    let cached = null, serial = 0, drag = null, busy = false, overlay = null, queued = false, signature = '';
+    let cached = null, serial = 0, drag = null, busy = false, overlay = null, queued = false, signature = '', retried = { key: '', times: 0 };
     const widgets = () => win.NemoNativeObjectWidgetUI;
     const toast = (m) => { try { if (win.showToast) win.showToast(m, 'warn'); } catch (_) { /* presentation only */ } };
     const motion = () => !!win.state && win.state.appMode === 'motion' && win.state.playing !== true;
@@ -105,11 +106,20 @@
         }
         const [position, anchor, rotation, scale] = await Promise.all([raw('position'), raw('anchor'), raw('rotation'), raw('scale')]);
         return { layerUid: row.layerUid, g: { bounds: geo.bounds, position, anchor, rotation: rotation[0], scale, outer: geo.parentAffine } };
-      } catch (_) { return null; } // a layer the native read cannot box takes no part, as the baseline skips a layer without bounds
+      } catch (error) {
+        return error && error.code === 'unavailable' ? null : OVERTAKEN; // a layer the native read cannot box takes no part, as the baseline skips a layer without bounds
+      }
     }
     const keyOf = (proof, rows) => JSON.stringify([PIN.map((k) => proof.info[k]), proof.selector.contextId, proof.selector.frame, rows.map((r) => r.layerUid)]);
+    // A read overtaken by a later presentation of the same revision (the pictures that follow a release) says nothing about the layer: the next
+    // refresh reads again, a few times at most, as in native-motion-canvas.js.
+    function readAgain(key) {
+      retried = { key, times: retried.key === key ? retried.times + 1 : 1 };
+      return retried.times <= 5;
+    }
     function refresh() {
       const W = widgets(), held = heldNow(), proof = W && active() && motion() ? W.proofNow(win, 'readProperty', held ? held.contextId : undefined) : null;
+      if (!proof && cached && W && W.queueBusy(win)) return Promise.resolve(cached.items); // busy is not changed, as in native-motion-canvas.js
       const rows = proof && rowsOf(proof);
       if (!rows) { if (cached) { serial++; cached = null; cancel(); } paint(); return Promise.resolve(null); }
       const key = keyOf(proof, rows);
@@ -118,8 +128,12 @@
       const token = serial, entry = { key, proof, items: null, promise: null };
       cached = entry;
       entry.promise = Promise.all(rows.map((r) => loadOne(proof, r))).then((all) => {
-        const items = all.filter(Boolean);
-        if (token === serial && cached === entry) { entry.items = items.length >= 2 ? items : null; paint(); }
+        const items = all.filter((item) => item && item !== OVERTAKEN), again = all.includes(OVERTAKEN) && readAgain(key);
+        if (token === serial && cached === entry) {
+          entry.items = items.length >= 2 && !again ? items : null;
+          if (again) entry.key = null;
+          paint();
+        }
         return token === serial ? entry.items : null;
       }).then((r) => { if (cached === entry) entry.promise = null; return r; });
       return entry.promise;
@@ -177,7 +191,16 @@
     const areaOf = (e) => { const area = win.document.getElementById('canvas-area'); return area && e.target && area.contains(e.target) ? area : null; };
     const consume = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
     function worldOf(e, map) { try { const w = map.api.point(e, map); return finite(w.x) && finite(w.y) ? w : null; } catch (_) { return null; } }
-    function cancel() { if (drag) { drag = null; signature = ''; paint(); } }
+    // The drawing follows the pointer: each move shows the batch the release would send (native-held-edit.js).
+    const hold = (entry) => (win.NemoNativeHeldEdit ? win.NemoNativeHeldEdit.begin(win, entry.proof.session) : null);
+    const editsOf = (entry, values) => entries(values, entry.proof.selector.contextId, entry.proof.selector.frame);
+    function show() {
+      const edits = editsOf(drag.entry, drag.values);
+      if (edits.length > MAX_EDITS) return;
+      if (!drag.held) drag.held = hold(drag.entry);
+      if (drag.held) drag.held.show('command.document.object.property.batch', edits.length ? { command: 'object.property.batch', edits } : null);
+    }
+    function cancel() { if (drag) { if (drag.held) drag.held.cancel(); drag = null; signature = ''; paint(); } }
     // The baseline order: the Rotate ring (a band about the circumference), then the corner squares, then anywhere inside the union box.
     function hitMode(box, world, ppu) {
       const tol = 1 / ppu;
@@ -193,7 +216,7 @@
       const ppu = pxPerUnit(map), ls = layoutsOf(entry, ppu), box = ls && union(ls, ppu), mode = box && hitMode(box, world, ppu);
       if (!mode) return;
       consume(e);
-      drag = { entry, map, mode, box, ppu, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, values: null };
+      drag = { entry, map, mode, box, ppu, from: world, pointerId: e.pointerId, x: e.clientX, y: e.clientY, armed: false, values: null, held: null };
     }
     function onMove(e) {
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
@@ -205,6 +228,7 @@
       if (!to) return;
       drag.values = solve(drag.mode, drag.entry.items.map((i) => i), drag.box, drag.from, to, { shift: !!e.shiftKey, pxPerUnit: drag.ppu });
       paint();
+      show();
     }
     function proven(entry) {
       const P = win.NemoNativePresentationWait, W = widgets();
@@ -216,7 +240,7 @@
     async function write(done) {
       const { entry, values } = done, proof = entry.proof, pin = {};
       PIN.forEach((k) => { pin[k] = proof.info[k]; });
-      const edits = entries(values, proof.selector.contextId, proof.selector.frame);
+      const edits = editsOf(entry, values);
       if (!edits.length) return false;
       if (edits.length > MAX_EDITS) { toast(TOO_MANY); return false; }
       busy = true;
@@ -235,8 +259,9 @@
       if (!drag || (e.pointerId !== undefined && drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
       consume(e);
       const done = drag; drag = null; signature = ''; paint();
-      if (!done.armed || !done.values || !done.entry.proof.current() || cached !== done.entry) return;
-      write(done);
+      if (!done.armed || !done.values || !done.entry.proof.current() || cached !== done.entry) { if (done.held) done.held.cancel(); return; }
+      const written = write(done);
+      if (done.held) done.held.settle(written);
     }
     function onKey(e) { if (drag && e.key === 'Escape') { consume(e); cancel(); } }
     function install() {
@@ -245,6 +270,7 @@
       doc.addEventListener('pointermove', (e) => { if (drag) onMove(e); else if (motion() && active()) refresh(); }, capture);
       doc.addEventListener('pointerup', onUp, capture);
       doc.addEventListener('pointercancel', cancel, capture);
+      if (typeof win.addEventListener === 'function') win.addEventListener('blur', cancel); // as native-motion-canvas.js
       doc.addEventListener('keydown', onKey, capture);
       if (typeof win.setInterval === 'function') win.setInterval(() => { if (motion() && active()) refresh(); else if (cached) refresh(); }, 250);
       return api;

@@ -367,3 +367,15 @@ test('batchStrokes sends ordered steps on one layer as one command and correlate
   assert.equal(missing.status, 'refused');
   assert.equal((await f.vector.batchStrokes('L1', 3, [])).status, 'invalid');
 });
+
+test('options.hold receives the batch the same call would send, and nothing is sent', async () => {
+  const f = adapter(), held = [], hold = (operation, payload) => held.push({ operation, payload });
+  seeded(f, 'native-stroke:3:0');
+  const Labs = require('../src/js/adapters/native-object-labs.js').create(f.session, { NemoNativeObjectVector: Vector });
+  const steps = [{ delete: 'native-stroke:3:0' }];
+  assert.deepEqual(await Labs.batchStrokes('L1', 3, steps, { select: true, hold }), { status: 'held' });
+  assert.equal(f.owner.log.received.length, 0);
+  assert.equal((await Labs.batchStrokes('L1', 3, steps, { select: true })).status, 'applied');
+  const sent = f.owner.log.received[0];
+  assert.deepEqual(held, [{ operation: sent.operation, payload: sent.payload }]);
+});
