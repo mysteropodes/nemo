@@ -636,7 +636,7 @@
           "ops": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 64,
+            "maxItems": 16384,
             "items": {
               "oneOf": [
                 {
@@ -1148,7 +1148,7 @@
             "$ref": "#/$defs/ObjectVectorRecolourPayload"
           }
         ],
-        "description": "Vector create, replace, delete or original Path mask metadata edit. The complete original UTF-8 request envelope is bounded at 65536 bytes, never split or truncated. Other operations and all replies retain their 4096-byte bounds."
+        "description": "Vector create, replace, delete or original Path mask metadata edit. A batch names every shape of a selection, up to 16384 steps. The complete original UTF-8 request envelope and the complete reply are each bounded at 5246976 bytes, never split or truncated. Parametric and path-effect edits retain their 4096-byte bounds."
       }
     },
     "ObjectParametricSetPayload": {

@@ -72,7 +72,7 @@ fn replaces_and_copy_keyed_creates_across_frames_are_one_entry() {
 
 #[test]
 fn any_refused_step_refuses_the_whole_batch() {
-    let many: Vec<Value> = (0..65).map(|_| op_create(record_at("B", "L1", 0, ""))).collect();
+    let many: Vec<Value> = (0..16_385).map(|_| json!({"op":"delete","stableTarget":target("L1", 0, "s-a")})).collect();
     for payload in [
         batch(vec![]),
         batch(many),

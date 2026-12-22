@@ -27,7 +27,7 @@
   else root.NemoNativeSelectGesture = api;
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  var DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'], DRAG = 3, DRAGS = ['move', 'scale', 'rotate', 'skew'], MAX_STEPS = 64, MAX_BYTES = 60000; // under the 65536-byte vector request cap
+  var DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'], DRAG = 3, DRAGS = ['move', 'scale', 'rotate', 'skew'], MAX_STEPS = 16384, MAX_BYTES = 4800000; // everything one listing can select; under the 5246976-byte request budget of a selection
   var PINS = ['instanceId', 'documentId', 'lifecycleGeneration', 'contentRevision', 'documentSnapshotId'];
   // A mask (MASK-NATIVE-REST) is a record like any other: it takes the record-space matrix, keeps its mask tags and its listed mode.
   var MAPPED = ['plain', 'ribbon', 'fill', 'shape', 'brush', 'raster', 'text', 'mask'];

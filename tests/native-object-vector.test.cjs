@@ -206,7 +206,7 @@ test('supported two-stop gradients are preserved while malformed gradients never
   }
 });
 
-test('the complete 256-anchor vector is sent once and an envelope above 65536 bytes is never split or truncated', async () => {
+test('the complete 256-anchor vector is sent once and an envelope above 5246976 bytes is never split or truncated', async () => {
   const a = adapter();
   const big = dict('open-line');
   big.segments = Array.from({ length: 256 }, (_, i) => ({ point: [i, i * 2], handleIn: [0, 0], handleOut: [0, 0] }));
@@ -217,8 +217,8 @@ test('the complete 256-anchor vector is sent once and an envelope above 65536 by
   assert.ok(Buffer.byteLength(JSON.stringify(sent)) > 4096);
   assert.ok(Buffer.byteLength(JSON.stringify(sent)) <= 65536);
   assert.deepEqual(sent.payload.record.geometry.segments.map(s => [s.point.x, s.point.y]), big.segments.map(s => s.point));
-  const excessive = await a.vector.createStroke('L'.repeat(65536), 3, big);
-  assert.equal(excessive.status, 'too_large'); assert.equal(excessive.limit, 65536); assert.ok(excessive.bytes > 65536);
+  const excessive = await a.vector.createStroke('L'.repeat(5246976), 3, big);
+  assert.equal(excessive.status, 'too_large'); assert.equal(excessive.limit, 5246976); assert.ok(excessive.bytes > 5246976);
   assert.equal(a.owner.log.received.length, 1, 'over-budget request adds no dispatch and leaves the complete earlier path intact');
 });
 

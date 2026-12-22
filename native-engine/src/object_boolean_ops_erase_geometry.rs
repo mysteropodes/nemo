@@ -23,6 +23,69 @@ const STROKE_TOLERANCE: f64 = 0.1;
 /// Squared distance under which two consecutive vertices are one (the baseline's `DEDUP_EPS_SQ`).
 const DEDUP_EPS_SQ: f64 = 1e-6;
 
+/// Left, top, right, bottom.
+pub(super) fn extent(points: &[Point]) -> [f64; 4] {
+    let mut out = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for p in points {
+        out[0] = out[0].min(p[0]);
+        out[1] = out[1].min(p[1]);
+        out[2] = out[2].max(p[0]);
+        out[3] = out[3].max(p[1]);
+    }
+    out
+}
+
+/// The two boxes share no point (touching boxes are not apart).
+fn boxes_apart(a: &[Point], b: &[Point]) -> bool {
+    let (a, b) = (extent(a), extent(b));
+    a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]
+}
+
+/// The closed ring's edges, the closing one included.
+fn edges(ring: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    (0..ring.len()).map(|i| (ring[i], ring[(i + 1) % ring.len()]))
+}
+
+/// Twice the signed area of a, b, c: which side of a-b the point c is on.
+fn side(a: Point, b: Point, c: Point) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+/// Non-zero winding, the fill rule of a drawn path.
+fn inside(ring: &[Point], p: Point) -> bool {
+    let winding: i32 = edges(ring)
+        .map(|(a, b)| match (a[1] <= p[1], b[1] <= p[1]) {
+            (true, false) if side(a, b, p) > 0.0 => 1,
+            (false, true) if side(a, b, p) < 0.0 => -1,
+            _ => 0,
+        })
+        .sum();
+    winding != 0
+}
+
+/// The segments share a point, ends included.
+fn cross((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
+    !boxes_apart(&[a, b], &[c, d])
+        && side(a, b, c) * side(a, b, d) <= 0.0
+        && side(c, d, a) * side(c, d, b) <= 0.0
+}
+
+/// The footprint meets the ring, a line folded back on itself included: one holds the other, or their outlines cross.
+pub(super) fn meets(ring: &[Point], footprint: &[Point]) -> bool {
+    let (Some(&first), Some(&corner)) = (ring.first(), footprint.first()) else {
+        return false;
+    };
+    !boxes_apart(ring, footprint)
+        && (inside(footprint, first)
+            || inside(ring, corner)
+            || edges(ring).any(|edge| edges(footprint).any(|other| cross(edge, other))))
+}
+
 fn anchors(record: &ObjectRecord) -> Vec<([f64; 2], [f64; 2], [f64; 2])> {
     record
         .geometry
@@ -105,21 +168,16 @@ fn contours(path: &BezPath) -> Vec<Vec<Point>> {
 }
 
 /// The ring of a closed record: its own points when straight (exactly what the record stores), the flattened curve
-/// otherwise.
-pub(super) fn closed_ring(record: &ObjectRecord) -> Result<Vec<Point>, PlanError> {
-    let stroke_id = record.target.stroke_id.clone();
-    let ring = if straight(record) {
+/// otherwise. Fewer than three points is a leftover with no area.
+pub(super) fn closed_ring(record: &ObjectRecord) -> Vec<Point> {
+    if straight(record) {
         anchors(record).iter().map(|a| a.0).collect()
     } else {
         contours(&bez(record, true))
             .into_iter()
             .next()
-            .unwrap_or_default()
-    };
-    if ring.len() < 3 {
-        return Err(PlanError::Degenerate(stroke_id));
+            .unwrap_or_else(|| anchors(record).iter().map(|a| a.0).collect())
     }
-    Ok(ring)
 }
 
 fn cap_of(name: &str) -> Cap {

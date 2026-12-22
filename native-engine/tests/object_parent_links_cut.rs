@@ -123,6 +123,27 @@ fn a_component_or_copies_linked_to_a_layer_that_cannot_pose_them_are_drawn_where
     }
 }
 
+/// The page's undrawable link costs that link there too, not the component one enters.
+#[test]
+fn a_component_entered_from_a_page_with_a_cut_link_draws() {
+    let page = |parent| Doc::of(&[("X", "vector", parent), ("Y", "vector", None), ("D", "vector", None), ("K", "component", None)]);
+    let entered = |owner: &NativeObjectHistory, step: &str| {
+        Drawn::in_context(owner, "symbolK").unwrap_or_else(|e| panic!("{step}: {e}")).points(0)
+    };
+    let want = entered(&page(None).owner(), "no link");
+    assert!(!want.is_empty());
+    for (what, doc) in [("Y copied", copied(page(Some("Y")), "Y")), ("X copied", copied(page(Some("Y")).pose("Y", &POSED), "X"))] {
+        let mut owner = doc.owner();
+        assert_points(what, &entered(&owner, what), &want);
+        rename(&mut owner, "other");
+        assert_points(what, &entered(&owner, "renamed"), &want);
+        owner.undo(owner.content_revision()).unwrap();
+        assert_points(what, &entered(&owner, "undone"), &want);
+        owner.redo(owner.content_revision()).unwrap();
+        assert_points(what, &entered(&owner, "redone"), &want);
+    }
+}
+
 /// A Solo hides layers without a new revision: what a frame drawn under it found out does not hold once it is off.
 #[test]
 fn a_page_with_a_cut_link_draws_under_a_solo_and_after_it() {

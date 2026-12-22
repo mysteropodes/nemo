@@ -3,10 +3,10 @@
  "generator": "scripts/nemo/inventory.cjs",
  "generatorVersion": 4,
  "source": {
-  "head": "52e1d82284e43ffff07781e3a52d2796b9609008",
-  "describe": "52e1d8228-dirty"
+  "head": "c8a791d203b1ae683d26d0a6603eecb55a970c26",
+  "describe": "c8a791d20-dirty"
  },
- "inputsDigest": "caab39b0d8ceb7b07a265ce6d464fa1debe6fd02896db65c0f6e728ca55b5cfb",
+ "inputsDigest": "06b2eefb8401112140222892f150f2b76bcf96fdb011272d9dc07a7b1e4b6c7e",
  "states": [
   "inventoried",
   "characterized",
@@ -1216,7 +1216,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11274 updateCombinePanel()",
      "src/js/timeline.js:11290 updateCombinePanel()"
     ]
@@ -1316,7 +1316,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11274 updateCombinePanel()",
      "src/js/timeline.js:11290 updateCombinePanel()"
     ]
@@ -1416,7 +1416,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11274 updateCombinePanel()",
      "src/js/timeline.js:11290 updateCombinePanel()"
     ]
@@ -1469,7 +1469,7 @@
     "functionsVisited": 105,
     "via": "chain",
     "references": [
-     "src/js/adapters/native-select-group.js:242 paintPanel()",
+     "src/js/adapters/native-select-group.js:244 paintPanel()",
      "src/js/timeline.js:11274 updateCombinePanel()",
      "src/js/timeline.js:11290 updateCombinePanel()"
     ]

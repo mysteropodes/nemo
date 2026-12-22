@@ -284,8 +284,9 @@ impl GroupLayer {
         if stroke_id.is_empty() {
             return;
         }
-        let gids: Vec<String> = self.entries.iter().map(|entry| entry.gid.clone()).collect();
-        for gid in gids {
+        // The groups that list it now: a group dissolved on the way promotes its other members, never this stroke.
+        let listing = self.entries.iter().filter(|entry| entry.order.iter().any(|member| member == stroke_id));
+        for gid in listing.map(|entry| entry.gid.clone()).collect::<Vec<String>>() {
             let Some(at) = self.slot(&gid) else {
                 continue;
             };

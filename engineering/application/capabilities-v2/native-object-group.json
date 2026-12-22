@@ -59,9 +59,18 @@
     "fallback": "none"
   },
   "resourceBoundary": {
-    "maxRequestBytes": 4096,
-    "maxReadResponseBytes": 4096,
-    "policy": "Complete correlated retained receipt or typed refusal; no document or resource payload. Requests above 4096 encoded bytes are refused, never split."
+    "maxRequestBytes": 5246976,
+    "requestBytesByOperation": {
+      "command.document.object.group.create": 5246976,
+      "command.document.object.group.ungroup": 5246976,
+      "command.document.object.group.combine": 5246976,
+      "command.document.object.group.mode.set": 4096,
+      "command.document.object.group.rename": 4096,
+      "command.document.object.group.member.remove": 4096,
+      "command.document.object.shape.rename": 4096
+    },
+    "maxReadResponseBytes": 5246976,
+    "policy": "Complete correlated retained receipt or typed refusal; no document or resource payload. A command over a selection (group.create, group.ungroup, group.combine) names up to 16384 shapes in one request, one revision and one undo entry: its complete request and reply are each bounded at 5246976 encoded bytes; every other request and reply keeps 4096. Larger requests are refused, never split."
   },
   "semantics": "Group, ungroup, combine, set combine mode, rename and remove a member of nested groups on one layer and context by stable stroke identity. One revision and one undo entry per applied edit; a no-op publishes nothing; groups left below two entries dissolve in the same revision. Rename a shape stores the custom name of one element (a vector record, image or text block) of the layer and context by stable stroke identity, the baseline shapeNames entry: one revision and one undo entry, the same name again publishes nothing, an unknown element is not_found and a locked layer unavailable; the hit-test listing shows the name as shapeName. No JS/Paper writer or optimistic mutation.",
   "commonErrorCodes": [

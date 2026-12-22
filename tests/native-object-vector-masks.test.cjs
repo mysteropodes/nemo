@@ -96,7 +96,7 @@ test('malformed mask tags are named and never silently dropped by the mapper or 
 test('mode feather and unset have exact closed existing-operation envelopes', () => {
   assert.equal(C.operationOf('object.vector.mask.edit'), C.VECTOR);
   assert.deepEqual(C.members('object.vector.mask.edit'), ['stableTarget', 'maskEdit']);
-  assert.equal(C.requestByteLimit(C.VECTOR), 65536);
+  assert.equal(C.requestByteLimit(C.VECTOR), 5246976);
   for (const intent of [{ kind: 'mode', mode: 'add' }, { kind: 'mode', mode: 'subtract' },
     { kind: 'mode', mode: 'intersect' }, { kind: 'feather', value: 0 }, { kind: 'feather', value: -2 }, { kind: 'unset' }]) {
     const p = payload(intent), before = clone(p);
