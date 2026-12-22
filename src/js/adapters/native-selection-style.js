@@ -58,6 +58,12 @@
   }
   // A moved selection still being read back lists its style and key from before the move: a promise of the end of that, null when there is nothing to wait for.
   function unread(root) { var O = root.NemoNativeSelectOverlay; return O && typeof O.settled === 'function' ? O.settled(root) : null; }
+  // Runs `edit` after `before`, an earlier edit: on what is selected now, or not at all when something else is selected by then.
+  function later(root, before, edit) {
+    var O = root.NemoNativeSelectOverlay;
+    return O && typeof O.after === 'function' ? O.after(root, before, edit, function () { return lost(root); }) : before.then(edit);
+  }
+  function lost(root) { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; }
   function dropSelection(root) {
     var O = root.NemoNativeSelectOverlay;
     root.selectedPaths = []; if (root.state) root.state.selectedStrokeIndices = [];
@@ -179,7 +185,9 @@
     if (!(ok.test(a) && ok.test(b))) return Promise.resolve({ status: 'invalid' });
     var s = state(root);
     // The edit follows a commit in flight, then decides against the pending edit it finds.
-    if (s.inflight) return s.chain.then(function () { return applyRecolor(root, from, to); });
+    if (s.inflight) return later(root, s.chain, function () { return applyRecolor(root, from, to); });
+    // Read back first: events that wait together must still find the edit the first of them leaves pending, and extend it.
+    if (unread(root)) return root.NemoNativeSelectOverlay.whenRead(root, function () { return applyRecolor(root, from, to); }, function () { return lost(root); });
     var p = s.pending;
     if (p && p.recolor) {
       if (a === p.recolor.from) return edit(root, {}, { from: a, to: b }, p.own); // the same colour edited again: the later target wins
@@ -193,8 +201,8 @@
     var s = state(root), paths = selected(root);
     if (!paths.length || !route(root)) return Promise.resolve({ status: 'unavailable' });
     // A commit in flight re-reads the selection when it ends: this edit follows it instead of reading the one before.
-    if (s.inflight) return s.chain.then(function () { return edit(root, members, recolor, own); });
-    if (unread(root)) return root.NemoNativeSelectOverlay.whenRead(root, function () { return edit(root, members, recolor, own); }, function () { notice(root, 'The selection changed — nothing was restyled.'); return { status: 'stale' }; });
+    if (s.inflight) return later(root, s.chain, function () { return edit(root, members, recolor, own); });
+    if (unread(root)) return root.NemoNativeSelectOverlay.whenRead(root, function () { return edit(root, members, recolor, own); }, function () { return lost(root); });
     var I = root.NemoSelectCanvasIntent, ids = paths.map(function (p) { return p.data.strokeId; }), ctx = I && I.pickContext(root), pending = s.pending;
     // The selection must be the one drawn for this frame, layer and tool: a selection that outlived a context change is dropped, never restyled.
     if (!(owns(root) || (pending && pending.ctx === ctx && sameSelection(pending.ids, ids)))) {
@@ -208,7 +216,7 @@
     if (!pending) {
       var shown = I.presentedState(root);
       // #2372: hidden by a pending native command: wait for the presentation (bounded, the pick context must still hold), then take the edit from the top once.
-      if (!shown && !waited && typeof I.presentedSettled === 'function') return I.presentedSettled(root).then(function () { return edit(root, members, recolor, own, true); });
+      if (!shown && !waited && typeof I.presentedSettled === 'function') return later(root, I.presentedSettled(root), function () { return edit(root, members, recolor, own, true); });
       if (!shown) { notice(root, 'Restyling is not available right now.'); return Promise.resolve({ status: 'unavailable' }); }
       var job = { ids: ids, paths: paths, style: {}, layerIdx: paths[0].data.nativeLayerIndex, layerUid: paths[0].data.nativeLayerUid, ctx: ctx, pin: shown.pin, frame: shown.presentation.frame,
         symbol: (root.state && root.state.activeSymbolId) || null, commits: s.commits, timer: 0, waiting: [], own: own, last: null, recolor: null };

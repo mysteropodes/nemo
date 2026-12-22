@@ -129,7 +129,7 @@
     if (s.sel && ((ctx !== s.sel.ctx && !held) || s.sel.paths !== paths || s.sel.count !== paths.length)) {
       // Kept for follow() only when the document revision alone moved under this very selection (an Undo/Redo restore or a commit).
       s.lost = s.sel.paths === paths && s.sel.count === paths.length && sameScope(s.sel.ctx, ctx) ? s.sel : null;
-      s.sel = null; force = true; readBack(s);
+      s.sel = null; force = true;
       // The context the selection was drawn for ended (frame, layer, tool): an edit of it still waiting in the style panel commits now (RV6-STYLE).
       var style = root.NemoNativeSelectionStyle;
       if (style && typeof style.flush === 'function') style.flush(root);
@@ -229,7 +229,7 @@
     var s = state(root);
     s.holds = Math.max(0, (s.holds || 0) + (on ? 1 : -1)); // a next drag may be sent before the last one is read back
     if (on) s.hold = ctxNow(root);
-    else if (!s.holds) { s.hold = null; refresh(root, false); readBack(s); }
+    else if (!s.holds) { s.hold = null; refresh(root, false); s.waiting.splice(0).forEach(function (done) { done(); }); }
   }
   // How many edits of the drawn selection are on their way.
   function holding(root) { return state(root).holds || 0; }
@@ -238,15 +238,22 @@
   // that uses it waits, then starts over.
   function settled(root) {
     var s = state(root);
-    if (!s.holds && !(s.sel && s.sel.landed && s.sel.paths === root.selectedPaths)) return null;
-    return new Promise(function (done) { s.waiting.push(done); });
+    return s.holds ? new Promise(function (done) { s.waiting.push(done); }) : null;
   }
-  function readBack(s) { if (!s.holds && !(s.sel && s.sel.landed)) s.waiting.splice(0).forEach(function (done) { done(); }); }
-  // Runs `edit` on the selection as native has it: now, or once it has been read back. `lost` when another one took its place meanwhile.
-  function whenRead(root, edit, lost) {
-    var ids = function () { return (root.selectedPaths || []).map(function (p) { return p && p.data && p.data.strokeId; }).join('|'); }, before = ids(), wait = settled(root);
-    if (!wait) return edit();
-    return wait.then(function () { return ids() === before ? whenRead(root, edit, lost) : lost(); });
+  // What an edit was made on: the selected ids, in the tool, frame, layer and document they were selected in.
+  function mark(root) { return { ids: JSON.stringify((root.selectedPaths || []).map(function (p) { return p && p.data && p.data.strokeId; })), ctx: ctxNow(root) }; }
+  // Runs `edit` on the selection as native has it: now, or once it has been read back. `lost` instead when another one took its place since `from`
+  // (a mark taken when the user made the edit; now when left out).
+  function whenRead(root, edit, lost, from) {
+    var at = from || mark(root), wait = settled(root), now;
+    if (wait) return wait.then(function () { return whenRead(root, edit, lost, at); });
+    now = from && mark(root);
+    return !from || (now.ids === at.ids && sameScope(now.ctx, at.ctx)) ? edit() : lost();
+  }
+  // The same for an edit that first has to wait for `before` (an earlier edit): it belongs to what is selected now, not to what is selected then.
+  function after(root, before, edit, lost) {
+    var at = mark(root), next = function () { return whenRead(root, edit, lost, at); };
+    return before.then(next, next);
   }
   // Copies of `paths` moved by the world affine `m` (one, or a function of the path) and turned by `angle` degrees.
   function moved(root, paths, m, angle) {
@@ -276,7 +283,6 @@
     var still = !!s.holds && !!s.sel && s.sel.landed && s.sel.paths === paths; // the edit after it reads it back
     s.lost = null;
     s.sel = ctx !== null && Array.isArray(paths) && paths.length ? { paths: paths, count: paths.length, ctx: ctx, landed: landed === true || still } : null; // kept while the presentation is unreadable; refresh draws it when it is
-    readBack(s);
     s.hov = null; if (landed) s.prev = s.lines = null; // the preview it takes over from
     if (root.NemoNativeSelectPivot) root.NemoNativeSelectPivot.restore(root); // the picked stroke's remembered pivot comes back
     refresh(root, true);
@@ -286,7 +292,7 @@
   // The same for a drag, which reads the selection again before it writes: a landed selection counts.
   function grabContext(root) { var s = state(root); return s.sel && s.sel.paths === root.selectedPaths && s.sel.count === (root.selectedPaths || []).length ? s.sel.ctx : null; }
   function clear(root) {
-    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s); readBack(s);
+    var s = state(root); s.sel = null; s.hov = null; s.prev = null; s.next = null; remove(s);
     s.lost = null; // nothing is left for follow() to bring back
   }
   // A drag in flight (#2372): `spec` is { paths } (the transformed copies of the selection, drawn with their box and handles)
@@ -331,5 +337,5 @@
       } catch (_) { s.next = null; } finally { s.busy = false; }
     }());
   }
-  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, inBox: inBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, whenRead: whenRead, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
+  return Object.freeze({ show: show, clear: clear, hover: hover, hoverAt: hoverAt, preview: preview, boxOf: orientedBox, inBox: inBox, carried: carried, selectionContext: selectionContext, grabContext: grabContext, hold: hold, holding: holding, settled: settled, mark: mark, whenRead: whenRead, after: after, moved: moved, sameScope: sameScope, follow: follow, notify: notify, refresh: function (root) { refresh(root, false); } });
 }));

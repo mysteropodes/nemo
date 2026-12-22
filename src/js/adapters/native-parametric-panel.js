@@ -66,15 +66,17 @@
     if (!shown) { notice(root, 'The shape settings are not available right now.'); return { status: 'unavailable' }; }
     return { I: I, p: p, V: V, t: t, pin: shown.pin };
   }
-  // A selection that was just moved lists its key and its settings from before the move until it is read back: the edit waits for that.
-  function whenRead(root, run) {
-    var O = root.NemoNativeSelectOverlay;
-    if (!O || typeof O.whenRead !== 'function') return run();
-    return O.whenRead(root, run, function () { notice(root, 'The selection no longer applies here — select the shape again.'); return { status: 'unavailable' }; });
+  // Runs `edit` behind any panel edit still in flight, on the shape that is selected now: not at all when another one is by then. A shape that was
+  // just moved lists its key and its settings from before the move until it is read back, so the edit waits for that too.
+  function queue(root, edit) {
+    var O = root.NemoNativeSelectOverlay, before = chains.get(root) || Promise.resolve();
+    var lost = function () { notice(root, 'The selection no longer applies here — select the shape again.'); return { status: 'unavailable' }; };
+    var run = O && typeof O.after === 'function' ? O.after(root, before, edit, lost) : before.then(edit);
+    chains.set(root, run.then(function () {}, function () {}));
+    return run.catch(function () { notice(root, 'The shape could not be changed.'); return { status: 'unavailable' }; });
   }
   const where = (t) => ({ layerUid: t.layerUid, frame: t.frameScope.frame, strokeId: t.strokeId });
-  function commit(root, field, raw, linked) { return whenRead(root, function () { return commitNow(root, field, raw, linked); }); }
-  async function commitNow(root, field, raw, linked) {
+  async function commit(root, field, raw, linked) {
     var p = shape(root), body = p && next(p.data.paramShape, field, raw, linked);
     var g = ready(root, p, function () { return body ? null : (notice(root, 'That setting does not belong to this shape.'), { status: 'invalid' }); });
     if (!g.V) return g;
@@ -118,21 +120,11 @@
     await reselect(root, g.I, p);
     return { status: result.status };
   }
-  // Serialised behind any panel edit still in flight, like edit().
   function convert(root, path) {
-    var next = function () {
-      var picked = !!root.selectedPaths && root.selectedPaths[0] === path; // the read back gives the same shape as a new path
-      return whenRead(root, function () { return convertNow(root, picked ? root.selectedPaths[0] : path); });
-    };
-    var run = (chains.get(root) || Promise.resolve()).then(next, next);
-    chains.set(root, run.then(function () {}, function () {}));
-    return run.catch(function () { notice(root, 'The shape could not be changed.'); return { status: 'unavailable' }; });
+    var picked = !!root.selectedPaths && root.selectedPaths[0] === path; // the read back gives the same shape as a new path
+    return queue(root, function () { return convertNow(root, picked ? root.selectedPaths[0] : path); });
   }
   // Commits one panel field of the selected dynamic shape: `field` is the member name, `raw` the field's text, `opts.linked` the corner link switch.
-  function edit(root, field, raw, opts) {
-    var run = (chains.get(root) || Promise.resolve()).then(function () { return commit(root, field, raw, !!(opts && opts.linked)); }, function () { return commit(root, field, raw, !!(opts && opts.linked)); });
-    chains.set(root, run.then(function () {}, function () {}));
-    return run.catch(function () { notice(root, 'The shape could not be changed.'); return { status: 'unavailable' }; });
-  }
+  function edit(root, field, raw, opts) { return queue(root, function () { return commit(root, field, raw, !!(opts && opts.linked)); }); }
   return Object.freeze({ owns: owns, edit: edit, next: next, convert: convert });
 }));

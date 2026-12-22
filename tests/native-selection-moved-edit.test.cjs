@@ -135,6 +135,33 @@ test('a shape setting, a conversion and a text setting right after a drag are wr
   assert.equal((await run(A(), (root) => Parametric.convert(root, root.selectedPaths[0]))).at.frame, 7);
   assert.equal((await run(A({ role: 'text' }), (root) => TextProps.edit(root, 'size', '30'))).at.frameScope.frame, 7);
 });
+test('two shape settings or two text settings queued right after a drag are not written to a shape picked meanwhile', async () => {
+  for (const [extra, edit] of [[{ paramShape: { kind: 'rect', tl: 0, tr: 0, br: 0, bl: 0 } }, (root, n) => Parametric.edit(root, n ? 'tr' : 'tl', n ? '8' : '12')], [{ role: 'text' }, (root, n) => TextProps.edit(root, 'size', n ? '40' : '30')]]) {
+    const h = harness(A(extra)); Object.assign(h.store[1], JSON.parse(JSON.stringify(extra)));
+    const { end } = await h.drag(), done = [edit(h.root, 0), edit(h.root, 1)]; await settle();
+    h.closed = false; const picked = await h.pick('B'); h.open(); await end;
+    assert.deepEqual((await Promise.all(done)).map((r) => r.status), ['unavailable', 'unavailable']); assert.deepEqual(h.edits, [], 'nothing is written to B'); assert.equal(h.root.selectedPaths, picked); assert.equal(h.toasts.length, 2);
+    await h.pick('A'); const both = [edit(h.root, 0), edit(h.root, 1)]; assert.deepEqual((await Promise.all(both)).map((r) => r.status), ['applied', 'applied'], 'both are written when nothing else is picked');
+    assert.deepEqual(h.edits.map((e) => e.at.strokeId), ['A', 'A']);
+  }
+});
+test('a second edit waiting for the first is not made on a shape picked, or a frame shown, meanwhile: arrow, X, flip and colour', async () => {
+  const x = (root) => Transform.edit(root, { field: 'x', value: 60, read: () => ({ bounds: root.selectedPaths[0].bounds, anchor: { x: 0, y: 0 } }) });
+  for (const edit of [(root) => Transform.nudge(root, 1, 0), (root) => Transform.flip(root, 'h'), x, (root) => Style.apply(root, { fill: '#00ff00' }), (root) => Style.applyRecolor(root, '#112233', '#00ff00')]) {
+    let sent = null; const h = harness(A(), { open: true, sending: (n) => (n === 1 ? new Promise((done) => { sent = done; }) : null) }); await h.pick('A');
+    const styled = /Style/.test(String(edit)), first = styled ? Style.apply(h.root, { width: 9 }) : Transform.nudge(h.root, 5, 0); if (styled) Style.flush(h.root); await until(() => sent);
+    const second = edit(h.root), picked = await h.pick('B'); sent(); await first; await h.quiet();
+    assert.equal((await second).status, 'stale'); assert.equal(h.batches.length, 1); assert.equal(h.root.selectedPaths, picked); assert.match(h.toasts[0], /^The selection changed — nothing was /);
+  }
+  let sent = null; const h = harness(A(), { open: true, sending: (n) => (n === 1 ? new Promise((done) => { sent = done; }) : null) }); await h.pick('A');
+  const first = Transform.nudge(h.root, 5, 0); await until(() => sent); const second = Transform.nudge(h.root, 1, 0);
+  h.root.state.currentFrame = 8; await h.pick('A'); sent(); await first; assert.equal((await second).status, 'stale'); assert.equal(h.batches.length, 1);
+});
+test('a colour dragged in the Selected Colors panel right after a drag is ONE restyle, as at any other time', async () => {
+  const h = harness(A()), { end } = await h.drag(), colours = ['#112233', '#113333', '#114433', '#115533', '#116633', '#117733', '#118833'];
+  const done = colours.slice(1).map((to, i) => Style.applyRecolor(h.root, colours[i], to)); await settle(); h.open(); await end; await h.quiet();
+  assert.deepEqual((await Promise.all(done)).map((r) => r.status), Array(6).fill('applied')); assert.equal(h.batches.length, 2); assert.equal(h.store[0].style.fill, '#118833'); kept(h);
+});
 test('of two colour edits made before a drag, the second waits for the moved shape as well', async () => {
   const h = harness(A(), { moves: 2 }); await h.pick('A');
   const fill = Style.apply(h.root, { fill: '#00ff00' }), stroke = Style.applyRecolor(h.root, '#445566', '#0000ff'); await settle(); // two edits: the first is sent at once, the second when it stops

@@ -90,13 +90,7 @@
     if (root.SMEngineBridge && typeof root.SMEngineBridge.renderNow === 'function') root.SMEngineBridge.renderNow();
   }
   var REFUSALS = { blank: 'Text cannot be empty.', font: 'That font is not available for native text.', number: 'Enter a valid number.', color: 'Enter a color as #rrggbb.', value: 'That setting is not valid.', field: 'That setting does not belong to text.' };
-  // A block that was just moved lists its key from before the move until it is read back: the edit waits for that.
-  function commit(root, field, raw) {
-    var O = root.NemoNativeSelectOverlay, run = function () { return commitNow(root, field, raw); };
-    if (!O || typeof O.whenRead !== 'function') return run();
-    return O.whenRead(root, run, function () { notice(root, 'The selection no longer applies here — select the text again.'); return { status: 'unavailable' }; });
-  }
-  async function commitNow(root, field, raw) {
+  async function commit(root, field, raw) {
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, p = block(root), W = writer(root), s = session(root);
     if (!p || !W || !s || !I) { notice(root, 'The text settings are not available right now.'); return { status: 'unavailable' }; }
     var ctx = I.pickContext(root);
@@ -137,8 +131,12 @@
     return { status: 'applied', patch: patch };
   }
   // Commits one panel field of the selected native text block: `field` names the setting, `raw` the field's value (text, a number's text, a bool).
+  // It waits behind an edit still in flight, and is not made at all when another block is selected by then. A block that was just moved lists its key
+  // from before the move until it is read back, so it waits for that too.
   function edit(root, field, raw) {
-    var run = (chains.get(root) || Promise.resolve()).then(function () { return commit(root, field, raw); }, function () { return commit(root, field, raw); });
+    var O = root.NemoNativeSelectOverlay, before = chains.get(root) || Promise.resolve(), next = function () { return commit(root, field, raw); };
+    var lost = function () { notice(root, 'The selection no longer applies here — select the text again.'); return { status: 'unavailable' }; };
+    var run = O && typeof O.after === 'function' ? O.after(root, before, next, lost) : before.then(next);
     chains.set(root, run.then(function () {}, function () {}));
     return run.catch(function () { notice(root, t(root, 'toastTextEditRebuildFailed', 'The text could not be changed.')); return { status: 'unavailable' }; });
   }

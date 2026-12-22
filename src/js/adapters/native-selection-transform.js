@@ -50,6 +50,11 @@
     var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay;
     return !!(I && O && typeof O.selectionContext === 'function' && (O.grabContext || O.selectionContext)(root) === I.pickContext(root));
   }
+  // Runs `edit` after `before`, an earlier edit: on what is selected now, or not at all when something else is selected by then.
+  function later(root, before, edit) {
+    var O = root.NemoNativeSelectOverlay, lost = function () { notice(root, 'The selection changed — nothing was transformed.'); return { status: 'stale' }; };
+    return O && typeof O.after === 'function' ? O.after(root, before, edit, lost) : before.then(edit);
+  }
   function dropSelection(root) {
     var O = root.NemoNativeSelectOverlay;
     root.selectedPaths = []; if (root.state) root.state.selectedStrokeIndices = [];
@@ -181,10 +186,10 @@
     if (why) { notice(root, why); return Promise.resolve({ status: 'unavailable' }); }
     if (FIELDS.indexOf(spec.field) < 0 || typeof spec.read !== 'function') return Promise.resolve({ status: 'invalid' });
     // A commit in flight re-reads the selection when it ends: this edit follows it instead of reading the one before.
-    if (s.inflight) return s.chain.then(function () { return edit(root, spec); });
+    if (s.inflight) return later(root, s.chain, function () { return edit(root, spec); });
     var pending = s.pending, cur = current(root, pending);
     if (!cur) return Promise.resolve({ status: 'unavailable' });
-    if (pending && (pending.field !== spec.field || !same(pending.ids, cur.ids) || pending.ctx !== cur.ctx)) return flush(root).then(function () { return edit(root, spec); });
+    if (pending && (pending.field !== spec.field || !same(pending.ids, cur.ids) || pending.ctx !== cur.ctx)) return later(root, flush(root), function () { return edit(root, spec); });
     if (!pending) {
       var job = { kind: 'field', field: spec.field, ids: cur.ids, ctx: cur.ctx, commits: s.commits, timer: 0, waiting: [] };
       job.done = function (r) { job.waiting.forEach(function (w) { w(r); }); };
@@ -202,11 +207,11 @@
     if (why === 'none') return Promise.resolve({ status: 'noop' });
     if (why) { notice(root, why); return Promise.resolve({ status: 'unavailable' }); }
     if (!dx && !dy) return Promise.resolve({ status: 'noop' });
-    if (s.pending) return flush(root).then(function () { return nudge(root, dx, dy, o); }); // a typed value first, then the key
+    if (s.pending) return later(root, flush(root), function () { return nudge(root, dx, dy, o); }); // a typed value first, then the key
     if (s.inflight) {
       if (s.held && o && o.repeat) { s.held.dx += dx; s.held.dy += dy; return s.held.promise; }
       var held = { dx: dx, dy: dy };
-      held.promise = s.chain.then(function () { if (s.held === held) s.held = null; return nudge(root, held.dx, held.dy, { repeat: false }); });
+      held.promise = later(root, s.chain.then(function () { if (s.held === held) s.held = null; }), function () { return nudge(root, held.dx, held.dy, { repeat: false }); });
       s.held = held;
       return held.promise;
     }
@@ -226,8 +231,8 @@
     }
     var why = refusal(root, false, true);
     if (why && why !== 'none') { notice(root, why); return Promise.resolve({ status: 'unavailable' }); }
-    if (s.pending) return flush(root).then(function () { return flip(root, axis); }); // a typed value first, then the flip
-    if (s.inflight) return s.chain.then(function () { return flip(root, axis); }); // read the selection the commit in flight re-read
+    if (s.pending) return later(root, flush(root), function () { return flip(root, axis); }); // a typed value first, then the flip
+    if (s.inflight) return later(root, s.chain, function () { return flip(root, axis); }); // read the selection the commit in flight re-read
     var cur = current(root, null);
     if (!cur) return Promise.resolve({ status: 'unavailable' });
     return run(root, { kind: 'flip', axis: axis, ids: cur.ids, ctx: cur.ctx, commits: s.commits });
