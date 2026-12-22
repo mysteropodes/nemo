@@ -265,3 +265,54 @@ fn a_keyed_parent_is_sampled_at_the_playhead_frame() {
     let own = position(&value(&owner), "L0")[0];
     assert!((own + at_two).abs() < 1e-9, "{own} vs {at_two}");
 }
+
+/// Scene `ly_inst` places component `sym_a` (layers `ly_p`, `ly_c`, `ly_g`, no Motion); the baseline's enterSymbol makes them the
+/// layer list `setLayerParent` works on, so a parent link between two of them is one edit inside the component.
+fn component_world() -> Value {
+    let layer = |uid: &str| json!({"layerUid":uid,"name":uid,"visible":true,"locked":false,"color":"#4a9eff",
+        "parentLayerUid":null,"timing":super::object_layer_lifecycle_tests::timing()});
+    json!({"format":"nemo.native-object-document","formatVersion":2,"totalFrames":4,"layers":[layer("ly_inst")],"objects":[],
+        "compositionOrder":{"format":"nemo.native-object-order-plan","formatVersion":1,"documentFormatVersion":2,
+            "contexts":[{"contextId":"scene-root","layers":[{"layerUid":"ly_inst","naturalPosition":0,"order":{}}],"scopes":[]}],
+            "migration":"explicit-plan-required","referencePolicy":"unresolved"},
+        "componentTables":{"components":{"format":"nemo.native-component-set","formatVersion":1,
+            "components":[{"symbolId":"sym_a","name":"A","totalFrames":4,"fps":24,
+                "layers":[layer("ly_p"),layer("ly_c"),layer("ly_g")],"objects":[]}],
+            "instances":[{"contextId":"scene-root","layerUid":"ly_inst","symbolId":"sym_a","symPlayMode":"loop"}]}}})
+}
+fn inner_parent(doc: &Value, uid: &str) -> Value {
+    let layers = doc["componentTables"]["components"]["components"][0]["layers"].as_array().unwrap();
+    layers.iter().find(|l| l["layerUid"] == uid).unwrap()["parentLayerUid"].clone()
+}
+fn in_component(layer: &str, parent: Value) -> Value {
+    json!({"command":"object.layer.parent.set","contextId":"sym_a","layerUid":layer,"parentLayerUid":parent,"frame":0})
+}
+
+#[test]
+fn inside_a_component_the_parent_is_set_on_its_own_layers_as_one_undoable_entry_that_survives_reopen() {
+    let mut owner = owner_of(&component_world());
+    let before = bytes(&owner);
+    let reply = send(&mut owner, "c1", "parent.set", &in_component("ly_c", json!("ly_p")));
+    assert_eq!(reply["result"], json!({"applied":true,"historyEntriesAdded":1}), "{reply}");
+    let after = value(&owner);
+    assert_eq!(inner_parent(&after, "ly_c"), "ly_p");
+    assert_eq!(after["layers"], component_world()["layers"], "the scene layers are untouched");
+    assert!(after.get("propertyHolders").is_none(), "nothing to keep in place: no Motion anywhere");
+    let kept = bytes(&owner);
+    let reopened = decode_storage_project(&kept).unwrap();
+    assert_eq!(crate::object_codec::encode_storage_project(&reopened).unwrap(), kept, "save and reopen");
+    assert_eq!(owner.undo(1).unwrap(), 2);
+    assert_eq!(bytes(&owner), before, "undo");
+    assert_eq!(owner.redo(2).unwrap(), 3);
+    assert_eq!(bytes(&owner), kept, "redo");
+    // a grandchild, then the cycle back is refused, and clearing restores the free layer
+    send(&mut owner, "c2", "parent.set", &in_component("ly_g", json!("ly_c")));
+    assert_eq!(inner_parent(&value(&owner), "ly_g"), "ly_c");
+    refused(&mut owner, "cycle", &in_component("ly_p", json!("ly_g")), "invalid_request");
+    refused(&mut owner, "self", &in_component("ly_p", json!("ly_p")), "invalid_request");
+    // a scene layer is not in the component's stack, and a component layer is not in the scene's
+    refused(&mut owner, "outside", &in_component("ly_c", json!("ly_inst")), "not_found");
+    refused(&mut owner, "scene", &parent("ly_inst", json!("ly_p")), "not_found");
+    send(&mut owner, "c3", "parent.set", &in_component("ly_c", Value::Null));
+    assert_eq!(inner_parent(&value(&owner), "ly_c"), Value::Null);
+}

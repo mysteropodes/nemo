@@ -31,8 +31,17 @@ pub(super) struct PreparedVector {
 pub(super) struct VectorBatches {
     vectors: BTreeMap<usize, PreparedVector>,
     errors: BTreeMap<usize, &'static str>,
+    /// Parented layers of an entered component: `parent::entered_opacity`.
+    entered: BTreeMap<usize, f64>,
 }
 impl VectorBatches {
+    /// The layer opacity of a record this batch did not prepare.
+    pub(super) fn layer_opacity(&self, packet: &ObjectFramePacket, layer: usize) -> Result<f64, &'static str> {
+        match self.entered.get(&layer) {
+            Some(opacity) => Ok(*opacity),
+            None => packet.layer_opacity(layer).map_err(|_| "raw layer opacity is unavailable"),
+        }
+    }
     pub(super) fn check(&self, layer: usize) -> Result<(), &'static str> {
         match self.errors.get(&layer) {
             Some(reason) => Err(*reason),
@@ -52,7 +61,7 @@ impl VectorBatches {
     }
 }
 
-fn geometry_active(m: &MotionValues) -> bool {
+pub(crate) fn geometry_active(m: &MotionValues) -> bool {
     m.position != [0., 0.] || m.anchor != [0., 0.] || m.rotation != 0. || m.scale != [100., 100.]
 }
 
@@ -71,6 +80,15 @@ pub(super) fn prepare(
     let mut result = VectorBatches::default();
     let ancestors = parent::Ancestors::default();
     for (index, sources) in layers {
+        if packet.context_id() != "scene-root" {
+            match parent::entered_opacity(packet, index) {
+                Ok(opacity) => result.entered.extend(opacity.map(|opacity| (index, opacity))),
+                Err(reason) => {
+                    result.errors.insert(index, reason);
+                }
+            }
+            continue;
+        }
         match prepare_layer(packet, index, &sources, poses, chains, &ancestors) {
             Ok(Some(vectors)) => {
                 for vector in vectors {
@@ -79,7 +97,8 @@ pub(super) fn prepare(
                         .insert(vector.geometry.source_object_index, vector);
                 }
             }
-            Ok(None) => {} // Existing component path retains its old strict admission.
+            // Nothing here to pose as one: each record keeps its own route, which moves it at most, with its own checks.
+            Ok(None) => {}
             Err(reason) => {
                 result.errors.insert(index, reason);
             }
@@ -96,9 +115,6 @@ fn prepare_layer<'a>(
     chains: Option<&SceneParentChains>,
     ancestors: &parent::Ancestors<'a>,
 ) -> Result<Option<Vec<PreparedVector>>, &'static str> {
-    if packet.context_id() != "scene-root" {
-        return Ok(None);
-    }
     let layer = packet
         .source_layers()
         .get(index)

@@ -115,8 +115,8 @@ test('a decorated row has an eye, a padlock and a menu bound to the component la
   await flush(); await flush();
   assert.deepEqual(h.sent[0].payload, { command: 'object.layer.visibility.set', layerUid: 'in_b', visible: true, contextId: 'sym_a' });
   row.listeners.contextmenu({ preventDefault() {}, clientX: 4, clientY: 5 });
-  assert.deepEqual(h.menus[0].filter((m) => !m.sep).map((m) => m.label), ['Duplicate the layer', 'Delete the layer', 'Split into layers', 'Cut at the playhead  (⌘⇧D)', 'Mark as « shy »'],
-    'duplicate, delete, split, cut at the playhead and the shy mark');
+  assert.deepEqual(h.menus[0].filter((m) => !m.sep).map((m) => m.label), ['Duplicate the layer', 'Delete the layer', 'Parent A…', 'Split into layers', 'Cut at the playhead  (⌘⇧D)', 'Mark as « shy »'],
+    'duplicate, delete, Parent A, split, cut at the playhead and the shy mark');
   assert.deepEqual(h.selected, [1], 'a right-click outside the selection selects the row');
 });
 
@@ -172,4 +172,33 @@ test('a press on an entered row arms the shared layer drag with the component ro
   assert.equal(h.sent[0].payload.gap, 0);
   row.listeners.mousedown({ button: 2, target: {} });
   assert.equal(armed.length, 1, 'only the primary button arms a drag');
+});
+
+test('Parent A… opens the shared picker over the component rows and sends ONE layer.parent.set with the held context', async () => {
+  globalThis.NemoNativeObjectRigContract = require('../src/js/adapters/native-object-rig-contract.js');
+  const rows = [{ layerUid: 'in_a', name: 'Layer 1' }, { layerUid: 'in_b', name: 'Layer 2' }, { layerUid: 'in_c', name: 'Layer 3', parentLayerUid: 'in_b' }];
+  const open = (options) => {
+    const h = harness(options);
+    h.host.NemoNativeLayerParent = require('../src/js/adapters/native-layer-parent.js');
+    h.host.NemoNativeComponentContext.layers = () => rows;
+    const row = h.host.document.createElement('div');
+    Edit.decorate(h.host, row, { layerUid: 'in_b', visible: true, locked: false }, 1);
+    row.listeners.contextmenu({ preventDefault() {}, clientX: 4, clientY: 5 });
+    h.menus[0].find((m) => m.label === 'Parent A…').action();
+    return h;
+  };
+  let h = open();
+  const picker = h.menus[1].filter((m) => !m.sep);
+  assert.deepEqual(picker.map((m) => [m.label, m.disabled === true]), [['Parent A: None (free parenting)', true], ['Parent A: Layer 1', false],
+    ['Parent A: Layer 3  (descendant)', true], ['Parent B (unavailable on a native project)', true]], 'the component rows, its own child refused as a cycle');
+  picker[1].action();
+  await flush(); await flush();
+  assert.deepEqual([h.sent[0].operation, h.sent[0].payload], [P + 'layer.parent.set',
+    { command: 'object.layer.parent.set', contextId: 'sym_a', layerUid: 'in_b', parentLayerUid: 'in_a', frame: 3 }]);
+  assert.deepEqual([...new Set(h.routes)], ['component'], 'never the scene route');
+  h = open({ refuse: 'invalid_request' });
+  h.menus[1].filter((m) => !m.sep)[1].action();
+  await flush(); await flush();
+  assert.equal(h.sent.length, 1);
+  assert.match(h.notices[0], /cycle is not allowed/, 'the owner refusal is said in the picker words');
 });

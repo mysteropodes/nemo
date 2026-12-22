@@ -1498,6 +1498,7 @@
         "object_vector_edit_lock.rs",
         "object_vector_edit_support.rs",
         "object_property_public_read.rs",
+        "object_component_parent_kinds.rs",
         "object_parent_kinds.rs",
         "object_duplicator_motion.rs",
         "object_parent_links_cut.rs",

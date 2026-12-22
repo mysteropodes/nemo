@@ -37,9 +37,9 @@ pub(crate) fn layer_supported(
             "component layer blend mode requires a layered consumer",
         ));
     }
-    // A placed host follows its ancestors (`host_pose`); a layer inside a component's own stack has no parent consumer here.
-    if (!joined && layer.parent_layer_uid.value().is_some_and(Option::is_some))
-        || layer.rig().is_some()
+    // An inner parent link draws nothing here: the baseline gives each inner layer its own Motion only (`getEffectiveStrokes`).
+    // A placed host follows its ancestors (`host_pose`).
+    if layer.rig().is_some()
         || layer.is_folder_layer()
         || (!joined
             && (layer.is_effect_layer()

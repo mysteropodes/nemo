@@ -232,3 +232,38 @@ fn a_member_whose_link_is_cut_stays_in_its_folder() {
     assert_eq!(ranks(copied(page("vector", "shown"), "C")), plain);
     assert_eq!(ranks(inked_later(page("vector", "shown"), "C")), plain);
 }
+
+/// The page's linked copies and a Solo inside an entered component do not touch each other.
+#[test]
+fn a_component_and_its_solo_draw_beside_linked_copies() {
+    let page = |parent| {
+        let mut doc = Doc::of(&[("C", "copied", parent), ("P", "vector", None), ("K", "component", None)]).pose("P", &POSED);
+        let (inner, order) = (&mut doc.components[0], &mut doc.contexts[0]);
+        for (list, member) in [("layers", "layerUid"), ("objects", "target")] {
+            let mut second = inner[list][0].clone();
+            if member == "target" { second["target"]["layerUid"] = json!("second") } else { second["layerUid"] = json!("second") }
+            inner[list].as_array_mut().unwrap().push(second);
+        }
+        order["layers"].as_array_mut().unwrap().push(json!({"layerUid":"second","naturalPosition":1,"order":{}}));
+        order["scopes"][0]["elements"].as_array_mut().unwrap().push(json!({"layerUid":"second","strokeId":"ink","naturalPosition":0,"order":{}}));
+        doc
+    };
+    let doc = page(Some("P"));
+    let (owner, free) = (doc.owner(), page(None).owner());
+    let want = Drawn::of(&owner).unwrap().points(0);
+    assert!(want.len() > 4 && want != Drawn::of(&free).unwrap().points(0), "the copies follow P");
+    let inside = Drawn::in_context(&free, "symbolK").unwrap();
+    for solo in [None, Some("inner"), Some("second"), None] {
+        {
+            let _solo = solo.map(|uid: &str| solo_view::enter("symbolK", &[uid.to_owned()]));
+            let drawn = Drawn::in_context(&owner, "symbolK").unwrap_or_else(|e| panic!("solo {solo:?}: {e}"));
+            for (layer, uid) in ["inner", "second"].into_iter().enumerate() {
+                let shown = solo.is_none_or(|solo| solo == uid);
+                assert_points(uid, &drawn.points(layer), if shown { inside.points(layer) } else { Vec::new() }.as_slice());
+            }
+            // The Solo belongs to the component: the page keeps all its layers.
+            assert_points("page under the Solo", &Drawn::of(&owner).unwrap().points(0), &want);
+        }
+        assert_points("page", &Drawn::of(&owner).unwrap().points(0), &want);
+    }
+}

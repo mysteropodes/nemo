@@ -73,7 +73,8 @@ fn text_inputs<'a>(
     let Some(items) = packet.snapshot().document().item_records() else {
         return Ok(Vec::new());
     };
-    let offset = packet.snapshot().document().objects().len() + items.raster_entries().len();
+    // The numbering of `text_records`, which counts the objects of the packet's own context.
+    let offset = packet.source_objects().len() + items.raster_entries().len();
     let mut selected = Vec::new();
     for (index, entry) in items.text_entries().iter().enumerate() {
         if entry.target.context_id() != packet.context_id()
