@@ -302,7 +302,7 @@ fn unjoined_second_record_paint_preserves_its_actual_source_index_and_atomic_sce
 }
 
 #[test]
-fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_publishing() {
+fn shared_motion_admission_takes_a_mask_and_refuses_multiple_parent_controls_without_publishing() {
     use crate::evaluation::object_vector_kernels::render_vector_eval::common_layer_motion_target;
     use crate::object_document::{Presence, PropertyHolderTarget};
     let target = PropertyHolderTarget {
@@ -318,8 +318,7 @@ fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_pub
     for kind in ["mask", "parentBlend"] {
         let mut source = three_d(false);
         if kind == "mask" {
-            // Outside 3D a mask keeps the unjoined route (under the layer's own 3D switch it is projected with the layer:
-            // `a_mask_contour_under_3d_is_projected_with_the_layer`).
+            // A mask is posed with its layer like any other path (`object_parent_kinds.rs`).
             source["layers"][0]["threeD"] = json!(false);
             source["objects"][0]["vectorExt"] = json!({"isMask":true,"maskMode":"add"});
         } else {
@@ -331,8 +330,12 @@ fn shared_motion_admission_refuses_mask_and_multiple_parent_controls_without_pub
         let o = owner(&source);
         let s = o.acquire_snapshot(0).unwrap();
         let before = encode_storage_project(s.document()).unwrap();
-        assert!(!common_layer_motion_target(s.document(), &target), "{kind}");
+        assert_eq!(common_layer_motion_target(s.document(), &target), kind == "mask", "{kind}");
         let mut effects = None;
+        if kind == "mask" {
+            prepare_object_motion_exposure_frame_for_owner(&o, &s, &pins(&s, 2), &mut effects).unwrap();
+            continue;
+        }
         assert!(
             prepare_object_motion_exposure_frame_for_owner(&o, &s, &pins(&s, 2), &mut effects)
                 .is_err(),

@@ -340,9 +340,9 @@ pub(super) fn layer_holder_consumed(document: &ObjectDocument, holder: &Property
     })
 }
 
-/// Every object record the layer paints is an authored, non-mask vector or closed legacy record. The common vector batch
+/// Every object record of the layer is an authored vector (a mask included) or closed legacy record. The common vector batch
 /// then moves them with the pivot and chain the layer's Text and raster items already use, so a layer that mixes the
-/// families consumes its pose in all of them. A mask or any other record family keeps the explicit refusal.
+/// families consumes its pose in all of them. Any other record family keeps the explicit refusal.
 pub(crate) fn layer_vectors_batchable(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
     document
         .objects()
@@ -353,11 +353,7 @@ pub(crate) fn layer_vectors_batchable(document: &ObjectDocument, target: &Proper
         })
         .all(|record| {
             record.target.frame_scope.kind == FrameScopeKind::Authored
-                && !record.is_mask()
-                && matches!(
-                    record.family.as_str(),
-                    VECTOR_FAMILY | "closed-solid-fill-cubic-path"
-                )
+                && (record.family == VECTOR_FAMILY || (record.family == "closed-solid-fill-cubic-path" && !record.is_mask()))
         })
 }
 

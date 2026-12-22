@@ -192,8 +192,8 @@ fn bases(
     strict: bool,
 ) -> Result<Vec<([f64; 2], [f64; 4])>, &'static str> {
     use crate::evaluation::object_vector_kernels::render_vector_eval::{
-        common_layer_motion_target_at, evaluate_record_rest_with_pose, evaluate_vector_rest,
-        is_vector_record,
+        ancestor_motion_target_at, common_layer_motion_target_at, evaluate_record_rest_with_pose,
+        evaluate_vector_rest, is_vector_record,
     };
     use crate::object_frame_packet::projection::layer_bounds;
     use crate::object_frame_packet::{
@@ -247,14 +247,14 @@ fn bases(
         // The gizmo read (`strict == false`) boxes any layer that holds geometry, so a mask or a duplicated source is boxed
         // too; a layer with no geometry of its own (effect, widget), a 3D layer and a rig stay without a complete pivot.
         let boxable = if strict {
-            common_layer_motion_target_at(snapshot, &target)
+            common_layer_motion_target_at(snapshot, &target) || ancestor_motion_target_at(snapshot, &target)
         } else {
             !layer.is_effect_layer() && layer.widget.value().is_none()
         };
         // The strict pivot (reparenting keep-pose) still refuses 3D; the gizmo read (#2520/#2525) answers a 3D layer's own
         // rest bounds, the centre the baseline `gizmo3DPose` pivots about.
         if !boxable || (strict && (layer.three_d.value() == Some(&true) || layer.rig().is_some())) {
-            return Err("the layer has no complete native pivot (text, image, mask, effect, 3D or rig content)");
+            return Err("the layer has no complete native pivot (text, brush image, effect, 3D or rig content)");
         }
         if let Some(base) = layer
             .null_pivot_base(canvas)
@@ -325,14 +325,29 @@ fn bases(
             .map_err(|e| e.message())?;
             vectors.push(vector);
         }
-        let bounds = layer_bounds(&vectors)
-            .map_err(|_| "the layer cubic bounds are not finite")?
+        // The layer pivots about everything it draws: its images count too, and Text is known to the render scene alone.
+        if strict && packet.text_records().any(|r| r.layer_index() == index) {
+            return Err("the layer has no complete native pivot (its Text bounds come from the render scene)");
+        }
+        let images = if strict { raster_rect(snapshot, context_id, uid, frame) } else { None };
+        let drawn = if vectors.is_empty() && images.is_some() {
+            None
+        } else {
+            let b = layer_bounds(&vectors)
+                .map_err(|_| "the layer cubic bounds are not finite")?
+                .ok_or("the layer holds no geometry at the edit frame")?;
+            Some([b.x, b.y, b.x + b.width, b.y + b.height])
+        };
+        let extent = [drawn, images]
+            .into_iter()
+            .flatten()
+            .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
             .ok_or("the layer holds no geometry at the edit frame")?;
-        let base = [bounds.x + bounds.width / 2., bounds.y + bounds.height / 2.];
+        let base = centre(extent);
         if !base.iter().all(|v| v.is_finite()) {
             return Err("the layer pivot is not finite");
         }
-        result.push((base, [bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height]));
+        result.push((base, extent));
     }
     Ok(result)
 }

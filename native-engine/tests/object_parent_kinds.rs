@@ -144,3 +144,36 @@ fn a_component_at_rest_costs_no_second_evaluation_and_a_hidden_one_turns_about_t
     let want: Vec<Point> = rest.points(0).into_iter().map(|p| POSED.apply([0., 0.], p)).collect();
     assert_points("vector following a hidden component", &doc.draw().unwrap().points(0), &want);
 }
+
+/// The kinds a drawing layer can hold together: a mask that clips it, images and Text beside its paths.
+const MIXED: [&str; 6] = ["mask+vector", "vector+image", "vector+text", "mask+image", "mask+text", "image+text"];
+
+#[test]
+fn a_masked_or_mixed_layer_follows_its_parent() {
+    for child in MIXED {
+        for parent in ["null", "folder", "empty", "vector", "dabbed", "mask+vector", "image", "vector+image", "component"] {
+            check(child, parent);
+        }
+    }
+}
+#[test]
+fn a_masked_or_mixed_layer_turns_about_everything_it_holds() {
+    for kind in MIXED {
+        let spec = [("C", kind, None)];
+        let rest = Doc::of(&spec).draw().unwrap();
+        let own = centre(&rest, 0, kind);
+        for pose in [MOVED, POSED, OWN] {
+            let drawn = Doc::of(&spec).pose("C", &pose).draw().unwrap_or_else(|e| panic!("{kind}: {e}"));
+            let want: Vec<Point> = rest.points(0).into_iter().map(|p| pose.apply(own, p)).collect();
+            assert_points(kind, &drawn.points(0), &want);
+        }
+    }
+}
+/// A dashed outline on the mask path is never painted, so a scaled masked layer still draws.
+#[test]
+fn the_paint_of_a_mask_never_refuses_its_layer() {
+    let mut doc = Doc::of(&[("C", "mask+vector", None)]).pose("C", &POSED);
+    doc.objects[0]["vector"] = json!({"stroke":{"kind":"solid","r":0,"g":0,"b":0,"a":1},"hasRealStroke":true,"strokeWidth":3,
+        "strokeCap":"round","strokeJoin":"round","dashArray":[4,2],"opacity":1});
+    doc.draw().unwrap();
+}

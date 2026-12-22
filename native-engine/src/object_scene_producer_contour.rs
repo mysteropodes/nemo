@@ -169,7 +169,7 @@ fn compile(
 ) -> Result<CompiledContour, &'static str> {
     if source.record().is_mask() {
         batches.check(source.source_layer_index())?;
-        // A 3D layer's mask arrives projected by the common batch; any other mask is moved by its layer Position alone.
+        // The common batch poses a mask with its layer; without a batch it is moved by its layer Position alone.
         let prepared = batches.get(source)?.map(|p| &p.geometry);
         return crate::object_render_scene::mask_inputs::compile_mask(packet, source, pose, prepared);
     }

@@ -138,11 +138,11 @@ fn prepare_layer(
     // Vectors that share a layer with Text or raster items take the pose of that union: the same chain those items use.
     let item_consumers = packet.raster_records().any(|s| s.layer_index() == index)
         || packet.text_records().any(|s| s.layer_index() == index);
-    // A mask contour of a 3D layer is projected with the layer (baseline: the mask path is a child of the layer, so it takes the
-    // same vertex projector); outside 3D a mask keeps the unjoined route.
+    // A mask contour is a child of its layer in the baseline: it takes the same pose (or 3D projector) as the drawn paths and
+    // counts in the bounds they turn about. Only its shape clips, so no paint refusal below applies to it.
     let record_mixed = sources.iter().any(|s| {
         (!is_vector_record(s.record()) && s.record().family != "closed-solid-fill-cubic-path")
-            || (s.record().is_mask() && (!three_d || !is_vector_record(s.record())))
+            || (s.record().is_mask() && !is_vector_record(s.record()))
     });
     let item_chain = match chains {
         Some(chains) if item_consumers && !record_mixed && !three_d => Some(
@@ -194,12 +194,12 @@ fn prepare_layer(
     }
     if (active || !parents.is_empty()) && mixed {
         return Err(
-            "layer Motion on mixed mask, Text or raster geometry awaits one complete batch",
+            "layer Motion on mixed Text or raster geometry awaits one complete batch",
         );
     }
     let mut vectors = Vec::new();
     let mut refusals = Vec::new();
-    for source in sources.iter().copied().filter(|s| three_d || !s.record().is_mask()) {
+    for source in sources.iter().copied() {
         let record = source.record();
         // The paint style carries the layer pose (`PaintPose`): stroke width and gradient endpoints follow the same chain
         // as the path. What stays unjoined is a gradient whose Position is an expression (the raw
@@ -231,7 +231,7 @@ fn prepare_layer(
             .and_then(|body| body.dash_array.value())
             .is_some_and(|dash| !dash.is_empty());
         let stroke = record.vector().is_some_and(|body| body.has_real_stroke());
-        let scaled_stroke_scale = !three_d && stroke && dashed && {
+        let scaled_stroke_scale = !three_d && !record.is_mask() && stroke && dashed && {
             let own = motion
                 .as_ref()
                 .map_or(1., |m| (m.scale[0].abs() + m.scale[1].abs()) / 200.);

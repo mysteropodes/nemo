@@ -264,8 +264,8 @@ fn common_layer_content_target(
                 record.family.as_str(),
                 VECTOR_FAMILY | "closed-solid-fill-cubic-path"
             )
-            // A mask joins only under the layer's own 3D switch (its contour is projected with the layer).
-            || (record.is_mask() && !(still_images && record.family == VECTOR_FAMILY))
+            // A mask contour is a path of its layer like any other: it takes the layer's Motion and counts in its bounds.
+            || (record.is_mask() && record.family != VECTOR_FAMILY)
         {
             return false;
         }
@@ -277,9 +277,10 @@ fn common_layer_content_target(
         return found;
     };
     // A 3D layer places plain still images and Text (glyph vertices through the layer projector); bitmap-brush and
-    // brush-texture items stay unjoined. An ancestor pivots its children about plain still images too, but not about Text:
+    // brush-texture items stay unjoined. A drawing that shares its layer with plain images or Text takes the chain those items
+    // use, about the union of all of them. An ancestor pivots its children about plain still images too, but not about Text:
     // its glyph bounds come from the render-scene text join, which the vector batch's parent chain does not reach.
-    let images = (still_images || (ancestor && !items.text_entries().iter().any(|e| on_layer(&e.target))))
+    let images = (still_images || (!ancestor && found) || (ancestor && !items.text_entries().iter().any(|e| on_layer(&e.target))))
         && items.raster_entries().iter().filter(|e| on_layer(&e.target)).all(|e| {
             e.item.is_bitmap_brush() != Some(true)
                 && e.item.brush_group_id().is_none()
