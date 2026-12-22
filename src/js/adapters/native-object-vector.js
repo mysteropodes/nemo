@@ -143,6 +143,11 @@
         options && options.trimEnds !== undefined ? { trimEnds: options.trimEnds } : {}, clipOf(options), options && options.skipUnavailable === true ? { skipUnavailable: true } : {},
         // #2371 slice 2: `options.owner` 'stamp' (tagOwner) or 'reclaim' (forkIfForeignOwner without a team folder) sends the current profile.
         Owner.batchMembers(options && options.owner));
+      // `options.hold(operation, body)` takes the batch instead of the owner: a drag shows it before its release sends it (native-held-edit.js).
+      if (options && typeof options.hold === 'function') {
+        options.hold(Contract.VECTOR, body);
+        return Promise.resolve(Object.freeze({ status: 'held' }));
+      }
       return send(Contract.VECTOR, body, options, (receipt) => ({ strokeId: receipt.strokeId, strokeIds: receipt.strokeIds }), context);
     }
     // #2372 PAL-REPLACE across frames: every stored frame of `layerUids` (1..64 layers of the held context) has the colour `from` replaced by `to`
