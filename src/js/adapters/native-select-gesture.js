@@ -164,8 +164,26 @@
     await reselect(root, sel, o.angle);
     return 'applied';
   }
+  // The batch commitMatrix would send for `m`, handed to `show` unsent, for the picture of a drag before its release. The records are read once, when
+  // the drag starts; null when they are not the ones the drag began on (the release then says why).
+  async function holdMatrix(root, sel, pin, show) {
+    var I = root.NemoSelectCanvasIntent, G = root.NemoNativeGhostSelect, route = root.NemoNativeObjectLabs && root.NemoNativeObjectLabs.desktop(root);
+    if (!route || sel.length > MAX_STEPS || (G && G.holds(root, sel))) return null;
+    var layers = await I.reread(root, sel, false);
+    if (!layers || !layers.complete || !samePin(layers.pin, pin)) return null;
+    return function (m) {
+      var steps = I.transformSteps(root, layers.paths, m);
+      if (!steps.length || JSON.stringify(steps).length > MAX_BYTES) return;
+      route.batchStrokes(layers.layerUid, layers.frame, steps, { select: true, inherit: !!root.state && root.state.appMode === 'motion', owner: 'reclaim', hold: show });
+    };
+  }
+  // The picture a press is placed on: the presented one, or the committed one a cancelled drag is just putting back (native-held-edit.js).
+  function pictureNow(root, I) {
+    var shown = I.presentedState(root), H = root.NemoNativeHeldEdit, session = shown || !H ? null : I.objectProject(root), back = session && H.returning(session);
+    return shown || (back ? { session: session, pin: session.info(), presentation: back } : null);
+  }
   function begin(root, e, abort) {
-    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, st = root.state, shown = I && st && st.tool === 'select' && I.presentedState(root), motion = !!st && st.appMode === 'motion'; // Motion (#2520/#2525): pick, marquee and the ELEMENT move only - no handles, no copy
+    var I = root.NemoSelectCanvasIntent, O = root.NemoNativeSelectOverlay, st = root.state, shown = I && st && st.tool === 'select' && pictureNow(root, I), motion = !!st && st.appMode === 'motion'; // Motion (#2520/#2525): pick, marquee and the ELEMENT move only - no handles, no copy
     if (!shown) return null;
     var world = function (x, y) { return I.worldPoint(root, x, y, shown.pin, shown.presentation); };
     var Matrix = root.Matrix || root.paper.Matrix, origin = world(e.clientX, e.clientY), next = world(e.clientX + 1, e.clientY);
@@ -201,7 +219,8 @@
       g.kind = 'pivot'; g.sel = current; g.box = box; g.ctx = I.pickContext(root);
       P.place(root, origin, g.shift, box); if (O) O.show(root);
     } else {
-      pickDone = I.pick(root, e.clientX, e.clientY).then(function (item) {
+      var H = root.NemoNativeHeldEdit, ready = H ? H.returned(I.objectProject(root)) : null;
+      pickDone = (I.presentedState(root) || !ready ? I.pick(root, e.clientX, e.clientY) : ready.then(function () { return I.pick(root, e.clientX, e.clientY); })).then(function (item) {
         picked = { item: item }; // a member of a group brings its whole group to the drag (baseline membersOf), read before the drag starts
         return item && root.NemoNativeSelectGroup ? root.NemoNativeSelectGroup.members(root, item).then(function (m) { picked.members = m; }) : null;
       }, function () { picked = { item: undefined }; }).then(function () {
@@ -219,9 +238,27 @@
     }
     function cancel() {
       if (g.cancelled) return;
-      g.cancelled = true; listen(false);
+      g.cancelled = true; listen(false); letGo();
       if (g.previewed && O) O.preview(root, null);
     }
+    // The drawing follows the pointer: each move shows the command the release would send (native-held-edit.js). Not for a copy: only its outline moves.
+    function hold() {
+      var H = root.NemoNativeHeldEdit, M = root.NemoNativeMotionElement;
+      if (g.dup || !H || (g.motion && !(M && M.holdMove))) return;
+      if (!g.held) {
+        g.held = H.begin(root, I.objectProject(root));
+        var show = function (operation, payload) { g.operation = operation; g.held.show(operation, payload); };
+        (g.motion ? M.holdMove(root, g.sel, g.pin, show) : holdMatrix(root, g.sel, g.pin, show)).then(function (send) {
+          g.send = send;
+          if (send && !g.cancelled && DRAGS.indexOf(g.kind) >= 0) hold(); // the drag outran the read: it is shown now
+        }, function () { /* the release reports a document that cannot be read */ });
+        return;
+      }
+      if (!g.send) return;
+      if (!identity(g.matrix)) g.send(g.matrix);
+      else if (g.operation) g.held.show(g.operation, null);
+    }
+    function letGo() { if (g.held) g.held.cancel(); }
     // What the press means once the drag is real: a press on nothing drags a marquee, a press on an item moves it (selecting it first
     // unless it is already selected). A pick that could not be read ends the gesture with a notice.
     function classify() {
@@ -254,7 +291,7 @@
       if (bad) { g.kind = 'none'; notice(root, 'Transforming this item is not available on native projects yet.'); return; }
       g.matrix = g.kind === 'skew' ? root.NemoNativeSelectSkew.matrix(g, at, !!g.last.ctrlKey) : matrixOf(g, at, !!g.last.shiftKey, !!g.last.altKey);
       var cannot = unstorable(root, g.sel, g.matrix);
-      if (cannot) { g.kind = 'none'; if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot); return; }
+      if (cannot) { g.kind = 'none'; letGo(); if (g.previewed) { O.preview(root, null); g.previewed = false; } notice(root, cannot); return; }
       var m = new Matrix(g.matrix[0], g.matrix[1], g.matrix[2], g.matrix[3], g.matrix[4], g.matrix[5]);
       O.preview(root, { paths: g.sel.map(function (p) {
         var c = p.clone({ insert: false });
@@ -263,6 +300,7 @@
         return c;
       }) });
       g.previewed = true;
+      hold();
     }
     // P25 (#1027): a move / scale / rotate whose document pin, frame, tool, layer or selection no longer matches the snapshot taken at the press
     // ends there, with a notice and no write (it was only ever a preview); the release then has nothing to commit.
@@ -275,7 +313,7 @@
       return (!!now && (!samePin(now.pin, g.pin) || now.presentation.frame !== g.frame)) || (!!g.ctx && I.pickContext(root) !== g.ctx) || ids(root.selectedPaths) !== ids(g.sel);
     }
     function abandon() {
-      g.kind = 'none';
+      g.kind = 'none'; letGo();
       if (g.previewed && O) { O.preview(root, null); g.previewed = false; }
       notice(root, 'The document changed during the drag — nothing was changed.');
     }
@@ -355,11 +393,11 @@
         else if (g.kind === 'lasso') { update(); await lassoEnd(); }
         else if (DRAGS.indexOf(g.kind) >= 0) {
           if (g.active) update(); else g.matrix = [1, 0, 0, 1, 0, 0]; // below the drag threshold the copy sits exactly where the original is
-          if (g.kind && (g.dup || !identity(g.matrix)) && !g.cancelled) await commit(); // a copy dragged back to where it started is still a copy
+          if (g.kind && (g.dup || !identity(g.matrix)) && !g.cancelled) await (g.held ? g.held.settle(commit()) : commit()); // a copy dragged back to where it started is still a copy
         }
       } catch (_) { notice(root, 'The transform could not be applied.'); }
       finally {
-        listen(false);
+        listen(false); letGo();
         if (O) { O.show(root); O.preview(root, null); }
         g.cancelled = true;
         if (typeof root.updateUI === 'function') root.updateUI();

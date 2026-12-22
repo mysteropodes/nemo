@@ -220,6 +220,13 @@ pub(crate) struct ObjectFillOwner {
 }
 
 impl ObjectFillOwner {
+    /// The transient owner of a held edit; see `NativeObjectHistory::held_edit`.
+    pub(crate) fn hold(&self) -> Option<Self> {
+        Some(Self {
+            revisions: self.revisions.hold()?,
+            mesh_id_sequence: self.mesh_id_sequence,
+        })
+    }
     #[cfg(feature = "font_asset_wire")]
     pub(crate) fn commit_font_asset(
         &mut self,

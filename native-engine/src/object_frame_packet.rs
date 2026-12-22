@@ -361,6 +361,10 @@ impl ObjectFramePacket {
         })
     }
 }
+/// Whether a packet of the document snapshot `id` shows the revision `committed`, or an edit held over its document.
+pub(crate) fn shows_or_is_held_over(id: &str, committed: &str) -> bool {
+    id == committed || ObjectSnapshot::names_held_edit_of(id, committed)
+}
 
 /// Reuse the scoped order producer with a caller-validated source selection.
 /// Placed symbols intentionally select timing without entered-layer range gates.
