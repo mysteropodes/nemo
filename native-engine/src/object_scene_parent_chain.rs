@@ -11,6 +11,22 @@ use vello::kurbo::{Rect, Shape};
 
 #[path = "object_scene_parent_curve.rs"]
 pub(crate) mod curve;
+#[path = "object_scene_parent_follow.rs"]
+pub(crate) mod follow;
+
+/// The bounds of an image's display rect turned by its rotation about its centre, as the item chain pivots a layer holding it.
+/// Also the image part of the vector batch's own parent pivot (`object_scene_vector_parent.rs`).
+pub(crate) fn turned_rect(x: f64, y: f64, width: f64, height: f64, rotation: f64) -> Rect {
+    let (cx, cy) = (x + width / 2.0, y + height / 2.0);
+    let (sin, cos) = rotation.to_radians().sin_cos();
+    let mut rect: Option<Rect> = None;
+    for (px, py) in [(x, y), (x + width, y), (x + width, y + height), (x, y + height)] {
+        let (tx, ty) = (cx + (px - cx) * cos - (py - cy) * sin, cy + (px - cx) * sin + (py - cy) * cos);
+        let point = Rect::new(tx, ty, tx, ty);
+        rect = Some(rect.map_or(point, |r| r.union(point)));
+    }
+    rect.unwrap_or_default()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChainUnavailable {
@@ -24,6 +40,7 @@ pub(crate) enum ChainUnavailable {
     LayerContext,
     VectorGeometry,
     RasterGeometry,
+    ComponentGeometry,
     MissingGeometry,
     NullPivot,
 }
@@ -40,6 +57,7 @@ impl ChainUnavailable {
             Self::LayerContext => "native parent group, rig or effect context unavailable",
             Self::VectorGeometry => "native parent evaluated vector geometry unavailable",
             Self::RasterGeometry => "native parent raster geometry unavailable",
+            Self::ComponentGeometry => "native parent component geometry unavailable",
             Self::MissingGeometry => "native parent real geometry pivot unavailable",
             Self::NullPivot => "native Null pivot needs nullPos or retained project canvas",
         }
@@ -64,6 +82,10 @@ struct PoseSample {
     opacity: f64,
 }
 impl PoseSample {
+    /// Whether what follows the layer moves with it: a layer that only fades its children has no pivot to look for.
+    fn moves(self) -> bool {
+        self.position != [0.0, 0.0] || self.rotation != 0.0 || self.scale != [100.0, 100.0]
+    }
     fn mat(self, own: bool) -> Option<MotionMat> {
         // Current Text/raster source paint has ALREADY consumed its own layer opacity.
         motion_mat_from_values(
@@ -77,10 +99,10 @@ impl PoseSample {
 }
 /// #2257: blend, matte and effect properties of a layer are composition inputs the layered compositor applies to the
 /// layer's painted result (`SceneEffectPlan`); they do not move a pixel of the layer's own geometry, so they no longer
-/// make the layer's transform chain unavailable. A widget, a legacy group or a legacy folder id still do.
+/// make the layer's transform chain unavailable. A legacy group or a legacy folder id still do. A widget draws nothing: it is an
+/// ancestor that turns about the origin.
 fn safe_layer(layer: &ObjectLayer) -> bool {
-    layer.widget.value().is_none()
-        && layer.groups.value().is_none()
+    layer.groups.value().is_none()
         && !layer.folder_id.value().is_some_and(|v| v.is_some())
 }
 fn sample(packet: &ObjectFramePacket, layer: usize) -> Result<PoseSample, ChainUnavailable> {
@@ -97,7 +119,10 @@ fn sample(packet: &ObjectFramePacket, layer: usize) -> Result<PoseSample, ChainU
         stroke_id: Presence::Missing,
     };
     if source.is_null_layer() {
-        if !crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(packet.snapshot().document(), &target) {
+        // A Null of an entered component only fades what follows it (`component_holder_consumed`).
+        if packet.context_id() == "scene-root"
+            && !crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(packet.snapshot().document(), &target)
+        {
             return Err(ChainUnavailable::LayerContext);
         }
         let canvas = packet
@@ -148,8 +173,14 @@ pub(crate) struct SceneParentChains {
     samples: BTreeMap<usize, PoseSample>,
     needed: BTreeSet<usize>,
     bounds: BTreeMap<usize, Rect>,
-    // #2372 the Text/raster/video part of `bounds`, so a vector preview can re-join it with its edited geometry.
+    // #2372 the Text/raster part of `bounds`, so a vector preview can re-join it with its edited geometry.
     media: BTreeMap<usize, Rect>,
+    // The rect of a layer's video, which only its OWN Motion turns about. A video has no Paper item in the baseline
+    // (engine-bridge.js draws it from the footage cache), so what follows the layer never counts it.
+    videos: BTreeMap<usize, Rect>,
+    // Ancestors of drawing layers and placed components whose Text or component bounds those pivot about.
+    followed: BTreeSet<usize>,
+    components: Option<crate::evaluation::object_scene_style_kernels::object_scene_producer_component_scene::ComponentScene>,
 }
 impl SceneParentChains {
     pub(crate) fn new(packet: &ObjectFramePacket) -> Result<Self, ChainFailure> {
@@ -161,6 +192,9 @@ impl SceneParentChains {
             needed: BTreeSet::new(),
             bounds: BTreeMap::new(),
             media: BTreeMap::new(),
+            videos: BTreeMap::new(),
+            followed: follow::media_ancestors(packet),
+            components: None,
         };
         for (layer, source) in packet
             .text_records()
@@ -241,7 +275,7 @@ impl SceneParentChains {
                     // A 3D consumer layer is placed by its 3D projection around the union bounds of its content, and ignores
                     // its own parents (baseline `is3D`: `motionMat = null; parentChain = []`).
                     let three_d_start = index == start && layer.three_d.value() == Some(&true);
-                    if pose.mat(index == start).is_some() || three_d_start {
+                    if (pose.mat(index == start).is_some() && (index == start || pose.moves())) || three_d_start {
                         result.needed.insert(index);
                     }
                     result.samples.insert(index, pose);
@@ -269,7 +303,10 @@ impl SceneParentChains {
         result
             .include_rasters()
             .map_err(|(layer, kind)| result.failure(layer, kind))?;
-        // T12: a contain-fit video is centred on the canvas: its pivot rect is the canvas.
+        result
+            .include_components()
+            .map_err(|(layer, kind)| result.failure(layer, kind))?;
+        // T12: a contain-fit video is centred on the canvas: the pivot rect of its OWN Motion is the canvas.
         let canvas = packet
             .snapshot()
             .project()
@@ -279,9 +316,7 @@ impl SceneParentChains {
                 let (w, h) = canvas
                     .ok_or_else(|| result.failure(layer, ChainUnavailable::MissingGeometry))?;
                 let rect = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
-                result
-                    .add_media(layer, rect)
-                    .map_err(|kind| result.failure(layer, kind))?;
+                result.videos.insert(layer, rect);
             }
         }
         Ok(result)
@@ -309,10 +344,11 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
-    /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
-    /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin.
+    /// A layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null, folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin. So is the
+    /// pivot of an instance that places nothing at this frame.
     fn empty_at_frame(&self, layer: usize) -> bool {
-        crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
+        follow::places_component(&self.packet, layer)
+            || crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_drawing_at_frame(&self.packet, layer)
     }
     fn include_vectors(&mut self) -> Result<(), (usize, ChainUnavailable)> {
         // The real rest evaluator owns pathFX/paramShape ordering, before layer pose.
@@ -375,26 +411,7 @@ impl SceneParentChains {
                     return Err(ChainUnavailable::RasterGeometry);
                 }
                 let r = item.display_rect();
-                let cx = r.x + r.width / 2.0;
-                let cy = r.y + r.height / 2.0;
-                let (sin, cos) = r.rotation.to_radians().sin_cos();
-                let mut points = Vec::new();
-                for (x, y) in [
-                    (r.x, r.y),
-                    (r.x + r.width, r.y),
-                    (r.x + r.width, r.y + r.height),
-                    (r.x, r.y + r.height),
-                ] {
-                    points.push((
-                        cx + (x - cx) * cos - (y - cy) * sin,
-                        cy + (x - cx) * sin + (y - cy) * cos,
-                    ));
-                }
-                let mut rect = Rect::new(points[0].0, points[0].1, points[0].0, points[0].1);
-                for (x, y) in points {
-                    rect = rect.union(Rect::new(x, y, x, y));
-                }
-                self.add_media(layer, rect)?;
+                self.add_media(layer, turned_rect(r.x, r.y, r.width, r.height, r.rotation))?;
                 Ok(())
             })();
             admitted.map_err(|kind| (layer, kind))?;
@@ -408,7 +425,7 @@ impl SceneParentChains {
         layer: usize,
         item: &TextSceneItem,
     ) -> Result<(), ChainUnavailable> {
-        if self.needs_bounds(layer) {
+        if self.needs_text(layer) {
             for (path, _) in item.painted() {
                 self.add_media(layer, path.contour.path().bounding_box())?;
             }
@@ -426,6 +443,10 @@ impl SceneParentChains {
         for &index in walk
         {
             if let Some(mat) = self.samples[&index].mat(index == layer) {
+                if index != layer && !self.samples[&index].moves() {
+                    chain.push(ChainEntry { mat, pivot: [0.0, 0.0] });
+                    continue;
+                }
                 let canvas = self
                     .packet
                     .snapshot()
@@ -437,10 +458,8 @@ impl SceneParentChains {
                 {
                     Some(base) => base,
                     None => {
-                        match own
-                            .filter(|_| index == layer)
-                            .or_else(|| self.bounds.get(&index).copied())
-                        {
+                        let drawn = if index == layer { own.or_else(|| self.layer_bounds(index)) } else { self.bounds.get(&index).copied() };
+                        match drawn {
                             Some(rect) => [rect.center().x, rect.center().y],
                             // Nothing drawn on the ancestor at this frame: the baseline pivots about its empty Paper bounds, the origin.
                             None if index != layer && self.empty_at_frame(index) => [0.0, 0.0],

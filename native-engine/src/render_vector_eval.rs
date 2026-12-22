@@ -38,6 +38,8 @@ use serde_json::Number;
 
 #[path = "render_vector_eval_motion.rs"]
 pub(crate) mod motion;
+#[path = "render_vector_eval_links.rs"]
+pub(crate) mod links;
 #[path = "render_vector_eval_vertex.rs"]
 pub(crate) mod vertex;
 pub(crate) use vertex::painted_record;
@@ -342,17 +344,14 @@ pub(crate) fn duplicator_geometry(
     let stored = stored_from_record(record, Some(layer))?;
     let anchors = stored.stroke.segments.as_deref().unwrap_or(&[]);
     let mut segments = vertex_then_param(packet.snapshot(), record, anchors, packet.frame())?;
-    let authored = packet
-        .snapshot()
-        .document()
-        .property_holders()
-        .is_some_and(|holders| {
-            holders.iter().any(|holder| {
-                holder.target().context_id() == record.target.context_id
-                    && holder.target().layer_uid() == record.target.layer_uid
-                    && holder.target().stroke_id() == Some(record.target.stroke_id.as_str())
-            })
-        });
+    let element = crate::object_document::PropertyHolderTarget {
+        context_id: record.target.context_id.clone(),
+        layer_uid: record.target.layer_uid.clone(),
+        stroke_id: crate::object_document::Presence::Present(record.target.stroke_id.clone()),
+    };
+    let authored = crate::object_frame_packet::SnapshotIndex::of(packet.snapshot())
+        .first_holder(packet.snapshot().document(), &element)
+        .is_some();
     if authored {
         segments =
             motion::apply_element_pose(packet.snapshot(), record, packet.frame(), segments)?;
@@ -492,7 +491,7 @@ pub(crate) fn evaluate_record(
 #[path = "render_vector_eval_pose.rs"]
 mod pose;
 pub(crate) use pose::{
-    common_layer_motion_target, common_layer_motion_target_at, evaluate_record_rest_with_pose,
+    ancestor_layer_motion_target, ancestor_motion_target_at, common_layer_motion_target, common_layer_motion_target_at, evaluate_record_rest_with_pose,
     evaluate_record_with_pose,
     has_unjoined_parent_blend, parent_blend_holder, plain_empty_layer, three_d_joins_batch,
 };

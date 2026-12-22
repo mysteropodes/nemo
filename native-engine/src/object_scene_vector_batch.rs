@@ -17,7 +17,7 @@ use crate::object_frame_packet::{Presence, PropertyHolderTarget};
 use std::collections::BTreeMap;
 
 #[path = "object_scene_vector_parent.rs"]
-mod parent;
+pub(crate) mod parent;
 
 pub(super) struct PreparedVector {
     pub(super) geometry: EvaluatedVector,
@@ -29,8 +29,17 @@ pub(super) struct PreparedVector {
 pub(super) struct VectorBatches {
     vectors: BTreeMap<usize, PreparedVector>,
     errors: BTreeMap<usize, &'static str>,
+    /// Parented layers of an entered component: `parent::entered_opacity`.
+    entered: BTreeMap<usize, f64>,
 }
 impl VectorBatches {
+    /// The layer opacity of a record this batch did not prepare.
+    pub(super) fn layer_opacity(&self, packet: &ObjectFramePacket, layer: usize) -> Result<f64, &'static str> {
+        match self.entered.get(&layer) {
+            Some(opacity) => Ok(*opacity),
+            None => packet.layer_opacity(layer).map_err(|_| "raw layer opacity is unavailable"),
+        }
+    }
     pub(super) fn check(&self, layer: usize) -> Result<(), &'static str> {
         match self.errors.get(&layer) {
             Some(reason) => Err(*reason),
@@ -50,7 +59,7 @@ impl VectorBatches {
     }
 }
 
-fn geometry_active(m: &MotionValues) -> bool {
+pub(crate) fn geometry_active(m: &MotionValues) -> bool {
     m.position != [0., 0.] || m.anchor != [0., 0.] || m.rotation != 0. || m.scale != [100., 100.]
 }
 
@@ -67,8 +76,18 @@ pub(super) fn prepare(
             .push(source);
     }
     let mut result = VectorBatches::default();
+    let ancestors = parent::Ancestors::default();
     for (index, sources) in layers {
-        match prepare_layer(packet, index, &sources, poses, chains) {
+        if packet.context_id() != "scene-root" {
+            match parent::entered_opacity(packet, index) {
+                Ok(opacity) => result.entered.extend(opacity.map(|opacity| (index, opacity))),
+                Err(reason) => {
+                    result.errors.insert(index, reason);
+                }
+            }
+            continue;
+        }
+        match prepare_layer(packet, index, &sources, poses, chains, &ancestors) {
             Ok(Some(vectors)) => {
                 for vector in vectors {
                     result
@@ -76,7 +95,7 @@ pub(super) fn prepare(
                         .insert(vector.geometry.source_object_index, vector);
                 }
             }
-            Ok(None) => {} // Existing duplicator/component path retains its old strict admission.
+            Ok(None) => {} // Existing duplicator path retains its old strict admission.
             Err(reason) => {
                 result.errors.insert(index, reason);
             }
@@ -85,16 +104,14 @@ pub(super) fn prepare(
     result
 }
 
-fn prepare_layer(
-    packet: &ObjectFramePacket,
+fn prepare_layer<'a>(
+    packet: &'a ObjectFramePacket,
     index: usize,
     sources: &[ObjectFrameRecord<'_>],
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
     chains: Option<&SceneParentChains>,
+    ancestors: &parent::Ancestors<'a>,
 ) -> Result<Option<Vec<PreparedVector>>, &'static str> {
-    if packet.context_id() != "scene-root" {
-        return parent::entered(packet, index, sources, poses);
-    }
     let layer = packet
         .source_layers()
         .get(index)
@@ -138,11 +155,11 @@ fn prepare_layer(
     // Vectors that share a layer with Text or raster items take the pose of that union: the same chain those items use.
     let item_consumers = packet.raster_records().any(|s| s.layer_index() == index)
         || packet.text_records().any(|s| s.layer_index() == index);
-    // A mask contour of a 3D layer is projected with the layer (baseline: the mask path is a child of the layer, so it takes the
-    // same vertex projector); outside 3D a mask keeps the unjoined route.
+    // A mask contour is a child of its layer in the baseline: it takes the same pose (or 3D projector) as the drawn paths and
+    // counts in the bounds they turn about. Only its shape clips, so no paint refusal below applies to it.
     let record_mixed = sources.iter().any(|s| {
         (!is_vector_record(s.record()) && s.record().family != "closed-solid-fill-cubic-path")
-            || (s.record().is_mask() && (!three_d || !is_vector_record(s.record())))
+            || (s.record().is_mask() && !is_vector_record(s.record()))
     });
     let item_chain = match chains {
         Some(chains) if item_consumers && !record_mixed && !three_d => Some(
@@ -156,7 +173,7 @@ fn prepare_layer(
     let parents = match &item_chain {
         Some(chain) => chain[usize::from(own_in_chain).min(chain.len())..].to_vec(),
         None if three_d => Vec::new(),
-        None => parent::chain(packet, index, poses)?,
+        None => parent::chain(packet, index, poses, chains, ancestors)?,
     };
     // Keep the original no-geometry-Motion route and its per-record refusal/order behavior.
     // New expanded/defaulted holder shapes still need their actual receipt-backed consumer.
@@ -194,17 +211,17 @@ fn prepare_layer(
     }
     if (active || !parents.is_empty()) && mixed {
         return Err(
-            "layer Motion on mixed mask, Text or raster geometry awaits one complete batch",
+            "layer Motion on mixed Text or raster geometry awaits one complete batch",
         );
     }
     let mut vectors = Vec::new();
     let mut refusals = Vec::new();
-    for source in sources.iter().copied().filter(|s| three_d || !s.record().is_mask()) {
+    let mut riding = Vec::new();
+    for source in sources.iter().copied() {
         let record = source.record();
         // The paint style carries the layer pose (`PaintPose`): stroke width and gradient endpoints follow the same chain
-        // as the path. What stays unjoined is a gradient whose Position is an expression (the raw
-        // translation port ignores it) and a dash pattern under a scaled stroke (the baseline inline route leaves the
-        // dash unscaled while its retained route scales it with the pen).
+        // as the path, and so do the dashes of a path the baseline strokes through its affine (`dashes_ride`). What stays
+        // unjoined is a gradient whose Position is an expression (the raw translation port ignores it).
         // A gradient under 3D keeps its raw endpoints: the baseline projects the geometry only and leaves the paint alone.
         let refusal = if record.fill_gradient().is_some()
             && !three_d
@@ -226,24 +243,7 @@ fn prepare_layer(
         } else {
             None
         };
-        let dashed = record
-            .vector()
-            .and_then(|body| body.dash_array.value())
-            .is_some_and(|dash| !dash.is_empty());
-        let stroke = record.vector().is_some_and(|body| body.has_real_stroke());
-        let scaled_stroke_scale = !three_d && stroke && dashed && {
-            let own = motion
-                .as_ref()
-                .map_or(1., |m| (m.scale[0].abs() + m.scale[1].abs()) / 200.);
-            own != 1.
-                || parents
-                    .iter()
-                    .any(|p| (p.mat.sx.abs() + p.mat.sy.abs()) / 2. != 1.)
-        };
-        let refusal = refusal.or_else(|| {
-            scaled_stroke_scale
-                .then_some("scaled dashed vector stroke awaits its actual paint dash consumer")
-        });
+        riding.push(!three_d && dashes_ride(record, packet, &lookup));
         refusals.push(refusal);
         let pose = match poses.get(&index) {
             Some(Ok(pose)) => pose
@@ -319,14 +319,32 @@ fn prepare_layer(
         vectors
             .into_iter()
             .zip(refusals)
-            .map(|(geometry, refusal)| PreparedVector {
+            .zip(riding)
+            .map(|((geometry, refusal), riding)| PreparedVector {
                 geometry,
                 layer_opacity,
-                paint: paint.clone(),
+                paint: if riding { paint.clone().riding_dashes() } else { paint.clone() },
                 refusal,
             })
             .collect(),
     ))
+}
+
+/// Whether the baseline strokes this path through its affine (`xformable`, engine-bridge.js): not one it rewrites point by point
+/// each frame (vertex, trim, brush size and shape keys), nor one painted with a gradient, which it poses inline.
+fn dashes_ride(record: &crate::object_frame_packet::ObjectRecord, packet: &ObjectFramePacket, lookup: &SnapshotIndex) -> bool {
+    if !record.vector().and_then(|body| body.dash_array.value()).is_some_and(|dash| !dash.is_empty()) {
+        return false; // No dash to scale.
+    }
+    let element = PropertyHolderTarget {
+        context_id: record.target().context_id().to_owned(),
+        layer_uid: record.target().layer_uid().to_owned(),
+        stroke_id: Presence::Present(record.target().stroke_id().to_owned()),
+    };
+    let reshapes = |key: &str| ["vtx", "trim", "brushSize", "corner", "arc"].iter().any(|family| key.starts_with(family));
+    record.fill_gradient().is_none()
+        && !record.vector_ext.value().is_some_and(|ext| ext.stroke_gradient_along_path.value().is_some())
+        && !lookup.holders(packet.snapshot().document(), &element).any(|h| h.properties().iter().any(|p| reshapes(p.property())))
 }
 
 /// Original closed SolidFill source and rig-topology admission before the common layer stage.

@@ -49,11 +49,11 @@ impl ObjectCompositionWitness {
         } else if shared {
             subselect::mixed_matrices(packet, index, edited.as_ref(), &self.plan().native_parent_chains())?
         } else if hit_test {
-            let (map, pose) = subselect::matrices_hit_posed(packet, index)?;
+            let (map, pose) = subselect::matrices_hit_posed(packet, index, Some(&**self.plan().native_parent_chains()))?;
             layer_pose = Some(pose);
             map
         } else {
-            subselect::matrices_with_preview(packet, index, edited.as_ref())?
+            subselect::matrices_with_preview(packet, index, edited.as_ref(), Some(&**self.plan().native_parent_chains()))?
         };
         let mut items = Vec::new();
         let mut uneditable = 0usize;

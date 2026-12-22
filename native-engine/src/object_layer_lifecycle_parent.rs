@@ -437,6 +437,12 @@ pub(crate) fn plan_parent_in(
             .ok_or_else(|| LifecycleError::UnknownLayer(layer_uid.to_owned()))?,
     };
     stack[index].parent_layer_uid = Presence::Present(parent.map(str::to_owned));
+    #[cfg(feature = "evaluation")]
+    if parent.is_some() && context_id == "scene-root" {
+        if !crate::object_snapshot::parent_link_drawable(document, &candidate, index) {
+            return Err(LifecycleError::PoseUnavailable("the frame could not be drawn with this parent"));
+        }
+    }
     Ok(LifecyclePlan {
         document: candidate,
         changed: true,

@@ -114,7 +114,7 @@ function binding(options = {}) {
   const ui = { currentSession: () => session, projectionReady: () => true };
   const container = { appendChild() {}, removeChild() {}, replaceChildren() {}, children: [], childNodes: [], ownerDocument: root.document };
   const created = Binding.create(root, ui, async (selector) => { queries.push(selector); return {}; }, { container, readContextId: options.scene ? () => 'scene-root' : undefined });
-  return { created, queries, root, info };
+  return { created, queries, root, info, presented };
 }
 test('inside a component the binding reads the entered rows and the held context id, not the scene layer table', () => {
   const b = binding();
@@ -153,4 +153,15 @@ test('opened layers are listed, not selected: the selection and its gestures kee
   assert.deepEqual(b.created.readOpenedLayers(), ['in-1']);
   const opened = binding(); opened.root.NemoNativeMotionTimelineRows = { openLayers: () => ['in-2'] };
   assert.deepEqual(opened.created.readOpenedLayers(), [], 'a selected layer that is also open is just selected');
+});
+// Mac run 8 (#2986): a frame change is not a new view, inside a component as at the scene root. Making it one re-read the whole panel on every
+// playback tick ("Loading properties…" blinking); the panel's follower re-reads only the values in place instead.
+test('a frame change keeps the view generation inside a component as at the scene root', () => {
+  for (const scene of [false, true]) {
+    const b = binding({ scene }), first = b.created.readContext().viewGeneration;
+    b.root.state.currentFrame = 6; b.presented.presentation.frame = 6;
+    const next = b.created.readContext();
+    assert.equal(next.frame, 6);
+    assert.equal(next.viewGeneration, first, (scene ? 'scene' : 'component') + ': the same view at another frame');
+  }
 });

@@ -3,24 +3,19 @@
 //! post-override record: gradients and stroke widths are not transformed again.
 //! A placed component's images join the scene's raster sources and paint at the
 //! host slot in the inner stack order (`sequence`).
-use crate::evaluation::object_component_kernels::object_component_evaluate::evaluate_packet;
-use crate::evaluation::object_component_kernels::object_component_camera_ports::RecordPorts;
-use crate::evaluation::object_component_kernels::object_component_override_port::{
-    absent_source_allowed, PacketOverrides,
-};
+use crate::evaluation::object_component_kernels::object_component_extent::{provider_reason, InnerFrame};
+use crate::evaluation::object_component_kernels::object_component_override_port::absent_source_allowed;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_scene::{
     ComponentOutcome, ComponentScene,
 };
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::{
-    component_holder_consumed, ComponentUnavailable,
-};
-use crate::evaluation::object_scene_style_kernels::object_scene_producer_pin::ScenePin;
+use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::component_holder_consumed;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_item::SceneItemStyle;
 use crate::object_frame_packet::{
     prepare_scoped_order_from_sources, ObjectFramePacket, ObjectFrameSelector,
 };
 use crate::object_frame_packet::{FrameScopeKind, ObjectTarget};
 use crate::object_render_scene::component_scene::contour::{compile, layer_supported};
+use crate::object_render_scene::object_scene_producer_text::animator::apply_chain;
 use crate::object_render_scene::object_scene_style_emit::PreparedItem;
 use crate::object_render_scene::raster_scene::RasterSource;
 use crate::object_render_scene::text_scene::TextSources;
@@ -31,6 +26,8 @@ use vello::kurbo::BezPath;
 
 #[path = "object_component_render_contour.rs"]
 mod contour;
+#[path = "object_component_host_pose.rs"]
+pub(crate) mod host_pose;
 #[path = "object_component_render_image.rs"]
 mod image;
 
@@ -68,18 +65,6 @@ pub(crate) fn unavailable(index: usize, reason: &'static str) -> ObjectSceneErro
     }
 }
 
-fn provider_reason(reason: &ComponentUnavailable) -> &'static str {
-    match reason {
-        ComponentUnavailable::TimeRemap(reason) | ComponentUnavailable::Camera(reason) => *reason,
-        ComponentUnavailable::InnerFeature { feature, .. } => *feature,
-        ComponentUnavailable::Geometry { reason, .. } => *reason,
-        ComponentUnavailable::OverridesUnavailable | ComponentUnavailable::Overrides(_) => {
-            "component exposed-property runtime is unavailable"
-        }
-        _ => "component evaluation requires an unavailable native provider",
-    }
-}
-
 /// `rasters` and `texts` are the scene's sources; each placed image and text block is appended.
 pub(crate) fn prepare(
     packet: &ObjectFramePacket,
@@ -105,37 +90,17 @@ pub(crate) fn prepare(
     if packet.scope_kind() != &FrameScopeKind::Authored {
         return Err(ObjectSceneError::WrongScope);
     }
-    let first_host = packet
-        .source_layers()
-        .iter()
-        .position(|layer| layer.layer_uid() == table.instances[0].layer_uid())
-        .ok_or(ObjectSceneError::InvalidContext)?;
-    let pin = ScenePin {
-        instance_id: expected.instance_id.to_owned(),
-        document_id: expected.document_id.to_owned(),
-        content_revision: expected.content_revision,
-        document_snapshot_id: expected.document_snapshot_id.to_owned(),
-        context_id: expected.context_id.to_owned(),
-        scope_kind: expected.scope_kind.clone(),
-        frame: expected.frame,
+    // The chain owner already evaluated the scene when another layer pivots about one of these instances.
+    let scene = match texts.parent_chains.components() {
+        Some(scene) => scene.clone(),
+        None => match host_pose::evaluate(packet)? {
+            Some(scene) => scene,
+            None => return Ok(empty()),
+        },
     };
-    // The component cameras are sampled against the project canvas; a snapshot without a project has no canvas, and then
-    // an instance with camera keys is an unavailable slot instead of a guess.
-    let canvas = packet.snapshot().project().map(|p| {
-        let (w, h) = p.project().canvas_dimensions();
-        (f64::from(w), f64::from(h))
-    });
-    let scene = evaluate_packet(
-        packet,
-        &pin,
-        canvas,
-        &mut RecordPorts::new(table),
-        &mut PacketOverrides::new(packet),
-    )
-    .map_err(|_| unavailable(first_host, "component production or pin join refused"))?
-    .ok_or_else(|| unavailable(first_host, "component producer omitted its instance table"))?;
     let mut paints = Vec::new();
     let mut sequence = Vec::new();
+    let ancestors = crate::object_render_scene::object_scene_producer_contour::batch::parent::Ancestors::default();
     for slot in scene.slots() {
         let entry = slot.entry();
         if packet
@@ -192,42 +157,16 @@ pub(crate) fn prepare(
                         "component source table is missing",
                     )
                 })?;
-                let Some(frame) = placed.inner_frame.index(component.total_frames() as usize)
-                else {
-                    if !placed.shapes.is_empty() {
-                        return Err(unavailable(
-                            entry.source_layer_index,
-                            "unresolved component frame carries shapes",
-                        ));
-                    }
+                let Some(inner_frame) = host_pose::inner_frame(packet, entry, placed)? else {
                     continue;
                 };
-                let frame = frame as u32;
-                let mut source_frames = Vec::with_capacity(component.layers().len());
-                let mut layers = HashMap::new();
-                for (index, layer) in component.layers().iter().enumerate() {
-                    layers.insert(layer.layer_uid(), index);
-                    source_frames.push(if layer.visible() {
-                        layer
-                            .timing
-                            .value()
-                            .ok_or_else(|| {
-                                unavailable(
-                                    entry.source_layer_index,
-                                    "component inner timing is unavailable",
-                                )
-                            })?
-                            .exposure(frame)
-                            .1
-                    } else {
-                        None
-                    });
-                }
+                let InnerFrame { frame, layers, source_frames, items: images } = &inner_frame;
+                let frame = *frame;
                 let order = prepare_scoped_order_from_sources(
                     packet.snapshot(),
                     &entry.symbol_id,
                     frame,
-                    &source_frames,
+                    source_frames,
                 )
                 .map_err(|_| {
                     unavailable(
@@ -250,14 +189,8 @@ pub(crate) fn prepare(
                         sources.insert(index, (layer, record));
                     }
                 }
-                let images = image::held(
-                    packet,
-                    component.objects().len(),
-                    &entry.symbol_id,
-                    &layers,
-                    &source_frames,
-                    entry.source_layer_index,
-                )?;
+                let pose = host_pose::host_pose(packet, entry, placed, &inner_frame, &texts.parent_chains, &ancestors)?;
+                let paint_factor = host_factor * pose.parent_opacity();
                 let key = |target: &ObjectTarget| {
                     (
                         target.layer_uid().to_owned(),
@@ -305,18 +238,27 @@ pub(crate) fn prepare(
                                     frame,
                                     texts,
                                 )?;
+                                // The host's chain is the last stage of the glyph contours, after camera and symMatrix; its parents carry
+                                // their own opacity there.
+                                if !pose.chain().is_empty() {
+                                    apply_chain(&mut texts.entries[painted].item, pose.chain()).map_err(|_| {
+                                        unavailable(entry.source_layer_index, "component Text cannot follow its host")
+                                    })?;
+                                }
                                 sequence.push((entry.source_layer_index, PaintIndex::Text(painted)));
                                 continue;
                             }
-                            rasters.push(image::raster(
+                            let mut raster = image::raster(
                                 packet,
                                 inner,
                                 placement,
                                 item,
                                 entry.source_layer_index,
-                                host_factor,
+                                paint_factor,
                                 frame,
-                            )?);
+                            )?;
+                            raster.source.rect = pose.image_rect(&raster.source.rect);
+                            rasters.push(raster);
                             sequence.push((
                                 entry.source_layer_index,
                                 PaintIndex::Raster(rasters.len() - 1),
@@ -354,9 +296,10 @@ pub(crate) fn prepare(
                             packet,
                             &placed.shapes[shape],
                             entry.source_layer_index,
-                            host_factor,
+                            paint_factor,
                             f64::from(frame),
                             &entry.symbol_id,
+                            &pose,
                         )?);
                         sequence.push((
                             entry.source_layer_index,

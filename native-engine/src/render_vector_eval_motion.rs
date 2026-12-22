@@ -92,7 +92,7 @@ pub(crate) fn apply_element_pose(
         .collect()
 }
 
-fn ordinary_root_layer(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+pub(super) fn ordinary_root_layer(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
     target.context_id() == "scene-root"
         && target.stroke_id().is_none()
         && document.layers().iter().any(|layer| {
@@ -161,10 +161,15 @@ fn vector_layer_holder_consumed(document: &ObjectDocument, holder: &PropertyHold
 
 /// True when another layer reads this layer's pose or paint: a parent, a matte or effect source, or a follow-path
 /// target. Such a layer's transform reaches the frame through its dependents, so it is not free to ignore.
-fn layer_is_referenced(document: &ObjectDocument, uid: &str) -> bool {
+pub(super) fn layer_is_referenced(document: &ObjectDocument, uid: &str) -> bool {
+    document.layers().iter().any(|other| other.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid))
+        || layer_is_sourced(document, uid)
+}
+
+/// `layer_is_referenced` by anything but a child: a matte or effect source, or a follow-path target.
+pub(super) fn layer_is_sourced(document: &ObjectDocument, uid: &str) -> bool {
     document.layers().iter().any(|other| {
-        other.parent_layer_uid.value().and_then(Option::as_deref) == Some(uid)
-            || other.matte_source_layer_uid.value().map(String::as_str) == Some(uid)
+        other.matte_source_layer_uid.value().map(String::as_str) == Some(uid)
             || other
                 .mattes_more
                 .value()
@@ -335,9 +340,9 @@ pub(super) fn layer_holder_consumed(document: &ObjectDocument, holder: &Property
     })
 }
 
-/// Every object record the layer paints is an authored, non-mask vector or closed legacy record. The common vector batch
+/// Every object record of the layer is an authored vector (a mask included) or closed legacy record. The common vector batch
 /// then moves them with the pivot and chain the layer's Text and raster items already use, so a layer that mixes the
-/// families consumes its pose in all of them. A mask or any other record family keeps the explicit refusal.
+/// families consumes its pose in all of them. Any other record family keeps the explicit refusal.
 pub(crate) fn layer_vectors_batchable(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
     document
         .objects()
@@ -348,11 +353,7 @@ pub(crate) fn layer_vectors_batchable(document: &ObjectDocument, target: &Proper
         })
         .all(|record| {
             record.target.frame_scope.kind == FrameScopeKind::Authored
-                && !record.is_mask()
-                && matches!(
-                    record.family.as_str(),
-                    VECTOR_FAMILY | "closed-solid-fill-cubic-path"
-                )
+                && (record.family == VECTOR_FAMILY || (record.family == "closed-solid-fill-cubic-path" && !record.is_mask()))
         })
 }
 

@@ -354,7 +354,7 @@ fn unsupported_mask_geometry_refuses_instead_of_drawing_an_unmasked_scene() {
 }
 
 #[test]
-fn original_mask_translation_does_not_admit_expanded_or_parent_batch_transforms() {
+fn a_mask_takes_the_rotation_scale_and_parent_of_its_layer() {
     for kind in ["rotation", "scale", "parent"] {
         let mut v = document();
         if kind == "parent" {
@@ -376,13 +376,9 @@ fn original_mask_translation_does_not_admit_expanded_or_parent_batch_transforms(
         let o = owner(&v);
         let s = o.acquire_snapshot(0).unwrap();
         let before = encode_storage_project(s.document()).unwrap();
-        // These mixed transforms are refused by the original Frame admission,
-        // before a scene can publish an untransformed mask.
-        assert_eq!(
-            prepare_object_frame(&s, &pins(&s, 7)).unwrap_err(),
-            crate::object_frame_packet::ObjectFrameError::Unavailable,
-            "expanded mixed transform must stay unavailable: {kind}"
-        );
+        // The mask moves with the drawing it clips (the exact points are pinned in `object_parent_kinds.rs`).
+        let p = prepare_object_frame(&s, &pins(&s, 7)).unwrap_or_else(|e| panic!("{kind}: {e:?}"));
+        prepare_object_render_scene(&p, &pins(&s, 7)).unwrap_or_else(|e| panic!("{kind}: {e:?}"));
         assert_eq!(encode_storage_project(s.document()).unwrap(), before);
         assert_eq!(o.history_depths(), (0, 0));
     }

@@ -222,14 +222,14 @@ fn unsupported_properties_controls_enabled_expressions_and_nonordinary_layers_st
     folder["layers"][0]["isFolderLayer"] = json!(true);
     let mut effect = base.clone();
     effect["layers"][0]["isEffectLayer"] = json!(true);
-    // Kind layers cannot own objects at codec admission. Keep these negative twins valid.
+    // Kind layers cannot own objects at codec admission.
     for value in [&mut folder, &mut effect] {
         value["objects"] = json!([]);
         value["compositionOrder"]["contexts"][0]["scopes"] = json!([]);
     }
     let mut empty = base.clone();
     empty["propertyHolders"][0]["properties"] = json!([]);
-    for value in [element, active, controls, folder, effect, empty] {
+    for value in [element, active, controls, folder, empty] {
         let o = owner(&value);
         let s = o.acquire_snapshot(0).unwrap();
         let bytes = encode_storage_project(s.document()).unwrap();
@@ -240,6 +240,9 @@ fn unsupported_properties_controls_enabled_expressions_and_nonordinary_layers_st
         assert_eq!(encode_storage_project(s.document()).unwrap(), bytes);
         assert_eq!(o.history_depths(), (0, 0));
     }
+    // An effect layer draws nothing: its opacity only reaches the layers parented to it, so the frame stays available.
+    let s = owner(&effect).acquire_snapshot(0).unwrap();
+    assert!(prepare_object_exposure_frame(&s, &pins(&s, 7)).is_ok());
     // Zero Position is consumed by the actual legacy batch and must preserve both original paints.
     let o = owner(&position);
     let s = o.acquire_snapshot(0).unwrap();

@@ -1,10 +1,11 @@
 //! One placed component contour: the evaluated camera -> symMatrix path with its post-override style,
 //! after the inner layer, held source and raw opacity checks, and the layer gates the component's other
 //! paints share.
+use crate::evaluation::motion_parent_chain::Segment;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_select::ComponentShape;
 use crate::evaluation::object_scene_style_kernels::object_scene_producer_component_shape::ShapeData;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_item::{
-    style_of_record_with_opacity, LEGACY_FAMILY,
+    style_of_record_posed, style_of_record_with_opacity, LEGACY_FAMILY,
 };
 use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::FillResolution;
 use crate::evaluation::object_vector_kernels::render_vector_stroke::stroke_reach;
@@ -12,6 +13,7 @@ use crate::object_frame_packet::{sample_property_raw, ObjectFramePacket};
 use crate::object_frame_packet::{
     FrameScopeKind, ObjectLayer, Presence, PropertyHolderTarget, VECTOR_FAMILY,
 };
+use crate::object_render_scene::component_scene::host_pose::HostPose;
 use crate::object_render_scene::component_scene::{unavailable, ComponentPaint};
 use crate::object_render_scene::object_scene_style_emit::prepare_item;
 use crate::object_render_scene::render_vector_path::VectorShape;
@@ -35,10 +37,9 @@ pub(crate) fn layer_supported(
             "component layer blend mode requires a layered consumer",
         ));
     }
-    // #2256: the placed instance never reads an INNER parent link (app.js `getEffectiveStrokes` applies each inner layer's own
-    // Motion only); only the host layer's own parent still needs a provider.
-    if (joined && layer.parent_layer_uid.value().is_some_and(Option::is_some))
-        || layer.rig().is_some()
+    // An inner parent link draws nothing here: the baseline gives each inner layer its own Motion only (`getEffectiveStrokes`).
+    // A placed host follows its ancestors (`host_pose`).
+    if layer.rig().is_some()
         || layer.is_folder_layer()
         || (!joined
             && (layer.is_effect_layer()
@@ -102,6 +103,7 @@ pub(crate) fn compile(
     host_factor: f64,
     inner_frame: f64,
     symbol: &str,
+    host_pose: &HostPose,
 ) -> Result<ComponentPaint, ObjectSceneError> {
     let source = shape.source.as_ref();
     let target = source.target();
@@ -163,8 +165,12 @@ pub(crate) fn compile(
             .and_then(|opacity| serde_json::Number::from_f64(opacity * inner))
             .ok_or_else(|| unavailable(host, "component opacity is not finite"))?;
     }
-    let style = style_of_record_with_opacity(source, factor)
-        .map_err(|error| unavailable(host, error.message()))?;
+    // The host's `motionMat` and its parents' scale the stroke width and moves gradient endpoints with the path.
+    let style = match host_pose.paint() {
+        Some(paint) => style_of_record_posed(source, factor, packet, &paint),
+        None => style_of_record_with_opacity(source, factor),
+    }
+    .map_err(|error| unavailable(host, error.message()))?;
     let prepared = prepare_item(&style).map_err(|error| unavailable(host, error.message()))?;
     let ShapeData::Path { segments, rest } = shape.shape.data() else {
         return Err(unavailable(host, "component has no admitted cubic path"));
@@ -180,12 +186,18 @@ pub(crate) fn compile(
             "component source geometry is unsupported",
         ));
     }
-    let segments: Vec<_> = segments
+    let posed: Vec<Segment> = segments
+        .iter()
+        .map(|s| Segment { point: s.point, handle_in: Some(s.handle_in), handle_out: Some(s.handle_out) })
+        .collect();
+    // `transformSegments(sd.segments, motionPivot, motionMat)`: scale in the pivot's frame, rotate, translate last.
+    let posed = host_pose.segments(&posed);
+    let segments: Vec<_> = posed
         .iter()
         .map(|segment| CubicSegment {
             point: segment.point,
-            handle_in: segment.handle_in,
-            handle_out: segment.handle_out,
+            handle_in: segment.handle_in.unwrap_or([0.0, 0.0]),
+            handle_out: segment.handle_out.unwrap_or([0.0, 0.0]),
         })
         .collect();
     // Reuse the existing vector admission for open/closed paths and GPU bounds.

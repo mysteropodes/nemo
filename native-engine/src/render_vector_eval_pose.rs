@@ -90,17 +90,35 @@ pub(crate) fn common_layer_motion_target(
     document: &ObjectDocument,
     target: &PropertyHolderTarget,
 ) -> bool {
-    motion_target(document, target, false, None)
+    motion_target(document, target, false, None, false)
 }
 
 /// `common_layer_motion_target` of a retained revision: answered once per layer of that revision, through its index.
 pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
     let document = snapshot.document();
     if target.context_id() != "scene-root" || target.stroke_id().is_some() {
-        return motion_target(document, target, false, None);
+        return motion_target(document, target, false, None, false);
     }
     let index = SnapshotIndex::of(snapshot);
-    index.motion_target(target.layer_uid(), false, || motion_target(document, target, false, Some(&*index)))
+    index.motion_target(target.layer_uid(), false, false, || motion_target(document, target, false, Some(&*index), false))
+}
+
+/// Whether `target` can pose the layers parented to it, judged as an ancestor: what `common_layer_motion_target` admits on
+/// an ancestor, which also takes a layer holding plain still images or Text, or placing a component (baseline
+/// `legacyParentChainMats` pivots it about its Paper bounds, which include them; the vector batch's parent chain does the same).
+/// Answered once per layer of a retained revision, through its index, as `common_layer_motion_target_at` is.
+pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
+    let document = snapshot.document();
+    if target.context_id() != "scene-root" || target.stroke_id().is_some() {
+        return motion_target(document, target, false, None, true);
+    }
+    let index = SnapshotIndex::of(snapshot);
+    index.motion_target(target.layer_uid(), false, true, || motion_target(document, target, false, Some(&*index), true))
+}
+
+/// `ancestor_motion_target_at` of a bare document: every link of the layer's own chain, itself included, can pose what follows it.
+pub(crate) fn ancestor_layer_motion_target(document: &ObjectDocument, target: &PropertyHolderTarget) -> bool {
+    motion_target(document, target, false, None, true)
 }
 
 /// A layer with nothing of its own to place in 3D: no drawn record, no image or text item, no component instance and no
@@ -132,7 +150,7 @@ pub(crate) fn three_d_joins_batch(document: &ObjectDocument, layer_uid: &str) ->
         layer_uid: layer_uid.to_owned(),
         stroke_id: crate::object_document::Presence::Missing,
     };
-    motion_target(document, &target, true, None)
+    motion_target(document, &target, true, None, false)
 }
 
 fn motion_target(
@@ -140,6 +158,7 @@ fn motion_target(
     target: &PropertyHolderTarget,
     assume_three_d: bool,
     index: Option<&SnapshotIndex>,
+    target_as_ancestor: bool,
 ) -> bool {
     if document.format_version() != 2
         || target.context_id() != "scene-root"
@@ -180,12 +199,13 @@ fn motion_target(
             stroke_id: crate::object_document::Presence::Missing,
         };
         // Original3D suppresses its single-parent affine; retain that existing boundary. The target's own 3D layer also
-        // takes still images (their rect is projected); an ancestor never does.
-        let own_three_d = uid == target.layer_uid() && (assume_three_d || layer.three_d.value() == Some(&true));
+        // takes still images on their own (their rect is projected), and a clone host.
+        let ancestor = uid != target.layer_uid() || target_as_ancestor;
+        let own_three_d = !ancestor && (assume_three_d || layer.three_d.value() == Some(&true));
         // An empty drawing ANCESTOR contributes only its Motion, as a Null does (baseline: its empty Paper bounds pivot).
-        let empty_ancestor = uid != target.layer_uid()
+        let empty_ancestor = ancestor
             && crate::evaluation::object_vector_kernels::render_vector_eval::params::empty_layer_motion_target(document, &current);
-        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, index) {
+        if !empty_ancestor && !common_layer_content_target(document, &current, layer, own_three_d, ancestor, index) {
             return false;
         }
         if own_three_d {
@@ -202,6 +222,7 @@ fn common_layer_content_target(
     target: &PropertyHolderTarget,
     layer: &crate::object_document::ObjectLayer,
     still_images: bool,
+    ancestor: bool,
     index: Option<&SnapshotIndex>,
 ) -> bool {
     if layer.is_effect_layer()
@@ -221,7 +242,14 @@ fn common_layer_content_target(
     if layer.is_null_layer() {
         return crate::evaluation::object_vector_kernels::render_vector_eval::params::null_layer_motion_target(document, target);
     }
-    let mut found = false;
+    let holds_component = document
+        .component_set()
+        .is_some_and(|set| set.instance(target.context_id(), target.layer_uid()).is_some());
+    // A placed component poses its children about the bounds of what it places (the render scene's chain owner measures them).
+    if holds_component && (!ancestor || layer_has_duplicator_item(document, target)) {
+        return false;
+    }
+    let mut found = holds_component;
     let on_target = |r: &&crate::object_document::ObjectRecord| {
         r.target.context_id == target.context_id() && r.target.layer_uid == target.layer_uid()
     };
@@ -236,8 +264,8 @@ fn common_layer_content_target(
                 record.family.as_str(),
                 VECTOR_FAMILY | "closed-solid-fill-cubic-path"
             )
-            // A mask joins only under the layer's own 3D switch (its contour is projected with the layer).
-            || (record.is_mask() && !(still_images && record.family == VECTOR_FAMILY))
+            // A mask contour is a path of its layer like any other: it takes the layer's Motion and counts in its bounds.
+            || (record.is_mask() && record.family != VECTOR_FAMILY)
         {
             return false;
         }
@@ -249,8 +277,10 @@ fn common_layer_content_target(
         return found;
     };
     // A 3D layer places plain still images and Text (glyph vertices through the layer projector); bitmap-brush and
-    // brush-texture items stay unjoined.
-    let images = still_images
+    // brush-texture items stay unjoined. A drawing that shares its layer with plain images or Text takes the chain those items
+    // use, about the union of all of them. An ancestor pivots its children about plain still images and Text too: the render
+    // scene's chain owner lays the glyphs out and hands their bounds to the vector batch's parent chain.
+    let images = (still_images || ancestor || found)
         && items.raster_entries().iter().filter(|e| on_layer(&e.target)).all(|e| {
             e.item.is_bitmap_brush() != Some(true)
                 && e.item.brush_group_id().is_none()

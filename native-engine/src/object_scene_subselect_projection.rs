@@ -8,6 +8,7 @@ use crate::object_frame_packet::projection::layer_chain_entry;
 use crate::object_frame_packet::projection::transform_layer_2d;
 use crate::object_frame_packet::subselect_record as record;
 use crate::object_frame_packet::{ObjectFramePacket, ObjectRecord, Presence, PropertyHolderTarget};
+use crate::object_render_scene::text_scene::parent_chain::SceneParentChains;
 use crate::object_render_scene::object_scene_producer_contour::batch::{
     legacy_rest, parent, prepare_layer,
 };
@@ -24,7 +25,7 @@ fn affine(entry: &ChainEntry) -> Affine {
 }
 /// The affine the layer's parent chain applies to everything it holds (what a Text block or raster's stored space is posed by).
 pub(crate) fn layer_chain(
-    chains: &crate::object_render_scene::text_scene::parent_chain::SceneParentChains,
+    chains: &SceneParentChains,
     index: usize,
 ) -> Result<[f64; 6], &'static str> {
     let chain = chains.chain(index).map_err(|failure| failure.reason())?;
@@ -38,14 +39,16 @@ pub(crate) fn matrices(
     packet: &ObjectFramePacket,
     index: usize,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
-    matrices_with_preview(packet, index, None)
+    layer_matrices(packet, index, None, false, None)
 }
+/// `chains`, the scene's chain owner, answers the pivot of an ancestor that holds Text or a component.
 pub(crate) fn matrices_with_preview(
     packet: &ObjectFramePacket,
     index: usize,
     preview: Option<&ObjectRecord>,
+    chains: Option<&SceneParentChains>,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
-    layer_matrices(packet, index, preview, false)
+    layer_matrices(packet, index, preview, false, chains)
 }
 /// #2372 hit-test listing of a layer that holds masks or path effects: they are no reason to refuse the layer (the editable read
 /// still does), the listing names each mask and leaves a path-effect record out item by item.
@@ -53,29 +56,32 @@ pub(crate) fn matrices_hit(
     packet: &ObjectFramePacket,
     index: usize,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
-    layer_posed(packet, index, None, true).map(|(map, _)| map)
+    layer_posed(packet, index, None, true, None).map(|(map, _)| map)
 }
 /// [`matrices_hit`] with the affine the layer's own Motion and parent chain apply to everything it holds (identity for a layer with no
 /// Motion, no content bounds to pivot on, or no parent): what a pointer on the canvas is mapped through to reach a record's own space.
 pub(crate) fn matrices_hit_posed(
     packet: &ObjectFramePacket,
     index: usize,
+    chains: Option<&SceneParentChains>,
 ) -> Result<(BTreeMap<usize, [f64; 6]>, [f64; 6]), &'static str> {
-    layer_posed(packet, index, None, true)
+    layer_posed(packet, index, None, true, chains)
 }
 fn layer_matrices(
     packet: &ObjectFramePacket,
     index: usize,
     preview: Option<&ObjectRecord>,
     hit: bool,
+    chains: Option<&SceneParentChains>,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
-    layer_posed(packet, index, preview, hit).map(|(map, _)| map)
+    layer_posed(packet, index, preview, hit, chains).map(|(map, _)| map)
 }
 fn layer_posed(
     packet: &ObjectFramePacket,
     index: usize,
     preview: Option<&ObjectRecord>,
     hit: bool,
+    chains: Option<&SceneParentChains>,
 ) -> Result<(BTreeMap<usize, [f64; 6]>, [f64; 6]), &'static str> {
     let layer = &packet.source_layers()[index];
     // #2256: an entered component is listed like the scene, for Select (hit test) and for Direct Select (editable vertices) alike.
@@ -92,9 +98,9 @@ fn layer_posed(
         .records()
         .filter(|s| s.source_layer_index() == index)
         .collect();
-    let poses = BTreeMap::new();
+    let (poses, ancestors) = (BTreeMap::new(), parent::Ancestors::default());
     // Reuse the paint consumer's admission, including mixed geometry, parent blends and style limitations.
-    if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, None)? {
+    if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, chains, &ancestors)? {
         if prepared.iter().any(|v| v.refusal.is_some()) {
             return Err("Subselect layer paint consumer is unavailable");
         }
@@ -136,7 +142,7 @@ fn layer_posed(
     {
         outer = affine(&entry);
     }
-    let parents = parent::chain(packet, index, &poses)?;
+    let parents = parent::chain(packet, index, &poses, chains, &ancestors)?;
     // Admit the complete candidate through paint's own finite-coordinate checks,
     // not merely its affine coefficients (finite products can still overflow).
     let projected = transform_layer_2d(&rest, &motion)
@@ -154,7 +160,7 @@ fn layer_posed(
 pub(crate) fn hit_matrices(
     packet: &ObjectFramePacket,
     index: usize,
-    chains: &crate::object_render_scene::text_scene::parent_chain::SceneParentChains,
+    chains: &SceneParentChains,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
     shared_posed(packet, index, None, chains, true).map(|(map, _)| map)
 }
@@ -162,7 +168,7 @@ pub(crate) fn hit_matrices(
 pub(crate) fn hit_matrices_posed(
     packet: &ObjectFramePacket,
     index: usize,
-    chains: &crate::object_render_scene::text_scene::parent_chain::SceneParentChains,
+    chains: &SceneParentChains,
 ) -> Result<(BTreeMap<usize, [f64; 6]>, [f64; 6]), &'static str> {
     shared_posed(packet, index, None, chains, true)
 }
@@ -174,7 +180,7 @@ pub(crate) fn mixed_matrices(
     packet: &ObjectFramePacket,
     index: usize,
     preview: Option<&ObjectRecord>,
-    chains: &crate::object_render_scene::text_scene::parent_chain::SceneParentChains,
+    chains: &SceneParentChains,
 ) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
     shared_posed(packet, index, preview, chains, false).map(|(map, _)| map)
 }
@@ -182,7 +188,7 @@ fn shared_posed(
     packet: &ObjectFramePacket,
     index: usize,
     preview: Option<&ObjectRecord>,
-    chains: &crate::object_render_scene::text_scene::parent_chain::SceneParentChains,
+    chains: &SceneParentChains,
     hit: bool,
 ) -> Result<(BTreeMap<usize, [f64; 6]>, [f64; 6]), &'static str> {
     let layer = &packet.source_layers()[index];
@@ -205,7 +211,7 @@ fn shared_posed(
         // The editable read admits the vector records exactly as their paint does: with the shared item chain, so layer Motion
         // on a layer that also paints Text or images is admitted like the paint admits it.
         let poses = BTreeMap::new();
-        if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, Some(chains))? {
+        if let Some(prepared) = prepare_layer(packet, index, &sources, &poses, Some(chains), &parent::Ancestors::default())? {
             if prepared.iter().any(|v| v.refusal.is_some()) {
                 return Err("Subselect layer paint consumer is unavailable");
             }
