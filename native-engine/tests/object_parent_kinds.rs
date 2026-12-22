@@ -177,3 +177,39 @@ fn the_paint_of_a_mask_never_refuses_its_layer() {
         "strokeCap":"round","strokeJoin":"round","dashArray":[4,2],"opacity":1});
     doc.draw().unwrap();
 }
+
+/// Every kind a parent can be, with the kinds that draw nothing at all.
+const PARENTS: [&str; 17] = ["null", "folder", "empty", "guide", "effect", "widget", "vector", "dabbed", "mask+vector", "image", "text",
+    "vector+image", "vector+text", "image+text", "component", "imagecomponent", "textcomponent"];
+
+#[test]
+fn every_kind_of_layer_follows_every_kind_of_parent() {
+    for child in ["vector", "dabbed", "mask+vector", "vector+image", "vector+text", "image", "text", "component", "textcomponent"] {
+        for parent in PARENTS {
+            check(child, parent);
+        }
+    }
+}
+/// A parent whose drawing starts later shows nothing yet: its children turn about the origin, they do not blank the page.
+#[test]
+fn a_parent_with_nothing_shown_at_the_frame_turns_about_the_origin() {
+    for (child, parent) in [("vector", "vector"), ("image", "vector"), ("vector", "text"), ("vector", "image"), ("text", "vector+image")] {
+        let spec = [("C", child, Some("P")), ("P", parent, None)];
+        let late = |mut doc: Doc| {
+            doc.layers[1]["timing"]["keys"] = json!([{"frame":0},{"frame":3}]);
+            for record in doc.objects.iter_mut().chain(&mut doc.raster).chain(&mut doc.text).filter(|r| r["target"]["layerUid"] == "P") {
+                record["target"]["frameScope"]["frame"] = json!(3);
+            }
+            doc.elements.retain(|e| e["layerUid"] != "P");
+            doc.later = vec![json!({"layerUid":"P","strokeId":"aP","naturalPosition":0,"order":{}})];
+            if parent.contains('+') {
+                doc.later.push(json!({"layerUid":"P","strokeId":"bP","naturalPosition":1,"order":{}}));
+            }
+            doc
+        };
+        let rest = late(Doc::of(&spec)).draw().unwrap();
+        let drawn = late(Doc::of(&spec)).pose("P", &POSED).draw().unwrap_or_else(|e| panic!("{child} following blank {parent}: {e}"));
+        let want: Vec<Point> = rest.points(0).into_iter().map(|p| POSED.apply([0., 0.], p)).collect();
+        assert_points(&format!("{child} following blank {parent}"), &drawn.points(0), &want);
+    }
+}

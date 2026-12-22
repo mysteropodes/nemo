@@ -104,8 +104,8 @@ pub(crate) fn common_layer_motion_target_at(snapshot: &ObjectSnapshot, target: &
 }
 
 /// Whether `target` can pose the layers parented to it, judged as an ancestor: what `common_layer_motion_target` admits on
-/// an ancestor, which also takes a layer holding plain still images (baseline `legacyParentChainMats` pivots it about its
-/// Paper bounds, which include them; the vector batch's parent chain does the same).
+/// an ancestor, which also takes a layer holding plain still images or Text, or placing a component (baseline
+/// `legacyParentChainMats` pivots it about its Paper bounds, which include them; the vector batch's parent chain does the same).
 /// Answered once per layer of a retained revision, through its index, as `common_layer_motion_target_at` is.
 pub(crate) fn ancestor_motion_target_at(snapshot: &ObjectSnapshot, target: &PropertyHolderTarget) -> bool {
     let document = snapshot.document();
@@ -278,9 +278,9 @@ fn common_layer_content_target(
     };
     // A 3D layer places plain still images and Text (glyph vertices through the layer projector); bitmap-brush and
     // brush-texture items stay unjoined. A drawing that shares its layer with plain images or Text takes the chain those items
-    // use, about the union of all of them. An ancestor pivots its children about plain still images too, but not about Text:
-    // its glyph bounds come from the render-scene text join, which the vector batch's parent chain does not reach.
-    let images = (still_images || (!ancestor && found) || (ancestor && !items.text_entries().iter().any(|e| on_layer(&e.target))))
+    // use, about the union of all of them. An ancestor pivots its children about plain still images and Text too: the render
+    // scene's chain owner lays the glyphs out and hands their bounds to the vector batch's parent chain.
+    let images = (still_images || ancestor || found)
         && items.raster_entries().iter().filter(|e| on_layer(&e.target)).all(|e| {
             e.item.is_bitmap_brush() != Some(true)
                 && e.item.brush_group_id().is_none()

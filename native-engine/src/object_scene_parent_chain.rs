@@ -95,10 +95,10 @@ impl PoseSample {
 }
 /// #2257: blend, matte and effect properties of a layer are composition inputs the layered compositor applies to the
 /// layer's painted result (`SceneEffectPlan`); they do not move a pixel of the layer's own geometry, so they no longer
-/// make the layer's transform chain unavailable. A widget, a legacy group or a legacy folder id still do.
+/// make the layer's transform chain unavailable. A legacy group or a legacy folder id still do. A widget draws nothing: it is an
+/// ancestor that turns about the origin.
 fn safe_layer(layer: &ObjectLayer) -> bool {
-    layer.widget.value().is_none()
-        && layer.groups.value().is_none()
+    layer.groups.value().is_none()
         && !layer.folder_id.value().is_some_and(|v| v.is_some())
 }
 fn sample(packet: &ObjectFramePacket, layer: usize) -> Result<PoseSample, ChainUnavailable> {
@@ -301,7 +301,7 @@ impl SceneParentChains {
             .project()
             .map(|p| p.project().canvas_dimensions());
         for layer in packet.video_records().map(|r| r.layer_index()) {
-            if result.needs_bounds(layer) {
+            if result.needs_text(layer) {
                 let (w, h) = canvas
                     .ok_or_else(|| result.failure(layer, ChainUnavailable::MissingGeometry))?;
                 let rect = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
@@ -335,8 +335,7 @@ impl SceneParentChains {
             && target.scope_kind() == self.packet.scope_kind()
             && self.packet.source_frame_for_layer(layer) == Some(target.frame())
     }
-    /// An ordinary drawing layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null,
-    /// folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin. So is the
+    /// A layer (render_vector_eval_params.rs `empty_drawing_kind`: no component instance, duplicator, Null, folder, rig...) of which no record and no item is held at this packet's frame: its baseline pivot is the origin. So is the
     /// pivot of an instance that places nothing at this frame.
     fn empty_at_frame(&self, layer: usize) -> bool {
         follow::places_component(&self.packet, layer)

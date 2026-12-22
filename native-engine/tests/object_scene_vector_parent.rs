@@ -285,21 +285,17 @@ fn missing_cycle_foreign_owner_stale_frame_and_overdepth_never_publish_parented_
 }
 
 #[test]
-fn missing_held_parent_geometry_stays_explicit() {
+fn a_parent_with_no_held_drawing_turns_about_the_origin() {
     let mut source = parented(true);
     source["layers"][1]["timing"]["keys"] = json!([]);
     let o = owner(&source);
     let s = o.acquire_snapshot(0).unwrap();
-    // An enabled expression is still captured, but it cannot fabricate a pivot for an unselected source.
     let p = packet(&o, &s, 0);
-    let error = format!(
-        "{:?}",
-        prepare_object_render_scene(&p, &pins(&s, 0)).unwrap_err()
-    );
-    assert!(
-        error.contains("ordinary parent held source is unavailable"),
-        "{error}"
-    );
+    prepare_object_render_scene(&p, &pins(&s, 0)).unwrap();
+    // Its empty Paper bounds are the baseline pivot, plus the anchor; the grandparent keeps its own drawing's centre.
+    let chain = crate::object_render_scene::object_scene_producer_contour::batch::parent::chain(&p, 0, &Default::default(), None).unwrap();
+    assert_eq!(chain[0].pivot, [20., -10.]);
+    assert!(chain[1].pivot[0] > 700., "{:?}", chain[1].pivot);
 }
 
 fn null_bytes(snapshot: &crate::revision::ObjectSnapshot) -> Vec<u8> {

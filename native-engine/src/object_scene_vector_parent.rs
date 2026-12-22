@@ -152,9 +152,10 @@ fn rest(
     poses: &BTreeMap<usize, Result<RigPoseEvaluation, &'static str>>,
 ) -> Result<Vec<EvaluatedVector>, &'static str> {
     let layer = &packet.source_layers()[layer_index];
-    let frame = packet
-        .source_frame_for_layer(layer_index)
-        .ok_or("ordinary parent held source is unavailable")?;
+    // Before its first key the ancestor shows nothing: empty Paper bounds, as for a blank frame.
+    let Some(frame) = packet.source_frame_for_layer(layer_index) else {
+        return Ok(Vec::new());
+    };
     let posed = match poses.get(&layer_index) {
         Some(Ok(pose)) => Some(pose),
         Some(Err(reason)) => return Err(*reason),

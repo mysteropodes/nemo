@@ -1,4 +1,4 @@
-//! What a drawing layer or a placed component needs from its ancestors' Text and components.
+//! What a drawing layer or a placed component needs from its ancestors' Text, videos and components.
 //! The baseline pivots an ancestor about the Paper bounds of everything it draws (`legacyParentChainMats`). The vector parent
 //! chain reads its paths and images itself; glyph contours and placed component items only exist in this scene, so the chain
 //! owner lays them out once per frame and keeps their bounds for every layer that turns about them.
@@ -30,7 +30,7 @@ fn text_layers(packet: &ObjectFramePacket) -> BTreeSet<&str> {
         .collect()
 }
 
-/// The posed ancestors holding Text or a component, of every drawing layer and placed component that follows a parent. A walk
+/// The posed ancestors holding Text, a shown video or a component, of every drawing layer and placed component that follows a parent. A walk
 /// that cannot be completed stops there: the consumer's own chain reports why.
 pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
     let layers = packet.source_layers();
@@ -44,7 +44,8 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
     let shown = |layer: &usize| crate::object_frame_packet::solo_view::layer_visible(packet.context_id(), layers, &layers[*layer]);
     followers.extend(instances.iter().filter_map(|i| index.layer(i.layer_uid())).filter(shown));
     let texts = text_layers(packet);
-    if texts.is_empty() && instances.is_empty() {
+    let videos: BTreeSet<usize> = packet.video_records().map(|r| r.layer_index()).collect();
+    if texts.is_empty() && instances.is_empty() && videos.is_empty() {
         return media;
     }
     let mut seen = BTreeSet::new();
@@ -60,7 +61,7 @@ pub(crate) fn media_ancestors(packet: &ObjectFramePacket) -> BTreeSet<usize> {
             if depth > CHAIN_NODE_LIMIT || !seen.insert(at) {
                 break;
             }
-            let holds = texts.contains(layers[at].layer_uid()) || places_component(packet, at);
+            let holds = texts.contains(layers[at].layer_uid()) || places_component(packet, at) || videos.contains(&at);
             if holds && posed(packet, at) {
                 media.insert(at);
             }
@@ -82,7 +83,7 @@ fn posed(packet: &ObjectFramePacket, layer: usize) -> bool {
 }
 
 impl SceneParentChains {
-    /// Text of this layer has to be laid out for a pivot, whether an item or a drawing turns about it.
+    /// Text (or the video frame) of this layer has to be measured for a pivot, whether an item or a drawing turns about it.
     pub(crate) fn needs_text(&self, layer: usize) -> bool {
         self.needs_bounds(layer) || self.followed.contains(&layer)
     }
