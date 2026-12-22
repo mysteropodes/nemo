@@ -135,14 +135,6 @@ impl TextGlyphScene {
                 .collect::<Vec<_>>();
             let stages = stages_for(elements.get(index).copied().flatten(), chain);
             if stages.iter().any(|s| s.mat.sx == 0.0 || s.mat.sy == 0.0) {
-                let finite = stages.iter().all(|s| {
-                    [
-                        s.mat.dx, s.mat.dy, s.mat.rot, s.mat.sx, s.mat.sy, s.mat.op, s.mat.ax,
-                        s.mat.ay, s.pivot[0], s.pivot[1],
-                    ]
-                    .iter()
-                    .all(|n| n.is_finite())
-                });
                 let stored = ring
                     .iter()
                     .map(|s| Segment {
@@ -152,7 +144,7 @@ impl TextGlyphScene {
                     })
                     .collect::<Vec<_>>();
                 let moved = apply_chain_to_segments(&stored, &stages);
-                if !finite
+                if !finite(&stages)
                     || moved.iter().any(|s| {
                         s.point
                             .iter()
@@ -169,14 +161,12 @@ impl TextGlyphScene {
                 }
                 continue; // Valid exact zero scale has no ink; retain its source unit census upstream.
             }
-            contours.push(placed(
-                c.role,
-                c.key.clone(),
-                &ring,
-                &stages,
-                (c.opacity, c.stage_opacity),
-                admission,
-            )?);
+            match placed(c.role, c.key.clone(), &ring, &stages, (c.opacity, c.stage_opacity), admission) {
+                Ok(contour) => contours.push(contour),
+                // So close to 0 that no curve is left has no ink either.
+                Err(TextSceneError::UnsupportedGeometry { .. }) if vanishing(&stages) => continue,
+                Err(error) => return Err(error),
+            }
             kept.push(index);
         }
         Ok((
@@ -370,6 +360,22 @@ fn placed(
         opacity,
         stage_opacity,
     })
+}
+
+fn finite(stages: &[ChainEntry]) -> bool {
+    stages.iter().all(|s| {
+        [
+            s.mat.dx, s.mat.dy, s.mat.rot, s.mat.sx, s.mat.sy, s.mat.op, s.mat.ax, s.mat.ay,
+            s.pivot[0], s.pivot[1],
+        ]
+        .iter()
+        .all(|n| n.is_finite())
+    })
+}
+
+/// The stages shrink a 1000 px glyph under one pixel on an axis. What is not finite is never small.
+fn vanishing(stages: &[ChainEntry]) -> bool {
+    finite(stages) && stages.iter().map(|s| s.mat.sx.abs().min(s.mat.sy.abs())).product::<f64>() < 1e-3
 }
 
 fn stages_for(element: Option<ChainEntry>, chain: &[ChainEntry]) -> Vec<ChainEntry> {

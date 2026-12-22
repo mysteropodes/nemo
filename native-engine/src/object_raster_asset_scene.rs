@@ -83,7 +83,7 @@ impl<H> RasterSceneImage<H> {
         let r = self.rect;
         if let Some(g) = form.world([r.x + r.width / 2.0, r.y + r.height / 2.0], r.rotation) {
             let placed = Affine::new(g) * self.placement;
-            if placed.as_coeffs().iter().all(|v| v.is_finite()) && placed.determinant() != 0.0 {
+            if placed.as_coeffs().iter().all(|v| v.is_finite()) && Affine::new(g).determinant() != 0.0 {
                 self.placement = placed;
                 self.world_form = Some(g);
             }
@@ -228,14 +228,13 @@ pub(crate) fn prepare_raster_scene_image<P: RasterPixelPort + ?Sized>(
     if !finite_rect(&rect)
         || !rect.rotation.is_finite()
         || !opacity.is_finite()
-        || rect.width == 0.0
-        || rect.height == 0.0
     {
         return Err(RasterSceneError::DegenerateRect { asset_id });
     }
     let pixel_size = (pixels.width, pixels.height);
     let placement = image_placement(&rect, pixel_size);
-    if !placement.as_coeffs().iter().all(|v| v.is_finite()) || placement.determinant() == 0.0 {
+    // An image scaled to 0 stays in the scene with a placement that covers nothing: it is never painted (`paint_image`).
+    if !placement.as_coeffs().iter().all(|v| v.is_finite()) {
         return Err(RasterSceneError::DegenerateRect { asset_id });
     }
     Ok(RasterSceneImage {

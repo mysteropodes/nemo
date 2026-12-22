@@ -18,9 +18,9 @@
 //! flat fill, or nothing, when a gradient cannot be built (`gradient_brush` returns `None`). A scene that
 //! asked for a gradient must not degrade to a flat or missing fill, so `FillResolution::Fallback` is the typed
 //! `EmitError::GradientRejected` instead. Stored two-stop vector gradients now use this same emitter.
-//! For the same reason a stroke that Vello would skip silently (width
-//! zero: `Scene::stroke` returns early) or never finish (a dash pattern without a positive finite length) is
-//! a typed error; the style kernel's `width || 1` rule already turns an authored zero width into width 1.
+//! For the same reason a stroke that Vello would never finish (a dash pattern without a positive finite length) is a typed
+//! error. A stroke of width 0 is no stroke, as in the baseline (`Scene::stroke` returns early): the style kernel's `width || 1`
+//! rule turns an authored zero width into width 1, so only a layer or a parent scaled to 0 leaves one.
 
 use crate::evaluation::object_scene_style_kernels::object_scene_style_item::SceneItemStyle;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::{
@@ -42,7 +42,7 @@ pub(crate) mod along;
 pub(crate) enum EmitError {
     Paint(ScenePaintError),
     GradientRejected(GradientRejection),
-    /// Vello drops a stroke of width zero without a trace; a negative or non-finite width has no meaning.
+    /// A negative or non-finite width has no meaning.
     StrokeWidth,
     /// A dash pattern without a positive finite length would never advance along the path.
     DashLength,
@@ -58,7 +58,7 @@ impl EmitError {
             Self::GradientRejected(GradientRejection::TooFewStops) => {
                 "gradient needs at least two stops"
             }
-            Self::StrokeWidth => "stroke width must be positive and finite",
+            Self::StrokeWidth => "stroke width must be finite and not negative",
             Self::DashLength => "dash pattern needs a positive finite length",
         }
     }
@@ -92,6 +92,8 @@ pub(crate) fn prepare_item(style: &SceneItemStyle) -> Result<PreparedItem, EmitE
     };
     let stroke = match &style.stroke {
         None => None,
+        // Vello drops a stroke of width 0, which is what a layer scaled to 0 leaves of any outline.
+        Some(item) if item.stroke.width == 0.0 => None,
         Some(item) => Some((stroke_of(&item.stroke)?, color_of(&item.paint)?)),
     };
     let along = match style.stroke.as_ref().and_then(|s| s.along.as_ref()) {

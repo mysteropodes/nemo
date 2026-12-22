@@ -335,7 +335,7 @@ fn unsupported_mask_geometry_refuses_instead_of_drawing_an_unmasked_scene() {
         }
         for segment in record["geometry"]["segments"].as_array_mut().unwrap() {
             *segment =
-                json!({"point":{"x":0,"y":0},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
+                json!({"point":{"x":1e39,"y":0},"handleIn":{"x":0,"y":0},"handleOut":{"x":0,"y":0}});
         }
     }
     let o = owner(&v);
@@ -344,10 +344,7 @@ fn unsupported_mask_geometry_refuses_instead_of_drawing_an_unmasked_scene() {
     let p = prepare_object_frame(&s, &pins(&s, 7)).unwrap();
     assert!(matches!(
         prepare_object_render_scene(&p, &pins(&s, 7)),
-        Err(ObjectSceneError::UnsupportedGeometry {
-            reason: "vector path has no extent",
-            ..
-        })
+        Err(ObjectSceneError::UnsupportedGeometry { .. })
     ));
     assert_eq!(encode_storage_project(s.document()).unwrap(), before);
     assert_eq!(o.history_depths(), (0, 0));

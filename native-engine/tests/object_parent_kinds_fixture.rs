@@ -318,7 +318,7 @@ impl Drawn {
         read(packet, &selector)
     }
     /// Every path the layer draws, in producer order: contours (masks included), images as their turned rect, glyphs, placed items.
-    fn paths(&self, layer: usize) -> Vec<BezPath> {
+    pub(super) fn paths(&self, layer: usize) -> Vec<BezPath> {
         let copies = &self.scene.duplicators;
         // A duplicated layer shows its copies, never the drawing they are made of.
         let mut out: Vec<BezPath> = self

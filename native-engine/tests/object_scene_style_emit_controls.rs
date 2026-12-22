@@ -156,7 +156,9 @@ fn a_stroke_vello_would_drop_or_never_finish_is_a_typed_error() {
     assert_eq!(drawn(1.0), 1);
     assert_eq!(drawn(0.0), 0);
 
-    for width in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+    // A width of 0, which only a scale of 0 leaves, is no stroke, as Vello has it; a width that is not a number is refused.
+    assert!(prepare_item(&stroked(0.0, None)).unwrap().stroke.is_none());
+    for width in [-1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert_eq!(
             prepare_item(&stroked(width, None)),
             Err(EmitError::StrokeWidth),
@@ -172,7 +174,7 @@ fn a_stroke_vello_would_drop_or_never_finish_is_a_typed_error() {
     assert!(prepare_item(&stroked(2.0, Some(vec![0.0, 3.0]))).is_ok());
     assert_eq!(
         EmitError::StrokeWidth.message(),
-        "stroke width must be positive and finite"
+        "stroke width must be finite and not negative"
     );
     assert_eq!(
         EmitError::DashLength.message(),

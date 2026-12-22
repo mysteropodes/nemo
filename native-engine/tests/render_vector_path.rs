@@ -1,7 +1,7 @@
 //! CPU tests of the vector scene join (L01-I): the drawn path, the clipping contour and envelope, the scene entry, and the
 //! paint-plan accessors. Every expected number is a literal derived by hand from the geometry or comes from the baseline
 //! oracle (`fixtures/render-vector-stroke/oracle.txt`); none is computed with the code under test.
-use super::{build_path, VectorShape, MAX_ANCHORS};
+use super::{build_path, flat, paints_nothing, VectorShape, MAX_ANCHORS};
 use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::PaintOrder;
 use crate::evaluation::object_scene_style_kernels::object_scene_style_stroke::{
     SceneCap, SceneJoin,
@@ -152,10 +152,15 @@ fn handles_extend_the_bounds_of_the_clipping_contour() {
 fn unusable_geometry_is_a_typed_refusal_never_a_default() {
     let refused =
         |segments: &[CubicSegment], closed, reach| VectorShape::new(segments, closed, reach).err();
-    assert_eq!(
-        refused(&segs(&[[5., 5.], [5., 5.]]), false, Some(3.0)),
-        Some("vector path has no extent")
-    );
+    // A path on one spot is what a scale of 0 leaves: it draws nothing. Coordinates that are not numbers are refused.
+    let spot = VectorShape::new(&segs(&[[5., 5.], [5., 5.]]), false, Some(3.0)).expect("a path on one spot");
+    assert!(flat(&spot.path) && paints_nothing(&spot.path, true));
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for points in [[[bad, 5.], [5., 5.]], [[5., 5.], [5., bad]], [[bad, bad], [bad, bad]]] {
+            assert!(refused(&segs(&points), true, None).is_some(), "{points:?}");
+            assert!(!flat(&build_path(&segs(&points), true)), "{points:?} is not a size of 0");
+        }
+    }
     assert_eq!(
         refused(&segs(&[[5., 5.]]), false, None),
         Some("vector path requires 2..=256 anchors in the scene")
@@ -243,13 +248,7 @@ fn what_cannot_be_drawn_stays_a_typed_unsupported_geometry() {
         let spec = parts(false, points, solid(0., 0., 0., 1.), body(json!({})));
         scene_of(&snapshot(&v1_doc(&spec))).err()
     };
-    assert_eq!(
-        refusal(&[[5., 5.], [5., 5.]]),
-        Some(ObjectSceneError::UnsupportedGeometry {
-            source_object_index: 0,
-            reason: "vector path has no extent"
-        })
-    );
+    assert_eq!(refusal(&[[5., 5.], [5., 5.]]), None);
     assert!(matches!(
         refusal(&[[1e39, 0.], [0., 0.]]),
         Some(ObjectSceneError::UnsupportedGeometry {

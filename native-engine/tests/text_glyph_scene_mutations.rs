@@ -238,4 +238,17 @@ fn non_finite_opacity_is_refused_before_any_geometry() {
         build(1e308, &[stage(1.0, 1.0, 0.0, 1e308)]).unwrap_err(),
         TextSceneError::InvalidOpacity
     );
+    // Scaled to 0, or so close that no curve is left, a text has no ink; a scale that is not a number is refused, also beside a 0.
+    let scene = build(1.0, &[]).unwrap();
+    for small in [0.0, 1e-9] {
+        for (sx, sy) in [(small, small), (small, 1.0), (1.0, small)] {
+            let (posed, kept) = scene.transformed(&[], &[stage(sx, sy, 0.3, 1.0)], DROP).unwrap();
+            assert!(posed.contours().is_empty() && kept.is_empty(), "{sx} {sy}");
+        }
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for (sx, sy) in [(bad, small), (small, bad), (bad, bad)] {
+                scene.transformed(&[], &[stage(sx, sy, 0.3, 1.0)], DROP).unwrap_err();
+            }
+        }
+    }
 }

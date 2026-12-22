@@ -1502,6 +1502,7 @@
         "object_parent_kinds.rs",
         "object_duplicator_motion.rs",
         "object_parent_links_cut.rs",
+        "object_zero_scale.rs",
         "object_parent_kinds_fixture.rs",
         "object_property_layer_bounds.rs",
         "object_property_pose_edit.rs",

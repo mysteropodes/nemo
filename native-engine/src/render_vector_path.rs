@@ -15,17 +15,21 @@
 //!   control bounds padded by the stroke reach (or the anti-aliasing margin) as its clipping contour. That rectangle is
 //!   clipping metadata, never the painted shape: the painted shape is always `VectorShape::path`.
 //!
+//! A path with no extent at all (every anchor and handle at one point, as a layer scaled to 0 leaves it) keeps that path: Vello
+//! drops zero-length curves, so the item draws nothing, as in the baseline, and still has its place, its box and its mask.
+//!
 //! Typed refusals, never defaults: an anchor count outside 2..=256 (the codec's and `ClosedCubicPath`'s bound, unchanged),
-//! a non-finite coordinate, a path with no extent at all (every anchor and handle at one point), and an envelope the
-//! GPU encoding cannot hold (the same checks `ClosedCubicPath` applies, reached through the padded rectangle).
+//! a non-finite coordinate, and an envelope the GPU encoding cannot hold (the same checks `ClosedCubicPath` applies, reached
+//! through the padded rectangle).
 use crate::evaluation::object_vector_kernels::render_vector_stroke::ENVELOPE_MARGIN;
 use crate::render_geometry::{ClosedCubicPath, CubicSegment};
 use std::collections::HashMap;
-use vello::kurbo::{BezPath, PathEl, Point};
+use vello::kurbo::{BezPath, PathEl, Point, Vec2};
 
 /// Scene bound on anchors of one vector path (equal to the codec bound and to `ClosedCubicPath`).
 pub(crate) const MAX_ANCHORS: usize = 256;
 const IDENTITY: [f64; 6] = [1., 0., 0., 1., 0., 0.];
+const FLAT: f64 = 1e-4;
 
 /// One vector path ready for the scene: what is drawn, and the metadata every scene entry carries.
 #[derive(Debug)]
@@ -127,7 +131,9 @@ pub(crate) fn without_slits(path: BezPath) -> BezPath {
             _ => loops.push(vec![piece]),
         }
     }
-    if loops.len() < 2 || loops.iter().any(|chain| chain[0][0] != chain[chain.len() - 1][3]) {
+    // A box scaled to 0 on one axis goes out and back over one line, with a spot at each end: a line, not a bridge between loops.
+    let spot = |chain: &[Piece]| chain.iter().flatten().all(|p| *p == chain[0][0]);
+    if loops.len() < 2 || loops.iter().any(|chain| chain[0][0] != chain[chain.len() - 1][3] || spot(chain)) {
         return path;
     }
     let mut out = BezPath::new();
@@ -195,6 +201,38 @@ fn piece_end(element: &PathEl) -> Option<Point> {
     }
 }
 
+/// Whether the path has no area to fill: its anchors and controls lie on one line, or on one spot, to a ten-thousandth of a pixel.
+pub(crate) fn flat(path: &BezPath) -> bool {
+    let points: Vec<Point> = path
+        .elements()
+        .iter()
+        .flat_map(|element| match *element {
+            PathEl::MoveTo(p) | PathEl::LineTo(p) => vec![p],
+            PathEl::QuadTo(c, p) => vec![c, p],
+            PathEl::CurveTo(c1, c2, p) => vec![c1, c2, p],
+            PathEl::ClosePath => vec![],
+        })
+        .collect();
+    let Some(&start) = points.first() else {
+        return true;
+    };
+    if points.iter().any(|p| !p.is_finite()) {
+        return false; // Refused elsewhere, never taken for a size of 0.
+    }
+    let far = points
+        .iter()
+        .map(|p| *p - start)
+        .fold(Vec2::ZERO, |far, v| if v.hypot2() > far.hypot2() { v } else { far });
+    let length = far.hypot();
+    length < FLAT || points.iter().all(|p| (far.cross(*p - start) / length).abs() < FLAT)
+}
+
+/// Whether painting the path leaves nothing: a fill needs an area, an outline (`stroked`) at least some length.
+pub(crate) fn paints_nothing(path: &BezPath, stroked: bool) -> bool {
+    let bounds = path.control_box();
+    flat(path) && (!stroked || bounds.width().max(bounds.height()) < FLAT)
+}
+
 /// Min/max over every anchor and absolute control point.
 fn control_bounds(segments: &[CubicSegment]) -> Result<[f64; 4], &'static str> {
     let mut bounds = [
@@ -224,9 +262,6 @@ fn control_bounds(segments: &[CubicSegment]) -> Result<[f64; 4], &'static str> {
             bounds[2] = bounds[2].max(point[0]);
             bounds[3] = bounds[3].max(point[1]);
         }
-    }
-    if bounds[0] == bounds[2] && bounds[1] == bounds[3] {
-        return Err("vector path has no extent");
     }
     Ok(bounds)
 }

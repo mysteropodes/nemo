@@ -344,8 +344,6 @@
         var session=ports.currentSession(),owned=session&&typeof session.blocksLegacy==='function'?session.blocksLegacy():null;
         if(owned===false)return original[name].apply(this,arguments);
         if(owned!==true||!session.isActive())return false;
-        var later=playing(root).editRow(root,index,bound[name]);
-        if(later)return later.catch(function(){if(root.showToast)root.showToast('Native layer policy was not confirmed.');return false;});
         var info=session.info();if(!info||ports.projectionReady(info)!==true||!confirmed(root,info,session.readPresentedObjectSession()))return false;
         if(name==='toggleShyMode'){
           if(typeof ports.readShyMode!=='function'||typeof ports.setShyMode!=='function')return false;
@@ -387,26 +385,16 @@
     var view=views.get(root);if(!view||view.list!==root.document.getElementById('layer-list')||!view.rows.every(function(row,i){return row.parentNode===view.list&&view.controls[i].every(function(control,k){return row.children[k]===control;});}))return false;
     var ready=false,owner=null;
     try{var ports=view.ports,session=ports.currentSession(),info=session&&session.info();owner=policyPort(ports);
-      ready=!!session&&session.isActive()&&session.blocksLegacy()===true&&sameTimingPin(view.pin,info)&&ports.projectionReady(info)===true;
-      // While playing a frame is always on its way: the buttons stay live and the click takes its turn (native-playback-input.js).
-      if(!playing(root).active(root))ready=ready&&!!owner&&!policyTasks.has(root)&&confirmed(root,info,session.readPresentedObjectSession());
+      ready=!!owner&&!policyTasks.has(root)&&!!session&&session.isActive()&&session.blocksLegacy()===true&&sameTimingPin(view.pin,info)&&ports.projectionReady(info)===true&&confirmed(root,info,session.readPresentedObjectSession());
     }catch(_){}
     view.controls.forEach(function(controls){controls.slice(2,4).forEach(function(button){button.disabled=!ready;});});
     return ready;
   }
-  function playing(root){return root.NemoNativePlaybackInput||{active:function(){return false;},edit:function(){return null;},editRow:function(){return null;},watch:function(root,work){return work;},idle:function(root,value){return value;}};}
   function policyPort(ports){try{var value=typeof ports.layerPolicy==='function'&&ports.layerPolicy();return value&&typeof value.edit==='function'?value:null;}catch(_){return null;}}
   function retirePolicy(root){policyEpochs.set(root,(policyEpochs.get(root)||0)+1);policyTasks.delete(root);views.delete(root);}
   function policySelection(root){return JSON.stringify([root.state.appMode,root.state.activeLayerIdx,root._layerSel||[]]);}
   function setLayerPolicy(root,uid,flag,value,expected,ports){
     function refused(error){var no3d=flag==='threeD'&&value===true&&/refused: unavailable/.test(String(error&&error.message||''));if(root.showToast)root.showToast(no3d?'3D is not available for this layer yet.':'Native layer policy was not confirmed.');return false;} // #2520: a refused 3D switch is the engine's typed unavailable (no revision): this layer cannot be placed in 3D yet
-    // A click made while playing turns the flag over from what it is when its turn comes: an earlier click may have changed it.
-    var later=playing(root).edit(root,function(session){
-      var info=session.info(),find=function(l){return l.layerUid===uid;},row=expected.layers.find(find),layer=info.layers.find(find);
-      var flips=!!row&&!!layer&&(row[flag]===true)!==value;
-      return setLayerPolicy(root,uid,flag,flips?layer[flag]!==true:value,info,ports);
-    });
-    if(later)return later.catch(refused);
     try{
       if(!nativeObjectUiPortsReady(ports)||!['locked','shy','threeD'].includes(flag)||typeof value!=='boolean'||typeof ports.readTransportGeneration!=='function'||!Number.isSafeInteger(ports.readTransportGeneration())||ports.readTransportGeneration()<0||policyTasks.has(root))return Promise.resolve(false);
       var owner=policyPort(ports),session=ports.currentSession(),info=session&&session.info(),view=views.get(root),epoch=policyEpochs.get(root)||0;
@@ -418,10 +406,10 @@
       var signature=policySelection(root),transport=ports.readTransportGeneration?ports.readTransportGeneration():null,pin={};
       ['instanceId','documentId','lifecycleGeneration','contentRevision','documentSnapshotId'].forEach(function(k){pin[k]=info[k];});
       var request=Object.freeze({command:'object.layer.policy.edit',layerUid:uid,flag:flag,value:value}),ticket={};policyTasks.set(root,ticket);refreshPolicy(root);
-      var work=Promise.resolve().then(function(){
+      return Promise.resolve().then(function(){
         if(policySelection(root)!==signature||ports.currentSession()!==session||!session.isActive()||(policyEpochs.get(root)||0)!==epoch||ports.readTransportGeneration&&ports.readTransportGeneration()!==transport||policyPort(ports)!==owner||!sameTimingPin(pin,session.info())||!confirmed(root,session.info(),session.readPresentedObjectSession()))return false;
         return owner.edit(request,Object.freeze(pin));
-      }).then(function(result){return playing(root).idle(root,result);}).then(function(result){
+      }).then(function(result){
         if(result!==true||policyTasks.get(root)!==ticket||(policyEpochs.get(root)||0)!==epoch||policySelection(root)!==signature||ports.currentSession()!==session||!session.isActive()||!views.get(root)||views.get(root).ports!==ports||views.get(root).list!==view.list||policyPort(ports)!==owner||ports.readTransportGeneration&&ports.readTransportGeneration()!==transport)return refused();
         var next=session.info(),target=next&&next.layers.filter(function(l){return l.layerUid===uid;});
         if(!next||!['instanceId','documentId','lifecycleGeneration'].every(function(k){return next[k]===pin[k];})||next.contentRevision<=pin.contentRevision||next.documentSnapshotId===pin.documentSnapshotId||!target||target.length!==1||(target[0][flag]===true)!==value||ports.projectionReady(next)!==true||!confirmed(root,next,session.readPresentedObjectSession()))return refused();
@@ -430,7 +418,6 @@
         if(flag==='shy'&&value&&typeof ports.setShyMode==='function')ports.setShyMode(true,next);
         return renderNativeObjectUiMetadata(root,next,false,ports);
       }).catch(refused).finally(function(){if(policyTasks.get(root)===ticket){policyTasks.delete(root);refreshPolicy(root);}});
-      return playing(root).watch(root,work);
     }catch(_){return Promise.resolve(refused());}
   }
   function confirmed(root,info,presented){
@@ -461,8 +448,6 @@
   }
   function toggleVisibility(root,uid,expected,ports){
     function refused(){try{if(root.showToast)root.showToast('Native layer visibility was not confirmed.');}catch(_){}return false;}
-    var later=playing(root).edit(root,function(session){return toggleVisibility(root,uid,session.info(),ports);});
-    if(later)return later.catch(refused);
     try{
       if(!nativeObjectUiPortsReady(ports))return Promise.resolve(false);
       var session=ports.currentSession(),info=session&&session.info();
@@ -476,6 +461,22 @@
       return Promise.resolve(toggle(uid)).catch(refused);
     }catch(_){return Promise.resolve(refused());}
   }
+  function rowSelection(root,count,index,mode){
+    function valid(value){return Number.isInteger(value)&&value>=0&&value<count;}
+    var prior=Array.isArray(root._layerSel)?root._layerSel:[],selection=prior.filter(function(value,i){return valid(value)&&prior.indexOf(value)===i;});
+    var anchor=root._layerSelAnchor,active=root.state.activeLayerIdx;
+    if(mode==='toggle'){
+      if(valid(active)&&selection.indexOf(active)<0)selection.push(active);
+      var position=selection.indexOf(index);
+      if(position>=0)selection.splice(position,1);else selection.push(index);
+      anchor=index;
+    }else{
+      var start=valid(anchor)?anchor:selection.length?selection[0]:valid(active)?active:index;
+      selection=[];
+      for(var i=Math.min(start,index);i<=Math.max(start,index);i++)selection.push(i);
+    }
+    return {selection:selection,anchor:anchor};
+  }
   function select(root,info,index,preserveLayerSel,uid,presented,ports){
     checked(root,info,ports);
     if(!Number.isInteger(index)||index<0||index>=info.layers.length||uid!==undefined&&info.layers[index].layerUid!==uid)return false;
@@ -483,7 +484,7 @@
     var selection=null;
     if(preserveLayerSel&&typeof preserveLayerSel==='object'){
       if(!['toggle','range'].includes(preserveLayerSel.mode))return false;
-      selection=(LayerList||root.NemoNativeLayerListPresenter).rowSelection(root,info.layers.length,index,preserveLayerSel.mode);
+      selection=rowSelection(root,info.layers.length,index,preserveLayerSel.mode);
     }
     var old={active:root.state.activeLayerIdx,selection:root._layerSel,anchor:root._layerSelAnchor,paths:root.selectedPaths,
       indices:root.state.selectedStrokeIndices,explicit:root._layerActiveExplicit};

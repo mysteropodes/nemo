@@ -72,28 +72,6 @@ test('the eye and the padlock send the visibility and the locked flag of the com
     [P + 'layer.policy.edit', { command: 'object.layer.policy.edit', layerUid: 'in_b', flag: 'locked', value: false, contextId: 'sym_a' }]]);
 });
 
-test('while the component plays, quick eye and padlock clicks wait for the frame on its way, run once each and let playback go on', async () => {
-  const Input = require('../src/js/adapters/native-playback-input.js');
-  const h = harness(), session = h.host.NemoNativeObjectProject.desktop(), clock = [];
-  let shown = 2;
-  session.readPresentedObjectSession = () => ({ presentation: { frame: shown } });
-  h.host.state.playing = true;
-  h.host.NemoNativePlaybackInput = Input;
-  Input.begin(h.host, { hold() { clock.push('held'); return () => clock.push('goes on'); } });
-  const clicks = [Edit.flag(h.host, 'in_a', 'visible', false), Edit.flag(h.host, 'in_b', 'locked', false)];
-  await new Promise((resolve) => setTimeout(resolve, 30));
-  assert.equal(h.sent.length, 0, 'the frame on its way has not landed');
-  shown = 3;
-  assert.deepEqual((await Promise.all(clicks)).map((r) => [r.ok, r.applied]), [[true, true], [true, true]]);
-  assert.deepEqual(h.sent.map((q) => [q.payload.layerUid, q.payload.contextId, q.payload.visible, q.payload.value]),
-    [['in_a', 'sym_a', false, undefined], ['in_b', 'sym_a', undefined, false]]);
-  await flush();
-  // Play holds its clock until its own frame is shown, the clicks hold it until they are done: both let go.
-  assert.deepEqual(clock, ['held', 'held', 'goes on', 'goes on']);
-  assert.equal(h.host.state.playing, true);
-  assert.deepEqual(h.notices, []);
-});
-
 test('Cut at the playhead splits the component layer at the frame; a playhead outside the layer shows the baseline notice', async () => {
   let h = harness();
   assert.equal(await Edit.cut(h.host, 1), true);

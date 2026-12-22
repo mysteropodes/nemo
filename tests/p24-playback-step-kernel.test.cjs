@@ -8,7 +8,6 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { extractFunction } = require('./fixtures/lib/sandbox.cjs');
 const surface = require('../src/js/adapters/native-opacity-motion-surface.js');
-const input = require('../src/js/adapters/native-playback-input.js');
 const { createObserver } = require('./desktop/play-publication-observer-bootstrap.js');
 const { verifyFixedClockSteps, expectedFrames } = require('./desktop/p24-fixed-clock-play.cjs');
 
@@ -217,10 +216,7 @@ async function playUnderClock({ fixedClock, waOut, loop = false, ping = false, d
   const written = [], rafs = [];
   const owner = { isActive: () => true, blocksLegacy: () => true,
     identity: () => ({ instanceId: '00000000-0000-4000-8000-000000000002', documentId, contentRevision: 0, ...extra }) };
-  // As in the installed page: the frame at the playhead is on screen when Play begins.
-  const session = { isActive: () => true, busy: () => false, info: owner.identity, readPresentedObjectSession: () => ({ presentation: { frame: state.currentFrame } }) };
-  const window = { NemoTestPlayObserver: observer, NemoNativeOpacityCutover: owner, state,
-    NemoNativePlaybackInput: input, NemoNativeObjectProject: { desktop: () => session },
+  const window = { NemoTestPlayObserver: observer, NemoNativeOpacityCutover: owner,
     SMAudio: { onPlayStart() {}, onLoop() {} },
     requestAnimationFrame: fn => { rafs.push(fn); return rafs.length; }, cancelAnimationFrame() {} };
   globalThis.window = window; // the adapter reads the observer from its own global

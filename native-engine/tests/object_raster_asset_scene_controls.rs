@@ -142,11 +142,15 @@ fn degenerate_and_non_finite_input_is_refused_with_its_own_error() {
     let want = RasterSceneError::DegenerateRect {
         asset_id: ASSET.to_owned(),
     };
-    assert_eq!(degenerate([0.0, 0.0, 0.0, 5.0], &[]), want);
-    assert_eq!(
-        degenerate([0.0, 0.0, 5.0, 5.0], &[stage(0.0, 1.0, 1.0)]),
-        want
-    );
+    // An image scaled to 0 stays in the scene and covers nothing; a scale that is not a number is refused.
+    for (rect, stages) in [([0.0, 0.0, 0.0, 5.0], vec![]), ([0.0, 0.0, 5.0, 5.0], vec![stage(0.0, 1.0, 1.0)])] {
+        let image = prepare_raster_scene_image(&source(ASSET, rect, 0.0, 1.0), &stages, &port).unwrap();
+        assert_eq!(image.placement().determinant(), 0.0);
+    }
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(degenerate([0.0, 0.0, 5.0, 5.0], &[stage(bad, 0.0, 1.0)]), want);
+        assert_eq!(degenerate([0.0, 0.0, 5.0, 5.0], &[stage(0.0, bad, 1.0)]), want);
+    }
     assert_eq!(
         degenerate([0.0, 0.0, 5.0, 5.0], &[stage(1.0, 1.0, f64::INFINITY)]),
         want

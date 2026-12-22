@@ -387,3 +387,6 @@ mod entered;
 
 #[path = "object_parent_links_cut.rs"]
 mod cut;
+
+#[path = "object_zero_scale.rs"]
+mod zero;

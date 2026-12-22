@@ -288,12 +288,14 @@ impl GhostUnderlay {
                     image,
                     transform,
                     alpha,
-                } => {
+                } if transform.determinant() != 0. => {
                     scene.draw_image(
                         &ImageBrush::new(image.clone()).multiply_alpha(*alpha),
                         *transform,
                     );
                 }
+                // Scaled to 0: it covers nothing.
+                Piece::Image { .. } => {}
                 Piece::Prepared {
                     item,
                     path,

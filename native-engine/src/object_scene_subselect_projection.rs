@@ -23,6 +23,14 @@ fn affine(entry: &ChainEntry) -> Affine {
         * Affine::scale_non_uniform(m.sx, m.sy)
         * Affine::translate((-p[0], -p[1]))
 }
+/// The pose a drag on the canvas is pulled back through: an axis scaled to 0 counts as unscaled, the rule of the baseline's inverse
+/// (`m.sx || 1`, `invertMotionPoint` in motion.js).
+fn drag_affine(entry: &ChainEntry) -> Affine {
+    let unscaled = |s: f64| if s == 0. { 1. } else { s };
+    let mut entry = *entry;
+    (entry.mat.sx, entry.mat.sy) = (unscaled(entry.mat.sx), unscaled(entry.mat.sy));
+    affine(&entry)
+}
 /// The affine the layer's parent chain applies to everything it holds (what a Text block or raster's stored space is posed by).
 pub(crate) fn layer_chain(
     chains: &SceneParentChains,
@@ -136,11 +144,11 @@ fn layer_posed(
     let motion = packet
         .sampled_motion_values(&target)
         .map_err(|_| "Subselect Motion receipt is unavailable")?;
-    let mut outer = Affine::IDENTITY;
+    let (mut outer, mut pose) = (Affine::IDENTITY, Affine::IDENTITY);
     if let Some(entry) =
         layer_chain_entry(&rest, &motion).map_err(|_| "Subselect layer bounds are unavailable")?
     {
-        outer = affine(&entry);
+        (outer, pose) = (affine(&entry), drag_affine(&entry));
     }
     let parents = parent::chain(packet, index, &poses, chains, &ancestors)?;
     // Admit the complete candidate through paint's own finite-coordinate checks,
@@ -150,9 +158,9 @@ fn layer_posed(
     parent::apply(&projected, &parents)?;
     for entry in parents {
         outer = affine(&entry) * outer;
+        pose = drag_affine(&entry) * pose;
     }
-    let pose = outer.as_coeffs();
-    element_matrices(packet, sources, preview, outer).map(|map| (map, pose))
+    element_matrices(packet, sources, preview, outer).map(|map| (map, pose.as_coeffs()))
 }
 
 /// #2372 hit-test listing of a layer that also paints Text or raster items: its vectors take the pose of the union of all
@@ -231,8 +239,14 @@ fn shared_posed(
     }
     .map_err(|failure| failure.reason())?;
     let outer = chain.iter().fold(Affine::IDENTITY, |outer, entry| affine(entry) * outer);
-    let pose = outer.as_coeffs();
-    element_matrices(packet, sources, preview, outer).map(|map| (map, pose))
+    let pose = chain.iter().fold(Affine::IDENTITY, |pose, entry| drag_affine(entry) * pose);
+    element_matrices(packet, sources, preview, outer).map(|map| (map, pose.as_coeffs()))
+}
+
+/// The objects of a layer a click can be mapped back to, by source index; what a scale of 0 flattens is missing.
+pub(crate) fn hittable(packet: &ObjectFramePacket, index: usize, chains: &SceneParentChains) -> Result<BTreeMap<usize, [f64; 6]>, &'static str> {
+    let items = packet.raster_records().any(|r| r.layer_index() == index) || packet.text_records().any(|r| r.layer_index() == index);
+    if items { hit_matrices_posed(packet, index, chains) } else { matrices_hit_posed(packet, index, Some(chains)) }.map(|(map, _)| map)
 }
 
 /// Each record's own element Motion (pivot at its canonical cubic bounds) on top of the layer's `outer` pose.
@@ -288,8 +302,12 @@ fn element_matrices(
         }
         let values = matrix.as_coeffs();
         let det = values[0] * values[3] - values[1] * values[2];
-        if values.iter().any(|v| !v.is_finite()) || !det.is_finite() || det.abs() < 1e-12 {
+        if values.iter().any(|v| !v.is_finite()) || !det.is_finite() {
             return Err("Subselect transform is singular");
+        }
+        // Scaled to 0 there is no way back from a click to the record: it has no matrix, and nothing on the canvas to hit.
+        if det.abs() < 1e-12 {
+            continue;
         }
         result.insert(source.source_object_index(), values);
     }

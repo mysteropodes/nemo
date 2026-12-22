@@ -16,7 +16,7 @@ use crate::object_frame_packet::{
 use crate::object_render_scene::component_scene::host_pose::HostPose;
 use crate::object_render_scene::component_scene::{unavailable, ComponentPaint};
 use crate::object_render_scene::object_scene_style_emit::prepare_item;
-use crate::object_render_scene::render_vector_path::VectorShape;
+use crate::object_render_scene::render_vector_path::{flat, VectorShape};
 use crate::object_render_scene::ObjectSceneError;
 use crate::render_geometry::{ClosedCubicPath, CubicSegment};
 
@@ -209,7 +209,8 @@ pub(crate) fn compile(
     } else {
         None
     };
-    if source.family == LEGACY_FAMILY && contour.is_none() {
+    // A legacy fill scaled to 0 has no area left: it draws nothing and exports nothing.
+    if source.family == LEGACY_FAMILY && contour.is_none() && !flat(&validated.path) {
         return Err(unavailable(
             host,
             "legacy component fill requires a real closed contour",

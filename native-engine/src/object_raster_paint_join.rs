@@ -4,7 +4,9 @@ use crate::evaluation::object_scene_style_kernels::object_scene_producer_pin::{
 };
 use crate::object_frame_packet::ObjectFrameSelector;
 use crate::object_render_scene::mask_inputs::{ObjectMaskInput, ObjectMaskInputs};
+use crate::object_render_scene::object_scene_producer_contour::batch::subselect;
 use crate::object_render_scene::raster_scene::RasterSource;
+use crate::object_render_scene::render_vector_path::flat;
 use crate::object_render_scene::{
     ObjectPaintCommand, ObjectPaintPlan, ObjectPaintPlanError, ObjectRenderScene,
 };
@@ -146,13 +148,25 @@ pub(crate) fn ordered_entries(plan: &ObjectPaintPlan) -> impl Iterator<Item = Pa
     plan.mixed.iter().map(|index| entry_of(plan, index))
 }
 /// The entries a hit test reads: the paint order with every member of a combined group still present (a combined shape
-/// stays independently selectable) and without the combined islands.
+/// stays independently selectable) and without the combined islands. A path its layer or a parent scaled to 0 is left out:
+/// one such layer must not stop a selection rectangle over the others.
 pub(crate) fn listed_entries(plan: &ObjectPaintPlan) -> impl Iterator<Item = PaintEntry<'_>> + '_ {
+    let mut hittable = std::collections::BTreeMap::new();
     plan.listed
         .as_deref()
         .unwrap_or(&plan.mixed)
         .iter()
         .map(|index| entry_of(plan, index))
+        .filter(move |entry| {
+            let PaintEntry::Contour(command) = entry else { return true };
+            if !flat(command.path()) {
+                return true;
+            }
+            let (source, chains) = (command.source(), plan.native_parent_chains());
+            let layer = source.source_layer_index();
+            let matrices = hittable.entry(layer).or_insert_with(|| subselect::hittable(plan.packet(), layer, chains));
+            matrices.as_ref().map_or(true, |m| m.contains_key(&source.source_object_index()))
+        })
 }
 /// Every entry with the source layer it belongs to, in authored order (the layered path paints one layer at a time).
 pub(crate) fn layered_entries(

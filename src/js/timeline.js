@@ -56,7 +56,6 @@ function startNativePlay(controller){
   if(!nativePlayScheduler.start(controller)){showToast('Native playback is unavailable');return;}
   if(typeof nativeFlipPreview!=='undefined'&&nativeFlipPreview)nativeFlipPreview.cancel();
   if(window.NemoNativePlaybackTick)window.NemoNativePlaybackTick.begin(window);
-  if(window.NemoNativePlaybackInput)window.NemoNativePlaybackInput.begin(window,nativePlayScheduler);
   state.playing=true;state.playDir=1;
   try{var observer=window.NemoTestPlayObserver;if(observer)observer.playState(state.playing,state.currentFrame);}catch(_){}
   document.getElementById('btn-play').innerHTML='<span class="material-symbols-rounded">\u{e034}</span>';

@@ -167,9 +167,7 @@ pub(super) fn emit_entry(
             let (image, transform, opacity) = prepared
                 .video_image(index)
                 .ok_or_else(|| CompositorError::new("native video frame is unavailable"))?;
-            let brush =
-                vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
-            scene.draw_image(&brush, transform);
+            paint_image(scene, image, transform, opacity);
         }
         PaintEntry::Duplicator(source) => {
             paint_item(&source.prepared, scene, &source.path, outline)
@@ -181,9 +179,7 @@ pub(super) fn emit_entry(
                 .brush_image(index)
                 .map_err(|_| CompositorError::new("admitted brush image unavailable"))?
             {
-                let brush =
-                    vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
-                scene.draw_image(&brush, transform);
+                paint_image(scene, image, transform, opacity);
             }
         }
         PaintEntry::Raster(index) => {
@@ -197,9 +193,7 @@ pub(super) fn emit_entry(
                         prepared.raster_image(index).ok_or_else(|| {
                             CompositorError::new("native raster resource is unavailable")
                         })?;
-                    let brush = vello::peniko::ImageBrush::new(image.clone())
-                        .multiply_alpha(opacity);
-                    scene.draw_image(&brush, transform);
+                    paint_image(scene, image, transform, opacity);
                 }
             }
             #[cfg(not(all(feature = "application", feature = "project_media_codec")))]
@@ -212,6 +206,19 @@ pub(super) fn emit_entry(
         }
     }
     Ok(())
+}
+
+/// One image at its placement. An image scaled to 0 covers nothing: its placement has no inverse to sample through.
+pub(super) fn paint_image(
+    scene: &mut vello::Scene,
+    image: &vello::peniko::ImageData,
+    transform: Affine,
+    opacity: f32,
+) {
+    if transform.determinant() != 0. {
+        let brush = vello::peniko::ImageBrush::new(image.clone()).multiply_alpha(opacity);
+        scene.draw_image(&brush, transform);
+    }
 }
 
 /// One vector item: as authored, or as the baseline outline when the viewport asked for it.

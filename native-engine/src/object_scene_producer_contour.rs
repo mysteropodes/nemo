@@ -31,12 +31,12 @@ use crate::evaluation::object_scene_style_kernels::object_scene_style_item::{
 };
 use crate::evaluation::object_scene_style_kernels::object_scene_style_paint::SceneSolid;
 use crate::evaluation::object_vector_kernels::render_vector_eval::{
-    evaluate_record_with_pose, is_vector_record, record_layer_has_active_path_fx,
+    evaluate_record_with_pose, is_vector_record, record_layer_has_active_path_fx, EvaluatedVector,
 };
 use crate::evaluation::object_vector_kernels::render_vector_stroke::{primary_solid, stroke_reach};
 use crate::object_frame_packet::{ObjectFramePacket, ObjectFrameRecord, ObjectFrameSelector};
 use crate::object_render_scene::object_scene_style_emit::prepare_item;
-use crate::object_render_scene::render_vector_path::VectorShape;
+use crate::object_render_scene::render_vector_path::{flat, VectorShape};
 use crate::object_render_scene::text_scene::parent_chain::follow;
 use crate::object_render_scene::{ObjectPaintPlanError, ObjectRenderScene, ObjectSceneError};
 use crate::render_geometry::{ClosedCubicPath, CubicSegment};
@@ -188,17 +188,18 @@ fn compile(
         Some(prepared) => prepared.geometry.clone(),
         None => batch::legacy_rest(packet, source, pose)?,
     };
-    let segments = evaluated
-        .segments
-        .iter()
-        .map(|segment| CubicSegment {
-            point: segment.point,
-            handle_in: segment.handle_in,
-            handle_out: segment.handle_out,
-        })
-        .collect();
-    let contour = ClosedCubicPath::new(segments)?;
-    let envelope = contour.transformed_envelope([1., 0., 0., 1., 0., 0.])?;
+    let segments = cubic(&evaluated);
+    // A contour with no area left (its layer or a parent is scaled to 0) keeps its path, which draws nothing.
+    let (contour, envelope, drawn) = match ClosedCubicPath::new(segments.clone()) {
+        Ok(contour) => {
+            let envelope = contour.transformed_envelope([1., 0., 0., 1., 0., 0.])?;
+            (contour, envelope, None)
+        }
+        Err(reason) => {
+            let shape = VectorShape::new(&segments, true, None).ok().filter(|s| flat(&s.path)).ok_or(reason)?;
+            (shape.contour, shape.envelope, Some(shape.path))
+        }
+    };
     let layer_opacity = match prepared {
         Some(prepared) => prepared.layer_opacity,
         None => batches.layer_opacity(packet, source.source_layer_index())?,
@@ -211,9 +212,21 @@ fn compile(
         envelope,
         solid,
         layer_opacity,
-        drawn: None,
+        drawn,
         paint: prepared.map(|p| p.paint.clone()).unwrap_or_default(),
     })
+}
+
+fn cubic(evaluated: &EvaluatedVector) -> Vec<CubicSegment> {
+    evaluated
+        .segments
+        .iter()
+        .map(|segment| CubicSegment {
+            point: segment.point,
+            handle_in: segment.handle_in,
+            handle_out: segment.handle_out,
+        })
+        .collect()
 }
 
 /// L01-I (G14): an `editable-vector-path` record reaches the compositor through the one evaluation join (L01-H: path
@@ -248,15 +261,7 @@ fn compile_vector(
         Some(prepared) => prepared.geometry.clone(),
         None => evaluate_record_with_pose(packet, source, pose).map_err(|error| error.message())?,
     };
-    let segments = evaluated
-        .segments
-        .iter()
-        .map(|segment| CubicSegment {
-            point: segment.point,
-            handle_in: segment.handle_in,
-            handle_out: segment.handle_out,
-        })
-        .collect::<Vec<_>>();
+    let segments = cubic(&evaluated);
     let shape = if segments.is_empty() && source.record().is_pressure_ribbon() {
         VectorShape::empty_draw()?
     } else { VectorShape::new(&segments, evaluated.closed, stroke_reach(&style))? };
