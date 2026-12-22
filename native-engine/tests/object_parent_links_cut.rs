@@ -259,7 +259,8 @@ fn a_component_and_its_solo_draw_beside_linked_copies() {
             let drawn = Drawn::in_context(&owner, "symbolK").unwrap_or_else(|e| panic!("solo {solo:?}: {e}"));
             for (layer, uid) in ["inner", "second"].into_iter().enumerate() {
                 let shown = solo.is_none_or(|solo| solo == uid);
-                assert_points(uid, &drawn.points(layer), if shown { inside.points(layer) } else { Vec::new() }.as_slice());
+                let want = if shown { inside.points(layer) } else { Vec::new() };
+                assert_points(uid, &drawn.points(layer), &want);
             }
             // The Solo belongs to the component: the page keeps all its layers.
             assert_points("page under the Solo", &Drawn::of(&owner).unwrap().points(0), &want);
