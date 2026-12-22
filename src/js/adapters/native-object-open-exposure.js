@@ -192,8 +192,8 @@
         if (renderIntent !== null && renderIntent <= retiredThrough) {
           return ports.presented();
         }
-        // A render repaints what is on screen: a frame presented since it was asked for is the one to draw, never the frame before it.
-        if (intent !== null && intent.directs !== directs && ports.presented()) frame = ports.presented().frame;
+        // A repaint of the frame on screen draws the one shown since, never the frame before it. A render of another frame keeps it.
+        if (intent !== null && intent.repaint && intent.directs !== directs && ports.presented()) frame = ports.presented().frame;
         var receipt = await ports.present(frame, undefined, undefined, undefined, allowSuperseded);
         // The owner has already validated the receipt, view and matrix here.
         // A rejection above must not consume any valid pending render intent.
@@ -218,7 +218,8 @@
     function renderPreview(frame) {
       if (!ports.active() || ports.opening()) return Promise.resolve(null);
       ports.readView();
-      wanted = { frame: frame, serial: ++renderSerial, directs: directs };
+      var shown = ports.presented();
+      wanted = { frame: frame, serial: ++renderSerial, directs: directs, repaint: !!shown && shown.frame === frame };
       if (rendering) return rendering;
       rendering = (async function () {
         var receipt;
